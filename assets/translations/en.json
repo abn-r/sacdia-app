@@ -421,7 +421,6 @@
         "title": "You can't create an account yet",
         "message": "Ask your guardian to register you from My family.",
         "hint": "An adult can add you from the My family section of their profile.",
-        "fix": "Correct date of birth",
         "back": "Back"
       },
       "minor_notice": "If you are under 18, your account runs in supervised mode: you will need to link a guardian and a director will verify their consent."

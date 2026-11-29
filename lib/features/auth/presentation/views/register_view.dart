@@ -90,8 +90,9 @@ class _RegisterViewState extends ConsumerState<RegisterView> {
   DateTime? _birthday;
   bool _showBirthdayError = false;
 
-  /// El servidor rechazó el registro por edad (422): misma pantalla de bloqueo
-  /// que el filtro local, hasta que se corrija la fecha.
+  /// El servidor rechazó el registro por edad (422). Queda activo mientras
+  /// viva la pantalla: cambiar la fecha no lo levanta (el servidor recuerda el
+  /// correo).
   bool _blockedByServer = false;
 
   /// Registro en curso. Es local: `signUp` no pasa el auth a AsyncLoading.
@@ -144,14 +145,7 @@ class _RegisterViewState extends ConsumerState<RegisterView> {
     });
   }
 
-  /// Menor del mínimo según la fecha elegida (filtro local, sin llamar a la API).
-  bool get _blockedByAge {
-    final birthday = _birthday;
-    if (birthday == null) return false;
-    return isBelowRegistrationMinAge(birthday, DateTime.now());
-  }
-
-  bool get _ageGateActive => _blockedByServer || _blockedByAge;
+  bool get _ageGateActive => _blockedByServer;
 
   /// 13-17: la cuenta nacerá en modo supervisado (necesitará un tutor).
   bool get _showMinorNotice {
@@ -161,6 +155,7 @@ class _RegisterViewState extends ConsumerState<RegisterView> {
   }
 
   Future<void> _pickBirthday() async {
+    if (_ageGateActive) return;
     final now = DateTime.now();
     final picker = widget.birthdayPicker ??
         (
@@ -185,15 +180,6 @@ class _RegisterViewState extends ConsumerState<RegisterView> {
     setState(() {
       _birthday = picked;
       _showBirthdayError = false;
-      _blockedByServer = false;
-    });
-    _validateFields();
-  }
-
-  void _fixBirthday() {
-    setState(() {
-      _birthday = null;
-      _blockedByServer = false;
     });
     _validateFields();
   }
@@ -212,11 +198,6 @@ class _RegisterViewState extends ConsumerState<RegisterView> {
     final birthday = _birthday;
     if (birthday == null) {
       setState(() => _showBirthdayError = true);
-      return;
-    }
-    // Menor del mínimo: nunca se llama a /auth/register.
-    if (isBelowRegistrationMinAge(birthday, DateTime.now())) {
-      setState(() {});
       return;
     }
 
@@ -419,7 +400,9 @@ class _RegisterViewState extends ConsumerState<RegisterView> {
                             errorText: _showBirthdayError
                                 ? 'auth.register.birthday_required'.tr()
                                 : null,
-                            enabled: !isLoading,
+                            // Bloqueado por edad: la fecha ya no se puede
+                            // cambiar (no levantaría el bloqueo).
+                            enabled: !isLoading && !_ageGateActive,
                             onTap: _pickBirthday,
                           ),
                           if (_showMinorNotice) ...[
@@ -440,7 +423,6 @@ class _RegisterViewState extends ConsumerState<RegisterView> {
 
                           if (_ageGateActive)
                             _AgeGatePanel(
-                              onFix: _fixBirthday,
                               onBack: () => context.pop(),
                             )
                           else ...[
@@ -594,14 +576,12 @@ class _RegisterViewState extends ConsumerState<RegisterView> {
 
 /// Pantalla de bloqueo de registro por edad (FP-65).
 ///
-/// Se muestra tanto cuando la fecha elegida da menos del mínimo (sin llamar a
-/// la API) como cuando el servidor responde 422
-/// `AUTH_REGISTRATION_AGE_BELOW_MINIMUM`.
+/// Se muestra solo cuando el servidor responde 422
+/// `AUTH_REGISTRATION_AGE_BELOW_MINIMUM`; no ofrece corregir la fecha.
 class _AgeGatePanel extends StatelessWidget {
-  final VoidCallback onFix;
   final VoidCallback onBack;
 
-  const _AgeGatePanel({required this.onFix, required this.onBack});
+  const _AgeGatePanel({required this.onBack});
 
   @override
   Widget build(BuildContext context) {
@@ -658,11 +638,6 @@ class _AgeGatePanel extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 16),
-        SacButton.outline(
-          text: 'auth.register.age_gate.fix'.tr(),
-          onPressed: onFix,
-        ),
-        const SizedBox(height: 8),
         SacButton.ghost(
           text: 'auth.register.age_gate.back'.tr(),
           textColor: context.sac.link,

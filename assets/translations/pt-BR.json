@@ -421,7 +421,6 @@
         "title": "Você ainda não pode criar uma conta",
         "message": "Peça ao seu tutor que cadastre você em Minha família.",
         "hint": "Um adulto pode adicionar você na seção Minha família do perfil dele.",
-        "fix": "Corrigir data de nascimento",
         "back": "Voltar"
       },
       "minor_notice": "Se você tem menos de 18 anos, sua conta funciona em modo supervisionado: será preciso vincular um responsável e um diretor verificará o consentimento dele."

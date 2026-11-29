@@ -15,8 +15,9 @@ import 'package:sacdia_app/features/legal/presentation/providers/legal_providers
 import 'package:sacdia_app/core/errors/failures.dart';
 import '../../support/riverpod_test_support.dart';
 
-/// FP-65: la fecha de nacimiento es obligatoria y un menor del mínimo nunca
-/// llega a `/auth/register`. El 422 del servidor cae en la misma pantalla.
+/// FP-65: la fecha de nacimiento es obligatoria. El formulario no bloquea por
+/// edad en local: siempre llama a `/auth/register` y solo el 422 del servidor
+/// muestra la pantalla de bloqueo, que no se levanta al cambiar la fecha.
 
 class _Legal implements LegalRepository {
   @override
@@ -47,9 +48,12 @@ class _Legal implements LegalRepository {
 }
 
 class _Auth extends AuthNotifier {
-  _Auth({this.serverRejectsAge = false});
+  _Auth({this.serverRejectsAge = false, this.rejectBelowAge});
 
   final bool serverRejectsAge;
+
+  /// Rechaza con 422 solo si la fecha enviada da menos de esta edad.
+  final int? rejectBelowAge;
   final birthdays = <String?>[];
 
   @override
@@ -67,7 +71,11 @@ class _Auth extends AuthNotifier {
     String? birthday,
   }) async {
     birthdays.add(birthday);
-    state = serverRejectsAge
+    final rejects = serverRejectsAge ||
+        (rejectBelowAge != null &&
+            birthday != null &&
+            ageOn(DateTime.parse(birthday), DateTime.now()) < rejectBelowAge!);
+    state = rejects
         ? AsyncValue.error(
             const RegistrationAgeBelowMinimum(),
             StackTrace.current,
@@ -125,14 +133,17 @@ Future<void> _fillText(WidgetTester tester) async {
 /// El selector nativo se sustituye por una fecha fija (el diálogo de Material
 /// no se pinta bien con el escalado de texto 0.5 de estos tests).
 DateTime? _nextPick;
+int _pickerCalls = 0;
 
 Future<DateTime?> _fakePicker(
   BuildContext context, {
   required DateTime initialDate,
   required DateTime firstDate,
   required DateTime lastDate,
-}) async =>
-    _nextPick;
+}) async {
+  _pickerCalls++;
+  return _nextPick;
+}
 
 Future<void> _pickBirthday(WidgetTester tester, DateTime date) async {
   _nextPick = date;
@@ -163,17 +174,36 @@ void main() {
     expect(tester.widget<SacButton>(_registerButton()).isEnabled, isFalse);
   });
 
-  testWidgets('age 12 blocks the form with the guardian message, no API call',
+  testWidgets('age 12 keeps the form normal and does not block live',
       (tester) async {
     final auth = await _pump(tester);
     await _fillText(tester);
     await _pickBirthday(tester, _yearsAgo(12));
+    await _acceptLegal(tester);
 
+    expect(find.byKey(_gate), findsNothing);
+    expect(tester.widget<SacButton>(_registerButton()).isEnabled, isTrue);
+    expect(auth.birthdays, isEmpty);
+  });
+
+  testWidgets(
+      'an under-minimum date still calls the API, then the panel shows '
+      'with no fix action', (tester) async {
+    final auth = await _pump(tester, auth: _Auth(rejectBelowAge: 13));
+    await _fillText(tester);
+    await _pickBirthday(tester, _yearsAgo(12));
+    await _acceptLegal(tester);
+
+    tester.widget<SacButton>(_registerButton()).onPressed!();
+    await tester.pump();
+    await tester.pump();
+    await tester.pump();
+
+    expect(auth.birthdays, hasLength(1));
     expect(find.byKey(_gate), findsOneWidget);
     expect(find.text('auth.register.age_gate.message'), findsOneWidget);
-    expect(_registerButton(), findsNothing);
-    expect(find.byType(Checkbox), findsNothing);
-    expect(auth.birthdays, isEmpty);
+    expect(find.text('auth.register.age_gate.back'), findsOneWidget);
+    expect(find.text('auth.register.age_gate.fix'), findsNothing);
   });
 
   testWidgets('turning 13 today is allowed and the birthday is sent as ISO',
@@ -193,15 +223,6 @@ void main() {
     await tester.pump();
 
     expect(auth.birthdays, [formatBirthdayIso(birthday)]);
-  });
-
-  testWidgets('turning 13 tomorrow is still blocked', (tester) async {
-    final auth = await _pump(tester);
-    await _fillText(tester);
-    await _pickBirthday(tester, _yearsAgo(13, extraDays: -1));
-
-    expect(find.byKey(_gate), findsOneWidget);
-    expect(auth.birthdays, isEmpty);
   });
 
   testWidgets('the server 422 shows the very same blocked screen',
@@ -243,18 +264,31 @@ void main() {
     expect(container.read(authNotifierProvider).hasError, isFalse);
   });
 
-  testWidgets('correcting the birthday brings the form back', (tester) async {
-    await _pump(tester);
+  testWidgets(
+      'after the 422 the birthday field is disabled and cannot be changed',
+      (tester) async {
+    final auth = await _pump(tester, auth: _Auth(rejectBelowAge: 13));
     await _fillText(tester);
     await _pickBirthday(tester, _yearsAgo(12));
+    await _acceptLegal(tester);
+    tester.widget<SacButton>(_registerButton()).onPressed!();
+    await tester.pump();
+    await tester.pump();
+    await tester.pump();
     expect(find.byKey(_gate), findsOneWidget);
+    expect(
+      tester.widget<SacPickerField>(find.byType(SacPickerField)).enabled,
+      isFalse,
+    );
 
-    await tester.tap(find.text('auth.register.age_gate.fix'));
-    await tester.pumpAndSettle();
+    final callsBefore = _pickerCalls;
+    await _pickBirthday(tester, _yearsAgo(30));
 
-    expect(find.byKey(_gate), findsNothing);
-    expect(_registerButton(), findsOneWidget);
-    expect(tester.widget<SacButton>(_registerButton()).isEnabled, isFalse);
+    // The picker never opens, so the date cannot change and nothing unblocks.
+    expect(_pickerCalls, callsBefore);
+    expect(find.byKey(_gate), findsOneWidget);
+    expect(_registerButton(), findsNothing);
+    expect(auth.birthdays, hasLength(1));
   });
 
   group('registration age helpers', () {
@@ -268,13 +302,6 @@ void main() {
     test('a leap-day birthday turns a year older on Mar 1 in common years', () {
       expect(ageOn(DateTime(2012, 2, 29), DateTime(2025, 2, 28)), 12);
       expect(ageOn(DateTime(2012, 2, 29), DateTime(2025, 3, 1)), 13);
-    });
-
-    test('isBelowRegistrationMinAge honours a custom country minimum', () {
-      final today = DateTime(2026, 10, 19);
-      final birthday = DateTime(2011, 10, 19); // 15 años
-      expect(isBelowRegistrationMinAge(birthday, today), isFalse);
-      expect(isBelowRegistrationMinAge(birthday, today, minAge: 16), isTrue);
     });
 
     test('formatBirthdayIso pads month and day', () {
@@ -316,12 +343,11 @@ void main() {
       expect(find.byKey(notice), findsNothing);
     });
 
-    testWidgets('under 13 keeps the unchanged age gate and no notice',
-        (tester) async {
+    testWidgets('under 13 shows no notice and no live gate', (tester) async {
       await _pump(tester);
       await _pickBirthday(tester, _yearsAgo(12));
 
-      expect(find.byKey(_gate), findsOneWidget);
+      expect(find.byKey(_gate), findsNothing);
       expect(find.byKey(notice), findsNothing);
     });
   });
