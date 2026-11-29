@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -29,13 +31,43 @@ import '../providers/legal_providers.dart';
 /// salidas son aceptar o cerrar sesión. Mientras la tutora actúa por un menor,
 /// "cerrar sesión" sería cerrar la sesión de ELLA: en su lugar se ofrece
 /// volver a su perfil.
+///
+/// Es la ÚNICA pantalla de aceptación legal de la app: la liberación por
+/// mayoría de edad (`/release`) la reutiliza con los puntos de extensión
+/// opcionales de abajo. Con los valores por defecto es la compuerta adulta.
 class LegalAcceptanceView extends ConsumerStatefulWidget {
   /// Inyectable para pruebas. Por defecto abre el navegador integrado.
   final OpenLegalDocument onOpenDocument;
 
+  /// Encabezado propio (introducción). Por defecto, ícono + `legal_gate.title`
+  /// y `legal_gate.body`.
+  final Widget? header;
+
+  /// Paso previo que se muestra sobre el consentimiento (p. ej. agregar un
+  /// correo). Se muestra aunque [showConsent] sea false.
+  final Widget? beforeConsent;
+
+  /// Si es false no se pide el estado legal ni se muestran documentos,
+  /// casilla ni botón de aceptar (solo [header], [beforeConsent] y
+  /// [accountActions]).
+  final bool showConsent;
+
+  /// Acciones de cuenta al final; sustituyen el botón por defecto de «Cerrar
+  /// sesión» / «Volver a mi perfil». Recibe si hay una aceptación en vuelo.
+  final Widget Function(BuildContext context, bool isSubmitting)?
+      accountActions;
+
+  /// Se llama tras registrarse la aceptación.
+  final FutureOr<void> Function()? onAccepted;
+
   const LegalAcceptanceView({
     super.key,
     this.onOpenDocument = openInAppDocument,
+    this.header,
+    this.beforeConsent,
+    this.showConsent = true,
+    this.accountActions,
+    this.onAccepted,
   });
 
   @override
@@ -92,6 +124,12 @@ class _LegalAcceptanceViewState extends ConsumerState<LegalAcceptanceView> {
     await ref.read(authNotifierProvider.notifier).switchProfile(null);
   }
 
+  Future<void> _accept(LegalStatus status) async {
+    final ok =
+        await ref.read(legalAcceptanceNotifierProvider.notifier).accept(status);
+    if (ok && mounted) await widget.onAccepted?.call();
+  }
+
   String _errorText(Object error) {
     if (error is String && error.startsWith('legal_gate.')) return error.tr();
     return legalAcceptErrorKey.tr();
@@ -99,12 +137,13 @@ class _LegalAcceptanceViewState extends ConsumerState<LegalAcceptanceView> {
 
   @override
   Widget build(BuildContext context) {
-    final statusAsync = ref.watch(myLegalStatusProvider);
+    final showConsent = widget.showConsent;
+    final statusAsync = showConsent ? ref.watch(myLegalStatusProvider) : null;
     final acceptState = ref.watch(legalAcceptanceNotifierProvider);
     final isSubmitting = acceptState.isLoading;
     final acting = ref.watch(actingDependentProvider) != null;
 
-    final status = statusAsync.value;
+    final status = statusAsync?.value;
     if (status != null && !status.requiresAcceptance) _selfHeal();
 
     final c = context.sac;
@@ -134,39 +173,46 @@ class _LegalAcceptanceViewState extends ConsumerState<LegalAcceptanceView> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         const Spacer(),
-                        const _Header(),
+                        widget.header ?? const _Header(),
                         const SizedBox(height: 32),
-                        if (status != null)
-                          ..._buildLoaded(
-                              context, status, isSubmitting, acceptState)
-                        else if (statusAsync.hasError)
-                          ..._buildError(context)
-                        else
-                          const Padding(
-                            padding: EdgeInsets.symmetric(vertical: 32),
-                            child: Center(child: SacLoading()),
-                          ),
+                        if (widget.beforeConsent != null) ...[
+                          widget.beforeConsent!,
+                          const SizedBox(height: 20),
+                        ],
+                        if (showConsent) ...[
+                          if (status != null)
+                            ..._buildLoaded(
+                                context, status, isSubmitting, acceptState)
+                          else if (statusAsync!.hasError)
+                            ..._buildError(context)
+                          else
+                            const Padding(
+                              padding: EdgeInsets.symmetric(vertical: 32),
+                              child: Center(child: SacLoading()),
+                            ),
+                        ],
                         const Spacer(),
                         const SizedBox(height: 24),
-                        if (status != null)
+                        if (showConsent && status != null)
                           _AcceptButton(
                             isSubmitting: isSubmitting,
                             canAccept: _isChecked(status) &&
                                 status.requiresAcceptance &&
                                 !isSubmitting,
-                            onAccept: () => ref
-                                .read(legalAcceptanceNotifierProvider.notifier)
-                                .accept(status),
+                            onAccept: () => _accept(status),
                           ),
                         const SizedBox(height: 4),
-                        SacButton.ghost(
-                          text: acting
-                              ? 'family.banner.back'.tr()
-                              : 'legal_gate.sign_out'.tr(),
-                          textColor: c.textSecondary,
-                          isEnabled: !isSubmitting,
-                          onPressed: acting ? _backToOwnProfile : _signOut,
-                        ),
+                        if (widget.accountActions != null)
+                          widget.accountActions!(context, isSubmitting)
+                        else
+                          SacButton.ghost(
+                            text: acting
+                                ? 'family.banner.back'.tr()
+                                : 'legal_gate.sign_out'.tr(),
+                            textColor: c.textSecondary,
+                            isEnabled: !isSubmitting,
+                            onPressed: acting ? _backToOwnProfile : _signOut,
+                          ),
                       ],
                     ),
                   ),

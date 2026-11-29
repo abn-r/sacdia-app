@@ -7498,8 +7498,6 @@
   "release": {
     "title": "You're now an adult and haven't claimed your account yet",
     "body": "Now that you are of legal age, your account is yours alone. Your guardians no longer have access. Complete these steps to keep using SACDIA.",
-    "step": "Step {number}: {title}",
-    "back": "Back",
     "deadline": "Complete these steps within {days} days. If you don't, your account will be paused: your data is kept and you can come back whenever you like.",
     "deadline_today": "Complete these steps today. If you don't, your account will be paused: your data is kept and you can come back whenever you like.",
     "frozen_notice": "Your account is paused. Your data is still saved and hidden. Complete these steps to come back.",
@@ -7510,20 +7508,12 @@
       "submit": "Save email",
       "added_hint": "We saved your email. We sent you a message to confirm it; you can do that later."
     },
-    "terms": {
-      "title": "Accept the Terms and Privacy",
-      "body": "Read and accept the current documents on your own behalf, now that you are of legal age.",
-      "accept": "Accept and continue"
-    },
     "actions": {
       "export": "Download my data",
       "delete": "Delete my account"
     },
     "frozen": {
-      "title": "Your account is paused",
-      "body": "You didn't complete the step in time. Your data is still saved and hidden, and nobody is using it. You can come back whenever you like: accept the terms and add your email if it is missing.",
-      "since": "Paused since {date}",
-      "claim": "Claim my account"
+      "since": "Paused since {date}"
     },
     "notice": {
       "title": "You reach legal age on {date}",
@@ -8191,7 +8181,6 @@
     "code_required": "Enter the access code",
     "email_label": "Email address",
     "password_label": "Password",
-    "password_help": "At least 12 characters, with an uppercase letter, a lowercase letter, a number and a symbol (@$!%*?&).",
     "confirm_label": "Confirm password",
     "submit": "Claim account",
     "success": "Account claimed. Sign in with your email and password.",

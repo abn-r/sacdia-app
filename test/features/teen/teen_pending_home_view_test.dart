@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:sacdia_app/core/errors/failures.dart';
+import 'package:sacdia_app/core/widgets/sac_badge.dart';
 import 'package:sacdia_app/features/auth/domain/entities/principal_info.dart';
 import 'package:sacdia_app/features/auth/domain/entities/user_entity.dart';
 import 'package:sacdia_app/features/auth/presentation/providers/auth_providers.dart';
@@ -526,6 +527,43 @@ void main() {
 
       expect(find.text('María Pérez'), findsOneWidget);
       expect(find.text('Quitar'), findsNothing);
+    });
+
+    testWidgets('guardian badge: success when verified, warning when pending',
+        (tester) async {
+      repo.supervision = const Right(
+        TeenSupervision(
+          status: SupervisionStatus.pendingGuardian,
+          guardians: [
+            TeenGuardian(
+              guardianshipId: 'gs-1',
+              displayName: 'María Pérez',
+              verified: true,
+            ),
+            TeenGuardian(
+              guardianshipId: 'gs-2',
+              displayName: 'Juan Pérez',
+              verified: false,
+            ),
+          ],
+        ),
+      );
+      await pump(tester, _teen());
+
+      SacBadge badgeIn(String name) => tester.widget<SacBadge>(find
+          .descendant(
+            of: find.ancestor(
+              of: find.text(name),
+              matching: find.byWidgetPredicate(
+                (w) => w is Row && w.children.any((c) => c is SacBadge),
+              ),
+            ),
+            matching: find.byType(SacBadge),
+          )
+          .first);
+
+      expect(badgeIn('María Pérez').variant, SacBadgeVariant.secondary);
+      expect(badgeIn('Juan Pérez').variant, SacBadgeVariant.accent);
     });
 
     testWidgets('when the endpoint fails, /auth/me names are shown read-only',

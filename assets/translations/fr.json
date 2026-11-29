@@ -7496,8 +7496,6 @@
   "release": {
     "title": "Vous êtes majeur et vous n'avez pas encore réclamé votre compte",
     "body": "Maintenant que vous êtes majeur, votre compte n'appartient qu'à vous. Vos tuteurs n'y ont plus accès. Terminez ces étapes pour continuer à utiliser SACDIA.",
-    "step": "Étape {number} : {title}",
-    "back": "Retour",
     "deadline": "Terminez ces étapes dans les {days} prochains jours. Sinon, votre compte sera mis en pause : vos données sont conservées et vous pourrez revenir quand vous voulez.",
     "deadline_today": "Terminez ces étapes aujourd'hui. Sinon, votre compte sera mis en pause : vos données sont conservées et vous pourrez revenir quand vous voulez.",
     "frozen_notice": "Votre compte est en pause. Vos données restent enregistrées et masquées. Terminez ces étapes pour revenir.",
@@ -7508,20 +7506,12 @@
       "submit": "Enregistrer l'e-mail",
       "added_hint": "Nous avons enregistré votre e-mail. Nous vous avons envoyé un message pour le confirmer ; vous pouvez le faire plus tard."
     },
-    "terms": {
-      "title": "Acceptez les Conditions et la Confidentialité",
-      "body": "Lisez et acceptez les documents en vigueur en votre nom, maintenant que vous êtes majeur.",
-      "accept": "Accepter et continuer"
-    },
     "actions": {
       "export": "Télécharger mes données",
       "delete": "Supprimer mon compte"
     },
     "frozen": {
-      "title": "Votre compte est en pause",
-      "body": "Vous n'avez pas terminé l'étape à temps. Vos données restent enregistrées et masquées, et personne ne les utilise. Vous pouvez revenir quand vous voulez : acceptez les conditions et ajoutez votre e-mail s'il manque.",
-      "since": "En pause depuis le {date}",
-      "claim": "Réclamer mon compte"
+      "since": "En pause depuis le {date}"
     },
     "notice": {
       "title": "Vous devenez majeur le {date}",
@@ -8189,7 +8179,6 @@
     "code_required": "Saisissez le code d'accès",
     "email_label": "Adresse e-mail",
     "password_label": "Mot de passe",
-    "password_help": "Au moins 12 caractères, avec une majuscule, une minuscule, un chiffre et un symbole (@$!%*?&).",
     "confirm_label": "Confirmer le mot de passe",
     "submit": "Réclamer le compte",
     "success": "Compte réclamé. Connectez-vous avec votre e-mail et votre mot de passe.",

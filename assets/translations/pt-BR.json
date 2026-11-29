@@ -7496,8 +7496,6 @@
   "release": {
     "title": "Você é maior de idade e ainda não reivindicou sua conta",
     "body": "Agora que você atingiu a maioridade, sua conta é só sua. Seus responsáveis não têm mais acesso. Conclua estas etapas para continuar usando o SACDIA.",
-    "step": "Etapa {number}: {title}",
-    "back": "Voltar",
     "deadline": "Conclua estas etapas nos próximos {days} dias. Se não o fizer, sua conta ficará em pausa: seus dados são mantidos e você pode voltar quando quiser.",
     "deadline_today": "Conclua estas etapas hoje. Se não o fizer, sua conta ficará em pausa: seus dados são mantidos e você pode voltar quando quiser.",
     "frozen_notice": "Sua conta está em pausa. Seus dados continuam guardados e ocultos. Conclua estas etapas para voltar.",
@@ -7508,20 +7506,12 @@
       "submit": "Salvar e-mail",
       "added_hint": "Salvamos seu e-mail. Enviamos uma mensagem para confirmá-lo; você pode fazer isso depois."
     },
-    "terms": {
-      "title": "Aceite os Termos e a Privacidade",
-      "body": "Leia e aceite os documentos vigentes por conta própria, agora que você é maior de idade.",
-      "accept": "Aceitar e continuar"
-    },
     "actions": {
       "export": "Baixar meus dados",
       "delete": "Excluir minha conta"
     },
     "frozen": {
-      "title": "Sua conta está em pausa",
-      "body": "Você não concluiu a etapa a tempo. Seus dados continuam guardados e ocultos, e ninguém os usa. Você pode voltar quando quiser: aceite os termos e adicione seu e-mail, se faltar.",
-      "since": "Em pausa desde {date}",
-      "claim": "Reivindicar minha conta"
+      "since": "Em pausa desde {date}"
     },
     "notice": {
       "title": "Você atinge a maioridade em {date}",
@@ -8189,7 +8179,6 @@
     "code_required": "Digite o código de acesso",
     "email_label": "E-mail",
     "password_label": "Senha",
-    "password_help": "Mínimo de 12 caracteres, com maiúscula, minúscula, número e um símbolo (@$!%*?&).",
     "confirm_label": "Confirmar senha",
     "submit": "Reivindicar conta",
     "success": "Conta reivindicada. Entre com seu e-mail e sua senha.",

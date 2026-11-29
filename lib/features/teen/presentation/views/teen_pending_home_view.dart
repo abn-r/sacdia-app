@@ -560,11 +560,10 @@ class _GuardianTile extends StatelessWidget {
                   ],
                 ),
               ),
-              SacBadge.warning(
-                label: guardian.verified
-                    ? 'teen.pending.guardian_verified'.tr()
-                    : 'teen.pending.guardian_pending'.tr(),
-              ),
+              if (guardian.verified)
+                SacBadge.success(label: 'teen.pending.guardian_verified'.tr())
+              else
+                SacBadge.warning(label: 'teen.pending.guardian_pending'.tr()),
             ],
           ),
           if (guardian.canBeRemovedByTeen) ...[

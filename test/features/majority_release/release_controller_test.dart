@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sacdia_app/core/errors/failures.dart';
 import 'package:sacdia_app/features/auth/presentation/providers/auth_providers.dart';
-import 'package:sacdia_app/features/legal/domain/entities/legal_status.dart';
 import 'package:sacdia_app/features/legal/presentation/providers/legal_providers.dart';
 import 'package:sacdia_app/features/majority_release/presentation/majority_release_error_messages.dart';
 import 'package:sacdia_app/features/majority_release/presentation/providers/majority_release_providers.dart';
@@ -39,67 +38,6 @@ void main() {
 
   ReleaseController controller() =>
       container.read(releaseControllerProvider.notifier);
-
-  group('accept (called without listening: autoDispose + keepAliveDuring)', () {
-    test('sends the versions the person saw and re-reads /auth/me', () async {
-      await container.read(authNotifierProvider.future);
-      final ok = await controller().accept(legalStatusFixture);
-
-      expect(ok, isTrue);
-      expect(legal.accepts, [(terms: '2.0.0-family', privacy: '2.0.0-family')]);
-      expect(auth.refreshes, 1);
-    });
-
-    test('LEGAL_VERSION_MISMATCH asks for the new versions', () async {
-      await container.read(authNotifierProvider.future);
-      legal.acceptResult = Left(_fail(legalVersionMismatchCode, status: 400));
-      // Mantiene vivo el estado para leerlo después.
-      final sub = container.listen(releaseControllerProvider, (_, __) {});
-      addTearDown(sub.close);
-
-      final ok = await controller().accept(legalStatusFixture);
-
-      expect(ok, isFalse);
-      expect(container.read(releaseControllerProvider).acceptError,
-          legalVersionChangedKey);
-      expect(auth.refreshes, 0);
-    });
-
-    test('a generic failure shows the generic error', () async {
-      await container.read(authNotifierProvider.future);
-      legal.acceptResult = const Left(ServerFailure(message: 'boom'));
-      final sub = container.listen(releaseControllerProvider, (_, __) {});
-      addTearDown(sub.close);
-
-      expect(await controller().accept(legalStatusFixture), isFalse);
-      expect(container.read(releaseControllerProvider).acceptError,
-          legalAcceptErrorKey);
-      expect(container.read(releaseControllerProvider).accepting, isFalse);
-    });
-
-    test('FAMILY_RELEASE_NOT_PENDING resyncs instead of erroring', () async {
-      await container.read(authNotifierProvider.future);
-      legal.acceptResult = Left(_fail('FAMILY_RELEASE_NOT_PENDING'));
-      final sub = container.listen(releaseControllerProvider, (_, __) {});
-      addTearDown(sub.close);
-
-      expect(await controller().accept(legalStatusFixture), isFalse);
-      expect(container.read(releaseControllerProvider).acceptError, isNull);
-      expect(auth.refreshes, 1);
-    });
-
-    test('without versions nothing is sent', () async {
-      await container.read(authNotifierProvider.future);
-      final sub = container.listen(releaseControllerProvider, (_, __) {});
-      addTearDown(sub.close);
-
-      final ok = await controller()
-          .accept(const LegalStatus(requiresAcceptance: true, documents: []));
-
-      expect(ok, isFalse);
-      expect(legal.accepts, isEmpty);
-    });
-  });
 
   group('addEmail', () {
     test('success marks the verification hint and re-reads /auth/me', () async {

@@ -15,6 +15,7 @@ import '../../../../core/widgets/sac_notice.dart';
 import '../../../../core/widgets/sac_snack_bar.dart';
 import '../../../../core/widgets/sac_text_field.dart';
 import '../../../auth/presentation/providers/login_notice_provider.dart';
+import '../../../family/presentation/widgets/new_password_fields.dart';
 import '../providers/majority_release_providers.dart';
 
 /// «Reclama tu cuenta» (Fase 4): una persona liberada al cumplir la mayoría de
@@ -140,30 +141,15 @@ class _AdultClaimViewState extends ConsumerState<AdultClaimView> {
                       validator: (v) => Validators.validateEmail(v?.trim()),
                     ),
                     const SizedBox(height: 16),
-                    SacTextField(
-                      key: const ValueKey('adult_claim_password'),
-                      controller: _passwordController,
-                      label: 'adult_claim.password_label'.tr(),
-                      helperText: 'adult_claim.password_help'.tr(),
-                      helperMaxLines: 3,
-                      obscureText: true,
+                    NewPasswordFields(
+                      passwordFieldKey: const ValueKey('adult_claim_password'),
+                      confirmFieldKey: const ValueKey('adult_claim_confirm'),
+                      passwordController: _passwordController,
+                      confirmController: _confirmController,
+                      passwordLabel: 'adult_claim.password_label'.tr(),
+                      confirmLabel: 'adult_claim.confirm_label'.tr(),
                       enabled: !busy,
-                      textInputAction: TextInputAction.next,
-                      validator: Validators.validatePassword,
-                    ),
-                    const SizedBox(height: 16),
-                    SacTextField(
-                      key: const ValueKey('adult_claim_confirm'),
-                      controller: _confirmController,
-                      label: 'adult_claim.confirm_label'.tr(),
-                      obscureText: true,
-                      enabled: !busy,
-                      textInputAction: TextInputAction.done,
-                      validator: (v) => Validators.validatePasswordMatch(
-                        _passwordController.text,
-                        v,
-                      ),
-                      onSubmitted: (_) => _submit(),
+                      onSubmitted: _submit,
                     ),
                     if (state.error != null) ...[
                       const SizedBox(height: 16),

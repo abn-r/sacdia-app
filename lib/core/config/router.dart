@@ -152,7 +152,6 @@ import '../../features/family/presentation/views/family_view.dart';
 import '../../features/family/presentation/views/guardian_summary_view.dart';
 import '../../features/majority_release/presentation/views/adult_claim_view.dart';
 import '../../features/majority_release/presentation/views/guardian_released_history_view.dart';
-import '../../features/majority_release/presentation/views/release_frozen_view.dart';
 import '../../features/majority_release/presentation/views/release_view.dart';
 import '../../features/family/presentation/views/pairing_qr_view.dart';
 import '../../features/family/presentation/views/redeem_link_code_view.dart';
@@ -711,10 +710,11 @@ final routerProvider = Provider<GoRouter>((ref) {
         pageBuilder: (context, state) =>
             _slideUpBuild(context, state, const ReleaseView()),
       ),
+      // `/release/frozen` es un alias: la misma pantalla con el aviso de pausa.
       GoRoute(
         path: RouteNames.releaseFrozen,
         pageBuilder: (context, state) =>
-            _slideUpBuild(context, state, const ReleaseFrozenView()),
+            _slideUpBuild(context, state, const ReleaseView()),
       ),
       GoRoute(
         path: RouteNames.adultClaim,

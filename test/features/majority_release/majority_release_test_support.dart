@@ -64,6 +64,7 @@ class RecordingAuth extends AuthNotifier {
   UserEntity? user;
   int refreshes = 0;
   int signOuts = 0;
+  int legalAccepted = 0;
 
   @override
   Future<UserEntity?> build() async => user;
@@ -77,6 +78,10 @@ class RecordingAuth extends AuthNotifier {
     refreshes++;
     return false;
   }
+
+  /// Evita el registro de push real; cuenta la limpieza del gate legal.
+  @override
+  void markLegalAccepted() => legalAccepted++;
 
   @override
   Future<bool> signOut() async {

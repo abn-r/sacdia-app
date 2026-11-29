@@ -4,9 +4,6 @@ import '../../../../core/providers/keep_alive_during.dart';
 import '../../../../providers/dio_provider.dart';
 import '../../../auth/domain/entities/principal_info.dart';
 import '../../../auth/presentation/providers/auth_providers.dart';
-import '../../../legal/domain/entities/legal_document.dart';
-import '../../../legal/domain/entities/legal_status.dart';
-import '../../../legal/presentation/providers/legal_providers.dart';
 import '../../data/datasources/majority_release_remote_data_source.dart';
 import '../../data/repositories/majority_release_repository_impl.dart';
 import '../../domain/entities/released_entry.dart';
@@ -49,17 +46,12 @@ final guardianReleasedHistoryProvider =
 
 // ── Controlador del flujo /release ───────────────────────────────────────────
 
-/// Estado de las acciones de la pantalla de liberación.
+/// Estado del paso de correo de la pantalla de liberación. La aceptación de
+/// Términos y Privacidad NO vive aquí: es la de la compuerta legal adulta
+/// (`LegalAcceptanceNotifier`).
 class ReleaseActionState {
-  /// Hay una aceptación en vuelo.
-  final bool accepting;
-
   /// Hay un alta de correo en vuelo.
   final bool addingEmail;
-
-  /// Llave `errors.*`/`release.*` o mensaje ya traducido del último fallo de
-  /// aceptación (la vista lo muestra tal cual).
-  final String? acceptError;
 
   /// Mensaje traducido del último fallo del correo (inline, p. ej. 409).
   final String? emailError;
@@ -68,89 +60,35 @@ class ReleaseActionState {
   final bool emailAdded;
 
   const ReleaseActionState({
-    this.accepting = false,
     this.addingEmail = false,
-    this.acceptError,
     this.emailError,
     this.emailAdded = false,
   });
 
-  bool get busy => accepting || addingEmail;
-
   ReleaseActionState copyWith({
-    bool? accepting,
     bool? addingEmail,
-    String? Function()? acceptError,
     String? Function()? emailError,
     bool? emailAdded,
   }) =>
       ReleaseActionState(
-        accepting: accepting ?? this.accepting,
         addingEmail: addingEmail ?? this.addingEmail,
-        acceptError: acceptError != null ? acceptError() : this.acceptError,
         emailError: emailError != null ? emailError() : this.emailError,
         emailAdded: emailAdded ?? this.emailAdded,
       );
 }
 
-/// Acciones de `/release`: aceptar los documentos vigentes y agregar el correo.
+/// Acción de `/release` que no tiene equivalente adulto: agregar el correo.
 ///
-/// Los dos métodos esperan red y luego tocan `ref`/`state`, así que van dentro
-/// de `ref.keepAliveDuring` (Riverpod 3: si nadie observa el provider durante el
+/// Espera red y luego toca `ref`/`state`, así que va dentro de
+/// `ref.keepAliveDuring` (Riverpod 3: si nadie observa el provider durante el
 /// `await`, se desecharía y el siguiente uso lanzaría).
 ///
-/// Al terminar cada acción se relee `/auth/me` (`refreshAuthorization`): el
-/// servidor decide si la persona ya completó (acepta Y tiene correo) y el router
-/// la saca de aquí; la app nunca lo deduce.
+/// Al terminar se relee `/auth/me` (`refreshAuthorization`): el servidor decide
+/// si la persona ya completó (acepta Y tiene correo) y el router la saca de
+/// aquí; la app nunca lo deduce.
 class ReleaseController extends Notifier<ReleaseActionState> {
   @override
   ReleaseActionState build() => const ReleaseActionState();
-
-  /// Acepta con las versiones del [status] que la persona vio.
-  /// Devuelve `true` si quedó registrada.
-  Future<bool> accept(LegalStatus status) => ref.keepAliveDuring(() async {
-        final termsVersion = status.versionOf(LegalDocumentTypes.terms);
-        final privacyVersion = status.versionOf(LegalDocumentTypes.privacy);
-        if (termsVersion == null || privacyVersion == null) {
-          state = state.copyWith(
-            acceptError: () => legalAcceptErrorKey,
-          );
-          return false;
-        }
-        state = state.copyWith(accepting: true, acceptError: () => null);
-        final result = await ref.read(legalRepositoryProvider).accept(
-              termsVersion: termsVersion,
-              privacyVersion: privacyVersion,
-            );
-        return result.fold(
-          (failure) {
-            if (failure.errorCode == legalVersionMismatchCode) {
-              ref.invalidate(myLegalStatusProvider);
-              state = state.copyWith(
-                accepting: false,
-                acceptError: () => legalVersionChangedKey,
-              );
-            } else if (isStaleReleaseState(failure)) {
-              state = state.copyWith(
-                accepting: false,
-                acceptError: () => null,
-              );
-              _resync();
-            } else {
-              state = state.copyWith(
-                accepting: false,
-                acceptError: () => legalAcceptErrorKey,
-              );
-            }
-            return false;
-          },
-          (_) {
-            state = state.copyWith(accepting: false, acceptError: () => null);
-            _resync();
-            return true;
-          },
-        );
-      });
 
   /// Agrega el [email] (sin verificar basta). Los errores quedan en
   /// [ReleaseActionState.emailError], ya traducidos por `code`.

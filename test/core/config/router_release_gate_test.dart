@@ -16,7 +16,6 @@ import 'package:sacdia_app/features/legal/domain/entities/legal_document.dart';
 import 'package:sacdia_app/features/legal/domain/entities/legal_status.dart';
 import 'package:sacdia_app/features/legal/presentation/providers/legal_providers.dart';
 import 'package:sacdia_app/features/majority_release/presentation/views/adult_claim_view.dart';
-import 'package:sacdia_app/features/majority_release/presentation/views/release_frozen_view.dart';
 import 'package:sacdia_app/features/majority_release/presentation/views/release_view.dart';
 import 'package:sacdia_app/features/notifications/presentation/providers/notifications_providers.dart';
 import 'package:sacdia_app/features/post_registration/domain/entities/completion_status.dart';
@@ -228,7 +227,7 @@ void main() {
         (tester) async {
       final h = await mount(tester, _released(frozen: true));
       expect(where(h.router), RouteNames.releaseFrozen);
-      expect(find.byType(ReleaseFrozenView), findsOneWidget);
+      expect(find.byType(ReleaseView), findsOneWidget);
 
       h.router.go(RouteNames.release);
       await _settle(tester);
