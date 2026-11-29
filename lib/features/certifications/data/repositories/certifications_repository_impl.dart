@@ -183,32 +183,6 @@ class CertificationsRepositoryImpl implements CertificationsRepository {
   }
 
   @override
-  Future<Either<Failure, Map<String, dynamic>>> updateSectionProgress(
-    String userId,
-    int certificationId,
-    int moduleId,
-    int sectionId,
-    bool completed,
-  ) async {
-    try {
-      final result = await remoteDataSource.updateSectionProgress(
-        userId,
-        certificationId,
-        moduleId,
-        sectionId,
-        completed,
-      );
-      return Right(result);
-    } on ServerException catch (e) {
-      return _serverFailure(e);
-    } on AuthException catch (e) {
-      return _authFailure(e);
-    } catch (e) {
-      return _unexpectedFailure(e);
-    }
-  }
-
-  @override
   Future<Either<Failure, void>> unenrollCertification(
       String userId, int certificationId) async {
     try {

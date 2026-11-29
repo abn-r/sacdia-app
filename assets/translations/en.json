@@ -3399,7 +3399,6 @@
       "get_user_certifications": "Error fetching user certifications",
       "get_certification_progress": "Error fetching certification progress",
       "enroll_certification": "Error enrolling in certification",
-      "update_section_progress": "Error updating section progress",
       "unenroll_certification": "Error unenrolling from certification",
       "get_requirement": "Error getting the requirement",
       "save_draft": "Error saving the draft",

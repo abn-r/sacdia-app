@@ -48,15 +48,6 @@ abstract class CertificationsRepository {
   Future<Either<Failure, void>> enrollCertification(
       String userId, int certificationId);
 
-  /// Actualiza el progreso de una sección de una certificación.
-  Future<Either<Failure, Map<String, dynamic>>> updateSectionProgress(
-    String userId,
-    int certificationId,
-    int moduleId,
-    int sectionId,
-    bool completed,
-  );
-
   /// Desinscribe a un usuario de una certificación.
   Future<Either<Failure, void>> unenrollCertification(
       String userId, int certificationId);
