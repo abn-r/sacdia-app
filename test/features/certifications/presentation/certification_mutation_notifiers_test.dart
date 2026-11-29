@@ -29,16 +29,6 @@ class _SlowRepository implements CertificationsRepository {
       _result<void>(null);
 
   @override
-  Future<Either<Failure, Map<String, dynamic>>> updateSectionProgress(
-    String userId,
-    int certificationId,
-    int moduleId,
-    int sectionId,
-    bool completed,
-  ) =>
-      _result<Map<String, dynamic>>(const {});
-
-  @override
   dynamic noSuchMethod(Invocation invocation) =>
       throw UnimplementedError(invocation.memberName.toString());
 }

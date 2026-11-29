@@ -213,16 +213,6 @@ class _RemoteDataSource implements CertificationsRemoteDataSource {
       throw UnimplementedError();
 
   @override
-  Future<Map<String, dynamic>> updateSectionProgress(
-    String userId,
-    int certificationId,
-    int moduleId,
-    int sectionId,
-    bool completed,
-  ) =>
-      throw UnimplementedError();
-
-  @override
   Future<void> unenrollCertification(String userId, int certificationId) =>
       throw UnimplementedError();
 }

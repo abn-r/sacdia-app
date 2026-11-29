@@ -3399,7 +3399,6 @@
       "get_user_certifications": "Error al obtener certificaciones del usuario",
       "get_certification_progress": "Error al obtener progreso de certificación",
       "enroll_certification": "Error al inscribirse en la certificación",
-      "update_section_progress": "Error al actualizar progreso de sección",
       "unenroll_certification": "Error al desinscribirse de la certificación",
       "get_requirement": "Error al obtener el requisito",
       "save_draft": "Error al guardar el borrador",

@@ -55,16 +55,6 @@ abstract class CertificationsRemoteDataSource {
   /// POST /certifications/users/:userId/certifications/enroll
   Future<void> enrollCertification(String userId, int certificationId);
 
-  /// Actualiza el progreso de una sección de una certificación.
-  /// PATCH /certifications/users/:userId/certifications/:certificationId/progress
-  Future<Map<String, dynamic>> updateSectionProgress(
-    String userId,
-    int certificationId,
-    int moduleId,
-    int sectionId,
-    bool completed,
-  );
-
   /// Desinscribe a un usuario de una certificación.
   /// DELETE /certifications/users/:userId/certifications/:certificationId
   Future<void> unenrollCertification(String userId, int certificationId);
@@ -461,39 +451,6 @@ class CertificationsRemoteDataSourceImpl
       _rethrowCertError(e);
     } catch (e) {
       AppLogger.e('Error en enrollCertification', tag: _tag, error: e);
-      _rethrow(e);
-    }
-  }
-
-  // ── PATCH /certifications/users/:userId/certifications/:certificationId/progress
-
-  @override
-  Future<Map<String, dynamic>> updateSectionProgress(
-    String userId,
-    int certificationId,
-    int moduleId,
-    int sectionId,
-    bool completed,
-  ) async {
-    try {
-      final response = await _dio.patch(
-        '$_baseUrl${ApiEndpoints.certifications}/users/$userId/certifications/$certificationId/progress',
-        data: {
-          'module_id': moduleId,
-          'section_id': sectionId,
-          'completed': completed,
-        },
-      );
-
-      if (response.statusCode == 200 || response.statusCode == 201) {
-        return _unwrapMap(response.data);
-      }
-
-      throw ServerException(
-          message: tr('certifications.errors.update_section_progress'),
-          code: response.statusCode);
-    } catch (e) {
-      AppLogger.e('Error en updateSectionProgress', tag: _tag, error: e);
       _rethrow(e);
     }
   }
