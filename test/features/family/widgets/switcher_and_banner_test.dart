@@ -219,19 +219,67 @@ void main() {
       );
       await pump(
         tester,
-        body: const FamilyProfileEntry(horizontalPadding: 16),
+        body: const FamilyProfileEntry(),
       );
 
       await tester.pumpAndSettle();
 
-      // One compact row: count, names and a «Cambiar» button.
+      // One group, one row per destination.
       expect(find.text('MI FAMILIA'), findsOneWidget);
+      expect(find.byKey(const ValueKey('family-entry-group')), findsOneWidget);
+      expect(find.byKey(const ValueKey('family-entry-open')), findsOneWidget);
       expect(find.text('2 menores a tu cargo'), findsOneWidget);
       expect(find.text('Ana · Luis · Eva'), findsOneWidget);
       expect(
         find.byKey(const ValueKey('family-entry-switch')),
         findsOneWidget,
       );
+      expect(find.text('Ver como un menor'), findsOneWidget);
+      expect(
+        find.text('Cambia de perfil para actuar por él'),
+        findsOneWidget,
+      );
+      // The old «Cambiar» pill is gone.
+      expect(find.text('Cambiar'), findsNothing);
+    });
+
+    testWidgets('the first row opens Mi familia', (tester) async {
+      auth.user = const UserEntity(
+        id: 'guardian-1',
+        name: 'María',
+        postRegisterComplete: true,
+        family: FamilySummary(isGuardian: true, dependentsCount: 2),
+      );
+      await pump(
+        tester,
+        body: const FamilyProfileEntry(),
+        extra: [stubRoute('/family')],
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const ValueKey('family-entry-open')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('route:/family'), findsOneWidget);
+    });
+
+    testWidgets('the second row opens the profile switcher sheet',
+        (tester) async {
+      auth.user = const UserEntity(
+        id: 'guardian-1',
+        name: 'María',
+        postRegisterComplete: true,
+        family: FamilySummary(isGuardian: true, dependentsCount: 2),
+      );
+      await pump(tester, body: const FamilyProfileEntry());
+      await tester.pumpAndSettle();
+      expect(find.text('Cambiar de perfil'), findsNothing);
+
+      await tester.tap(find.byKey(const ValueKey('family-entry-switch')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Cambiar de perfil'), findsOneWidget);
+      expect(find.text('Luis'), findsWidgets);
     });
 
     testWidgets('one dependent reads in singular, not "1 menores"',
@@ -244,7 +292,7 @@ void main() {
       );
       await pump(
         tester,
-        body: const FamilyProfileEntry(horizontalPadding: 16),
+        body: const FamilyProfileEntry(),
       );
 
       expect(find.text('1 menor a tu cargo'), findsOneWidget);
@@ -260,7 +308,7 @@ void main() {
       );
       await pump(
         tester,
-        body: const FamilyProfileEntry(horizontalPadding: 16),
+        body: const FamilyProfileEntry(),
       );
 
       expect(find.text('MI FAMILIA'), findsNothing);
@@ -278,7 +326,7 @@ void main() {
       );
       await pump(
         tester,
-        body: const FamilyProfileEntry(horizontalPadding: 16),
+        body: const FamilyProfileEntry(),
       );
 
       expect(find.text('MI FAMILIA'), findsNothing);
@@ -294,7 +342,7 @@ void main() {
       );
       await pump(
         tester,
-        body: const FamilyProfileEntry(horizontalPadding: 16),
+        body: const FamilyProfileEntry(),
       );
       expect(find.text('MI FAMILIA'), findsOneWidget);
 

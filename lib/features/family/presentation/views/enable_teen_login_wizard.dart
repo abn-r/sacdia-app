@@ -6,17 +6,19 @@ import 'package:go_router/go_router.dart';
 import 'package:hugeicons/hugeicons.dart';
 
 import '../../../../core/config/route_names.dart';
-import '../../../../core/errors/failures.dart';
+import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/sac_accent.dart';
 import '../../../../core/theme/sac_colors.dart';
-import '../../../../core/utils/responsive.dart';
 import '../../../../core/utils/validators.dart';
 import '../../../../core/widgets/sac_button.dart';
-import '../../../../core/widgets/sac_card.dart';
+import '../../../../core/widgets/sac_frosted_footer.dart';
+import '../../../../core/widgets/sac_list_row.dart';
 import '../../../../core/widgets/sac_loading.dart';
 import '../../../../core/widgets/sac_snack_bar.dart';
 import '../../../../core/widgets/sac_text_field.dart';
 import '../../../../core/widgets/sac_top_bar.dart';
+import '../../../../core/widgets/sac_value_row.dart';
+import '../../../../core/widgets/status_progress/status_progress.dart';
 import '../../../auth/presentation/providers/acting_providers.dart';
 import '../../../auth/presentation/providers/auth_providers.dart';
 import '../../domain/entities/dependent.dart';
@@ -39,14 +41,15 @@ bool canEnableTeenLogin(DependentSummary summary) =>
     summary.supervisedLogin == null &&
     summary.guardianship.isVerified;
 
-enum _Step { method, credentials, confirm, result }
+enum _Step { choose, credentials, result }
 
 /// Asistente "Darle acceso propio" a un menor (FP3-33).
 ///
-/// 1. Método (usuario o correo) → 2. contraseña (+ correo) con la política a la
-/// vista → 3. advertencias (dejas de actuar por él, se desvinculan teléfonos) →
-/// 4. resultado con el usuario generado. Si el tutor estaba actuando por ese
-/// menor, al terminar sale del modo y vuelve a su lista.
+/// 1. Qué cambia y cómo entrará (método: usuario o correo) → 2. datos de
+/// acceso (contraseña y, con correo, el correo) con la acción final y su
+/// consecuencia junto al botón → resultado con el usuario generado. Si el
+/// tutor estaba actuando por ese menor, al terminar sale del modo y vuelve a
+/// su lista.
 class EnableTeenLoginWizard extends ConsumerStatefulWidget {
   const EnableTeenLoginWizard({super.key, required this.dependentId});
 
@@ -63,7 +66,7 @@ class _EnableTeenLoginWizardState extends ConsumerState<EnableTeenLoginWizard> {
   final _password = TextEditingController();
   final _confirm = TextEditingController();
 
-  _Step _step = _Step.method;
+  _Step _step = _Step.choose;
   SupervisedLoginMethod _method = SupervisedLoginMethod.handle;
   bool _busy = false;
   String? _error;
@@ -77,35 +80,26 @@ class _EnableTeenLoginWizardState extends ConsumerState<EnableTeenLoginWizard> {
     super.dispose();
   }
 
-  int get _stepNumber => _Step.values.indexOf(_step) + 1;
-
   void _go(_Step step) => setState(() {
         _step = step;
         _error = null;
       });
 
   void _back() {
+    if (_busy) return;
     switch (_step) {
-      case _Step.method:
+      case _Step.choose:
         context.pop();
       case _Step.credentials:
-        _go(_Step.method);
-      case _Step.confirm:
-        _go(_Step.credentials);
+        _go(_Step.choose);
       case _Step.result:
         break;
     }
   }
 
-  void _toCredentials() => _go(_Step.credentials);
-
-  void _toConfirm() {
-    if (_credentialsKey.currentState?.validate() != true) return;
-    _go(_Step.confirm);
-  }
-
   Future<void> _activate() async {
     if (_busy) return;
+    if (_credentialsKey.currentState?.validate() != true) return;
     setState(() {
       _busy = true;
       _error = null;
@@ -124,12 +118,11 @@ class _EnableTeenLoginWizardState extends ConsumerState<EnableTeenLoginWizard> {
 
     result.fold(
       (failure) {
+        // Un correo ocupado, una contraseña rechazada o cualquier otro
+        // rechazo se explican en el mismo paso, junto al botón.
         setState(() {
           _busy = false;
           _error = familyErrorMessage(failure);
-          // Un correo ocupado o una contraseña rechazada se corrigen en el
-          // paso de datos; el resto se reintenta desde la confirmación.
-          if (_isCredentialsProblem(failure)) _step = _Step.credentials;
         });
       },
       (enabled) {
@@ -144,10 +137,6 @@ class _EnableTeenLoginWizardState extends ConsumerState<EnableTeenLoginWizard> {
       },
     );
   }
-
-  static bool _isCredentialsProblem(Failure failure) =>
-      failure.errorCode == 'SUPERVISED_LOGIN_EMAIL_UNAVAILABLE' ||
-      failure.errorCode == 'SUPERVISED_LOGIN_PASSWORD_INVALID';
 
   Future<void> _finish() async {
     // Activar el acceso termina "actuar por" este menor en el servidor: la app
@@ -174,99 +163,144 @@ class _EnableTeenLoginWizardState extends ConsumerState<EnableTeenLoginWizard> {
 
     return PopScope(
       // Tras activar, el único camino es "Listo": volver atrás repetiría un
-      // paso que ya no existe.
-      canPop: _step != _Step.result,
-      child: Scaffold(
-        backgroundColor: c.background,
-        appBar: SacTopBar(
-          title: detail.maybeWhen(
-            data: (d) => 'family.teen.wizard.title'
-                .tr(namedArgs: {'name': d.summary.firstName}),
-            orElse: () => 'family.access.title'.tr(),
-          ),
-          backgroundColor: c.background,
-          foregroundColor: c.text,
+      // paso que ya no existe. En el paso 2 el sistema vuelve al paso 1.
+      canPop: _step == _Step.choose,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && _step == _Step.credentials) _back();
+      },
+      child: detail.when(
+        // Activar el acceso invalida el detalle: sin esto el spinner taparía
+        // la pantalla de resultado mientras se vuelve a leer.
+        skipLoadingOnReload: true,
+        loading: () => _frame(
+          context,
+          title: 'family.access.title'.tr(),
+          body: const Center(child: SacLoading()),
         ),
-        body: detail.when(
-          // Activar el acceso invalida el detalle: sin esto el spinner taparía
-          // la pantalla de resultado mientras se vuelve a leer.
-          skipLoadingOnReload: true,
-          loading: () => const Center(child: SacLoading()),
-          error: (error, _) => Center(
+        error: (error, _) => _frame(
+          context,
+          title: 'family.access.title'.tr(),
+          body: Center(
             child: Padding(
               padding: const EdgeInsets.all(32),
               child: Text(
                 familyErrorMessage(error),
                 textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: c.textSecondary,
-                    ),
+                style: TextStyle(
+                  fontSize: SacFontSize.titleMedium,
+                  color: c.textSecondary,
+                ),
               ),
             ),
           ),
-          data: (data) {
-            final name = data.summary.firstName;
-            // Un menor sin edad mínima o que ya tiene acceso no pasa de aquí
-            // (salvo que estemos en el resultado de haberlo activado).
-            if (_step != _Step.result && !canEnableTeenLogin(data.summary)) {
-              return _NotEligible(name: name);
-            }
-            return _buildStep(context, name);
-          },
         ),
+        data: (data) {
+          final name = data.summary.firstName;
+          final title =
+              'family.teen.wizard.title'.tr(namedArgs: {'name': name});
+          // Un menor sin edad mínima o que ya tiene acceso no pasa de aquí
+          // (salvo que estemos en el resultado de haberlo activado).
+          if (_step != _Step.result && !canEnableTeenLogin(data.summary)) {
+            return _frame(
+              context,
+              title: title,
+              body: _NotEligible(name: name),
+            );
+          }
+          return switch (_step) {
+            _Step.choose => _frame(
+                context,
+                title: title,
+                subtitle: _stepLabel(1),
+                body: _ChooseStep(
+                  name: name,
+                  method: _method,
+                  onChanged: (m) => setState(() => _method = m),
+                ),
+                footer: SacFrostedFooter(
+                  child: SacButton.primary(
+                    key: const ValueKey('wizard_next'),
+                    text: 'common.next'.tr(),
+                    onPressed: () => _go(_Step.credentials),
+                  ),
+                ),
+              ),
+            _Step.credentials => _frame(
+                context,
+                title: title,
+                subtitle: _stepLabel(2),
+                onBack: _back,
+                body: _CredentialsStep(
+                  name: name,
+                  formKey: _credentialsKey,
+                  method: _method,
+                  email: _email,
+                  password: _password,
+                  confirm: _confirm,
+                  error: _error,
+                  onSubmit: _activate,
+                ),
+                footer: SacFrostedFooter(
+                  note: 'family.teen.wizard.activate_note'
+                      .tr(namedArgs: {'name': name}),
+                  child: SacButton.primary(
+                    key: const ValueKey('wizard_activate'),
+                    text: 'family.teen.wizard.activate'.tr(),
+                    icon: HugeIcons.strokeRoundedTick02,
+                    isLoading: _busy,
+                    onPressed: _busy ? null : _activate,
+                  ),
+                ),
+              ),
+            _Step.result => _frame(
+                context,
+                title: title,
+                showBack: false,
+                body: _ResultStep(
+                  name: name,
+                  result: _result!,
+                  onCopy: _copyHandle,
+                ),
+                footer: SacFrostedFooter(
+                  child: SacButton.primary(
+                    key: const ValueKey('wizard_done'),
+                    text: 'family.teen.wizard.done'.tr(),
+                    onPressed: _finish,
+                  ),
+                ),
+              ),
+          };
+        },
       ),
     );
   }
 
-  Widget _buildStep(BuildContext context, String name) {
-    final hPad = Responsive.horizontalPadding(context);
-    return ListView(
-      padding: EdgeInsets.fromLTRB(hPad, 8, hPad, 32),
-      children: [
-        Text(
-          'family.teen.wizard.step_of'.tr(namedArgs: {
-            'current': '$_stepNumber',
-            'total': '${_Step.values.length}',
-          }),
-          style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                color: context.sac.textSecondary,
-              ),
-        ),
-        const SizedBox(height: 4),
-        switch (_step) {
-          _Step.method => _MethodStep(
-              name: name,
-              method: _method,
-              onChanged: (m) => setState(() => _method = m),
-              onNext: _toCredentials,
-              onBack: _back,
-            ),
-          _Step.credentials => _CredentialsStep(
-              name: name,
-              formKey: _credentialsKey,
-              method: _method,
-              email: _email,
-              password: _password,
-              confirm: _confirm,
-              error: _error,
-              onNext: _toConfirm,
-              onBack: _back,
-            ),
-          _Step.confirm => _ConfirmStep(
-              name: name,
-              busy: _busy,
-              error: _error,
-              onActivate: _activate,
-              onBack: _back,
-            ),
-          _Step.result => _ResultStep(
-              name: name,
-              result: _result!,
-              onCopy: _copyHandle,
-              onDone: _finish,
-            ),
-        },
-      ],
+  String _stepLabel(int current) => 'family.teen.wizard.step_of'.tr(
+        namedArgs: {'current': '$current', 'total': '2'},
+      );
+
+  Widget _frame(
+    BuildContext context, {
+    required String title,
+    required Widget body,
+    String? subtitle,
+    Widget? footer,
+    VoidCallback? onBack,
+    bool showBack = true,
+  }) {
+    final c = context.sac;
+    return Scaffold(
+      backgroundColor: c.background,
+      appBar: SacTopBar(
+        title: title,
+        subtitle: subtitle,
+        onBack: onBack,
+        automaticallyImplyLeading: showBack,
+        backgroundColor: c.background,
+        foregroundColor: c.text,
+      ),
+      body: body,
+      bottomNavigationBar: footer,
     );
   }
 }
@@ -287,9 +321,10 @@ class _NotEligible extends StatelessWidget {
             Text(
               'family.teen.wizard.not_eligible'.tr(namedArgs: {'name': name}),
               textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: context.sac.textSecondary,
-                  ),
+              style: TextStyle(
+                fontSize: SacFontSize.titleMedium,
+                color: context.sac.textSecondary,
+              ),
             ),
             const SizedBox(height: 16),
             SacButton.outline(
@@ -303,89 +338,114 @@ class _NotEligible extends StatelessWidget {
   }
 }
 
-class _StepTitle extends StatelessWidget {
-  const _StepTitle(this.text);
+/// Wraps a panel with the screen's side margins.
+class _PanelSlot extends StatelessWidget {
+  const _PanelSlot({required this.child});
 
-  final String text;
+  final Widget child;
 
   @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 16),
-      child: Text(
-        text,
-        style: Theme.of(context).textTheme.titleLarge?.copyWith(
-              fontWeight: FontWeight.w700,
-              color: context.sac.text,
-            ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+        child: child,
+      );
 }
 
-class _MethodStep extends StatelessWidget {
-  const _MethodStep({
+/// Step 1: what changes (the one irreversible thing first), how they will
+/// sign in (the only decision) and what the guardian keeps.
+class _ChooseStep extends StatelessWidget {
+  const _ChooseStep({
     required this.name,
     required this.method,
     required this.onChanged,
-    required this.onNext,
-    required this.onBack,
   });
 
   final String name;
   final SupervisedLoginMethod method;
   final ValueChanged<SupervisedLoginMethod> onChanged;
-  final VoidCallback onNext;
-  final VoidCallback onBack;
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    final c = context.sac;
+    final stopTitle =
+        'family.teen.wizard.stop_title'.tr(namedArgs: {'name': name});
+    return ListView(
+      padding: const EdgeInsets.only(top: 4, bottom: 32),
       children: [
-        _StepTitle(
-          'family.teen.wizard.method_title'.tr(namedArgs: {'name': name}),
+        _PanelSlot(
+          child: SacStatePanel(
+            key: const ValueKey('wizard_stop_panel'),
+            style: SacStatusStyle(
+              kind: SacStatusKind.pending,
+              container: c.warningContainer,
+              onContainer: c.onWarningContainer,
+              solid: c.warning,
+              icon: HugeIcons.strokeRoundedAlert02,
+              label: stopTitle,
+            ),
+            title: stopTitle,
+            message: 'family.teen.wizard.stop_message'.tr(),
+          ),
         ),
-        _MethodOption(
-          key: const ValueKey('method_handle'),
-          selected: method == SupervisedLoginMethod.handle,
-          icon: HugeIcons.strokeRoundedUser,
-          title: 'family.teen.wizard.method_handle'.tr(),
-          hint: 'family.teen.wizard.method_handle_hint'
-              .tr(namedArgs: {'name': name}),
-          onTap: () => onChanged(SupervisedLoginMethod.handle),
+        SacGroupedSection(
+          label:
+              'family.teen.wizard.method_title'.tr(namedArgs: {'name': name}),
+          action: const SizedBox.shrink(),
+          dividerIndent: 56,
+          children: [
+            _MethodRow(
+              key: const ValueKey('method_handle'),
+              selected: method == SupervisedLoginMethod.handle,
+              title: 'family.teen.wizard.method_handle'.tr(),
+              hint: 'family.teen.wizard.method_handle_hint'.tr(),
+              onTap: () => onChanged(SupervisedLoginMethod.handle),
+            ),
+            _MethodRow(
+              key: const ValueKey('method_email'),
+              selected: method == SupervisedLoginMethod.email,
+              title: 'family.teen.wizard.method_email'.tr(),
+              hint: 'family.teen.wizard.method_email_hint'.tr(),
+              onTap: () => onChanged(SupervisedLoginMethod.email),
+            ),
+          ],
         ),
-        const SizedBox(height: 12),
-        _MethodOption(
-          key: const ValueKey('method_email'),
-          selected: method == SupervisedLoginMethod.email,
-          icon: HugeIcons.strokeRoundedMail01,
-          title: 'family.teen.wizard.method_email'.tr(),
-          hint: 'family.teen.wizard.method_email_hint'
-              .tr(namedArgs: {'name': name}),
-          onTap: () => onChanged(SupervisedLoginMethod.email),
+        SacGroupedSection(
+          label: 'family.teen.wizard.guardian_group'.tr(),
+          action: const SizedBox.shrink(),
+          children: [
+            SacListRow(
+              key: const ValueKey('wizard_keep_summary'),
+              leading: const SacListRowIcon(
+                HugeIcons.strokeRoundedChartLineData01,
+              ),
+              title: 'family.teen.wizard.keep_summary_title'.tr(),
+              subtitle: 'family.teen.wizard.keep_summary_hint'.tr(),
+            ),
+            SacListRow(
+              key: const ValueKey('wizard_keep_control'),
+              leading: const SacListRowIcon(HugeIcons.strokeRoundedKey01),
+              title: 'family.teen.wizard.keep_control_title'.tr(),
+              subtitle: 'family.teen.wizard.keep_control_hint'.tr(),
+            ),
+          ],
         ),
-        const SizedBox(height: 24),
-        SacButton.primary(text: 'common.next'.tr(), onPressed: onNext),
-        const SizedBox(height: 8),
-        SacButton.ghost(text: 'common.back'.tr(), onPressed: onBack),
       ],
     );
   }
 }
 
-class _MethodOption extends StatelessWidget {
-  const _MethodOption({
+/// A selectable row: radio circle on the left, filled with the accent when
+/// it is the chosen method.
+class _MethodRow extends StatelessWidget {
+  const _MethodRow({
     super.key,
     required this.selected,
-    required this.icon,
     required this.title,
     required this.hint,
     required this.onTap,
   });
 
   final bool selected;
-  final List<List<dynamic>> icon;
   final String title;
   final String hint;
   final VoidCallback onTap;
@@ -394,59 +454,32 @@ class _MethodOption extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.sac;
     final accent = SacAccent.of(context);
-    return Semantics(
-      button: true,
-      selected: selected,
-      child: GestureDetector(
-        onTap: onTap,
-        behavior: HitTestBehavior.opaque,
-        child: SacCard(
-          borderColor: selected ? accent.color : null,
-          backgroundColor: selected ? accent.light : null,
-          child: Row(
-            children: [
-              HugeIcon(
-                icon: icon,
-                size: 24,
-                color: selected ? accent.color : c.textSecondary,
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                            fontWeight: FontWeight.w700,
-                            color: c.text,
-                          ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      hint,
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: c.textSecondary,
-                          ),
-                    ),
-                  ],
-                ),
-              ),
-              HugeIcon(
-                icon: selected
-                    ? HugeIcons.strokeRoundedCheckmarkCircle02
-                    : HugeIcons.strokeRoundedCircle,
-                size: 22,
-                color: selected ? accent.color : c.textTertiary,
-              ),
-            ],
+    return SacListRow(
+      leading: Semantics(
+        inMutuallyExclusiveGroup: true,
+        checked: selected,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 150),
+          width: 22,
+          height: 22,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            border: Border.all(
+              width: selected ? 7 : 2,
+              color: selected ? accent.color : c.textTertiary,
+            ),
           ),
         ),
       ),
+      title: title,
+      subtitle: hint,
+      onTap: onTap,
+      showChevron: false,
     );
   }
 }
 
+/// Step 2: the access data. The footer holds the final action.
 class _CredentialsStep extends StatelessWidget {
   const _CredentialsStep({
     required this.name,
@@ -456,8 +489,7 @@ class _CredentialsStep extends StatelessWidget {
     required this.password,
     required this.confirm,
     required this.error,
-    required this.onNext,
-    required this.onBack,
+    required this.onSubmit,
   });
 
   final String name;
@@ -467,18 +499,17 @@ class _CredentialsStep extends StatelessWidget {
   final TextEditingController password;
   final TextEditingController confirm;
   final String? error;
-  final VoidCallback onNext;
-  final VoidCallback onBack;
+  final VoidCallback onSubmit;
 
   @override
   Widget build(BuildContext context) {
     final c = context.sac;
     return Form(
       key: formKey,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         children: [
-          _StepTitle('family.teen.wizard.credentials_title'.tr()),
           if (method == SupervisedLoginMethod.email) ...[
             SacTextField(
               controller: email,
@@ -496,224 +527,168 @@ class _CredentialsStep extends StatelessWidget {
           NewPasswordFields(
             passwordController: password,
             confirmController: confirm,
-            onSubmitted: onNext,
+            onSubmitted: onSubmit,
           ),
           const SizedBox(height: 12),
           Text(
             'family.teen.wizard.password_note'.tr(namedArgs: {'name': name}),
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: c.textSecondary,
-                ),
+            style: TextStyle(
+              fontSize: SacFontSize.bodyMedium,
+              height: 1.4,
+              color: c.textSecondary,
+            ),
           ),
           if (error != null) ...[
             const SizedBox(height: 12),
             _InlineError(message: error!),
           ],
-          const SizedBox(height: 24),
-          SacButton.primary(text: 'common.next'.tr(), onPressed: onNext),
-          const SizedBox(height: 8),
-          SacButton.ghost(text: 'common.back'.tr(), onPressed: onBack),
         ],
       ),
     );
   }
 }
 
-class _ConfirmStep extends StatelessWidget {
-  const _ConfirmStep({
-    required this.name,
-    required this.busy,
-    required this.error,
-    required this.onActivate,
-    required this.onBack,
-  });
-
-  final String name;
-  final bool busy;
-  final String? error;
-  final VoidCallback onActivate;
-  final VoidCallback onBack;
-
-  @override
-  Widget build(BuildContext context) {
-    final args = {'name': name};
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _StepTitle('family.teen.wizard.confirm_title'.tr()),
-        _Warning(
-          icon: HugeIcons.strokeRoundedUserSwitch,
-          text: 'family.teen.wizard.warn_acting'.tr(namedArgs: args),
-        ),
-        _Warning(
-          icon: HugeIcons.strokeRoundedSmartPhone01,
-          text: 'family.teen.wizard.warn_devices'.tr(namedArgs: args),
-        ),
-        _Warning(
-          icon: HugeIcons.strokeRoundedLockPassword,
-          text: 'family.teen.wizard.warn_control'.tr(),
-        ),
-        _Warning(
-          icon: HugeIcons.strokeRoundedView,
-          text: 'family.teen.wizard.warn_privacy'.tr(),
-        ),
-        if (error != null) ...[
-          const SizedBox(height: 4),
-          _InlineError(message: error!),
-        ],
-        const SizedBox(height: 24),
-        SacButton.primary(
-          text: 'family.teen.wizard.activate'.tr(),
-          icon: HugeIcons.strokeRoundedTick02,
-          isLoading: busy,
-          onPressed: busy ? null : onActivate,
-        ),
-        const SizedBox(height: 8),
-        SacButton.ghost(
-          text: 'common.back'.tr(),
-          onPressed: busy ? null : onBack,
-        ),
-      ],
-    );
-  }
-}
-
-class _Warning extends StatelessWidget {
-  const _Warning({required this.icon, required this.text});
-
-  final List<List<dynamic>> icon;
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.sac;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: SacCard(
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            HugeIcon(
-              icon: icon,
-              size: 22,
-              color: SacAccent.of(context).color,
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(
-                text,
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: c.text,
-                      height: 1.4,
-                    ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
+/// The result: what to hand over and what comes next.
 class _ResultStep extends StatelessWidget {
   const _ResultStep({
     required this.name,
     required this.result,
     required this.onCopy,
-    required this.onDone,
   });
 
   final String name;
   final EnabledSupervisedLogin result;
   final ValueChanged<String> onCopy;
-  final VoidCallback onDone;
+
+  @override
+  Widget build(BuildContext context) {
+    final login = result.supervisedLogin;
+    final isHandle = login.method == SupervisedLoginMethod.handle;
+    final identifier = (isHandle ? login.loginHandle : login.email) ?? '—';
+    final title = 'family.teen.wizard.result_title'.tr();
+    return ListView(
+      padding: const EdgeInsets.only(top: 4, bottom: 32),
+      children: [
+        _PanelSlot(
+          child: SacStatePanel(
+            key: const ValueKey('wizard_result_panel'),
+            style: SacStatusStyle.of(
+              context,
+              SacStatusKind.validated,
+              label: title,
+            ),
+            title: title,
+            message: (isHandle
+                    ? 'family.teen.wizard.result_message_handle'
+                    : 'family.teen.wizard.result_message_email')
+                .tr(namedArgs: {'name': name}),
+          ),
+        ),
+        SacGroupedSection(
+          label: 'family.teen.wizard.result_enter_group'.tr(),
+          action: const SizedBox.shrink(),
+          dividerIndent: 16,
+          children: [
+            _IdentifierRow(
+              key: const ValueKey('wizard_result_identifier'),
+              label: (isHandle
+                      ? 'family.teen.wizard.result_handle_label'
+                      : 'family.teen.wizard.result_email_label')
+                  .tr(),
+              value: identifier,
+              onCopy: isHandle && login.loginHandle != null
+                  ? () => onCopy(login.loginHandle!)
+                  : null,
+            ),
+            SacValueRow(
+              label: 'family.teen.wizard.result_password_label'.tr(),
+              value: 'family.teen.wizard.result_password_value'.tr(),
+            ),
+            if (result.devicesRevoked > 0)
+              SacValueRow(
+                label: 'family.teen.wizard.result_devices_label'.tr(),
+                value: '${result.devicesRevoked}',
+              ),
+          ],
+        ),
+        SacGroupedSection(
+          label: 'family.teen.wizard.next_group'.tr(),
+          action: const SizedBox.shrink(),
+          children: [
+            SacListRow(
+              key: const ValueKey('wizard_next_share'),
+              leading: const SacListRowIcon(HugeIcons.strokeRoundedShare08),
+              title: 'family.teen.wizard.next_share_title'.tr(),
+              subtitle: 'family.teen.wizard.next_share_hint'.tr(),
+            ),
+            SacListRow(
+              key: const ValueKey('wizard_next_manage'),
+              leading: const SacListRowIcon(HugeIcons.strokeRoundedUserGroup),
+              title: 'family.teen.wizard.next_manage_title'.tr(),
+              subtitle: 'family.teen.wizard.next_manage_hint'
+                  .tr(namedArgs: {'name': name}),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// A [SacValueRow] whose value can be copied (the generated username).
+class _IdentifierRow extends StatelessWidget {
+  const _IdentifierRow({
+    super.key,
+    required this.label,
+    required this.value,
+    this.onCopy,
+  });
+
+  final String label;
+  final String value;
+  final VoidCallback? onCopy;
 
   @override
   Widget build(BuildContext context) {
     final c = context.sac;
-    final login = result.supervisedLogin;
-    final isHandle = login.method == SupervisedLoginMethod.handle;
-    final identifier = (isHandle ? login.loginHandle : login.email) ?? '—';
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Center(
-          child: HugeIcon(
-            icon: HugeIcons.strokeRoundedCheckmarkCircle02,
-            size: 48,
-            color: SacAccent.of(context).color,
+    return Padding(
+      padding: EdgeInsets.fromLTRB(16, onCopy == null ? 14 : 4, 4, 4),
+      child: Row(
+        children: [
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: SacFontSize.titleMedium,
+              color: c.textSecondary,
+            ),
           ),
-        ),
-        const SizedBox(height: 12),
-        Text(
-          'family.teen.wizard.result_title'.tr(),
-          textAlign: TextAlign.center,
-          style: Theme.of(context).textTheme.titleLarge?.copyWith(
+          const SizedBox(width: 16),
+          Expanded(
+            child: SelectableText(
+              value,
+              textAlign: TextAlign.end,
+              style: TextStyle(
+                fontSize: SacFontSize.titleMedium,
                 fontWeight: FontWeight.w700,
                 color: c.text,
               ),
-        ),
-        const SizedBox(height: 16),
-        SacCard(
-          key: const ValueKey('wizard_result_identifier'),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                (isHandle
-                        ? 'family.teen.wizard.result_handle_label'
-                        : 'family.teen.wizard.result_email_label')
-                    .tr()
-                    .toUpperCase(),
-                style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                      color: c.textSecondary,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 0.8,
-                    ),
-              ),
-              const SizedBox(height: 4),
-              SelectableText(
-                identifier,
-                style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.w800,
-                      color: c.text,
-                    ),
-              ),
-              if (isHandle && login.loginHandle != null) ...[
-                const SizedBox(height: 12),
-                SacButton.outline(
-                  text: 'family.teen.wizard.copy'.tr(),
-                  icon: HugeIcons.strokeRoundedCopy01,
-                  onPressed: () => onCopy(login.loginHandle!),
-                ),
-              ],
-            ],
+            ),
           ),
-        ),
-        const SizedBox(height: 12),
-        Text(
-          'family.teen.wizard.result_hint'.tr(namedArgs: {'name': name}),
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: c.textSecondary,
-                height: 1.4,
+          if (onCopy != null)
+            IconButton(
+              key: const ValueKey('wizard_copy'),
+              tooltip: 'family.teen.wizard.copy'.tr(),
+              onPressed: onCopy,
+              icon: HugeIcon(
+                icon: HugeIcons.strokeRoundedCopy01,
+                size: 20,
+                color: SacAccent.of(context).color,
               ),
-        ),
-        if (result.devicesRevoked > 0) ...[
-          const SizedBox(height: 8),
-          Text(
-            'family.teen.wizard.result_devices'
-                .tr(namedArgs: {'count': '${result.devicesRevoked}'}),
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: c.textSecondary,
-                ),
-          ),
+            )
+          else
+            const SizedBox(height: 40, width: 12),
         ],
-        const SizedBox(height: 24),
-        SacButton.primary(
-          text: 'family.teen.wizard.done'.tr(),
-          onPressed: onDone,
-        ),
-      ],
+      ),
     );
   }
 }
@@ -728,10 +703,11 @@ class _InlineError extends StatelessWidget {
     return Text(
       message,
       key: const ValueKey('wizard_error'),
-      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-            color: Theme.of(context).colorScheme.error,
-            fontWeight: FontWeight.w600,
-          ),
+      style: TextStyle(
+        fontSize: SacFontSize.titleMedium,
+        color: context.sac.error,
+        fontWeight: FontWeight.w600,
+      ),
     );
   }
 }
