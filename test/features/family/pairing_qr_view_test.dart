@@ -6,10 +6,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:sacdia_app/core/config/route_names.dart';
 import 'package:sacdia_app/core/errors/failures.dart';
+import 'package:sacdia_app/core/widgets/sac_frosted_footer.dart';
+import 'package:sacdia_app/features/family/data/models/dependent_models.dart';
 import 'package:sacdia_app/features/family/domain/entities/linked_device.dart';
 import 'package:sacdia_app/features/family/presentation/providers/linked_devices_providers.dart';
 import 'package:sacdia_app/features/family/presentation/views/pairing_qr_view.dart';
 
+import 'family_fixtures.dart';
 import 'family_test_harness.dart';
 import 'linked_devices_test_support.dart';
 
@@ -26,7 +29,7 @@ void main() {
     repo.now = () => clock;
   });
 
-  Future<void> pump(WidgetTester tester) async {
+  Future<void> pump(WidgetTester tester, {FakeFamilyRepository? family}) async {
     tester.view.physicalSize = const Size(1000, 2400);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -35,7 +38,9 @@ void main() {
       overrides: [
         linkedDevicesRepositoryProvider.overrideWithValue(repo),
         ...familyOverrides(
-            repo: FakeFamilyRepository(), auth: FakeAuthNotifier()),
+          repo: family ?? FakeFamilyRepository(),
+          auth: FakeAuthNotifier(),
+        ),
       ],
       initialLocation: '/family/ana-1',
       routes: [
@@ -75,6 +80,37 @@ void main() {
     expect(find.byKey(const ValueKey('pairing_error')), findsNothing);
   });
 
+  testWidgets(
+      'a valid code has the three steps and NO regenerate button '
+      '(it only appears when the code expires)', (tester) async {
+    await pump(tester);
+
+    expect(find.text('Abre SACDIA'), findsOneWidget);
+    expect(find.text('Toca «¿Es el teléfono de un niño?»'), findsOneWidget);
+    expect(find.text('Escanea este código'), findsOneWidget);
+    expect(find.text('Escanea el código nuevo'), findsNothing);
+    expect(
+      find.text(
+        'Sirve una vez y solo en su teléfono. Te avisaremos cuando quede '
+        'vinculado.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.byKey(const ValueKey('pairing_regenerate')), findsNothing);
+    expect(find.text('Generar otro código'), findsNothing);
+  });
+
+  testWidgets('the steps are headed with the name of the minor',
+      (tester) async {
+    final family = FakeFamilyRepository()
+      ..detail = Right(
+        FamilyJson.detail(detailJson(consent: 'verified')),
+      );
+    await pump(tester, family: family);
+
+    expect(find.text('EN EL TELÉFONO DE ANA'), findsOneWidget);
+  });
+
   testWidgets('the countdown ticks and the QR is retired at zero',
       (tester) async {
     await pump(tester);
@@ -82,9 +118,15 @@ void main() {
     await elapse(tester, 65);
     expect(find.text('Vence en 08:55'), findsOneWidget);
 
+    expect(find.byKey(const ValueKey('pairing_regenerate')), findsNothing);
+
     await elapse(tester, 540);
     expect(find.text('El código venció'), findsOneWidget);
+    expect(find.text('Escanea el código nuevo'), findsOneWidget);
+    expect(find.text('Escanea este código'), findsNothing);
+    // The only action shows up in the footer.
     expect(find.byKey(const ValueKey('pairing_regenerate')), findsOneWidget);
+    expect(find.byType(SacFrostedFooter), findsOneWidget);
     // El QR vencido se atenúa: ya no es escaneable.
     final opacity = tester.widget<Opacity>(
       find.descendant(
@@ -98,8 +140,8 @@ void main() {
   testWidgets('regenerating asks for a NEW token and restarts the countdown',
       (tester) async {
     await pump(tester);
-    await elapse(tester, 300);
-    expect(find.text('Vence en 05:00'), findsOneWidget);
+    await elapse(tester, 601);
+    expect(find.text('El código venció'), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('pairing_regenerate')));
     await tester.pump();
@@ -137,6 +179,12 @@ void main() {
 
     expect(find.byKey(const ValueKey('pairing_success')), findsOneWidget);
     expect(find.text('Teléfono vinculado'), findsOneWidget);
+    expect(
+      find.textContaining('ya puede usar SACDIA'),
+      findsOneWidget,
+    );
+    expect(find.byKey(const ValueKey('pairing_done')), findsOneWidget);
+    expect(find.byKey(const ValueKey('pairing_regenerate')), findsNothing);
     expect(find.byType(PairingQrCode), findsNothing,
         reason: 'the used QR is gone');
   });

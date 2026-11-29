@@ -82,33 +82,67 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('shows classes, honors and attendance for the dependent',
+  testWidgets('shows classes, honors and attendance in grouped sections',
       (tester) async {
     repo.progress = Right(_summary());
     await pump(tester);
 
     expect(repo.summaryCalls, ['ana-1']);
     expect(find.text('Resumen de Ana'), findsOneWidget);
+
+    // Eyebrows in uppercase, one group each.
+    expect(find.text('CLASES'), findsOneWidget);
+    expect(find.text('ESPECIALIDADES'), findsOneWidget);
+    expect(find.text('ASISTENCIA'), findsOneWidget);
+
+    // One row per class: name, sections and the percentage in the accent.
+    expect(find.byKey(const ValueKey('summary_class_3')), findsOneWidget);
+    expect(find.byKey(const ValueKey('summary_class_4')), findsOneWidget);
     expect(find.text('Amigo'), findsOneWidget);
-    expect(find.text('62%'), findsOneWidget);
+    expect(find.text('62 %'), findsOneWidget);
     expect(find.text('5 de 8 secciones'), findsOneWidget);
     expect(find.text('Compañero'), findsOneWidget);
-    expect(find.text('3 completadas'), findsOneWidget);
-    expect(find.text('2 en curso'), findsOneWidget);
-    expect(find.text('9 de 12 actividades'), findsOneWidget);
-    expect(find.text('75%'), findsOneWidget);
-    expect(find.textContaining('Del '), findsOneWidget);
+    expect(find.text('0 %'), findsOneWidget);
+    // The old card layout is gone: the percentage is not repeated as "62%".
+    expect(find.text('62%'), findsNothing);
+
+    // Value rows.
+    expect(find.text('Completadas'), findsOneWidget);
+    final honors = find.byKey(const ValueKey('summary_honors_group'));
+    expect(
+      find.descendant(of: honors, matching: find.text('3')),
+      findsOneWidget,
+    );
+    expect(find.text('En curso'), findsOneWidget);
+    expect(
+      find.descendant(of: honors, matching: find.text('2')),
+      findsOneWidget,
+    );
+    expect(find.text('Actividades'), findsOneWidget);
+    expect(find.text('9 de 12 · 75 %'), findsOneWidget);
+    expect(find.text('Periodo'), findsOneWidget);
+    expect(find.textContaining(' – '), findsOneWidget);
   });
 
-  testWidgets('says what it does NOT include: health and notes',
+  testWidgets('says what it does NOT include, right under the bar',
       (tester) async {
     repo.progress = Right(_summary());
     await pump(tester);
 
+    final note = find.byKey(const ValueKey('summary_privacy_note'));
+    expect(
+      find.text('Sin información de salud ni notas personales.'),
+      findsOneWidget,
+    );
+    // Before the first group, not a footer at the end of the list.
+    expect(
+      tester.getTopLeft(note).dy,
+      lessThan(tester.getTopLeft(find.text('CLASES')).dy),
+    );
     expect(
       find.text(
           'Este resumen no incluye información de salud ni notas personales.'),
-      findsOneWidget,
+      findsNothing,
     );
   });
 
@@ -134,8 +168,12 @@ void main() {
     );
     await pump(tester);
 
-    expect(find.text('Aún no tiene clases en curso.'), findsOneWidget);
-    expect(find.text('Sin actividades en este periodo.'), findsOneWidget);
+    // Empty states live inside their group, as a row.
+    expect(find.byKey(const ValueKey('summary_no_classes')), findsOneWidget);
+    expect(find.text('Aún no tiene clases en curso'), findsOneWidget);
+    expect(find.byKey(const ValueKey('summary_no_activities')), findsOneWidget);
+    expect(find.text('Sin actividades en este periodo'), findsOneWidget);
+    expect(find.text('Periodo'), findsNothing);
   });
 
   group('errors are explained by code', () {

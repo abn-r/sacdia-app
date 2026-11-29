@@ -5,14 +5,18 @@ import 'package:go_router/go_router.dart';
 import 'package:hugeicons/hugeicons.dart';
 
 import '../../../../core/errors/failures.dart';
+import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/sac_accent.dart';
 import '../../../../core/theme/sac_colors.dart';
-import '../../../../core/utils/responsive.dart';
 import '../../../../core/widgets/sac_button.dart';
-import '../../../../core/widgets/sac_card.dart';
+import '../../../../core/widgets/sac_list_row.dart';
 import '../../../../core/widgets/sac_loading.dart';
 import '../../../../core/widgets/sac_progress_bar.dart';
+import '../../../../core/widgets/sac_tone.dart';
 import '../../../../core/widgets/sac_top_bar.dart';
+import '../../../../core/widgets/sac_value_row.dart';
+import '../../../../core/widgets/status_progress/status_progress.dart';
 import '../../domain/entities/dependent_progress_summary.dart';
 import '../family_error_messages.dart';
 import '../providers/family_providers.dart';
@@ -72,241 +76,229 @@ class _SummaryBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.sac;
-    final textTheme = Theme.of(context).textTheme;
-    final hPad = Responsive.horizontalPadding(context);
-
     return ListView(
       key: const ValueKey('guardian_summary_list'),
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: EdgeInsets.fromLTRB(hPad, 8, hPad, 32),
+      padding: const EdgeInsets.only(top: 4, bottom: 32),
       children: [
-        _SectionLabel(label: 'family.summary.classes_title'.tr()),
-        const SizedBox(height: 8),
-        if (summary.classes.isEmpty)
-          SacCard(
-            child: Text(
-              'family.summary.no_classes'.tr(),
-              style: textTheme.bodyMedium?.copyWith(color: c.textSecondary),
-            ),
-          )
-        else
-          for (final item in summary.classes) _ClassTile(item: item),
-        const SizedBox(height: 20),
-        _SectionLabel(label: 'family.summary.honors_title'.tr()),
-        const SizedBox(height: 8),
-        SacCard(
-          child: Row(
-            children: [
-              Expanded(
-                child: _Stat(
-                  icon: HugeIcons.strokeRoundedCheckmarkCircle02,
-                  text: 'family.summary.honors_completed'.tr(
-                    namedArgs: {'count': '${summary.honorsCompleted}'},
-                  ),
-                ),
-              ),
-              Expanded(
-                child: _Stat(
-                  icon: HugeIcons.strokeRoundedClock01,
-                  text: 'family.summary.honors_in_progress'.tr(
-                    namedArgs: {'count': '${summary.honorsInProgress}'},
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 20),
-        _SectionLabel(label: 'family.summary.attendance_title'.tr()),
-        const SizedBox(height: 8),
-        _AttendanceCard(attendance: summary.attendance),
-        const SizedBox(height: 24),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        const _PrivacyLine(),
+        _ClassesGroup(classes: summary.classes),
+        SacGroupedSection(
+          key: const ValueKey('summary_honors_group'),
+          label: 'family.summary.honors_title'.tr(),
+          action: const SizedBox.shrink(),
+          dividerIndent: 16,
           children: [
-            HugeIcon(
-              icon: HugeIcons.strokeRoundedShield01,
-              size: 18,
-              color: c.textSecondary,
+            SacValueRow(
+              label: 'family.summary.honors_completed_label'.tr(),
+              value: '${summary.honorsCompleted}',
             ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                'family.summary.privacy_note'.tr(),
-                key: const ValueKey('summary_privacy_note'),
-                style: textTheme.bodySmall?.copyWith(
-                  color: c.textSecondary,
-                  height: 1.4,
-                ),
-              ),
+            SacValueRow(
+              label: 'family.summary.honors_in_progress_label'.tr(),
+              value: '${summary.honorsInProgress}',
             ),
           ],
         ),
+        _AttendanceGroup(attendance: summary.attendance),
       ],
     );
   }
 }
 
-class _SectionLabel extends StatelessWidget {
-  const _SectionLabel({required this.label});
-
-  final String label;
+/// What the summary leaves out, said once under the bar where it is read.
+class _PrivacyLine extends StatelessWidget {
+  const _PrivacyLine();
 
   @override
   Widget build(BuildContext context) {
-    return Text(
-      label.toUpperCase(),
-      style: Theme.of(context).textTheme.labelSmall?.copyWith(
-            color: context.sac.textSecondary,
-            fontWeight: FontWeight.w700,
-            letterSpacing: 0.8,
+    final c = context.sac;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(top: 1),
+            child: HugeIcon(
+              icon: HugeIcons.strokeRoundedShield01,
+              size: 16,
+              color: c.textSecondary,
+            ),
           ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              'family.summary.privacy_note'.tr(),
+              key: const ValueKey('summary_privacy_note'),
+              style: TextStyle(
+                fontSize: SacFontSize.bodyMedium,
+                height: 1.4,
+                color: c.textSecondary,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
 
-class _ClassTile extends StatelessWidget {
-  const _ClassTile({required this.item});
+class _ClassesGroup extends StatelessWidget {
+  const _ClassesGroup({required this.classes});
+
+  final List<ClassProgressSummary> classes;
+
+  @override
+  Widget build(BuildContext context) {
+    final empty = classes.isEmpty;
+    return SacGroupedSection(
+      key: const ValueKey('summary_classes_group'),
+      label: 'family.summary.classes_title'.tr(),
+      count: classes.length,
+      action: empty ? const SizedBox.shrink() : null,
+      children: [
+        if (empty)
+          SacListRow(
+            key: const ValueKey('summary_no_classes'),
+            leading: const SacListRowIcon(
+              HugeIcons.strokeRoundedBook02,
+              tone: SacTone.muted,
+            ),
+            title: 'family.summary.no_classes'.tr(),
+          )
+        else
+          for (final item in classes) _ClassRow(item: item),
+      ],
+    );
+  }
+}
+
+class _ClassRow extends StatelessWidget {
+  const _ClassRow({required this.item});
 
   final ClassProgressSummary item;
 
   @override
   Widget build(BuildContext context) {
     final c = context.sac;
-    final textTheme = Theme.of(context).textTheme;
-    return SacCard(
-      margin: const EdgeInsets.only(bottom: 8),
-      child: Column(
+    final accent = SacAccent.of(context);
+    return SacListRow(
+      key: ValueKey('summary_class_${item.classId}'),
+      leading: _ClassLogo(name: item.name),
+      title: item.name,
+      subtitleWidget: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  item.name,
-                  style: textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w700,
-                    color: c.text,
-                  ),
-                ),
-              ),
-              Text(
-                '${item.progressPercent}%',
-                style: textTheme.titleSmall?.copyWith(
-                  fontWeight: FontWeight.w700,
-                  color: SacAccent.of(context).color,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          SacProgressBar(progress: item.progressPercent / 100, height: 8),
-          const SizedBox(height: 6),
           Text(
             'family.summary.sections_progress'.tr(namedArgs: {
               'done': '${item.sectionsCompleted}',
               'total': '${item.sectionsTotal}',
             }),
-            style: textTheme.bodySmall?.copyWith(color: c.textSecondary),
+            style: TextStyle(
+              fontSize: SacFontSize.bodyMedium,
+              height: 1.3,
+              color: c.textSecondary,
+            ),
+          ),
+          const SizedBox(height: 7),
+          SacProgressBar(
+            progress: (item.progressPercent / 100).clamp(0.0, 1.0),
+            height: 5,
           ),
         ],
+      ),
+      trailing: Text(
+        '${item.progressPercent} %',
+        style: TextStyle(
+          fontSize: SacFontSize.titleMedium,
+          fontWeight: FontWeight.w700,
+          color: accent.color,
+          fontFeatures: const [FontFeature.tabularFigures()],
+        ),
       ),
     );
   }
 }
 
-class _Stat extends StatelessWidget {
-  const _Stat({required this.icon, required this.text});
+/// The class logo at its own proportions (one side bounded, `BoxFit.contain`);
+/// a book tile when the class has none.
+class _ClassLogo extends StatelessWidget {
+  const _ClassLogo({required this.name});
 
-  final List<List<dynamic>> icon;
-  final String text;
+  final String name;
+
+  static const double _size = 40;
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      children: [
-        HugeIcon(icon: icon, size: 20, color: SacAccent.of(context).color),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Text(
-            text,
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: context.sac.text,
-                  fontWeight: FontWeight.w600,
-                ),
-          ),
-        ),
-      ],
+    final asset = AppColors.classLogoAsset(name);
+    const fallback = SacListRowIcon(HugeIcons.strokeRoundedBook02);
+    if (asset == null) return fallback;
+    return SizedBox(
+      width: _size,
+      height: _size,
+      child: Image.asset(
+        asset,
+        fit: BoxFit.contain,
+        cacheWidth: (_size * 3).round(),
+        excludeFromSemantics: true,
+        errorBuilder: (_, __, ___) => fallback,
+      ),
     );
   }
 }
 
-class _AttendanceCard extends StatelessWidget {
-  const _AttendanceCard({required this.attendance});
+class _AttendanceGroup extends StatelessWidget {
+  const _AttendanceGroup({required this.attendance});
 
   final AttendanceSummary attendance;
 
   @override
   Widget build(BuildContext context) {
-    final c = context.sac;
-    final textTheme = Theme.of(context).textTheme;
+    final label = 'family.summary.attendance_title'.tr();
     if (attendance.activitiesTotal <= 0) {
-      return SacCard(
-        child: Text(
-          'family.summary.no_activities'.tr(),
-          style: textTheme.bodyMedium?.copyWith(color: c.textSecondary),
-        ),
+      return SacGroupedSection(
+        key: const ValueKey('summary_attendance_group'),
+        label: label,
+        action: const SizedBox.shrink(),
+        children: [
+          SacListRow(
+            key: const ValueKey('summary_no_activities'),
+            leading: const SacListRowIcon(
+              HugeIcons.strokeRoundedCalendar03,
+              tone: SacTone.muted,
+            ),
+            title: 'family.summary.no_activities'.tr(),
+          ),
+        ],
       );
     }
     final locale = context.locale.toString();
-    String? period;
     final from = attendance.from;
     final to = attendance.to;
-    if (from != null && to != null) {
-      period = 'family.summary.attendance_period'.tr(namedArgs: {
-        'from': DateFormat.yMMMd(locale).format(from),
-        'to': DateFormat.yMMMd(locale).format(to),
-      });
-    }
-    return SacCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  'family.summary.attendance_value'.tr(namedArgs: {
-                    'attended': '${attendance.activitiesAttended}',
-                    'total': '${attendance.activitiesTotal}',
-                  }),
-                  style: textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w700,
-                    color: c.text,
-                  ),
-                ),
-              ),
-              Text(
-                '${attendance.percent}%',
-                style: textTheme.titleSmall?.copyWith(
-                  fontWeight: FontWeight.w700,
-                  color: SacAccent.of(context).color,
-                ),
-              ),
-            ],
+    return SacGroupedSection(
+      key: const ValueKey('summary_attendance_group'),
+      label: label,
+      action: const SizedBox.shrink(),
+      dividerIndent: 16,
+      children: [
+        SacValueRow(
+          label: 'family.summary.attendance_activities_label'.tr(),
+          value: 'family.summary.attendance_value'.tr(namedArgs: {
+            'attended': '${attendance.activitiesAttended}',
+            'total': '${attendance.activitiesTotal}',
+            'percent': '${attendance.percent}',
+          }),
+        ),
+        if (from != null && to != null)
+          SacValueRow(
+            label: 'family.summary.attendance_period_label'.tr(),
+            value: 'family.summary.attendance_period'.tr(namedArgs: {
+              'from': DateFormat.yMMMd(locale).format(from),
+              'to': DateFormat.yMMMd(locale).format(to),
+            }),
           ),
-          const SizedBox(height: 8),
-          SacProgressBar(progress: attendance.percent / 100, height: 8),
-          if (period != null) ...[
-            const SizedBox(height: 6),
-            Text(
-              period,
-              style: textTheme.bodySmall?.copyWith(color: c.textSecondary),
-            ),
-          ],
-        ],
-      ),
+      ],
     );
   }
 }
