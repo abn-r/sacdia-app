@@ -23,6 +23,8 @@ const Set<String> consentErrorCodes = {
   'MR_ALREADY_PENDING',
   // 409 al aprobar o rechazar una solicitud que otro revisor ya procesó.
   'MR_ALREADY_PROCESSED',
+  // 409 al aprobar sin confirmar la edad declarada (lista desactualizada).
+  'MR_DECLARED_AGE_CONFIRMATION_REQUIRED',
   'GUARDIANSHIP_NOT_FOUND',
   'GUARD_PERMISSION_DENIED',
   'FILE_REQUIRED',

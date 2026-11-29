@@ -36,3 +36,11 @@ String? joinRequestRelativeDate(DateTime? requestedAt, {DateTime? now}) {
 String? joinRequestAbsoluteDate(DateTime? requestedAt) => requestedAt == null
     ? null
     : DateFormat('dd MMM yyyy').format(requestedAt.toLocal());
+
+/// "Declara 12 años" / "Declara 1 año": the age the person typed at sign-up.
+/// `null` when the server did not report it.
+String? joinRequestDeclaredAgeLabel(JoinRequest request) {
+  final age = request.declaredAge;
+  if (age == null) return null;
+  return 'members.join_request.declared_age'.plural(age);
+}

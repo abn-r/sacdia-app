@@ -249,7 +249,7 @@ Entrada desde el perfil (`FamilyProfileEntry`, oculta al actuar); `FamilyPromptH
 
 ### Control de edad en el registro
 
-`RegisterView` exige fecha de nacimiento (se envía `YYYY-MM-DD`). Compuerta local `< 13` (`registration_age_gate.dart`, `kDefaultMinSelfLoginAge`) muestra `_AgeGatePanel` sin llamar a la API; el mínimo por país solo lo aplica el servidor (`AUTH_REGISTRATION_AGE_BELOW_MINIMUM`, publicado como `RegistrationAgeBelowMinimum`). Usa `Localizations.localeOf(context)` (no `context.locale`, que lanza si EasyLocalization no está montado).
+`RegisterView` exige fecha de nacimiento (se envía `YYYY-MM-DD`). La compuerta es neutral y sin reintento: el formulario no bloquea ni avisa al elegir una fecha menor del mínimo, siempre llama a la API y solo el servidor decide (`AUTH_REGISTRATION_AGE_BELOW_MINIMUM`, publicado como `RegistrationAgeBelowMinimum`). Tras el 422 se muestra `_AgeGatePanel` (solo «Volver», sin corregir la fecha) y queda fijo mientras viva la pantalla, con el campo de fecha deshabilitado; el servidor recuerda el correo 24 h y lo rechaza con cualquier fecha. No volver a añadir un filtro local ni un botón para corregir. El aviso de 13 a 17 (`isSupervisedRegistrationAge`, `registration_age_gate.dart`) sigue siendo local. Usa `Localizations.localeOf(context)` (no `context.locale`, que lanza si EasyLocalization no está montado).
 
 ### Borrar cuenta con dependientes
 

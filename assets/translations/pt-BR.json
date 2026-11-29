@@ -421,7 +421,6 @@
         "title": "Você ainda não pode criar uma conta",
         "message": "Peça ao seu tutor que cadastre você em Minha família.",
         "hint": "Um adulto pode adicionar você na seção Minha família do perfil dele.",
-        "fix": "Corrigir data de nascimento",
         "back": "Voltar"
       },
       "minor_notice": "Se você tem menos de 18 anos, sua conta funciona em modo supervisionado: será preciso vincular um responsável e um diretor verificará o consentimento dele."
@@ -639,6 +638,7 @@
     "mr_not_found": "A solicitação não existe mais ou não pertence a esta seção.",
     "mr_already_pending": "Esta solicitação já foi processada.",
     "mr_already_processed": "Esta solicitação já foi processada.",
+    "mr_declared_age_confirmation_required": "Confirme a idade declarada antes de aprovar esta solicitação.",
     "guard_permission_denied": "Você não tem permissão para realizar esta ação.",
     "authorization_stale": "Suas permissões ainda não puderam ser verificadas com o servidor. Conecte-se à internet e tente novamente.",
     "file_required": "Selecione um arquivo.",
@@ -3162,7 +3162,16 @@
       "reject": "Rejeitar",
       "approve": "Aprovar",
       "approved": "Aprovado",
-      "rejected": "Rejeitado"
+      "rejected": "Rejeitado",
+      "declared_age": {
+        "one": "Declara {} ano",
+        "other": "Declara {} anos"
+      },
+      "age_confirm": {
+        "title": "Confirme a idade declarada",
+        "body": "{name} declarou ter {age} anos ao se cadastrar. Aprove apenas se corresponder à pessoa que você conhece.",
+        "checkbox": "Confirmo que a idade declarada corresponde a esta pessoa"
+      }
     },
     "continuations": {
       "title": "Membros não inscritos",

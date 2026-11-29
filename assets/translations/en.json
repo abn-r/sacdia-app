@@ -421,7 +421,6 @@
         "title": "You can't create an account yet",
         "message": "Ask your guardian to register you from My family.",
         "hint": "An adult can add you from the My family section of their profile.",
-        "fix": "Correct date of birth",
         "back": "Back"
       },
       "minor_notice": "If you are under 18, your account runs in supervised mode: you will need to link a guardian and a director will verify their consent."
@@ -639,6 +638,7 @@
     "mr_not_found": "The request no longer exists or does not belong to this section.",
     "mr_already_pending": "This request has already been processed.",
     "mr_already_processed": "This request has already been processed.",
+    "mr_declared_age_confirmation_required": "Confirm the declared age before approving this request.",
     "guard_permission_denied": "You do not have permission to do this.",
     "authorization_stale": "Your permissions could not be verified with the server yet. Connect to the internet and try again.",
     "file_required": "Select a file.",
@@ -3163,7 +3163,16 @@
       "reject": "Reject",
       "approve": "Approve",
       "approved": "Approved",
-      "rejected": "Rejected"
+      "rejected": "Rejected",
+      "declared_age": {
+        "one": "Declares {} year old",
+        "other": "Declares {} years old"
+      },
+      "age_confirm": {
+        "title": "Confirm the declared age",
+        "body": "{name} declared being {age} years old when signing up. Approve only if it matches the person you know.",
+        "checkbox": "I confirm the declared age matches this person"
+      }
     },
     "continuations": {
       "title": "Members not enrolled",

@@ -24,6 +24,37 @@ Map<String, dynamic> _item({
     };
 
 void main() {
+  group('declared age', () {
+    test('reads declared_age and age_confirmation_required', () {
+      final request = JoinRequestModel.fromJson({
+        ..._item(),
+        'declared_age': 12,
+        'age_confirmation_required': true,
+      });
+
+      expect(request.declaredAge, 12);
+      expect(request.ageConfirmationRequired, isTrue);
+    });
+
+    test('absent fields mean no age and no confirmation', () {
+      final request = JoinRequestModel.fromJson(_item());
+
+      expect(request.declaredAge, isNull);
+      expect(request.ageConfirmationRequired, isFalse);
+    });
+
+    test('a null declared_age and a false flag stay empty', () {
+      final request = JoinRequestModel.fromJson({
+        ..._item(),
+        'declared_age': null,
+        'age_confirmation_required': false,
+      });
+
+      expect(request.declaredAge, isNull);
+      expect(request.ageConfirmationRequired, isFalse);
+    });
+  });
+
   group('consent block', () {
     test('adults have no consent block', () {
       final request = JoinRequestModel.fromJson(_item());

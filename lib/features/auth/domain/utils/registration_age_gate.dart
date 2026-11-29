@@ -24,14 +24,6 @@ int ageOn(DateTime birthday, DateTime today) {
   return age;
 }
 
-/// `true` si [birthday] no alcanza [minAge] en [today] (o está en el futuro).
-bool isBelowRegistrationMinAge(
-  DateTime birthday,
-  DateTime today, {
-  int minAge = kDefaultMinSelfLoginAge,
-}) =>
-    ageOn(birthday, today) < minAge;
-
 /// `true` si [birthday] alcanza el mínimo para tener cuenta pero no la mayoría
 /// de edad por defecto: la cuenta nacerá supervisada (aviso en el registro).
 bool isSupervisedRegistrationAge(
@@ -53,7 +45,7 @@ String formatBirthdayIso(DateTime date) =>
 /// Error de `signUp` cuando el servidor rechaza el registro por edad.
 ///
 /// Se publica como valor de error del `AsyncValue` del `AuthNotifier` para que
-/// el formulario muestre la misma pantalla de bloqueo que el filtro local.
+/// el formulario muestre la pantalla de bloqueo.
 class RegistrationAgeBelowMinimum implements Exception {
   const RegistrationAgeBelowMinimum();
 

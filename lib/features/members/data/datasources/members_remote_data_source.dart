@@ -38,7 +38,10 @@ abstract class MembersRemoteDataSource {
   });
 
   /// Aprueba una solicitud de ingreso
-  Future<JoinRequestModel> approveJoinRequest(String assignmentId);
+  Future<JoinRequestModel> approveJoinRequest(
+    String assignmentId, {
+    bool declaredAgeConfirmed = false,
+  });
 
   /// Rechaza una solicitud de ingreso
   Future<JoinRequestModel> rejectJoinRequest(String assignmentId);
@@ -325,10 +328,14 @@ class MembersRemoteDataSourceImpl implements MembersRemoteDataSource {
   }
 
   @override
-  Future<JoinRequestModel> approveJoinRequest(String assignmentId) async {
+  Future<JoinRequestModel> approveJoinRequest(
+    String assignmentId, {
+    bool declaredAgeConfirmed = false,
+  }) async {
     try {
       final response = await _dio.post(
         '$_baseUrl${ApiEndpoints.clubSections}/$assignmentId/approve',
+        data: declaredAgeConfirmed ? {'declared_age_confirmed': true} : null,
       );
 
       if (response.statusCode != 200 && response.statusCode != 201) {

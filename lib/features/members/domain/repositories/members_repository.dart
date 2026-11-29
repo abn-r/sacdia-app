@@ -33,7 +33,10 @@ abstract class MembersRepository {
   });
 
   /// Aprueba una solicitud de ingreso
-  Future<Either<Failure, JoinRequest>> approveJoinRequest(String assignmentId);
+  Future<Either<Failure, JoinRequest>> approveJoinRequest(
+    String assignmentId, {
+    bool declaredAgeConfirmed = false,
+  });
 
   /// Rechaza una solicitud de ingreso
   Future<Either<Failure, JoinRequest>> rejectJoinRequest(String assignmentId);

@@ -197,6 +197,7 @@ class _Header extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.sac;
+    final declaredAge = joinRequestDeclaredAgeLabel(request);
     return Row(
       children: [
         SacMemberAvatar(
@@ -228,6 +229,16 @@ class _Header extends StatelessWidget {
                   color: c.textSecondary,
                 ),
               ),
+              if (declaredAge != null) ...[
+                const SizedBox(height: 2),
+                Text(
+                  declaredAge,
+                  style: TextStyle(
+                    fontSize: SacFontSize.bodyMedium,
+                    color: c.textSecondary,
+                  ),
+                ),
+              ],
             ],
           ),
         ),

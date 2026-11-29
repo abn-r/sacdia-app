@@ -199,6 +199,7 @@ class FakeMembersRepository implements MembersRepository {
   final createMinorInputs = <CreateMinorInput>[];
   final claimCodeCalls = <({int clubSectionId, String dependentUserId})>[];
   final approveCalls = <String>[];
+  final approveConfirmedFlags = <bool>[];
   final rejectCalls = <String>[];
   final assignRoleCalls = <({String userId, String role})>[];
   final uploadCalls = <({String assignmentId, String fileName})>[];
@@ -247,9 +248,11 @@ class FakeMembersRepository implements MembersRepository {
 
   @override
   Future<Either<Failure, JoinRequest>> approveJoinRequest(
-    String assignmentId,
-  ) async {
+    String assignmentId, {
+    bool declaredAgeConfirmed = false,
+  }) async {
     approveCalls.add(assignmentId);
+    approveConfirmedFlags.add(declaredAgeConfirmed);
     return approveResult ?? Right(requests.first);
   }
 

@@ -402,6 +402,32 @@ void main() {
       expect(failure.code, 409);
       expect(failure.errorCode, 'MR_CONSENT_NOT_VERIFIED');
     });
+
+    test('sends declared_age_confirmed only when the approver confirmed',
+        () async {
+      adapter.replies['POST $base/approve'] = _Reply(200, _ok({'id': 'req-1'}));
+
+      await repository.approveJoinRequest(assignmentId);
+      expect(adapter.sent.last.data, isNull);
+
+      await repository.approveJoinRequest(
+        assignmentId,
+        declaredAgeConfirmed: true,
+      );
+      expect(adapter.sent.last.data, {'declared_age_confirmed': true});
+    });
+
+    test('409 MR_DECLARED_AGE_CONFIRMATION_REQUIRED keeps its code', () async {
+      adapter.replies['POST $base/approve'] =
+          _Reply(409, _err(409, 'MR_DECLARED_AGE_CONFIRMATION_REQUIRED'));
+
+      final failure = failureOf(await repository.approveJoinRequest(
+        assignmentId,
+      ));
+
+      expect(failure.code, 409);
+      expect(failure.errorCode, 'MR_DECLARED_AGE_CONFIRMATION_REQUIRED');
+    });
   });
 
   group('membership-requests list (coordinator sections)', () {

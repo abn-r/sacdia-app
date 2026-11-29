@@ -25,6 +25,7 @@ import '../../domain/entities/join_request.dart';
 import '../providers/members_providers.dart';
 import '../utils/join_request_groups.dart';
 import '../utils/join_request_labels.dart';
+import '../widgets/declared_age_confirm_dialog.dart';
 import '../widgets/join_request_detail_sheet.dart';
 import '../widgets/join_request_group.dart';
 import '../widgets/join_request_row.dart';
@@ -774,11 +775,23 @@ class _JoinRequestsTabState extends ConsumerState<_JoinRequestsTab> {
       return;
     }
 
+    // El servidor pide confirmar la edad que la persona declaró al registrarse.
+    var ageConfirmed = false;
+    if (request.ageConfirmationRequired) {
+      final confirmed =
+          await showDeclaredAgeConfirmDialog(context, request: request);
+      if (confirmed != true || !mounted || !context.mounted) return;
+      ageConfirmed = true;
+    }
+
     setState(() => _processingIds.add(request.assignmentId));
     try {
       final failure = await ref
           .read(membersNotifierProvider.notifier)
-          .approveRequestOrFailure(request.assignmentId);
+          .approveRequestOrFailure(
+            request.assignmentId,
+            declaredAgeConfirmed: ageConfirmed,
+          );
 
       if (!context.mounted) return;
       if (failure == null) {
@@ -799,6 +812,19 @@ class _JoinRequestsTabState extends ConsumerState<_JoinRequestsTab> {
           isError: true,
         );
         await _openConsentVerification(context, request);
+        return;
+      }
+
+      // Lista desactualizada: la solicitud ya exige confirmar la edad. Se
+      // explica y se recarga para que la fila traiga la bandera; nunca cuenta
+      // como aprobada.
+      if (failure.errorCode == 'MR_DECLARED_AGE_CONFIRMATION_REQUIRED') {
+        SacSnackBar.show(
+          context,
+          userErrorMessage(failure),
+          isError: true,
+        );
+        ref.invalidate(membersNotifierProvider);
         return;
       }
 

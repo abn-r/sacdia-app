@@ -8,6 +8,7 @@ import 'package:sacdia_app/core/widgets/sac_member_avatar.dart';
 import 'package:sacdia_app/core/widgets/sac_pressable.dart';
 
 import '../../domain/entities/join_request.dart';
+import '../utils/join_request_labels.dart';
 import 'package:sacdia_app/core/theme/app_theme.dart';
 
 /// Compact join-request row. Approve/reject sit as trailing icon hits, not a second button row.
@@ -44,6 +45,7 @@ class JoinRequestCard extends StatelessWidget {
     // `onVerify` solo aplica a un menor con la ficha por verificar.
     final primary = needsVerification ? (onVerify ?? onApprove) : onApprove;
     final canAct = isPending && (primary != null || onReject != null);
+    final declaredAge = joinRequestDeclaredAgeLabel(request);
     final dateLabel = request.requestedAt == null
         ? null
         : DateFormat('dd MMM yyyy').format(request.requestedAt!.toLocal());
@@ -99,6 +101,19 @@ class JoinRequestCard extends StatelessWidget {
                     const SizedBox(height: 3),
                     Text(
                       dateLabel,
+                      style: TextStyle(
+                        fontSize: SacFontSize.bodySmall,
+                        height: 1.2,
+                        color: c.textSecondary,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                  if (declaredAge != null) ...[
+                    const SizedBox(height: 3),
+                    Text(
+                      declaredAge,
                       style: TextStyle(
                         fontSize: SacFontSize.bodySmall,
                         height: 1.2,

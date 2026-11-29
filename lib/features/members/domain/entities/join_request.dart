@@ -146,6 +146,14 @@ class JoinRequest extends Equatable {
   /// `null` para adultos; presente para menores sin cuenta (FP-72).
   final JoinRequestConsent? consent;
 
+  /// Edad que la persona declaró al registrarse (`declared_age`); `null` si el
+  /// servidor no la informa.
+  final int? declaredAge;
+
+  /// El servidor exige que quien aprueba confirme [declaredAge]
+  /// (`age_confirmation_required`). Ausente equivale a `false`.
+  final bool ageConfirmationRequired;
+
   const JoinRequest({
     required this.assignmentId,
     required this.userId,
@@ -158,6 +166,8 @@ class JoinRequest extends Equatable {
     this.requestedAt,
     this.resolvedAt,
     this.consent,
+    this.declaredAge,
+    this.ageConfirmationRequired = false,
   });
 
   /// Sección de la solicitud: el prefijo de [assignmentId]
@@ -204,5 +214,7 @@ class JoinRequest extends Equatable {
         requestedAt,
         resolvedAt,
         consent,
+        declaredAge,
+        ageConfirmationRequired,
       ];
 }
