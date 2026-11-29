@@ -20,6 +20,9 @@ class NewPasswordFields extends StatelessWidget {
     this.passwordLabel,
     this.confirmLabel,
     this.onSubmitted,
+    this.enabled = true,
+    this.passwordFieldKey,
+    this.confirmFieldKey,
   });
 
   final TextEditingController passwordController;
@@ -27,6 +30,9 @@ class NewPasswordFields extends StatelessWidget {
   final String? passwordLabel;
   final String? confirmLabel;
   final VoidCallback? onSubmitted;
+  final bool enabled;
+  final Key? passwordFieldKey;
+  final Key? confirmFieldKey;
 
   @override
   Widget build(BuildContext context) {
@@ -34,6 +40,8 @@ class NewPasswordFields extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SacTextField(
+          key: passwordFieldKey,
+          enabled: enabled,
           controller: passwordController,
           label: passwordLabel ?? 'family.teen.wizard.password_label'.tr(),
           obscureText: true,
@@ -52,6 +60,8 @@ class NewPasswordFields extends StatelessWidget {
           ),
         ),
         SacTextField(
+          key: confirmFieldKey,
+          enabled: enabled,
           controller: confirmController,
           label: confirmLabel ?? 'family.teen.wizard.confirm_label'.tr(),
           obscureText: true,

@@ -7498,8 +7498,6 @@
   "release": {
     "title": "Eres mayor de edad y aún no has reclamado tu cuenta",
     "body": "Al cumplir la mayoría de edad tu cuenta pasó a ser solo tuya. Tus tutores ya no tienen acceso. Completa estos pasos para seguir usando SACDIA.",
-    "step": "Paso {number}: {title}",
-    "back": "Volver",
     "deadline": "Completa estos pasos en los próximos {days} días. Si no lo haces, tu cuenta quedará en pausa: tus datos se conservan y puedes volver cuando quieras.",
     "deadline_today": "Completa estos pasos hoy. Si no lo haces, tu cuenta quedará en pausa: tus datos se conservan y puedes volver cuando quieras.",
     "frozen_notice": "Tu cuenta está en pausa. Tus datos siguen guardados y ocultos. Completa estos pasos para volver.",
@@ -7510,20 +7508,12 @@
       "submit": "Guardar correo",
       "added_hint": "Guardamos tu correo. Te enviamos un mensaje para confirmarlo; puedes hacerlo después."
     },
-    "terms": {
-      "title": "Acepta los Términos y la Privacidad",
-      "body": "Lee y acepta los documentos vigentes por tu propia cuenta, ahora que eres mayor de edad.",
-      "accept": "Aceptar y continuar"
-    },
     "actions": {
       "export": "Descargar mis datos",
       "delete": "Eliminar mi cuenta"
     },
     "frozen": {
-      "title": "Tu cuenta está en pausa",
-      "body": "No completaste el paso a tiempo. Tus datos siguen guardados y ocultos, y nadie los usa. Puedes volver cuando quieras: acepta los términos y agrega tu correo si falta.",
-      "since": "En pausa desde {date}",
-      "claim": "Reclamar mi cuenta"
+      "since": "En pausa desde {date}"
     },
     "notice": {
       "title": "Cumples la mayoría de edad el {date}",
@@ -8191,7 +8181,6 @@
     "code_required": "Escribe el código de acceso",
     "email_label": "Correo electrónico",
     "password_label": "Contraseña",
-    "password_help": "Mínimo 12 caracteres, con mayúscula, minúscula, número y un símbolo (@$!%*?&).",
     "confirm_label": "Confirmar contraseña",
     "submit": "Reclamar cuenta",
     "success": "Cuenta reclamada. Inicia sesión con tu correo y tu contraseña.",

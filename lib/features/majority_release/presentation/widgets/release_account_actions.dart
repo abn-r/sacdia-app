@@ -4,7 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hugeicons/hugeicons.dart';
 
 import '../../../../core/animations/page_transitions.dart';
-import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/sac_colors.dart';
 import '../../../../core/widgets/sac_button.dart';
 import '../../../auth/presentation/providers/auth_providers.dart';
 import '../../../profile/presentation/utils/run_delete_account_flow.dart';
@@ -41,7 +41,7 @@ class ReleaseAccountActions extends ConsumerWidget {
           key: const ValueKey('release_delete_account'),
           text: 'release.actions.delete'.tr(),
           icon: HugeIcons.strokeRoundedDelete02,
-          textColor: AppColors.error,
+          textColor: context.sac.error,
           isEnabled: enabled,
           onPressed: () => runDeleteAccountFlow(context, ref),
         ),

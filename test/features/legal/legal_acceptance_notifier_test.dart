@@ -12,6 +12,7 @@ import '../../support/riverpod_test_support.dart';
 
 class _RecordingAuthNotifier extends AuthNotifier {
   int accepted = 0;
+  int refreshes = 0;
 
   @override
   Future<UserEntity?> build() async => const UserEntity(
@@ -22,6 +23,14 @@ class _RecordingAuthNotifier extends AuthNotifier {
 
   @override
   void markLegalAccepted() => accepted++;
+
+  @override
+  Future<bool> refreshAuthorization({
+    Duration minInterval = const Duration(seconds: 30),
+  }) async {
+    refreshes++;
+    return false;
+  }
 }
 
 class _FakeLegalRepository implements LegalRepository {
@@ -154,5 +163,25 @@ void main() {
     expect(ok, isFalse);
     expect(t.repo.sent, isNull);
     expect(t.auth.accepted, 0);
+  });
+
+  test('a stale release state (NOT_PENDING) re-reads /auth/me, no error',
+      () async {
+    final t = _build(const Left(ServerFailure(
+      message: 'x',
+      code: 409,
+      errorCode: 'FAMILY_RELEASE_NOT_PENDING',
+    )));
+    await t.container.read(authNotifierProvider.future);
+    t.container.listen(legalAcceptanceNotifierProvider, (_, __) {});
+
+    final ok = await t.container
+        .read(legalAcceptanceNotifierProvider.notifier)
+        .accept(_status);
+
+    expect(ok, isFalse);
+    expect(t.auth.refreshes, 1);
+    expect(t.auth.accepted, 0);
+    expect(t.container.read(legalAcceptanceNotifierProvider).hasError, isFalse);
   });
 }

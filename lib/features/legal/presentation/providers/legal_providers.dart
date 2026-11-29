@@ -16,6 +16,11 @@ const String legalVersionMismatchCode = 'LEGAL_VERSION_MISMATCH';
 const String legalVersionChangedKey = 'legal_gate.version_changed';
 const String legalAcceptErrorKey = 'legal_gate.accept_error';
 
+/// Códigos del servidor que significan «tu estado local quedó viejo» (la
+/// persona liberada ya no está pendiente). No es un error para ella: se vuelve
+/// a leer `/auth/me` y el router decide.
+const Set<String> legalStaleStateCodes = {'FAMILY_RELEASE_NOT_PENDING'};
+
 // ── Infrastructure providers ──────────────────────────────────────────────────
 
 final legalRemoteDataSourceProvider = Provider<LegalRemoteDataSource>((ref) {
@@ -89,7 +94,13 @@ class LegalAcceptanceNotifier extends AsyncNotifier<void> {
 
     return result.fold(
       (failure) {
-        if (failure.errorCode == legalVersionMismatchCode) {
+        if (legalStaleStateCodes.contains(failure.errorCode)) {
+          state = const AsyncValue.data(null);
+          ref
+              .read(authNotifierProvider.notifier)
+              .refreshAuthorization(minInterval: Duration.zero)
+              .ignore();
+        } else if (failure.errorCode == legalVersionMismatchCode) {
           ref.invalidate(myLegalStatusProvider);
           state = AsyncValue.error(legalVersionChangedKey, StackTrace.current);
         } else {

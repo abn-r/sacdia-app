@@ -7,12 +7,13 @@ import 'package:sacdia_app/core/config/route_names.dart';
 import 'package:sacdia_app/core/errors/failures.dart';
 import 'package:sacdia_app/core/providers/riverpod_aliases.dart';
 import 'package:sacdia_app/core/widgets/sac_button.dart';
+import 'package:sacdia_app/core/widgets/sac_legal_consent.dart';
 import 'package:sacdia_app/features/auth/presentation/providers/auth_providers.dart';
 import 'package:sacdia_app/features/auth/presentation/providers/login_notice_provider.dart';
 import 'package:sacdia_app/features/legal/presentation/providers/legal_providers.dart';
+import 'package:sacdia_app/features/legal/presentation/views/legal_acceptance_view.dart';
 import 'package:sacdia_app/features/majority_release/presentation/providers/majority_release_providers.dart';
 import 'package:sacdia_app/features/majority_release/presentation/views/adult_claim_view.dart';
-import 'package:sacdia_app/features/majority_release/presentation/views/release_frozen_view.dart';
 import 'package:sacdia_app/features/majority_release/presentation/views/release_view.dart';
 
 import '../family/family_test_harness.dart';
@@ -54,29 +55,35 @@ void main() {
             path: '/',
             builder: (_, __) => const ReleaseView(onOpenDocument: _noOpen),
           ),
-          stubRoute(RouteNames.releaseFrozen),
         ],
         overrides: overrides(auth),
       );
 
+  final acceptButton = find.widgetWithText(SacButton, 'Aceptar y continuar');
+
   group('ReleaseView (pending)', () {
-    testWidgets('asks for the email first, then the terms', (tester) async {
+    testWidgets(
+        'renders the adult legal gate (documents, consent, accept) under the '
+        'release intro', (tester) async {
       final auth = RecordingAuth(releasedUser(
-        needsEmail: true,
         deadline: DateTime.now().add(const Duration(days: 12, hours: 5)),
       ));
       await mountRelease(tester, auth);
       await _settle(tester);
 
+      expect(find.byType(LegalAcceptanceView), findsOneWidget);
+      // Introducción de la liberación en lugar del encabezado adulto.
       expect(
         find.text('Eres mayor de edad y aún no has reclamado tu cuenta'),
         findsOneWidget,
       );
-      expect(find.byKey(const ValueKey('release_step_email')), findsOneWidget);
-      expect(find.byKey(const ValueKey('release_step_terms')), findsOneWidget);
-      expect(find.textContaining('Paso 1: Agrega tu correo'), findsOneWidget);
-      expect(find.textContaining('Paso 2: Acepta'), findsOneWidget);
-      // Cuenta atrás con días y SIN promesa de borrado (R6).
+      expect(find.text('Términos y privacidad'), findsNothing);
+      // Bloque de consentimiento adulto.
+      expect(find.text('Términos y Condiciones'), findsOneWidget);
+      expect(find.text('Aviso de Privacidad'), findsOneWidget);
+      expect(find.byType(SacLegalConsentCheckbox), findsOneWidget);
+      expect(acceptButton, findsOneWidget);
+      // Plazo con días y SIN promesa de borrado (R6).
       final deadline = tester.widget<Text>(
         find.descendant(
           of: find.byKey(const ValueKey('release_deadline')),
@@ -86,21 +93,41 @@ void main() {
       expect(deadline.data, contains('13 días'));
       expect(deadline.data!.toLowerCase(), isNot(contains('elimin')));
       expect(deadline.data!.toLowerCase(), isNot(contains('borra')));
-      // Salidas siempre visibles.
+      // Salidas al final.
       expect(find.byKey(const ValueKey('release_export_data')), findsOneWidget);
       expect(
           find.byKey(const ValueKey('release_delete_account')), findsOneWidget);
       expect(find.byKey(const ValueKey('release_sign_out')), findsOneWidget);
     });
 
+    testWidgets('the email step shows only when needsEmail', (tester) async {
+      await mountRelease(tester, RecordingAuth(releasedUser(needsEmail: true)));
+      await _settle(tester);
+      expect(find.byKey(const ValueKey('release_step_email')), findsOneWidget);
+      expect(find.byType(SacLegalConsentCheckbox), findsOneWidget);
+    });
+
     testWidgets('no email step when the person already has an email',
         (tester) async {
-      final auth = RecordingAuth(releasedUser());
-      await mountRelease(tester, auth);
+      await mountRelease(tester, RecordingAuth(releasedUser()));
       await _settle(tester);
 
       expect(find.byKey(const ValueKey('release_step_email')), findsNothing);
-      expect(find.textContaining('Paso 1: Acepta'), findsOneWidget);
+      expect(find.byType(SacLegalConsentCheckbox), findsOneWidget);
+    });
+
+    testWidgets('needsEmail without needsAcceptance: email only, no consent',
+        (tester) async {
+      await mountRelease(
+        tester,
+        RecordingAuth(releasedUser(needsEmail: true, needsAcceptance: false)),
+      );
+      await _settle(tester);
+
+      expect(find.byKey(const ValueKey('release_step_email')), findsOneWidget);
+      expect(find.byType(SacLegalConsentCheckbox), findsNothing);
+      expect(acceptButton, findsNothing);
+      expect(find.byKey(const ValueKey('release_sign_out')), findsOneWidget);
     });
 
     testWidgets('an invalid email is rejected locally', (tester) async {
@@ -162,25 +189,23 @@ void main() {
       expect(auth.refreshes, 0);
     });
 
-    testWidgets('accept needs the checkbox, then sends the shown versions',
-        (tester) async {
+    testWidgets(
+        'accept needs the checkbox, sends the shown versions and re-reads '
+        '/auth/me', (tester) async {
       final auth = RecordingAuth(releasedUser());
       await mountRelease(tester, auth);
       await _settle(tester);
 
-      final accept = find.byKey(const ValueKey('release_accept_submit'));
-      await tester.ensureVisible(accept);
-      expect(tester.widget<SacButton>(accept).isEnabled, isFalse);
+      await tester.ensureVisible(acceptButton);
+      expect(tester.widget<SacButton>(acceptButton).isEnabled, isFalse);
 
-      await tester.tap(find.descendant(
-        of: find.byKey(const ValueKey('release_terms_checkbox')),
-        matching: find.byType(Checkbox),
-      ));
+      await tester.tap(find.byType(Checkbox));
       await _settle(tester);
-      await tester.tap(accept);
+      await tester.tap(acceptButton);
       await _settle(tester);
 
       expect(legal.accepts, [(terms: '2.0.0-family', privacy: '2.0.0-family')]);
+      expect(auth.legalAccepted, 1);
       expect(auth.refreshes, 1);
     });
 
@@ -203,15 +228,20 @@ void main() {
       await _settle(tester);
 
       expect(find.byKey(const ValueKey('release_step_email')), findsNothing);
-      expect(find.byKey(const ValueKey('release_step_terms')), findsNothing);
+      expect(find.byType(SacLegalConsentCheckbox), findsNothing);
     });
   });
 
-  group('ReleaseView (frozen: thaw by accepting)', () {
-    testWidgets('explains the pause, offers the steps and a way back',
-        (tester) async {
-      final auth = RecordingAuth(releasedUser(frozen: true, needsEmail: true));
-      final router = await mountRelease(tester, auth);
+  group('ReleaseView (frozen: same screen, paused notice)', () {
+    testWidgets(
+        'shows the pause notice, no deadline, no deletion promise and the '
+        'same consent block', (tester) async {
+      final auth = RecordingAuth(releasedUser(
+        frozen: true,
+        needsEmail: true,
+        frozenAt: DateTime.utc(2026, 12, 11, 9, 30),
+      ));
+      await mountRelease(tester, auth);
       await _settle(tester);
 
       final notice = tester.widget<Text>(find.descendant(
@@ -219,57 +249,20 @@ void main() {
         matching: find.byType(Text),
       ));
       expect(notice.data, contains('en pausa'));
-      expect(find.byKey(const ValueKey('release_deadline')), findsNothing);
-      expect(find.byKey(const ValueKey('release_step_email')), findsOneWidget);
-      expect(find.byKey(const ValueKey('release_step_terms')), findsOneWidget);
-
-      await tester.tap(find.byKey(const ValueKey('release_back_to_frozen')));
-      await _settle(tester);
-      expect(
-        router.routerDelegate.currentConfiguration.last.matchedLocation,
-        RouteNames.releaseFrozen,
-      );
-    });
-  });
-
-  group('ReleaseFrozenView', () {
-    testWidgets(
-        'read-only explanation with export, delete and a way back; '
-        'no deletion date', (tester) async {
-      final auth = RecordingAuth(releasedUser(
-        frozen: true,
-        frozenAt: DateTime.utc(2026, 12, 11, 9, 30),
-      ));
-      final router = await pumpFamilyApp(
-        tester,
-        routes: [
-          GoRoute(path: '/', builder: (_, __) => const ReleaseFrozenView()),
-          stubRoute(RouteNames.release),
-        ],
-        overrides: overrides(auth),
-      );
-      await _settle(tester);
-
-      expect(find.text('Tu cuenta está en pausa'), findsOneWidget);
       expect(
           find.byKey(const ValueKey('release_frozen_since')), findsOneWidget);
+      expect(find.byKey(const ValueKey('release_deadline')), findsNothing);
+      expect(find.byKey(const ValueKey('release_step_email')), findsOneWidget);
+      expect(find.byType(SacLegalConsentCheckbox), findsOneWidget);
       expect(find.byKey(const ValueKey('release_export_data')), findsOneWidget);
       expect(
           find.byKey(const ValueKey('release_delete_account')), findsOneWidget);
-      // Nunca promete un borrado automático.
       final texts = tester
           .widgetList<Text>(find.byType(Text))
           .map((t) => (t.data ?? '').toLowerCase())
           .join(' | ');
       expect(texts, isNot(contains('se eliminará')));
       expect(texts, isNot(contains('se borrará')));
-
-      await tester.tap(find.byKey(const ValueKey('release_frozen_claim')));
-      await _settle(tester);
-      expect(
-        router.routerDelegate.currentConfiguration.last.matchedLocation,
-        RouteNames.release,
-      );
     });
   });
 
