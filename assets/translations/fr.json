@@ -638,6 +638,7 @@
     "mr_not_found": "La demande n'existe plus ou n'appartient pas à cette section.",
     "mr_already_pending": "Cette demande a déjà été traitée.",
     "mr_already_processed": "Cette demande a déjà été traitée.",
+    "mr_declared_age_confirmation_required": "Confirmez l’âge déclaré avant d’approuver cette demande.",
     "guard_permission_denied": "Vous n'avez pas la permission d'effectuer cette action.",
     "authorization_stale": "Vos permissions n'ont pas encore pu être vérifiées auprès du serveur. Connectez-vous à internet et réessayez.",
     "file_required": "Sélectionnez un fichier.",
@@ -3161,7 +3162,16 @@
       "reject": "Rejeter",
       "approve": "Approuver",
       "approved": "Approuvé",
-      "rejected": "Rejeté"
+      "rejected": "Rejeté",
+      "declared_age": {
+        "one": "Déclare {} an",
+        "other": "Déclare {} ans"
+      },
+      "age_confirm": {
+        "title": "Confirmez l’âge déclaré",
+        "body": "{name} a déclaré avoir {age} ans lors de son inscription. N’approuvez que si cela correspond à la personne que vous connaissez.",
+        "checkbox": "Je confirme que l’âge déclaré correspond à cette personne"
+      }
     },
     "continuations": {
       "title": "Membres non inscrits",

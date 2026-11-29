@@ -398,9 +398,18 @@ class MembersNotifier extends AsyncNotifier<MembersData> {
 
   /// Como [approveRequest] pero conserva el fallo, para distinguir
   /// `MR_CONSENT_NOT_VERIFIED` (menor sin ficha verificada) de un error genérico.
-  Future<Failure?> approveRequestOrFailure(String assignmentId) async {
+  ///
+  /// [declaredAgeConfirmed] manda `declared_age_confirmed: true` (solo cuando
+  /// el aprobador confirmó la edad declarada).
+  Future<Failure?> approveRequestOrFailure(
+    String assignmentId, {
+    bool declaredAgeConfirmed = false,
+  }) async {
     final repo = ref.read(membersRepositoryProvider);
-    final result = await repo.approveJoinRequest(assignmentId);
+    final result = await repo.approveJoinRequest(
+      assignmentId,
+      declaredAgeConfirmed: declaredAgeConfirmed,
+    );
     return result.fold(
       (failure) => failure,
       (_) {

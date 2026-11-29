@@ -71,6 +71,7 @@ class JoinRequestRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.sac;
+    final declaredAge = joinRequestDeclaredAgeLabel(request);
     final hasPill =
         group != JoinRequestGroup.waiting && (onAction != null || isProcessing);
 
@@ -117,6 +118,19 @@ class JoinRequestRow extends StatelessWidget {
                         height: 1.2,
                       ),
                     ),
+                    if (declaredAge != null) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        declaredAge,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: SacFontSize.bodySmall,
+                          color: c.textSecondary,
+                          height: 1.2,
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),

@@ -14,6 +14,8 @@ class JoinRequestModel extends JoinRequest {
     super.requestedAt,
     super.resolvedAt,
     super.consent,
+    super.declaredAge,
+    super.ageConfirmationRequired,
   });
 
   /// Crea un JoinRequestModel a partir de la respuesta de la API
@@ -68,8 +70,17 @@ class JoinRequestModel extends JoinRequest {
           ? DateTime.tryParse(json['resolved_at'].toString())
           : null,
       consent: _parseConsent(json['consent']),
+      declaredAge: _parseInt(json['declared_age']),
+      ageConfirmationRequired: json['age_confirmation_required'] == true,
     );
   }
+
+  static int? _parseInt(Object? raw) => switch (raw) {
+        int v => v,
+        num v => v.toInt(),
+        String v => int.tryParse(v),
+        _ => null,
+      };
 
   /// `consent` es `null` para adultos. Un bloque presente con un estado que no
   /// sea `verified` se lee como pendiente: es el lado seguro (no deja aprobar
