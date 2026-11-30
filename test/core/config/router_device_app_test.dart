@@ -271,14 +271,14 @@ void main() {
       );
       expect(
         app.container.read(pendingNavigationProvider)?.route,
-        RouteNames.deviceClassDetailPath(3),
+        RouteNames.classDetailPath('3'),
         reason: 'mapped to the device class screen, no profile dialog',
       );
 
       app.gate.complete();
       await _settle(tester);
 
-      expect(location(app.router), RouteNames.deviceClassDetailPath(3));
+      expect(location(app.router), RouteNames.classDetailPath('3'));
       expect(app.container.read(pendingNavigationProvider), isNull);
     });
 

@@ -620,9 +620,6 @@ class RouteNames {
   static const String devicePair = '/device/pair';
   static const String deviceHome = '/device/home';
   static const String deviceClasses = '/device/classes';
-  static const String deviceClassDetail = '/device/classes/:classId';
-  static const String deviceRequirement =
-      '/device/classes/:classId/requirements/:requirementId';
   static const String deviceAgenda = '/device/agenda';
   static const String deviceActivityDetail = '/device/agenda/:activityId';
   static const String deviceInbox = '/device/inbox';
@@ -630,19 +627,6 @@ class RouteNames {
   static const String deviceRegistrationPending =
       '/device/registration-pending';
 
-  static String deviceClassDetailPath(int classId, {int? enrollmentId}) =>
-      enrollmentId == null
-          ? '/device/classes/$classId'
-          : '/device/classes/$classId?enrollmentId=$enrollmentId';
-  static String deviceRequirementPath(
-    int classId,
-    int requirementId, {
-    int? enrollmentId,
-  }) =>
-      enrollmentId == null
-          ? '/device/classes/$classId/requirements/$requirementId'
-          : '/device/classes/$classId/requirements/$requirementId'
-              '?enrollmentId=$enrollmentId';
   static String deviceActivityDetailPath(int activityId) =>
       '/device/agenda/$activityId';
 }

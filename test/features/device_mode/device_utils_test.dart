@@ -65,9 +65,9 @@ void main() {
   });
 
   group('deviceRouteForPush', () {
-    test('class and activity pushes open the device detail', () {
+    test('class and activity pushes open the class and activity detail', () {
       expect(deviceRouteForPush({'route': '/class/3'}),
-          RouteNames.deviceClassDetailPath(3));
+          RouteNames.classDetailPath('3'));
       expect(deviceRouteForPush({'route': '/activity/12'}),
           RouteNames.deviceActivityDetailPath(12));
     });

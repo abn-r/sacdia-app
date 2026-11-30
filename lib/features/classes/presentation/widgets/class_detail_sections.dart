@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:hugeicons/hugeicons.dart';
 
 import '../../../../core/animations/motion_tokens.dart';
+import '../../../../core/config/route_access.dart';
 import '../../../../core/config/route_names.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/sac_colors.dart';
@@ -234,6 +235,13 @@ class ClassRecommendedHonorsSection extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final honors = ref.watch(classHonorsProvider(classId)).value;
     if (honors == null) return const SizedBox.shrink();
+    // Cada fila solo lleva al detalle de la especialidad: sin esa ruta no hay
+    // nada que hacer con la lista.
+    if (!ref
+        .watch(routeAccessProvider)
+        .canOpen(RouteNames.honorDetailPath('0'))) {
+      return const SizedBox.shrink();
+    }
     final suggested = ClassHonor.forClassCarousel(honors);
     if (suggested.isEmpty) return const SizedBox.shrink();
     return SacGroupedSection(

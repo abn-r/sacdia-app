@@ -7337,21 +7337,7 @@
       "unlink_failed": "Impossible de dissocier. Réessaie."
     },
     "classes": {
-      "title": "Mes classes",
-      "empty_title": "Pas encore de classes",
-      "empty_body": "Quand tu seras inscrit à une classe, elle apparaîtra ici.",
-      "error": "Nous n'avons pas pu charger tes classes.",
-      "detail_error": "Nous n'avons pas pu charger cette classe.",
-      "no_requirements": "Cette classe n'a pas encore d'exigences.",
-      "progress": "{percent} % terminé"
-    },
-    "requirement": {
-      "title": "Preuves",
-      "not_found": "Nous n'avons pas trouvé cette exigence.",
-      "offline_readonly": "Pas de connexion : tu peux seulement voir tes preuves. Connecte-toi pour envoyer.",
-      "errors": {
-        "action_failed": "Nous n'avons pas pu terminer l'action. Réessaie."
-      }
+      "error": "Nous n'avons pas pu charger tes classes."
     },
     "agenda": {
       "title": "Agenda",

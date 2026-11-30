@@ -11,8 +11,10 @@ void main() {
       for (final path in [
         RouteNames.deviceHome,
         RouteNames.deviceClasses,
-        RouteNames.deviceClassDetailPath(3),
-        RouteNames.deviceRequirementPath(3, 9),
+        RouteNames.classDetailPath('3'),
+        RouteNames.classDetailPath('3', enrollmentId: 7),
+        RouteNames.classModulePath('3', '9'),
+        RouteNames.classModulePath('3', '9', enrollmentId: 7),
         RouteNames.deviceAgenda,
         RouteNames.deviceActivityDetailPath(12),
         RouteNames.deviceInbox,
@@ -58,6 +60,15 @@ void main() {
         '/data-export',
         '/device', // sin sub-ruta
         '/devices/x', // prefijo parecido
+        '/device/classes/3', // el detalle propio del dispositivo ya no existe
+        '/class/abc',
+        '/class/3/extra',
+        '/class/3/module/9/extra',
+        '/classes/3',
+        RouteNames.homeClassesCatalog,
+        RouteNames.homeCertifications,
+        RouteNames.honorDetailPath('5'),
+        RouteNames.ownInvestiture,
       ]) {
         expect(
           deviceRouteRedirect(
@@ -189,7 +200,7 @@ void main() {
       for (final mode in [AccountMode.adult, AccountMode.teenSupervised]) {
         for (final path in [
           RouteNames.deviceHome,
-          RouteNames.deviceClassDetailPath(1),
+          RouteNames.deviceClasses,
           RouteNames.deviceInbox,
         ]) {
           expect(

@@ -4,7 +4,8 @@ import 'route_names.dart';
 /// (FP3-52). LISTA BLANCA estricta: todo lo demás vuelve al inicio del
 /// dispositivo, también los enlaces profundos y los push.
 ///
-/// Permitido: inicio, clases (lista, detalle y subida de evidencia), agenda
+/// Permitido: inicio, clases (lista y las pantallas de clase y módulo de los
+/// adultos; el requisito se abre dentro de la clase, sin ruta), agenda
 /// (lista y detalle), bandeja de avisos, el bloqueo por términos pendientes y la
 /// pantalla de registro incompleto. NO existen en esta cáscara: login, perfil,
 /// ajustes de seguridad o sesiones, Mi familia, selector de perfiles,
@@ -24,23 +25,33 @@ const Set<String> _deviceAllowedExact = {
   RouteNames.accessDenied,
 };
 
-/// Prefijos de detalle: `/device/classes/:id[/requirements/:id]` y
-/// `/device/agenda/:id`.
+/// Prefijos de detalle: `/device/agenda/:id`.
 const List<String> _deviceAllowedPrefixes = [
-  '${RouteNames.deviceClasses}/',
   '${RouteNames.deviceAgenda}/',
 ];
 
-String _normalize(String path) => path.length > 1 && path.endsWith('/')
-    ? path.substring(0, path.length - 1)
-    : path;
+/// Las pantallas de clase de los adultos: `/class/:id` y
+/// `/class/:id/module/:id` (la clase propia; el servidor decide el resto).
+final List<RegExp> _deviceAllowedPatterns = [
+  RegExp(r'^/class/\d+$'),
+  RegExp(r'^/class/\d+/module/\d+$'),
+];
+
+String _normalize(String path) {
+  final queryAt = path.indexOf('?');
+  final bare = queryAt < 0 ? path : path.substring(0, queryAt);
+  return bare.length > 1 && bare.endsWith('/')
+      ? bare.substring(0, bare.length - 1)
+      : bare;
+}
 
 /// ¿Puede el teléfono vinculado abrir [path] (con sesión ya cargada y sin
 /// pendientes)?
 bool isAllowedForDevice(String path) {
   final normalized = _normalize(path);
   if (_deviceAllowedExact.contains(normalized)) return true;
-  return _deviceAllowedPrefixes.any(normalized.startsWith);
+  return _deviceAllowedPrefixes.any(normalized.startsWith) ||
+      _deviceAllowedPatterns.any((p) => p.hasMatch(normalized));
 }
 
 /// Destino de inicio del dispositivo según lo que le falte.

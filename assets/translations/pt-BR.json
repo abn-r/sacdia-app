@@ -7337,21 +7337,7 @@
       "unlink_failed": "Não foi possível desvincular. Tente novamente."
     },
     "classes": {
-      "title": "Minhas classes",
-      "empty_title": "Ainda sem classes",
-      "empty_body": "Quando você for inscrito em uma classe, ela aparecerá aqui.",
-      "error": "Não foi possível carregar suas classes.",
-      "detail_error": "Não foi possível carregar esta classe.",
-      "no_requirements": "Esta classe ainda não tem requisitos.",
-      "progress": "{percent}% concluído"
-    },
-    "requirement": {
-      "title": "Evidências",
-      "not_found": "Não encontramos este requisito.",
-      "offline_readonly": "Sem conexão: você só pode ver suas evidências. Conecte-se para enviar.",
-      "errors": {
-        "action_failed": "Não foi possível concluir a ação. Tente novamente."
-      }
+      "error": "Não foi possível carregar suas classes."
     },
     "agenda": {
       "title": "Agenda",
