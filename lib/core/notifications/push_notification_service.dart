@@ -948,10 +948,6 @@ class PushNotificationService {
 
   /// Static shell branch routes that must switch tabs instead of stacking a page.
   static const Set<String> _goNavigationRoutes = {
-    RouteNames.deviceHome,
-    RouteNames.deviceClasses,
-    RouteNames.deviceAgenda,
-    RouteNames.deviceInbox,
     // Pantalla de estado del adolescente sin tutor: es su inicio, se reemplaza.
     RouteNames.teenPendingHome,
     RouteNames.homeDashboard,

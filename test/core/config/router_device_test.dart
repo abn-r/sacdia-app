@@ -132,33 +132,32 @@ void main() {
   }
 
   group('REAL router: linked device (allowlist)', () {
-    testWidgets('the device shell is open', (tester) async {
-      final c = await setUpRouter(tester, _device());
-      for (final path in [
-        RouteNames.deviceHome,
-        RouteNames.deviceClasses,
-        RouteNames.classDetailPath('3'),
-        RouteNames.classModulePath('3', '9'),
-        RouteNames.deviceAgenda,
-        RouteNames.activityDetailPath(12),
-        RouteNames.deviceInbox,
-        RouteNames.notificationsInbox,
-      ]) {
-        expect(await redirectFor(c, path), isNull, reason: path);
-      }
-    });
-
-    testWidgets('deep links to the account app all go to the device home',
-        (tester) async {
+    testWidgets('the adult tabs and details are open', (tester) async {
       final c = await setUpRouter(tester, _device());
       for (final path in [
         RouteNames.homeDashboard,
         RouteNames.homeClasses,
         RouteNames.homeActivities,
         RouteNames.homeProfile,
+        RouteNames.classDetailPath('3'),
+        RouteNames.classModulePath('3', '9'),
+        RouteNames.activityDetailPath(12),
+        RouteNames.notificationsInbox,
+      ]) {
+        expect(await redirectFor(c, path), isNull, reason: path);
+      }
+    });
+
+    testWidgets('adult routes the device cannot use go to the home',
+        (tester) async {
+      final c = await setUpRouter(tester, _device());
+      for (final path in [
+        RouteNames.coordinator,
+        RouteNames.supervision,
+        RouteNames.homeMedicalInfo,
         RouteNames.homeMembers,
         RouteNames.homeUnits,
-        RouteNames.homeHonors,
+        RouteNames.homeMasterHonors,
         RouteNames.family,
         RouteNames.familyAdd,
         RouteNames.familyLink,
@@ -166,7 +165,7 @@ void main() {
         RouteNames.familyPairDevicePath('ana-1'),
         RouteNames.clubDetailPath('1'),
         RouteNames.homeClassesCatalog,
-        RouteNames.honorDetailPath('5'),
+        RouteNames.achievementDetailPath(5),
         RouteNames.postRegistration,
         RouteNames.teenPendingHome,
         RouteNames.restrictedAccount,
@@ -176,27 +175,33 @@ void main() {
         '/sessions',
         '/delete-account',
         '/data-export',
+        // Las rutas de la cáscara propia que ya no existen.
+        '/device/home',
+        '/device/classes',
+        '/device/agenda',
+        '/device/inbox',
       ]) {
         expect(
           await redirectFor(c, path),
-          RouteNames.deviceHome,
+          RouteNames.homeDashboard,
           reason: path,
         );
       }
     });
 
-    testWidgets('/login and splash land on the device home', (tester) async {
+    testWidgets('/login and splash land on the adult home', (tester) async {
       final c = await setUpRouter(tester, _device());
-      expect(await redirectFor(c, RouteNames.login), RouteNames.deviceHome);
-      expect(await redirectFor(c, RouteNames.welcome), RouteNames.deviceHome);
-      expect(await redirectFor(c, RouteNames.splash), RouteNames.deviceHome);
+      expect(await redirectFor(c, RouteNames.login), RouteNames.homeDashboard);
+      expect(
+          await redirectFor(c, RouteNames.welcome), RouteNames.homeDashboard);
+      expect(await redirectFor(c, RouteNames.splash), RouteNames.homeDashboard);
     });
 
     testWidgets('an already paired device has nothing to pair', (tester) async {
       final c = await setUpRouter(tester, _device());
       expect(
         await redirectFor(c, RouteNames.devicePair),
-        RouteNames.deviceHome,
+        RouteNames.homeDashboard,
       );
     });
 
@@ -204,9 +209,8 @@ void main() {
         (tester) async {
       final c = await setUpRouter(tester, _device(legalPending: true));
       for (final path in [
-        RouteNames.deviceHome,
-        RouteNames.deviceClasses,
-        RouteNames.deviceInbox,
+        RouteNames.homeClasses,
+        RouteNames.notificationsInbox,
         RouteNames.homeDashboard,
         RouteNames.family,
         RouteNames.splash,
@@ -230,7 +234,7 @@ void main() {
       final c = await setUpRouter(tester, _device(postRegisterComplete: false));
       expect(await redirectFor(c, RouteNames.splash),
           RouteNames.deviceRegistrationPending);
-      expect(await redirectFor(c, RouteNames.deviceHome),
+      expect(await redirectFor(c, RouteNames.homeDashboard),
           RouteNames.deviceRegistrationPending);
       expect(await redirectFor(c, RouteNames.postRegistration),
           RouteNames.deviceRegistrationPending);
@@ -242,9 +246,9 @@ void main() {
         (tester) async {
       final c = await setUpRouter(tester, _device());
       expect(await redirectFor(c, RouteNames.deviceRegistrationPending),
-          RouteNames.deviceHome);
+          RouteNames.homeDashboard);
       expect(await redirectFor(c, RouteNames.deviceLegalBlock),
-          RouteNames.deviceHome);
+          RouteNames.homeDashboard);
     });
 
     testWidgets('a pending push or link outside the allowlist is dropped',
@@ -260,7 +264,7 @@ void main() {
       expect(
         isPendingNavigationAllowed(
           user: _device(),
-          route: RouteNames.homeDashboard,
+          route: RouteNames.homeMasterHonors,
           acting: false,
         ),
         isFalse,
@@ -276,7 +280,7 @@ void main() {
       expect(
         isPendingNavigationAllowed(
           user: _device(legalPending: true),
-          route: RouteNames.deviceClasses,
+          route: RouteNames.homeClasses,
           acting: false,
         ),
         isFalse,
@@ -284,14 +288,13 @@ void main() {
     });
   });
 
-  group('REAL router: accounts versus the device shell', () {
-    testWidgets('an adult never reaches the device shell', (tester) async {
+  group('REAL router: accounts versus the device-only screens', () {
+    testWidgets('an adult never reaches the device blocking screens',
+        (tester) async {
       final c = await setUpRouter(tester, _adult);
       for (final path in [
-        RouteNames.deviceHome,
-        RouteNames.deviceClasses,
-        RouteNames.deviceClasses,
-        RouteNames.deviceInbox,
+        RouteNames.deviceLegalBlock,
+        RouteNames.deviceRegistrationPending,
       ]) {
         expect(await redirectFor(c, path), RouteNames.homeDashboard,
             reason: path);
@@ -312,12 +315,12 @@ void main() {
   });
 
   group('REAL router: logged out', () {
-    testWidgets('the pairing screen is reachable, the shell is not',
+    testWidgets('the pairing screen is reachable, the app is not',
         (tester) async {
       final c = await setUpRouter(tester, null);
       expect(await redirectFor(c, RouteNames.devicePair), isNull);
-      expect(await redirectFor(c, RouteNames.deviceHome), RouteNames.login);
-      expect(await redirectFor(c, RouteNames.deviceClasses), RouteNames.login);
+      expect(await redirectFor(c, RouteNames.homeDashboard), RouteNames.login);
+      expect(await redirectFor(c, RouteNames.homeClasses), RouteNames.login);
     });
 
     testWidgets('an unpaired phone goes back to pairing, not to the login',
@@ -325,15 +328,15 @@ void main() {
       final c = await setUpRouter(tester, null);
       c.read(deviceNoticeProvider.notifier).state = DeviceNotice.unpaired;
 
-      expect(
-          await redirectFor(c, RouteNames.deviceHome), RouteNames.devicePair);
+      expect(await redirectFor(c, RouteNames.homeDashboard),
+          RouteNames.devicePair);
       expect(await redirectFor(c, RouteNames.login), RouteNames.devicePair);
       expect(await redirectFor(c, RouteNames.splash), RouteNames.devicePair);
       expect(await redirectFor(c, RouteNames.devicePair), isNull);
 
       // Descartado el aviso, el teléfono ya no es especial.
       c.read(deviceNoticeProvider.notifier).state = null;
-      expect(await redirectFor(c, RouteNames.deviceHome), RouteNames.login);
+      expect(await redirectFor(c, RouteNames.homeDashboard), RouteNames.login);
     });
   });
 
@@ -372,7 +375,7 @@ void main() {
       final c = await setUpRouter(tester, _device());
       c.read(pairingLinkProvider.notifier).state = 'LINK_token-1';
 
-      expect(await redirectFor(c, RouteNames.splash), RouteNames.deviceHome);
+      expect(await redirectFor(c, RouteNames.splash), RouteNames.homeDashboard);
     });
 
     testWidgets('a malformed or foreign link is ignored', (tester) async {

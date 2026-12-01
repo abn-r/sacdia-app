@@ -6,6 +6,7 @@ import 'package:hugeicons/hugeicons.dart';
 import 'package:sacdia_app/core/widgets/sac_snack_bar.dart';
 import '../home_spacing.dart';
 
+import '../../../../core/config/route_access.dart';
 import '../../../../core/config/route_names.dart';
 import 'package:sacdia_app/core/theme/sac_accent.dart';
 import '../../../../core/theme/sac_colors.dart';
@@ -40,16 +41,22 @@ class MembershipStatusBanner extends ConsumerWidget {
       return const _GhostBanner();
     }
 
+    // Solicitar de nuevo, subir certificados o cancelar pasa por el
+    // post-registro y por endpoints que el teléfono vinculado no tiene: ahí el
+    // banner solo informa.
+    final canAct =
+        ref.watch(routeAccessProvider).canOpen(RouteNames.postRegistration);
+
     if (statusGrant.isPending) {
-      return _PendingBanner(grant: statusGrant);
+      return _PendingBanner(grant: statusGrant, canAct: canAct);
     }
 
     if (statusGrant.isRejected) {
-      return _RejectedBanner(grant: statusGrant);
+      return _RejectedBanner(grant: statusGrant, canAct: canAct);
     }
 
     if (statusGrant.isExpired) {
-      return const _ExpiredBanner();
+      return _ExpiredBanner(canAct: canAct);
     }
 
     return const SizedBox.shrink();
@@ -81,8 +88,9 @@ class _GhostBanner extends StatelessWidget {
 
 class _PendingBanner extends ConsumerWidget {
   final AuthorizationGrant grant;
+  final bool canAct;
 
-  const _PendingBanner({required this.grant});
+  const _PendingBanner({required this.grant, required this.canAct});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -110,28 +118,31 @@ class _PendingBanner extends ConsumerWidget {
       titleColor: c.onWarningContainer,
       subtitle: expiryLabel,
       subtitleColor: c.onWarningContainer.withValues(alpha: 0.8),
-      action: Wrap(
-        spacing: 8,
-        runSpacing: 8,
-        children: [
-          SacButton(
-            text: tr('dashboard.banner.upload_certificates'),
-            variant: SacButtonVariant.primary,
-            size: SacButtonSize.small,
-            backgroundColor: c.warning,
-            textColor: c.onWarning,
-            onPressed: () => context.push(RouteNames.certificateImportUpload),
-          ),
-          SacButton(
-            text: tr('dashboard.banner.cancel_request'),
-            variant: SacButtonVariant.outline,
-            size: SacButtonSize.small,
-            isLoading: isCancelling,
-            isEnabled: !isCancelling,
-            onPressed: () => _cancelPendingRequest(context, ref),
-          ),
-        ],
-      ),
+      action: !canAct
+          ? null
+          : Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                SacButton(
+                  text: tr('dashboard.banner.upload_certificates'),
+                  variant: SacButtonVariant.primary,
+                  size: SacButtonSize.small,
+                  backgroundColor: c.warning,
+                  textColor: c.onWarning,
+                  onPressed: () =>
+                      context.push(RouteNames.certificateImportUpload),
+                ),
+                SacButton(
+                  text: tr('dashboard.banner.cancel_request'),
+                  variant: SacButtonVariant.outline,
+                  size: SacButtonSize.small,
+                  isLoading: isCancelling,
+                  isEnabled: !isCancelling,
+                  onPressed: () => _cancelPendingRequest(context, ref),
+                ),
+              ],
+            ),
     );
   }
 }
@@ -140,8 +151,9 @@ class _PendingBanner extends ConsumerWidget {
 
 class _RejectedBanner extends StatelessWidget {
   final AuthorizationGrant grant;
+  final bool canAct;
 
-  const _RejectedBanner({required this.grant});
+  const _RejectedBanner({required this.grant, required this.canAct});
 
   @override
   Widget build(BuildContext context) {
@@ -159,14 +171,16 @@ class _RejectedBanner extends StatelessWidget {
       titleColor: c.onErrorContainer,
       subtitle: reason != null && reason.isNotEmpty ? reason : null,
       subtitleColor: c.onErrorContainer.withValues(alpha: 0.8),
-      action: SacButton(
-        text: tr('dashboard.banner.reapply'),
-        variant: SacButtonVariant.primary,
-        size: SacButtonSize.small,
-        backgroundColor: c.error,
-        textColor: c.onError,
-        onPressed: () => _navigateToReapply(context),
-      ),
+      action: !canAct
+          ? null
+          : SacButton(
+              text: tr('dashboard.banner.reapply'),
+              variant: SacButtonVariant.primary,
+              size: SacButtonSize.small,
+              backgroundColor: c.error,
+              textColor: c.onError,
+              onPressed: () => _navigateToReapply(context),
+            ),
     );
   }
 }
@@ -174,7 +188,9 @@ class _RejectedBanner extends StatelessWidget {
 // ── Expired ──────────────────────────────────────────────────────────────────
 
 class _ExpiredBanner extends StatelessWidget {
-  const _ExpiredBanner();
+  const _ExpiredBanner({required this.canAct});
+
+  final bool canAct;
 
   @override
   Widget build(BuildContext context) {
@@ -188,12 +204,14 @@ class _ExpiredBanner extends StatelessWidget {
       iconColor: c.textTertiary,
       title: tr('dashboard.banner.expired_title'),
       titleColor: c.textSecondary,
-      action: SacButton(
-        text: tr('dashboard.banner.reapply'),
-        variant: SacButtonVariant.outline,
-        size: SacButtonSize.small,
-        onPressed: () => _navigateToReapply(context),
-      ),
+      action: !canAct
+          ? null
+          : SacButton(
+              text: tr('dashboard.banner.reapply'),
+              variant: SacButtonVariant.outline,
+              size: SacButtonSize.small,
+              onPressed: () => _navigateToReapply(context),
+            ),
     );
   }
 }

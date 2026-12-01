@@ -430,7 +430,10 @@ void main() {
         used.add(m.group(1)!);
       }
     }
-    expect(used.length, greaterThan(70));
+    // Piso bajado de 68 a 64: la cáscara propia del teléfono (pestañas
+    // `device.tabs.*`, `device.classes.error`) ya no existe y sus llaves se
+    // quitaron de los cuatro idiomas; las demás siguen en uso.
+    expect(used.length, greaterThan(64));
     for (final key in used) {
       for (final locale in _locales) {
         expect(

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:sacdia_app/core/animations/motion_tokens.dart';
+import 'package:sacdia_app/core/config/route_access.dart';
 import 'package:sacdia_app/core/config/route_names.dart';
 import 'package:sacdia_app/core/theme/app_theme.dart';
 import 'package:sacdia_app/core/theme/sac_colors.dart';
@@ -43,7 +44,20 @@ class PendingTasksCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final pending = ref.watch(dashboardPendingProvider).value ?? _empty;
+    final access = ref.watch(routeAccessProvider);
+    // Cada fila lleva a una pantalla de gestión. El teléfono vinculado no abre
+    // ninguna: no se pide `GET /dashboard/pending` y, si abriera alguna, solo
+    // quedan las filas con destino permitido.
+    final canOpenAny =
+        PendingItemType.values.any((t) => access.canOpen(pendingRouteFor(t)));
+    final fetched =
+        canOpenAny ? ref.watch(dashboardPendingProvider).value : null;
+    final pending = fetched == null
+        ? _empty
+        : _withOpenableItems(
+            fetched,
+            (item) => access.canOpen(pendingRouteFor(item.type)),
+          );
     final enrollmentTask = ref.watch(annualEnrollmentTaskProvider);
     final localRows = [
       if (enrollmentTask != null)
@@ -75,6 +89,22 @@ class PendingTasksCard extends ConsumerWidget {
           }),
     );
   }
+}
+
+/// [pending] solo con las filas que cumplen [isOpenable]. Intacto si todas.
+DashboardPending _withOpenableItems(
+  DashboardPending pending,
+  bool Function(PendingItem item) isOpenable,
+) {
+  final kept = pending.items.where(isOpenable).toList();
+  if (kept.length == pending.items.length) return pending;
+  return DashboardPending(
+    sectionId: pending.sectionId,
+    generatedAt: pending.generatedAt,
+    total: kept.fold<int>(0, (sum, item) => sum + item.count),
+    urgent: kept.where((i) => i.severity == PendingSeverity.urgent).length,
+    items: kept,
+  );
 }
 
 /// Motivo del rechazo como subtítulo de la fila, o `null` si no hay.

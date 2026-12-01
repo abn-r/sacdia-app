@@ -4,11 +4,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:sacdia_app/core/animations/page_transitions.dart';
+import 'package:sacdia_app/core/config/route_access.dart';
 import 'package:sacdia_app/core/config/route_names.dart';
 import 'package:sacdia_app/core/theme/sac_colors.dart';
 import 'package:sacdia_app/core/theme/theme_provider.dart';
 import 'package:sacdia_app/core/widgets/sac_dialog.dart';
 import 'package:sacdia_app/core/widgets/sac_settings.dart';
+import 'package:sacdia_app/core/widgets/sac_snack_bar.dart';
 import 'package:sacdia_app/core/widgets/sac_top_bar.dart';
 
 import '../../../auth/domain/entities/user_entity.dart';
@@ -79,6 +81,29 @@ class SettingsView extends ConsumerWidget {
     }
   }
 
+  /// «Desvincular este teléfono» (solo el teléfono vinculado): reemplaza a
+  /// «Cerrar sesión». Cierra la sesión (el servidor revoca el dispositivo con
+  /// `device_logout`) y borra todo lo del menor de este teléfono.
+  Future<void> _handleUnlink(BuildContext context, WidgetRef ref) async {
+    final ok = await SacDialog.show(
+      context,
+      title: 'device.home.unlink_title'.tr(),
+      content: 'device.home.unlink_body'.tr(),
+      confirmLabel: 'device.home.unlink_confirm'.tr(),
+      confirmIsDestructive: true,
+    );
+    if (ok != true || !context.mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final done = await ref.read(authNotifierProvider.notifier).signOut();
+    if (!done) {
+      SacSnackBar.showMessenger(
+        messenger,
+        'device.home.unlink_failed'.tr(),
+        isError: true,
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final themeMode = ref.watch(themeNotifierProvider);
@@ -92,7 +117,17 @@ class SettingsView extends ConsumerWidget {
     // de cuenta ni cambio de club: son del tutor (FP3-32; el cambio de club lo
     // gestiona el tutor y el servidor lo niega). SÍ puede cambiar su contraseña.
     final teen = user?.isLimitedAccount ?? false;
-    final prefs = ref.watch(notificationPreferencesProvider).value;
+    // El teléfono vinculado reutiliza estos ajustes sin lo que su principal no
+    // alcanza (perfil, preferencias, seguridad, cambio de club, directiva): cada
+    // fila pregunta aquí, y no se llama a un endpoint que respondería 403.
+    final access = ref.watch(routeAccessProvider);
+    final isDevice = access.isLinkedDevice;
+    final prefs = access.canManageNotificationPreferences
+        ? ref.watch(notificationPreferencesProvider).value
+        : null;
+    final deviceLabel = ref.watch(
+      authNotifierProvider.select((v) => v.value?.principal?.device?.label),
+    );
     final appInfo = ref.watch(appPackageInfoProvider).value;
     // Full name when the profile is loaded; the account name until then.
     final fullName = ref.watch(
@@ -102,11 +137,14 @@ class SettingsView extends ConsumerWidget {
     // «Seguridad» siempre tiene contenido (el desbloqueo biométrico es de este
     // teléfono); dentro, la contraseña y las sesiones siguen sus propias
     // reglas. «Mis datos» (copia de datos y borrado de cuenta) es del tutor.
-    final showMyData = !acting && !teen;
+    final showMyData = !acting && !teen && access.canUseAccountTools;
     // Mismo gate que el escaneo de asistencia: sin permiso ni capacidad, la
     // directiva no aparece.
-    final canScan = hasAnyPermission(user, const {'attendance:manage'}) ||
-        hasCapability(user, 'club.operational_staff');
+    // El rol real del menor puede traer el permiso, pero el teléfono no puede
+    // validar asistencia (`POST /qr/validate`).
+    final canScan = access.canUseAccountTools &&
+        (hasAnyPermission(user, const {'attendance:manage'}) ||
+            hasCapability(user, 'club.operational_staff'));
 
     final c = context.sac;
 
@@ -136,7 +174,10 @@ class SettingsView extends ConsumerWidget {
                         : (user.name ?? ''),
                     email: user.email ?? '',
                     avatarUrl: user.avatar,
-                    onTap: () => _push(context, const EditProfileView()),
+                    // Sin `PATCH /users/:id` el teléfono no edita su perfil.
+                    onTap: access.canEditProfile
+                        ? () => _push(context, const EditProfileView())
+                        : null,
                   ),
                   const SizedBox(height: 24),
                 ],
@@ -167,7 +208,7 @@ class SettingsView extends ConsumerWidget {
                         onTap: () => context.push(RouteNames.family),
                       ),
                     ],
-                    if (!teen) ...[
+                    if (!teen && access.canUseAccountTools) ...[
                       const SacSettingsDivider(),
                       SacSettingsTile(
                         icon: HugeIcons.strokeRoundedExchange01,
@@ -193,14 +234,16 @@ class SettingsView extends ConsumerWidget {
                       value: _themeName(themeMode),
                       onTap: () => _push(context, const AppearanceView()),
                     ),
-                    const SacSettingsDivider(),
-                    SacSettingsTile(
-                      icon: HugeIcons.strokeRoundedNotification01,
-                      title: 'settings.notifications_title'.tr(),
-                      value: _notificationsValue(prefs),
-                      onTap: () =>
-                          _push(context, const NotificationSettingsView()),
-                    ),
+                    if (access.canManageNotificationPreferences) ...[
+                      const SacSettingsDivider(),
+                      SacSettingsTile(
+                        icon: HugeIcons.strokeRoundedNotification01,
+                        title: 'settings.notifications_title'.tr(),
+                        value: _notificationsValue(prefs),
+                        onTap: () =>
+                            _push(context, const NotificationSettingsView()),
+                      ),
+                    ],
                     const SacSettingsDivider(),
                     SacSettingsTile(
                       icon: HugeIcons.strokeRoundedGlobe02,
@@ -213,28 +256,32 @@ class SettingsView extends ConsumerWidget {
                 const SizedBox(height: 24),
 
                 // ── SEGURIDAD Y PRIVACIDAD ────────────────────────────────
-                SacSettingsGroup(
-                  title: upper('settings.section_security_privacy'),
-                  children: [
-                    SacSettingsTile(
-                      key: const ValueKey('settings-security'),
-                      icon: HugeIcons.strokeRoundedSecurityLock,
-                      title: 'settings.security_title'.tr(),
-                      onTap: () => _push(context, const SecurityView()),
-                    ),
-                    if (showMyData) ...[
-                      const SacSettingsDivider(),
+                // El teléfono vinculado no tiene contraseña, sesiones ni
+                // datos que exportar: el grupo entero no existe ahí.
+                if (access.hasAccountSecurity) ...[
+                  SacSettingsGroup(
+                    title: upper('settings.section_security_privacy'),
+                    children: [
                       SacSettingsTile(
-                        key: const ValueKey('settings-my-data'),
-                        icon: HugeIcons.strokeRoundedDatabase01,
-                        title: 'settings.my_data_title'.tr(),
-                        subtitle: 'settings.my_data_subtitle'.tr(),
-                        onTap: () => _push(context, const MyDataView()),
+                        key: const ValueKey('settings-security'),
+                        icon: HugeIcons.strokeRoundedSecurityLock,
+                        title: 'settings.security_title'.tr(),
+                        onTap: () => _push(context, const SecurityView()),
                       ),
+                      if (showMyData) ...[
+                        const SacSettingsDivider(),
+                        SacSettingsTile(
+                          key: const ValueKey('settings-my-data'),
+                          icon: HugeIcons.strokeRoundedDatabase01,
+                          title: 'settings.my_data_title'.tr(),
+                          subtitle: 'settings.my_data_subtitle'.tr(),
+                          onTap: () => _push(context, const MyDataView()),
+                        ),
+                      ],
                     ],
-                  ],
-                ),
-                const SizedBox(height: 24),
+                  ),
+                  const SizedBox(height: 24),
+                ],
 
                 // ── DIRECTIVA ─────────────────────────────────────────────
                 if (canScan) ...[
@@ -273,14 +320,41 @@ class SettingsView extends ConsumerWidget {
                 const SizedBox(height: 24),
 
                 // ── SESIÓN ────────────────────────────────────────────────
+                // En el teléfono vinculado «Cerrar sesión» es «Desvincular este
+                // teléfono» (con el nombre que le puso el tutor encima).
+                if (isDevice &&
+                    deviceLabel != null &&
+                    deviceLabel.isNotEmpty) ...[
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Text(
+                      'device.home.this_phone'
+                          .tr(namedArgs: {'label': deviceLabel}),
+                      key: const ValueKey('settings-device-label'),
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            color: c.textTertiary,
+                          ),
+                    ),
+                  ),
+                ],
                 SacSettingsGroup(
                   children: [
-                    SacSettingsTile(
-                      icon: HugeIcons.strokeRoundedLogout02,
-                      title: 'profile.settings.logout_tile'.tr(),
-                      destructive: true,
-                      onTap: () => _handleLogout(context, ref),
-                    ),
+                    if (isDevice)
+                      SacSettingsTile(
+                        key: const ValueKey('settings-unlink'),
+                        icon: HugeIcons.strokeRoundedLinkBackward,
+                        title: 'device.home.unlink'.tr(),
+                        destructive: true,
+                        onTap: () => _handleUnlink(context, ref),
+                      )
+                    else
+                      SacSettingsTile(
+                        icon: HugeIcons.strokeRoundedLogout02,
+                        title: 'profile.settings.logout_tile'.tr(),
+                        destructive: true,
+                        onTap: () => _handleLogout(context, ref),
+                      ),
                   ],
                 ),
                 SizedBox(height: 24 + MediaQuery.paddingOf(context).bottom),

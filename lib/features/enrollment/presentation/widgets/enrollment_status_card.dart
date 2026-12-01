@@ -127,7 +127,6 @@ class EnrollmentStatusCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final enrollmentAsync = ref.watch(currentEnrollmentProvider);
     final user = ref.watch(authNotifierProvider.select((v) => v.value));
     final acting = ref.watch(actingDependentProvider) != null;
     // The club's yearly enrollment is board business: only the club board
@@ -140,6 +139,9 @@ class EnrollmentStatusCard extends ConsumerWidget {
         !hasCapability(user, 'club.administrative_staff')) {
       return const SizedBox.shrink();
     }
+    // Only after the guard: a limited account (teen, linked phone) has no
+    // `member:read` and would waste a 403 on `enrollments/current`.
+    final enrollmentAsync = ref.watch(currentEnrollmentProvider);
     final task = ref.watch(annualEnrollmentTaskProvider);
 
     Widget spaced(Widget card) =>

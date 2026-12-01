@@ -7284,12 +7284,6 @@
     }
   },
   "device": {
-    "tabs": {
-      "home": "Início",
-      "classes": "Classes",
-      "agenda": "Agenda",
-      "notices": "Avisos"
-    },
     "offline": "Sem conexão. Você vê o último conteúdo salvo e não pode enviar nada.",
     "pair": {
       "entry": "É o telefone de uma criança? Vincule aqui",
@@ -7324,24 +7318,12 @@
       }
     },
     "home": {
-      "greeting": "Oi, {name}",
-      "greeting_anonymous": "Oi",
-      "subtitle": "Suas classes e atividades do clube",
-      "classes_title": "Meu progresso",
-      "no_classes": "Você ainda não tem classes. Seu responsável ou diretor fará sua inscrição.",
-      "next_activity": "Próxima atividade",
-      "no_activity": "Sem atividades próximas",
-      "credential_title": "Minha credencial",
-      "credential_hint": "Mostre quando pedirem em uma atividade.",
       "this_phone": "Este telefone: {label}",
       "unlink": "Desvincular este telefone",
       "unlink_title": "Desvincular este telefone?",
       "unlink_body": "Tudo seu será removido deste telefone e seu responsável terá que vinculá-lo novamente para usar.",
       "unlink_confirm": "Desvincular",
       "unlink_failed": "Não foi possível desvincular. Tente novamente."
-    },
-    "classes": {
-      "error": "Não foi possível carregar suas classes."
     },
     "legal_block": {
       "title": "Falta um passo do seu responsável",

@@ -330,6 +330,7 @@ class _HonorGridItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final name = userHonor.honorName ?? '';
+    final destination = profileHonorDestinationPath(userHonor);
     final initials = name
         .split(' ')
         .take(2)
@@ -342,7 +343,7 @@ class _HonorGridItem extends StatelessWidget {
       button: true,
       label: '$name, ${userHonor.statusLabel}',
       child: GestureDetector(
-        onTap: () => context.push(profileHonorDestinationPath(userHonor)),
+        onTap: () => context.push(destination),
         child: Column(
           children: [
             SizedBox(

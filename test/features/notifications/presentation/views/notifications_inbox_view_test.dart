@@ -77,11 +77,11 @@ void main() {
     expect(find.text('Avisos'), findsNothing);
   });
 
-  testWidgets('a linked device titles the screen "Avisos", like its tab',
+  testWidgets('a linked device keeps the adult title (no "Avisos" tab)',
       (tester) async {
     await open(tester, mode: SessionMode.device);
 
-    expect(find.text('Avisos'), findsOneWidget);
-    expect(find.text('Notificaciones'), findsNothing);
+    expect(find.text('Notificaciones'), findsOneWidget);
+    expect(find.text('Avisos'), findsNothing);
   });
 }

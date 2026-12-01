@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:sacdia_app/core/animations/page_transitions.dart';
+import 'package:sacdia_app/core/config/route_access.dart';
 import 'package:sacdia_app/core/config/route_names.dart';
 import 'package:sacdia_app/core/theme/sac_colors.dart';
 import 'package:sacdia_app/core/widgets/sac_pressable.dart';
@@ -37,7 +38,8 @@ class ProfileClassesHeaderActions extends ConsumerWidget {
         );
       },
       onRefresh: onRefresh,
-      showAdd: !isEmpty,
+      // Inscribirse en una clase escribe: el teléfono vinculado no puede.
+      showAdd: !isEmpty && ref.watch(routeAccessProvider).canEnrollClass,
     );
   }
 }

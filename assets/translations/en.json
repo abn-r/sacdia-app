@@ -7286,12 +7286,6 @@
     }
   },
   "device": {
-    "tabs": {
-      "home": "Home",
-      "classes": "Classes",
-      "agenda": "Agenda",
-      "notices": "Notices"
-    },
     "offline": "No connection. You see what was saved last and cannot upload or send anything.",
     "pair": {
       "entry": "Is this a child's phone? Link it here",
@@ -7326,24 +7320,12 @@
       }
     },
     "home": {
-      "greeting": "Hi, {name}",
-      "greeting_anonymous": "Hi",
-      "subtitle": "Your club classes and activities",
-      "classes_title": "My progress",
-      "no_classes": "You have no classes yet. Your guardian or director will enroll you.",
-      "next_activity": "Next activity",
-      "no_activity": "No upcoming activities",
-      "credential_title": "My credential",
-      "credential_hint": "Show it when you are asked for it at an activity.",
       "this_phone": "This phone: {label}",
       "unlink": "Unlink this phone",
       "unlink_title": "Unlink this phone?",
       "unlink_body": "Everything of yours will be removed from this phone and your guardian will have to link it again to use it.",
       "unlink_confirm": "Unlink",
       "unlink_failed": "Could not unlink. Please try again."
-    },
-    "classes": {
-      "error": "We could not load your classes."
     },
     "legal_block": {
       "title": "Your guardian has a step to do",

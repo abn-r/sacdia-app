@@ -6,6 +6,7 @@ import 'package:hugeicons/hugeicons.dart';
 import 'package:sacdia_app/core/animations/page_transitions.dart';
 import 'package:sacdia_app/core/authorization/access_subject.dart';
 import 'package:sacdia_app/core/authorization/screen_catalog.dart';
+import 'package:sacdia_app/core/config/route_access.dart';
 import 'package:sacdia_app/core/config/route_names.dart';
 import 'package:sacdia_app/core/theme/app_colors.dart';
 import 'package:sacdia_app/core/theme/app_theme.dart';
@@ -33,10 +34,11 @@ class ForYouSection extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final user = ref.watch(authNotifierProvider.select((v) => v.value));
-    final showResources = canViewScreen(
-      subjectFromUser(user),
-      _resourcesScreenId,
-    );
+    final access = ref.watch(routeAccessProvider);
+    // El teléfono vinculado no abre Recursos (403): la fila no se pinta aunque
+    // el rol del menor la conceda.
+    final showResources = access.canOpen(RouteNames.homeResources) &&
+        canViewScreen(subjectFromUser(user), _resourcesScreenId);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
