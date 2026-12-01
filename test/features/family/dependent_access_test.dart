@@ -124,14 +124,9 @@ void main() {
       expect(find.byKey(const ValueKey('access_pending_guardian')),
           findsOneWidget);
       expect(find.text('Darle acceso propio'), findsNothing);
-      // The summary row shows, off: tapping it opens nothing.
-      expect(find.byKey(const ValueKey('access_summary')), findsNothing);
-      final summaryRow = tester.widget<SacListRow>(find.ancestor(
-        of: find.text('Resumen de actividad'),
-        matching: find.byType(SacListRow),
-      ));
-      expect(summaryRow.enabled, isFalse);
-      expect(summaryRow.onTap, isNull);
+      // Without an own login the minor never gets a summary: the guardian
+      // will see the minor's own screens through "view as".
+      expect(find.text('Resumen de actividad'), findsNothing);
       expect(find.text('Desactivar acceso'), findsNothing);
       expect(find.text('Restablecer contraseña'), findsNothing);
       // Lo único que sí puede: subir el formulario firmado.
@@ -151,6 +146,14 @@ void main() {
       expect(find.text('Desactivar acceso'), findsNothing);
       expect(find.text('Restablecer contraseña'), findsNothing);
       expect(find.byKey(const ValueKey('access_handle')), findsNothing);
+      // The summary row shows, off: tapping it opens nothing.
+      expect(find.byKey(const ValueKey('access_summary')), findsNothing);
+      final summaryRow = tester.widget<SacListRow>(find.ancestor(
+        of: find.text('Resumen de actividad'),
+        matching: find.byType(SacListRow),
+      ));
+      expect(summaryRow.enabled, isFalse);
+      expect(summaryRow.onTap, isNull);
     });
   });
 
@@ -209,8 +212,6 @@ void main() {
       await pump(tester);
 
       expect(find.text('Darle acceso propio'), findsNothing);
-      // El resumen no depende de la bandera.
-      expect(find.text('Resumen de actividad'), findsOneWidget);
     });
 
     testWidgets('an unknown flag state (offline restore) also hides it',
@@ -224,24 +225,14 @@ void main() {
       expect(find.text('Darle acceso propio'), findsNothing);
     });
 
-    testWidgets('the summary opens its own screen', (tester) async {
-      repo.detail = Right(_detail());
-      final router = await pump(tester);
-
-      await tapText(tester, 'Resumen de actividad');
-
-      expect(
-        router.routerDelegate.currentConfiguration.last.matchedLocation,
-        '/family/ana-1/summary',
-      );
-    });
-
-    testWidgets('"view as" is still offered while the minor has no own login',
-        (tester) async {
+    testWidgets(
+        '"view as" is offered and the summary is not: it would repeat '
+        "the minor's own screens", (tester) async {
       repo.detail = Right(_detail());
       await pump(tester);
 
       expect(find.text('Ver como Ana'), findsOneWidget);
+      expect(find.text('Resumen de actividad'), findsNothing);
     });
   });
 
@@ -265,6 +256,18 @@ void main() {
       // Ya no se actúa por él.
       expect(find.text('Ver como Ana'), findsNothing);
       expect(find.text('Darle acceso propio'), findsNothing);
+    });
+
+    testWidgets('the summary opens its own screen', (tester) async {
+      repo.detail = Right(active());
+      final router = await pump(tester);
+
+      await tapText(tester, 'Resumen de actividad');
+
+      expect(
+        router.routerDelegate.currentConfiguration.last.matchedLocation,
+        '/family/ana-1/summary',
+      );
     });
 
     testWidgets('copying the handle puts it on the clipboard', (tester) async {
@@ -456,6 +459,8 @@ void main() {
 
       expect(find.text('Ver como Ana'), findsOneWidget);
       expect(find.text('Desactivar acceso'), findsNothing);
+      // Acting works again, so the summary steps aside.
+      expect(find.text('Resumen de actividad'), findsNothing);
     });
 
     testWidgets('a login closed by majority cannot be reactivated',
