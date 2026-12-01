@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:sacdia_app/core/errors/failures.dart';
 import 'package:sacdia_app/core/providers/riverpod_aliases.dart';
+import 'package:sacdia_app/core/usecases/cancellation_token.dart';
 import 'package:sacdia_app/features/activities/domain/entities/activity.dart';
 import 'package:sacdia_app/features/activities/domain/entities/activity_rsvp.dart';
 import 'package:sacdia_app/features/activities/domain/repositories/activities_repository.dart';
@@ -107,6 +108,27 @@ Activity _activity({
       attendees: attendees,
       creatorName: 'Mateo Herrera',
     );
+
+/// El servidor rechaza la agenda (p. ej. 403 de un club ajeno). Cuenta los
+/// intentos para comprobar que «Reintentar» vuelve a pedirla.
+class _ForbiddenRepo implements ActivitiesRepository {
+  int calls = 0;
+
+  @override
+  Future<Either<Failure, List<Activity>>> getClubActivities(
+    int clubId, {
+    int? clubTypeId,
+    int? seriesId,
+    RequestCancelToken? cancelToken,
+  }) async {
+    calls++;
+    return const Left(ServerFailure(message: 'Forbidden', code: 403));
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) =>
+      throw UnimplementedError(invocation.memberName.toString());
+}
 
 class _Auth extends AuthNotifier {
   _Auth(this.user);
@@ -425,6 +447,54 @@ void main() {
 
       expect(find.byKey(const ValueKey('activity-footer-attendance')),
           findsOneWidget);
+    });
+  });
+
+  group('ActivitiesListView when the agenda fails to load', () {
+    Future<void> expectErrorWithRetry(
+      WidgetTester tester,
+      _ForbiddenRepo repo,
+    ) async {
+      expect(repo.calls, 1);
+      // Nunca «No hay actividades disponibles»: el club no está vacío, la
+      // carga falló.
+      expect(find.text('No hay actividades disponibles'), findsNothing);
+      expect(find.text('Error al cargar actividades'), findsOneWidget);
+
+      await tester.tap(find.text('Reintentar'));
+      await tester.pumpAndSettle();
+      expect(repo.calls, 2);
+      expect(find.text('Error al cargar actividades'), findsOneWidget);
+    }
+
+    testWidgets('on a linked device it shows the error with retry',
+        (tester) async {
+      final repo = _ForbiddenRepo();
+      await pumpScreen(
+        tester,
+        const ActivitiesListView(),
+        user: _staffDevice(clubId: 7),
+        overrides: [activitiesRepositoryProvider.overrideWithValue(repo)],
+      );
+
+      await expectErrorWithRetry(tester, repo);
+    });
+
+    testWidgets('on an account it shows the error with retry', (tester) async {
+      final repo = _ForbiddenRepo();
+      await pumpScreen(
+        tester,
+        const ActivitiesListView(),
+        user: _staffAccount(),
+        overrides: [
+          clubContextProvider.overrideWith(
+            (ref) async => const ClubContext(clubId: 7, sectionId: 1),
+          ),
+          activitiesRepositoryProvider.overrideWithValue(repo),
+        ],
+      );
+
+      await expectErrorWithRetry(tester, repo);
     });
   });
 }
