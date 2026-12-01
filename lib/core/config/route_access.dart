@@ -21,6 +21,22 @@ class RouteAccess {
   /// ¿Puede inscribirse en una clase? El teléfono no tiene `classes:write`.
   bool get canEnrollClass => !isLinkedDevice;
 
+  // Agenda: el teléfono solo tiene `agenda:read` (lista, serie y detalle). Los
+  // permisos de rol (`activities:*`, capacidades) no lo cubren: el principal
+  // del dispositivo no los puede ejercer aunque su rol los tenga.
+
+  /// ¿Puede crear, editar, borrar (también imagen y series) y tomar asistencia?
+  /// Faltan `activities:*` y `attendance:*`.
+  bool get canManageActivities => !isLinkedDevice;
+
+  /// ¿Puede decir «voy / no voy» a una actividad virtual? Falta `member:write`
+  /// (y leer su respuesta pide `member:read`).
+  bool get canRsvp => !isLinkedDevice;
+
+  /// ¿Ve quién asistió? Falta `member:read` y el servidor quita las listas de
+  /// asistentes del payload del teléfono.
+  bool get canSeeAttendees => !isLinkedDevice;
+
   @override
   bool operator ==(Object other) =>
       other is RouteAccess && other.isLinkedDevice == isLinkedDevice;

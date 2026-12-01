@@ -430,7 +430,7 @@ void main() {
         used.add(m.group(1)!);
       }
     }
-    expect(used.length, greaterThan(80));
+    expect(used.length, greaterThan(70));
     for (final key in used) {
       for (final locale in _locales) {
         expect(

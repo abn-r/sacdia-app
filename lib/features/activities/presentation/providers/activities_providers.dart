@@ -102,6 +102,28 @@ class ClubActivitiesParams {
   int get hashCode => Object.hash(clubId, clubTypeId, seriesId);
 }
 
+/// Club cuya agenda se lista. `null` = la sesión no tiene club.
+///
+/// - Teléfono vinculado: solo el club que el servidor le asigna
+///   (`deviceClubId`). Nunca el contexto activo: tras cerrar una sesión de
+///   adulto y vincular sin reiniciar la app, [clubContextProvider] puede
+///   conservar el club anterior y la agenda pediría un club ajeno (403).
+/// - Resto: el del contexto activo (club + sección) o, sin él, el de la
+///   sesión.
+final agendaClubIdProvider = Provider.autoDispose<int?>((ref) {
+  final session = ref.watch(
+    authNotifierProvider.select(
+      (v) => (
+        isLinkedDevice: v.value?.isLinkedDevice ?? false,
+        clubId: v.value?.deviceClubId,
+      ),
+    ),
+  );
+  if (session.isLinkedDevice) return session.clubId;
+  final contextClubId = ref.watch(clubContextProvider).value?.clubId;
+  return contextClubId ?? session.clubId;
+});
+
 /// Provider para las actividades de un club.
 /// Loads every page (the API returns 20 by default) and caches the result.
 /// Filter chips apply locally inside ActivitiesListView using _selectedFilter,

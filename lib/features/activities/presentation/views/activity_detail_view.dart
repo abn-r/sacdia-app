@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:sacdia_app/core/animations/page_transitions.dart';
 import 'package:sacdia_app/core/animations/sac_state_swap.dart';
+import 'package:sacdia_app/core/config/route_access.dart';
 import 'package:sacdia_app/core/errors/user_error_message.dart';
 import 'package:sacdia_app/core/theme/sac_accent.dart';
 import 'package:sacdia_app/core/theme/sac_colors.dart';
@@ -447,6 +448,7 @@ class _ActivityDetailViewState extends ConsumerState<ActivityDetailView> {
   Widget _buildBody(
     Activity activity, {
     required bool canManage,
+    required RouteAccess access,
     required Widget? footer,
   }) {
     final locale = context.locale.toString();
@@ -477,7 +479,7 @@ class _ActivityDetailViewState extends ConsumerState<ActivityDetailView> {
               padding: const EdgeInsets.symmetric(horizontal: 20),
               child: ActivityDescriptionBlock(description: description),
             ),
-          if (activity.platform == 1)
+          if (activity.platform == 1 && access.canRsvp)
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 20),
               child: ActivityVirtualAttendance(
@@ -485,7 +487,8 @@ class _ActivityDetailViewState extends ConsumerState<ActivityDetailView> {
                 eyebrow: 'activities.widgets.rsvp_title'.tr(),
               ),
             ),
-          _buildAttendance(activity, canManage: canManage),
+          if (access.canSeeAttendees)
+            _buildAttendance(activity, canManage: canManage),
           _buildOrganizer(activity),
         ],
       ),
@@ -513,10 +516,13 @@ class _ActivityDetailViewState extends ConsumerState<ActivityDetailView> {
       authNotifierProvider.select((v) => v.value),
     );
 
-    final canManage = hasAnyPermission(user, const {'attendance:manage'}) ||
-        hasCapability(user, 'club.operational_staff');
-    final canEdit = canUpdateActivities(user);
-    final canDelete = canDeleteActivities(user);
+    // El rol no basta: el teléfono vinculado no puede ejercer estos permisos.
+    final access = ref.watch(routeAccessProvider);
+    final canManage = access.canManageActivities &&
+        (hasAnyPermission(user, const {'attendance:manage'}) ||
+            hasCapability(user, 'club.operational_staff'));
+    final canEdit = access.canManageActivities && canUpdateActivities(user);
+    final canDelete = access.canManageActivities && canDeleteActivities(user);
     final activity = activityAsync.value;
     final moreAction = activity == null
         ? null
@@ -544,6 +550,7 @@ class _ActivityDetailViewState extends ConsumerState<ActivityDetailView> {
         data: (data) => _buildBody(
           data,
           canManage: canManage,
+          access: access,
           footer: _buildFooter(
             data,
             data.phaseAt(DateTime.now()),

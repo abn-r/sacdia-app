@@ -5,8 +5,8 @@ import 'route_names.dart';
 /// dispositivo, también los enlaces profundos y los push.
 ///
 /// Permitido: inicio, clases (lista y las pantallas de clase y módulo de los
-/// adultos; el requisito se abre dentro de la clase, sin ruta), agenda
-/// (lista y detalle), bandeja de avisos, el bloqueo por términos pendientes y la
+/// adultos; el requisito se abre dentro de la clase, sin ruta), agenda (la
+/// lista del shell y el detalle `/activity/:id` de los adultos), bandeja de avisos, el bloqueo por términos pendientes y la
 /// pantalla de registro incompleto. NO existen en esta cáscara: login, perfil,
 /// ajustes de seguridad o sesiones, Mi familia, selector de perfiles,
 /// especialidades, miembros, unidades, credencial de otros, exportación ni
@@ -25,16 +25,14 @@ const Set<String> _deviceAllowedExact = {
   RouteNames.accessDenied,
 };
 
-/// Prefijos de detalle: `/device/agenda/:id`.
-const List<String> _deviceAllowedPrefixes = [
-  '${RouteNames.deviceAgenda}/',
-];
-
-/// Las pantallas de clase de los adultos: `/class/:id` y
-/// `/class/:id/module/:id` (la clase propia; el servidor decide el resto).
+/// Las pantallas de los adultos que el teléfono comparte: `/class/:id`,
+/// `/class/:id/module/:id` (la clase propia; el servidor decide el resto) y
+/// `/activity/:id` (el detalle de la agenda; el servidor quita las listas de
+/// asistentes).
 final List<RegExp> _deviceAllowedPatterns = [
   RegExp(r'^/class/\d+$'),
   RegExp(r'^/class/\d+/module/\d+$'),
+  RegExp(r'^/activity/\d+$'),
 ];
 
 String _normalize(String path) {
@@ -50,8 +48,7 @@ String _normalize(String path) {
 bool isAllowedForDevice(String path) {
   final normalized = _normalize(path);
   if (_deviceAllowedExact.contains(normalized)) return true;
-  return _deviceAllowedPrefixes.any(normalized.startsWith) ||
-      _deviceAllowedPatterns.any((p) => p.hasMatch(normalized));
+  return _deviceAllowedPatterns.any((p) => p.hasMatch(normalized));
 }
 
 /// Destino de inicio del dispositivo según lo que le falte.

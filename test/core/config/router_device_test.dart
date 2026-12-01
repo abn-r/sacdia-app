@@ -140,7 +140,7 @@ void main() {
         RouteNames.classDetailPath('3'),
         RouteNames.classModulePath('3', '9'),
         RouteNames.deviceAgenda,
-        RouteNames.deviceActivityDetailPath(12),
+        RouteNames.activityDetailPath(12),
         RouteNames.deviceInbox,
         RouteNames.notificationsInbox,
       ]) {
@@ -165,7 +165,6 @@ void main() {
         RouteNames.familyDetailPath('ana-1'),
         RouteNames.familyPairDevicePath('ana-1'),
         RouteNames.clubDetailPath('1'),
-        RouteNames.activityDetailPath(4),
         RouteNames.homeClassesCatalog,
         RouteNames.honorDetailPath('5'),
         RouteNames.postRegistration,

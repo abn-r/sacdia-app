@@ -1100,7 +1100,11 @@
       "empty_this_day": "No activities on this day",
       "empty_this_type": "No activities of this type",
       "empty_general": "No activities available",
-      "error_load": "Failed to load activities"
+      "error_load": "Failed to load activities",
+      "no_club": "You will see your club's activities here once the club accepts you.",
+      "pending_title": "Your request is under review",
+      "pending_body": "You asked to join {club} ({type}). You will see its activities here once you are accepted.",
+      "pending_body_no_type": "You asked to join {club}. You will see its activities here once you are accepted."
     },
     "detail": {
       "delete_title": "Delete activity",
@@ -7340,17 +7344,6 @@
     },
     "classes": {
       "error": "We could not load your classes."
-    },
-    "agenda": {
-      "title": "Agenda",
-      "empty": "There are no upcoming activities.",
-      "error": "We could not load the agenda.",
-      "no_club": "You will see your club's activities here once the club accepts you.",
-      "pending_title": "Your request is under review",
-      "pending_body": "You asked to join {club} ({type}). You will see its activities here once you are accepted.",
-      "pending_body_no_type": "You asked to join {club}. You will see its activities here once you are accepted.",
-      "detail_title": "Activity",
-      "detail_error": "We could not load this activity."
     },
     "legal_block": {
       "title": "Your guardian has a step to do",

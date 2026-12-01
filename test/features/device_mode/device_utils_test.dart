@@ -69,7 +69,7 @@ void main() {
       expect(deviceRouteForPush({'route': '/class/3'}),
           RouteNames.classDetailPath('3'));
       expect(deviceRouteForPush({'route': '/activity/12'}),
-          RouteNames.deviceActivityDetailPath(12));
+          RouteNames.activityDetailPath(12));
     });
 
     test('everything else opens the notices tab', () {
