@@ -7286,12 +7286,6 @@
     }
   },
   "device": {
-    "tabs": {
-      "home": "Inicio",
-      "classes": "Clases",
-      "agenda": "Agenda",
-      "notices": "Avisos"
-    },
     "offline": "Sin conexión. Ves lo último guardado y no puedes subir ni enviar nada.",
     "pair": {
       "entry": "¿Es el teléfono de un niño? Vincúlalo aquí",
@@ -7326,24 +7320,12 @@
       }
     },
     "home": {
-      "greeting": "Hola, {name}",
-      "greeting_anonymous": "Hola",
-      "subtitle": "Tus clases y actividades del club",
-      "classes_title": "Mi avance",
-      "no_classes": "Todavía no tienes clases. Tu tutor o tu director te inscribirán.",
-      "next_activity": "Próxima actividad",
-      "no_activity": "Sin actividades próximas",
-      "credential_title": "Mi credencial",
-      "credential_hint": "Muéstrala cuando te la pidan en una actividad.",
       "this_phone": "Este teléfono: {label}",
       "unlink": "Desvincular este teléfono",
       "unlink_title": "¿Desvincular este teléfono?",
       "unlink_body": "Se borrará todo lo tuyo de este teléfono y tu tutor tendrá que vincularlo otra vez para usarlo.",
       "unlink_confirm": "Desvincular",
       "unlink_failed": "No se pudo desvincular. Inténtalo de nuevo."
-    },
-    "classes": {
-      "error": "No pudimos cargar tus clases."
     },
     "legal_block": {
       "title": "Falta un paso de tu tutor",

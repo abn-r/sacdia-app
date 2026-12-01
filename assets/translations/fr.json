@@ -7284,12 +7284,6 @@
     }
   },
   "device": {
-    "tabs": {
-      "home": "Accueil",
-      "classes": "Classes",
-      "agenda": "Agenda",
-      "notices": "Avis"
-    },
     "offline": "Pas de connexion. Tu vois la dernière version enregistrée et tu ne peux rien envoyer.",
     "pair": {
       "entry": "C'est le téléphone d'un enfant ? Associe-le ici",
@@ -7324,24 +7318,12 @@
       }
     },
     "home": {
-      "greeting": "Salut, {name}",
-      "greeting_anonymous": "Salut",
-      "subtitle": "Tes classes et activités du club",
-      "classes_title": "Ma progression",
-      "no_classes": "Tu n'as pas encore de classes. Ton tuteur ou ton directeur t'inscrira.",
-      "next_activity": "Prochaine activité",
-      "no_activity": "Pas d'activité à venir",
-      "credential_title": "Ma carte de membre",
-      "credential_hint": "Montre-la quand on te la demande lors d'une activité.",
       "this_phone": "Ce téléphone : {label}",
       "unlink": "Dissocier ce téléphone",
       "unlink_title": "Dissocier ce téléphone ?",
       "unlink_body": "Tout ce qui est à toi sera supprimé de ce téléphone et ton tuteur devra l'associer à nouveau.",
       "unlink_confirm": "Dissocier",
       "unlink_failed": "Impossible de dissocier. Réessaie."
-    },
-    "classes": {
-      "error": "Nous n'avons pas pu charger tes classes."
     },
     "legal_block": {
       "title": "Une étape de ton tuteur est nécessaire",

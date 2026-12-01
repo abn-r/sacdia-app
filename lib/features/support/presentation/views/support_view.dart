@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hugeicons/hugeicons.dart';
 
+import '../../../../core/config/route_access.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/sac_accent.dart';
 import '../../../../core/theme/sac_colors.dart';
@@ -166,13 +167,16 @@ class _SupportViewState extends ConsumerState<SupportView> {
                   ),
                 ),
               ),
-              SacListRow(
-                key: const ValueKey('support-report'),
-                leading: const SacListRowIcon(HugeIcons.strokeRoundedBug01),
-                title: 'support.report_tile'.tr(),
-                subtitle: 'support.report_row_subtitle'.tr(),
-                onTap: () => context.push(ReportProblemView.routeName),
-              ),
+              // `POST /support/reports` no tiene alcance para el teléfono
+              // vinculado: puede escribir por correo, no enviar el reporte.
+              if (ref.watch(routeAccessProvider).canReportProblem)
+                SacListRow(
+                  key: const ValueKey('support-report'),
+                  leading: const SacListRowIcon(HugeIcons.strokeRoundedBug01),
+                  title: 'support.report_tile'.tr(),
+                  subtitle: 'support.report_row_subtitle'.tr(),
+                  onTap: () => context.push(ReportProblemView.routeName),
+                ),
             ],
           ),
         ],

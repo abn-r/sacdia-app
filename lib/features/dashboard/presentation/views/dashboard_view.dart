@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:sacdia_app/core/animations/page_transitions.dart';
+import 'package:sacdia_app/core/config/route_access.dart';
 import 'package:sacdia_app/core/config/route_names.dart';
 import 'package:sacdia_app/core/theme/sac_accent.dart';
 import 'package:sacdia_app/core/theme/sac_colors.dart';
@@ -55,19 +56,26 @@ class DashboardView extends ConsumerWidget {
     final user = ref.watch(
       authNotifierProvider.select((v) => v.value),
     );
-    // El supervisor territorial sin club (Unión / División) tiene como inicio el
-    // hub de supervisión; manda sobre coordinación y pastor sin club.
-    if (isSupervisorWithoutClub(user)) return const SupervisionHubView();
+    // El teléfono vinculado siempre es de un club (el servidor lo ata a uno):
+    // no entra en los inicios sin club de supervisión, coordinación o pastor,
+    // cuyas pantallas no puede abrir.
+    final isDevice = ref.watch(routeAccessProvider).isLinkedDevice;
 
-    // El coordinador sin club tampoco: su inicio es el panel de coordinación
-    // (manda sobre pastor y tutor sin club; «Mi familia» sigue en el perfil).
-    if (isCoordinatorWithoutClub(user)) return const CoordinatorHubView();
+    if (!isDevice) {
+      // El supervisor territorial sin club (Unión / División) tiene como inicio
+      // el hub de supervisión; manda sobre coordinación y pastor sin club.
+      if (isSupervisorWithoutClub(user)) return const SupervisionHubView();
 
-    // El pastor sin club no tiene inicio de miembro: su inicio son las
-    // autorizaciones. Se decide antes de leer el resumen del dashboard, que
-    // pertenece a un club.
-    if (isPastorWithoutClub(user)) {
-      return const AuthorizerRequestsView(asHome: true);
+      // El coordinador sin club tampoco: su inicio es el panel de coordinación
+      // (manda sobre pastor y tutor sin club; «Mi familia» sigue en el perfil).
+      if (isCoordinatorWithoutClub(user)) return const CoordinatorHubView();
+
+      // El pastor sin club no tiene inicio de miembro: su inicio son las
+      // autorizaciones. Se decide antes de leer el resumen del dashboard, que
+      // pertenece a un club.
+      if (isPastorWithoutClub(user)) {
+        return const AuthorizerRequestsView(asHome: true);
+      }
     }
 
     final dashboardState = ref.watch(dashboardNotifierProvider);
@@ -105,9 +113,9 @@ class DashboardView extends ConsumerWidget {
                 return const _GhostMembershipDashboardState();
               }
 
-              if (isGuardianWithoutClub(user)) {
-                // Tutor sin club (post-registro «solo tutor»): su inicio es la
-                // familia, no un resumen de club.
+              // Tutor sin club (post-registro «solo tutor»): su inicio es la
+              // familia, no un resumen de club. El teléfono no abre Mi familia.
+              if (!isDevice && isGuardianWithoutClub(user)) {
                 return const _GuardianWithoutClubDashboardState();
               }
 
@@ -212,7 +220,10 @@ List<Widget> _statusBanners({required bool showEnrollmentTask}) => [
 
 /// Staff home: pending tasks (only when there are any), current class, the
 /// full quick-access launcher and the upcoming activities list.
-List<Widget> _staffChildren(BuildContext context, DashboardSummary dashboard) {
+List<Widget> _staffChildren(
+  BuildContext context,
+  DashboardSummary dashboard,
+) {
   return [
     ..._statusBanners(showEnrollmentTask: false),
 
@@ -414,7 +425,9 @@ class _PendingMembershipDashboardState extends ConsumerWidget {
                 icon: HugeIcons.strokeRoundedUserGroup,
                 onPressed: () => _openFamily(context, ref),
               )
-            else
+            else if (ref
+                .watch(routeAccessProvider)
+                .canOpen(RouteNames.homeProfile))
               SacButton.primary(
                 text: tr('dashboard.pending_state.profile_action'),
                 icon: HugeIcons.strokeRoundedUser,

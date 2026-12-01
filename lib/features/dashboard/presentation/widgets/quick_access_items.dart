@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:sacdia_app/core/authorization/access_subject.dart';
 import 'package:sacdia_app/core/authorization/screen_catalog.dart';
+import 'package:sacdia_app/core/config/route_access.dart';
 import 'package:sacdia_app/core/config/route_names.dart';
 import 'package:sacdia_app/core/theme/app_colors.dart';
 import 'package:sacdia_app/core/utils/icon_helper.dart';
@@ -213,10 +214,16 @@ List<QuickAccessItem> resolveQuickAccessItems({
 /// Observa la sesión, el liderazgo de unidad (solo si el catálogo no concede
 /// «Unidades» y el usuario tiene `units:read`, falla cerrado mientras carga) y
 /// las asignaciones de juez de camporee. Vacío mientras la sesión carga.
+///
+/// El teléfono vinculado comparte este inicio pero solo muestra los accesos que
+/// puede abrir ([RouteAccess.canOpen]); el rol real del menor puede conceder
+/// pantallas que el dispositivo no ejerce. Tampoco pide las asignaciones de
+/// juez (403).
 final visibleQuickAccessItemsProvider =
     Provider.autoDispose<List<QuickAccessItem>>((ref) {
   final user = ref.watch(authNotifierProvider.select((v) => v.value));
   if (user?.authorization == null) return const [];
+  final access = ref.watch(routeAccessProvider);
 
   final subject = subjectFromUser(user);
   final unitsViaCatalog = canViewScreen(subject, quickAccessUnitsScreenId);
@@ -224,15 +231,16 @@ final visibleQuickAccessItemsProvider =
       hasAnyPermission(user, const {'units:read'}) &&
       ref.watch(leadsUnitInActiveSectionProvider);
 
-  final showJudgeTile = ref.watch(camporeeJudgeAssignmentsProvider).maybeWhen(
-        data: (assignments) =>
-            assignments.any((assignment) => assignment.canCaptureOfficialScore),
-        orElse: () => false,
-      );
+  final showJudgeTile = access.canOpen(RouteNames.camporeeJudgeAssignments) &&
+      ref.watch(camporeeJudgeAssignmentsProvider).maybeWhen(
+            data: (assignments) => assignments
+                .any((assignment) => assignment.canCaptureOfficialScore),
+            orElse: () => false,
+          );
 
   return resolveQuickAccessItems(
     user: user,
     unitsViaLeadership: unitsViaLeadership,
     showJudgeTile: showJudgeTile,
-  );
+  ).where((item) => access.canOpen(item.route)).toList();
 });

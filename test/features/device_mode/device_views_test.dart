@@ -14,7 +14,6 @@ import 'package:sacdia_app/features/classes/domain/entities/progressive_class.da
 import 'package:sacdia_app/features/classes/presentation/providers/classes_providers.dart';
 import 'package:sacdia_app/features/device_mode/presentation/providers/device_connectivity_provider.dart';
 import 'package:sacdia_app/features/device_mode/presentation/views/device_blocked_views.dart';
-import 'package:sacdia_app/features/device_mode/presentation/views/device_home_view.dart';
 import 'package:sacdia_app/features/qr/domain/entities/qr_member_token.dart';
 import 'package:sacdia_app/features/qr/presentation/providers/qr_member_token_provider.dart';
 
@@ -101,8 +100,8 @@ void main() {
       overrides: overrides ?? base(),
       routes: [
         GoRoute(path: '/', builder: (_, __) => view),
-        stubRoute(RouteNames.deviceClasses),
-        stubRoute(RouteNames.deviceAgenda),
+        stubRoute(RouteNames.homeClasses),
+        stubRoute(RouteNames.homeActivities),
         GoRoute(
           path: RouteNames.activityDetail,
           builder: (_, s) =>
@@ -113,125 +112,6 @@ void main() {
     );
     await tester.pumpAndSettle();
   }
-
-  group('DeviceHomeView', () {
-    testWidgets('greets the child and shows progress, activity and credential',
-        (tester) async {
-      await pump(tester, const DeviceHomeView());
-
-      expect(find.text('Hola, Ana'), findsOneWidget);
-      expect(find.text('Amigo'), findsOneWidget);
-      expect(find.text('62%'), findsOneWidget);
-      expect(find.text('Campamento'), findsOneWidget);
-      expect(
-          find.byKey(const ValueKey('device_home_credential')), findsOneWidget);
-      expect(find.text('Este teléfono: Tablet de Ana'), findsOneWidget);
-    });
-
-    testWidgets('pull-to-refresh and app resume re-fetch the home data',
-        (tester) async {
-      var loads = 0;
-      await pump(
-        tester,
-        const DeviceHomeView(),
-        overrides: base(onClassesLoad: () => loads++),
-      );
-      expect(loads, 1);
-
-      await tester.fling(
-        find.byKey(const ValueKey('device_home_list')),
-        const Offset(0, 400),
-        1000,
-      );
-      await tester.pumpAndSettle();
-      expect(loads, 2);
-
-      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-      await tester.pumpAndSettle();
-      expect(loads, 3);
-    });
-
-    testWidgets('the credential card disappears when the server denies it',
-        (tester) async {
-      await pump(tester, const DeviceHomeView(),
-          overrides: base(qrFails: true));
-
-      expect(
-          find.byKey(const ValueKey('device_home_credential')), findsNothing);
-      expect(find.byKey(const ValueKey('device_home_no_credential')),
-          findsOneWidget);
-    });
-
-    testWidgets('offers nothing an account has', (tester) async {
-      await pump(tester, const DeviceHomeView());
-
-      for (final forbidden in [
-        'Mi familia',
-        'Perfil',
-        'Seguridad',
-        'Sesiones',
-        'Eliminar cuenta',
-        'Exportar',
-        'Cambiar contraseña',
-        'Cerrar sesión',
-      ]) {
-        expect(find.text(forbidden), findsNothing, reason: forbidden);
-      }
-      expect(find.text('Desvincular este teléfono'), findsOneWidget);
-    });
-
-    testWidgets('unlinking asks first and then signs out', (tester) async {
-      await pump(tester, const DeviceHomeView());
-
-      await tester.ensureVisible(find.byKey(const ValueKey('device_unlink')));
-      await tester.tap(find.byKey(const ValueKey('device_unlink')));
-      await tester.pumpAndSettle();
-      expect(find.text('¿Desvincular este teléfono?'), findsOneWidget);
-      expect(auth.signOutCalls, 0);
-
-      await tester.tap(find.text('Desvincular').last);
-      await tester.pumpAndSettle();
-
-      expect(auth.signOutCalls, 1);
-    });
-
-    testWidgets('cancelling the unlink dialog keeps the session',
-        (tester) async {
-      await pump(tester, const DeviceHomeView());
-
-      await tester.ensureVisible(find.byKey(const ValueKey('device_unlink')));
-      await tester.tap(find.byKey(const ValueKey('device_unlink')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Cancelar'));
-      await tester.pumpAndSettle();
-
-      expect(auth.signOutCalls, 0);
-    });
-
-    testWidgets('without classes it explains how to get them', (tester) async {
-      await pump(tester, const DeviceHomeView(),
-          overrides: base(classes: const []));
-
-      expect(find.textContaining('Todavía no tienes clases'), findsOneWidget);
-    });
-
-    testWidgets('the next activity opens the adult detail route',
-        (tester) async {
-      await pump(tester, const DeviceHomeView());
-
-      await tester.tap(find.byKey(const ValueKey('device_home_next_activity')));
-      await tester.pumpAndSettle();
-
-      expect(find.text('act:1'), findsOneWidget);
-    });
-
-    testWidgets('without a club there is no activity call', (tester) async {
-      await pump(tester, const DeviceHomeView(), overrides: base(clubId: null));
-
-      expect(find.byKey(const ValueKey('device_home_next_activity')),
-          findsNothing);
-    });
-  });
 
   group('blocking screens', () {
     testWidgets('pending terms: the child cannot accept them', (tester) async {

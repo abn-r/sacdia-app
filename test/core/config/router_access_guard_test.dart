@@ -467,7 +467,7 @@ void main() {
       );
       expect(
         await redirectFor(c, RouteNames.homeMembers),
-        RouteNames.deviceHome,
+        RouteNames.homeDashboard,
       );
       expect(await redirectFor(c, RouteNames.accessDenied), isNull);
     });

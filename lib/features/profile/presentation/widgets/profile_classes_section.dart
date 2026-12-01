@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:sacdia_app/core/animations/motion_tokens.dart';
+import 'package:sacdia_app/core/config/route_access.dart';
 import 'package:sacdia_app/core/config/route_names.dart';
 import 'package:sacdia_app/core/theme/app_colors.dart';
 import 'package:sacdia_app/core/theme/sac_colors.dart';
@@ -62,19 +63,21 @@ class ProfileClassesSection extends ConsumerWidget {
                     ),
                     textAlign: TextAlign.center,
                   ),
-                  const SizedBox(height: 16),
-                  ProfileQuietAddChip(
-                    semanticLabel:
-                        'profile.classes_section.browse_classes'.tr(),
-                    onTap: () {
-                      Navigator.push(
-                        context,
-                        SacSharedAxisRoute(
-                          builder: (_) => const ClassesListView(),
-                        ),
-                      );
-                    },
-                  ),
+                  if (ref.watch(routeAccessProvider).canEnrollClass) ...[
+                    const SizedBox(height: 16),
+                    ProfileQuietAddChip(
+                      semanticLabel:
+                          'profile.classes_section.browse_classes'.tr(),
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          SacSharedAxisRoute(
+                            builder: (_) => const ClassesListView(),
+                          ),
+                        );
+                      },
+                    ),
+                  ],
                 ],
               ),
             );
@@ -107,7 +110,10 @@ class ProfileClassesSection extends ConsumerWidget {
                   );
                 },
               ),
-              const _OwnInvestitureEntry(),
+              if (ref
+                  .watch(routeAccessProvider)
+                  .canOpen(RouteNames.ownInvestiture))
+                const _OwnInvestitureEntry(),
             ],
           );
         },

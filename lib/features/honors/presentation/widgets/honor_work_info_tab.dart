@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hugeicons/hugeicons.dart';
 
+import 'package:sacdia_app/core/config/route_access.dart';
 import 'package:sacdia_app/core/constants/certificate_dates.dart';
 import 'package:sacdia_app/core/theme/app_theme.dart';
 import 'package:sacdia_app/core/theme/sac_colors.dart';
@@ -57,7 +58,8 @@ class HonorWorkInfoTab extends ConsumerWidget {
     // lets the member propose another instructor (D11).
     final proposes = userHonor.isCompleted &&
         userHonor.active &&
-        userHonor.supportsInstructorProposal;
+        userHonor.supportsInstructorProposal &&
+        ref.watch(routeAccessProvider).canProposeInstructor;
 
     // An approved honor without a picked day falls back to when it was
     // validated.
@@ -212,9 +214,12 @@ class HonorInstructorSheetBody extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final current =
         ref.watch(userHonorForHonorProvider(userHonor.honorId)) ?? userHonor;
+    // Proponer instructor pide `member:write`: el teléfono vinculado lo ve en
+    // solo lectura y no llama a `/instructor-proposal`.
     final propose = current.isCompleted &&
         current.active &&
-        current.supportsInstructorProposal;
+        current.supportsInstructorProposal &&
+        ref.watch(routeAccessProvider).canProposeInstructor;
 
     return Padding(
       padding: EdgeInsets.only(

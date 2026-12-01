@@ -37,6 +37,46 @@ class RouteAccess {
   /// asistentes del payload del teléfono.
   bool get canSeeAttendees => !isLinkedDevice;
 
+  /// ¿Puede cambiar de club o sección desde el inicio? El teléfono no: tiene el
+  /// club de su sesión y falta el permiso de cambiar el contexto
+  /// (`PATCH /auth/me/context` responde 403).
+  bool get canSwitchClubContext => !isLinkedDevice;
+
+  // Perfil y Ajustes: el teléfono tiene `self:read`, `honors:write` (solo del
+  // propio menor), `achievements:read`, `certificates:import` y
+  // `credential:read`. Todo lo que escribe el perfil y la cuenta responde 403
+  // `PRINCIPAL_SCOPE_DENIED`.
+
+  /// ¿Puede editar su perfil (datos, foto)? `PATCH /users/:id` está negado.
+  bool get canEditProfile => !isLinkedDevice;
+
+  /// ¿Puede ver o editar su ficha médica? Alergias, enfermedades, medicinas y
+  /// contactos de emergencia están negados.
+  bool get canSeeMedicalInfo => !isLinkedDevice;
+
+  /// ¿Puede proponer (o retirar) un instructor de una especialidad aprobada?
+  /// `POST`/`DELETE /users/:id/honors/:honorId/instructor-proposal` piden
+  /// `member:write`; el resto de las especialidades (inscribirse, avance,
+  /// evidencias) entra en `honors:write` y las abre igual que un adulto.
+  bool get canProposeInstructor => !isLinkedDevice;
+
+  /// ¿Puede abrir la configuración de notificaciones? Las preferencias
+  /// (`/users/me/notification-preferences`) piden `self:preferences`.
+  bool get canManageNotificationPreferences => !isLinkedDevice;
+
+  /// ¿Tiene seguridad de cuenta (contraseña, sesiones, biométrico de acceso)?
+  /// El teléfono no tiene contraseña ni credenciales que guardar.
+  bool get hasAccountSecurity => !isLinkedDevice;
+
+  /// ¿Puede abrir «Mis datos», pedir un cambio de club o escanear asistencia
+  /// (exportar y borrar cuenta, `POST /transfers`, `POST /qr/validate`)? Todo
+  /// eso está negado al teléfono.
+  bool get canUseAccountTools => !isLinkedDevice;
+
+  /// ¿Puede enviar un reporte de problema? `POST /support/reports` no tiene
+  /// alcance para el teléfono (la ayuda y el correo siguen disponibles).
+  bool get canReportProblem => !isLinkedDevice;
+
   @override
   bool operator ==(Object other) =>
       other is RouteAccess && other.isLinkedDevice == isLinkedDevice;

@@ -5,6 +5,7 @@ import 'package:sacdia_app/core/config/route_names.dart';
 import 'package:sacdia_app/core/config/router.dart';
 import 'package:sacdia_app/core/providers/app_bootstrap_provider.dart';
 import 'package:sacdia_app/features/auth/domain/entities/authorization_snapshot.dart';
+import 'package:sacdia_app/features/auth/domain/entities/principal_info.dart';
 import 'package:sacdia_app/features/auth/domain/entities/user_entity.dart';
 import 'package:sacdia_app/features/auth/presentation/providers/auth_providers.dart';
 import '../../support/capability_fixtures.dart';
@@ -64,6 +65,34 @@ List<String> _routes(UserEntity? user) =>
     shellNavItemsForTesting(user).map((i) => i.route).toList();
 
 void main() {
+  group('shell navigation of a linked device', () {
+    test('same four tabs as an adult, even with a role that has no screens',
+        () {
+      // El rol real del menor trae coordinación y ninguna pantalla de la barra.
+      final device = UserEntity(
+        id: 'kid-1',
+        postRegisterComplete: true,
+        principal: const PrincipalInfo(
+          kind: PrincipalKind.linkedDevice,
+          device: DeviceInfo(linkedDeviceId: 'd1', label: 'Tablet'),
+        ),
+        authorization: withDerivedCapabilities(
+          const AuthorizationSnapshot(
+            effectivePermissions: [],
+            globalGrants: [AuthorizationGrant(roleName: 'coordinator')],
+          ),
+        ),
+      );
+
+      expect(_routes(device), [
+        RouteNames.homeDashboard,
+        RouteNames.homeClasses,
+        RouteNames.homeActivities,
+        RouteNames.homeProfile,
+      ]);
+    });
+  });
+
   group('coordination tab in the shell navigation', () {
     const coordinatorPermissions = ['classes:read', 'activities:read'];
 

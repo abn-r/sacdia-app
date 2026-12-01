@@ -21,7 +21,9 @@ class SettingsIdentityRow extends StatelessWidget {
   final String name;
   final String email;
   final String? avatarUrl;
-  final VoidCallback onTap;
+
+  /// `null` cuando no se puede editar (teléfono vinculado): sin toque ni flecha.
+  final VoidCallback? onTap;
 
   static const double _avatarSize = 52;
 
@@ -90,14 +92,16 @@ class SettingsIdentityRow extends StatelessWidget {
                 ],
               ),
             ),
-            const SizedBox(width: 8),
-            ExcludeSemantics(
-              child: HugeIcon(
-                icon: HugeIcons.strokeRoundedArrowRight01,
-                color: c.textTertiary,
-                size: 16,
+            if (onTap != null) ...[
+              const SizedBox(width: 8),
+              ExcludeSemantics(
+                child: HugeIcon(
+                  icon: HugeIcons.strokeRoundedArrowRight01,
+                  color: c.textTertiary,
+                  size: 16,
+                ),
               ),
-            ),
+            ],
           ],
         ),
       ),

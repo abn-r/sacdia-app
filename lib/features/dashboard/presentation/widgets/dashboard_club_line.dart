@@ -2,6 +2,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hugeicons/hugeicons.dart';
+import 'package:sacdia_app/core/config/route_access.dart';
 import 'package:sacdia_app/core/theme/club_type.dart';
 import 'package:sacdia_app/core/theme/sac_colors.dart';
 import 'package:sacdia_app/core/theme/sac_font_size.dart';
@@ -39,7 +40,9 @@ class DashboardClubLine extends ConsumerWidget {
     final userGender = ref.watch(
       profileNotifierProvider.select((v) => v.value?.gender),
     );
-    final hasMultiple = selectableClubAssignments(assignments).length > 1;
+    // El teléfono vinculado no cambia de club: sin chevron ni selector.
+    final hasMultiple = ref.watch(routeAccessProvider).canSwitchClubContext &&
+        selectableClubAssignments(assignments).length > 1;
 
     final name = (clubName?.trim().isNotEmpty ?? false)
         ? clubName!.trim()

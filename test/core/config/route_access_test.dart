@@ -33,6 +33,13 @@ void main() {
       expect(access.canManageActivities, isTrue);
       expect(access.canRsvp, isTrue);
       expect(access.canSeeAttendees, isTrue);
+      expect(access.canEditProfile, isTrue);
+      expect(access.canSeeMedicalInfo, isTrue);
+      expect(access.canProposeInstructor, isTrue);
+      expect(access.canManageNotificationPreferences, isTrue);
+      expect(access.hasAccountSecurity, isTrue);
+      expect(access.canUseAccountTools, isTrue);
+      expect(access.canReportProblem, isTrue);
     });
 
     test('a linked device only opens what the device allowlist lets in', () {
@@ -41,9 +48,16 @@ void main() {
         RouteNames.classDetailPath('3'),
         RouteNames.classDetailPath('3', enrollmentId: 7),
         RouteNames.classModulePath('3', '9', enrollmentId: 7),
-        RouteNames.deviceClasses,
-        RouteNames.deviceAgenda,
+        RouteNames.homeDashboard,
+        RouteNames.homeClasses,
+        RouteNames.homeActivities,
+        RouteNames.homeProfile,
+        RouteNames.notificationsInbox,
         RouteNames.activityDetailPath(4),
+        RouteNames.homeHonors,
+        RouteNames.homeAchievements,
+        RouteNames.honorDetailPath('5'),
+        RouteNames.certificateImportUpload,
       ]) {
         expect(access.canOpen(path), isTrue, reason: path);
       }
@@ -51,13 +65,23 @@ void main() {
         RouteNames.homeClassesCatalog,
         RouteNames.homeCertifications,
         RouteNames.certificationDetailPath('7'),
-        RouteNames.honorDetailPath('5'),
+        RouteNames.homeMasterHonors,
         RouteNames.ownInvestiture,
-        RouteNames.homeActivities,
+        RouteNames.coordinator,
+        RouteNames.supervision,
+        RouteNames.homeMedicalInfo,
       ]) {
         expect(access.canOpen(path), isFalse, reason: path);
       }
       expect(access.canEnrollClass, isFalse);
+      // Perfil y Ajustes: lo que el teléfono no lee ni escribe.
+      expect(access.canEditProfile, isFalse);
+      expect(access.canSeeMedicalInfo, isFalse);
+      expect(access.canProposeInstructor, isFalse);
+      expect(access.canManageNotificationPreferences, isFalse);
+      expect(access.hasAccountSecurity, isFalse);
+      expect(access.canUseAccountTools, isFalse);
+      expect(access.canReportProblem, isFalse);
       expect(access.canManageActivities, isFalse);
       expect(access.canRsvp, isFalse);
       expect(access.canSeeAttendees, isFalse);

@@ -171,13 +171,15 @@ void main() {
   });
 
   group('class screens on a linked device', () {
-    testWidgets('recommended honors section is hidden', (tester) async {
+    testWidgets('recommended honors section shows like for an adult',
+        (tester) async {
       await _pump(
         tester,
         const Scaffold(body: ClassRecommendedHonorsSection(classId: 3)),
         auth: _DeviceWithGrantAuth.new,
       );
-      expect(find.byKey(const ValueKey('class-honors-section')), findsNothing);
+      expect(
+          find.byKey(const ValueKey('class-honors-section')), findsOneWidget);
     });
 
     testWidgets('recommended honors section shows for an account',
@@ -191,7 +193,7 @@ void main() {
           find.byKey(const ValueKey('class-honors-section')), findsOneWidget);
     });
 
-    testWidgets('module honor row keeps its name but loses the honor button',
+    testWidgets('module honor row offers the honor button on the device too',
         (tester) async {
       await _pump(
         tester,
@@ -199,7 +201,7 @@ void main() {
         auth: _DeviceWithGrantAuth.new,
       );
       expect(find.text('Amarres'), findsOneWidget);
-      expect(find.text('Inscribir'), findsNothing);
+      expect(find.text('Inscribir'), findsOneWidget);
 
       await _pump(
         tester,
@@ -209,7 +211,7 @@ void main() {
       expect(find.text('Inscribir'), findsOneWidget);
     });
 
-    testWidgets('linked-honor requirement has no «go to honor» button',
+    testWidgets('linked-honor requirement has the «go to honor» button',
         (tester) async {
       Future<void> pumpReq(AuthNotifier Function() auth) => _pump(
             tester,
@@ -233,7 +235,8 @@ void main() {
 
       await pumpReq(_DeviceWithGrantAuth.new);
       expect(find.byKey(const ValueKey('linked-honor-card')), findsOneWidget);
-      expect(find.byKey(const ValueKey('requirement-go-honor')), findsNothing);
+      expect(
+          find.byKey(const ValueKey('requirement-go-honor')), findsOneWidget);
 
       await pumpReq(_AccountAuth.new);
       expect(

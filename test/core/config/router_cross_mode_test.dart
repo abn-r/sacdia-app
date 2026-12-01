@@ -234,7 +234,7 @@ void main() {
     // 3. Teléfono vinculado de un menor.
     container.read(sessionModeProvider.notifier).state = SessionMode.device;
     await login(deviceUser());
-    expect(location(router), RouteNames.deviceHome);
+    expect(location(router), RouteNames.homeDashboard);
     expect(container.read(_cache), isNull, reason: 'device starts empty');
     leaveTraces('device');
     await logout();

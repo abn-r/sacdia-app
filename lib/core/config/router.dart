@@ -119,6 +119,7 @@ import 'device_pair_link.dart';
 import 'route_not_found_view.dart';
 import 'route_screen_policy.dart';
 import 'device_route_policy.dart';
+import 'route_access.dart';
 import 'panel_only_route_policy.dart';
 import 'pending_navigation.dart';
 import 'release_route_policy.dart';
@@ -134,9 +135,9 @@ import '../../features/auth/presentation/views/register_view.dart';
 import '../../features/auth/presentation/views/splash_view.dart';
 import '../../features/teen/presentation/views/teen_pending_home_view.dart';
 import '../../features/device_mode/presentation/providers/device_notice_provider.dart';
+import '../../features/device_mode/presentation/providers/device_connectivity_provider.dart';
 import '../../features/device_mode/presentation/views/device_blocked_views.dart';
-import '../../features/device_mode/presentation/views/device_home_view.dart';
-import '../../features/device_mode/presentation/views/device_shell.dart';
+import '../../features/device_mode/presentation/widgets/device_offline_banner.dart';
 import '../../features/device_mode/presentation/views/pair_device_view.dart';
 import '../../features/auth/presentation/views/panel_only_account_view.dart';
 import '../../features/auth/presentation/views/restricted_account_view.dart';
@@ -427,7 +428,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         if (!isLoggedIn) return null;
         // Ya vinculado: no hay nada que vincular. Una cuenta la abre solo para
         // ver la negativa (sin llamadas a la API).
-        if (user.isLinkedDevice) return RouteNames.deviceHome;
+        if (user.isLinkedDevice) return RouteNames.homeDashboard;
         return null;
       }
 
@@ -612,52 +613,6 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: RouteNames.deviceRegistrationPending,
         pageBuilder: (context, state) => _sharedAxisBuild(
             context, state, const DeviceRegistrationPendingView()),
-      ),
-      StatefulShellRoute.indexedStack(
-        // go_router 17 notifies root observers (PostHog) of shell navigations
-        // by default; keep the previous behaviour (no extra screen events).
-        notifyRootObserver: false,
-        builder: (context, state, navigationShell) =>
-            DeviceShell(navigationShell: navigationShell),
-        branches: [
-          StatefulShellBranch(
-            routes: [
-              GoRoute(
-                path: RouteNames.deviceHome,
-                pageBuilder: (context, state) =>
-                    _fadeThroughBuild(context, state, const DeviceHomeView()),
-              ),
-            ],
-          ),
-          StatefulShellBranch(
-            routes: [
-              GoRoute(
-                path: RouteNames.deviceClasses,
-                pageBuilder: (context, state) =>
-                    _fadeThroughBuild(context, state, const ClassesTabsView()),
-              ),
-            ],
-          ),
-          StatefulShellBranch(
-            routes: [
-              // La misma lista de los adultos; el club sale de la sesión.
-              GoRoute(
-                path: RouteNames.deviceAgenda,
-                pageBuilder: (context, state) => _fadeThroughBuild(
-                    context, state, const ActivitiesListView()),
-              ),
-            ],
-          ),
-          StatefulShellBranch(
-            routes: [
-              GoRoute(
-                path: RouteNames.deviceInbox,
-                pageBuilder: (context, state) => _fadeThroughBuild(
-                    context, state, const NotificationsInboxView()),
-              ),
-            ],
-          ),
-        ],
       ),
 
       // Liberación por mayoría de edad (Fase 4). El router solo las deja abrir a
@@ -2340,8 +2295,17 @@ const List<_NavItemConfig> _coordinatorNavItems = [
 List<_NavItemConfig> _filterNavItems(
   List<_NavItemConfig> items,
   UserEntity? user,
-  AuthorizationSnapshot? authorization,
-) {
+  AuthorizationSnapshot? authorization, {
+  RouteAccess access = const RouteAccess(),
+}) {
+  // Teléfono vinculado: la misma barra de los adultos, filtrada solo por lo que
+  // puede abrir (Inicio, Clases, Actividades y Perfil; Coordinación y
+  // Supervisión no). No se mira el catálogo de pantallas del rol del menor: su
+  // rol real puede no traer `app-classes` o `activities` y el teléfono igual
+  // abre esas pestañas (el router nunca le aplica el guard por catálogo).
+  if (access.isLinkedDevice) {
+    return items.where((item) => access.canOpen(item.route)).toList();
+  }
   // Without an authorization snapshot the club tabs stay visible (transient
   // state), but role-gated tabs cannot be evaluated and are hidden.
   if (authorization == null) {
@@ -2377,6 +2341,7 @@ List<({String route, String labelKey})> shellNavItemsForTesting(
       _navItemsConfig,
       user,
       user?.authorization,
+      access: RouteAccess(isLinkedDevice: user?.isLinkedDevice ?? false),
     ))
       (route: item.route, labelKey: item.labelKey),
   ];
@@ -2404,7 +2369,25 @@ class _MainShell extends ConsumerWidget {
     final user = ref.watch(authNotifierProvider.select((v) => v.value));
     final authorization = user?.authorization;
 
-    final filteredItems = _filterNavItems(_navItemsConfig, user, authorization);
+    final access = ref.watch(routeAccessProvider);
+    final filteredItems = _filterNavItems(
+      _navItemsConfig,
+      user,
+      authorization,
+      access: access,
+    );
+    // Solo el teléfono vinculado avisa que está sin red (ve lo último guardado
+    // y no puede subir ni enviar nada).
+    final showOfflineBanner = access.isLinkedDevice &&
+        !isDeviceOnline(ref.watch(deviceOnlineProvider));
+    final body = showOfflineBanner
+        ? Column(
+            children: [
+              const SafeArea(bottom: false, child: DeviceOfflineBanner()),
+              Expanded(child: navigationShell),
+            ],
+          )
+        : navigationShell;
 
     // Map the shell's current branch index to the filtered UI position.
     // Quick-access branches are not shown in the nav bar, so we fall back to
@@ -2434,8 +2417,8 @@ class _MainShell extends ConsumerWidget {
           label: item.label,
         ),
     ];
-    // Tapping the active tab again returns to its root (same as the device
-    // shell), so a drill-in like Members is never a dead end.
+    // Tapping the active tab again returns to its root, so a drill-in like
+    // Members is never a dead end.
     void select(int uiIndex) {
       final branch = filteredItems[uiIndex].branchIndex;
       navigationShell.goBranch(
@@ -2454,14 +2437,14 @@ class _MainShell extends ConsumerWidget {
               destinations: destinations,
             ),
             const VerticalDivider(width: 1, thickness: 1),
-            Expanded(child: navigationShell),
+            Expanded(child: body),
           ],
         ),
       );
     }
 
     return Scaffold(
-      body: navigationShell,
+      body: body,
       bottomNavigationBar: SacShellNavBar(
         selectedIndex: selectedIndex,
         onSelected: select,

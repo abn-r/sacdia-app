@@ -7,18 +7,30 @@ import 'package:sacdia_app/features/auth/domain/entities/principal_info.dart';
 
 void main() {
   group('device allowlist', () {
-    test('the shell tabs, details and the inbox are reachable', () {
+    test('the adult tabs, details and the inbox are reachable', () {
       for (final path in [
-        RouteNames.deviceHome,
-        RouteNames.deviceClasses,
+        RouteNames.homeDashboard,
+        RouteNames.homeClasses,
+        RouteNames.homeActivities,
+        RouteNames.homeProfile,
         RouteNames.classDetailPath('3'),
         RouteNames.classDetailPath('3', enrollmentId: 7),
         RouteNames.classModulePath('3', '9'),
         RouteNames.classModulePath('3', '9', enrollmentId: 7),
-        RouteNames.deviceAgenda,
         RouteNames.activityDetailPath(12),
-        RouteNames.deviceInbox,
         RouteNames.notificationsInbox,
+        RouteNames.accessDenied,
+        // Especialidades, logros y carga por certificado.
+        RouteNames.homeHonors,
+        RouteNames.homeAchievements,
+        RouteNames.honorDetailPath('5'),
+        RouteNames.honorRequirementsPath('5', '9', 'Nudos'),
+        RouteNames.honorEvidencePath('5', '9'),
+        RouteNames.honorCompletionPath('5', '9'),
+        RouteNames.certificateImportUpload,
+        RouteNames.certificateImportReviewPath('b-1'),
+        RouteNames.certificateImportStatusPath('b-1'),
+        RouteNames.certificateImportProofPath('b-1', 'f-2'),
       ]) {
         expect(
           deviceRouteRedirect(
@@ -32,13 +44,14 @@ void main() {
       }
     });
 
-    test('everything an account has goes back to the device home', () {
+    test('everything the device cannot use goes back to the adult home', () {
       for (final path in [
-        RouteNames.homeDashboard,
-        RouteNames.homeClasses,
-        RouteNames.homeActivities,
-        RouteNames.homeProfile,
-        RouteNames.homeHonors,
+        RouteNames.homeMedicalInfo,
+        RouteNames.coordinator,
+        RouteNames.supervision,
+        RouteNames.homeFinances,
+        RouteNames.serviceCredentials,
+        RouteNames.homeMasterHonors,
         RouteNames.homeMembers,
         RouteNames.homeUnits,
         RouteNames.family,
@@ -53,8 +66,12 @@ void main() {
         RouteNames.teenPendingHome,
         RouteNames.restrictedAccount,
         RouteNames.devicePair,
-        // El detalle propio del teléfono ya no existe; el de actividad es el de
-        // los adultos y solo con id numérico, sin subrutas.
+        // Las rutas propias del teléfono (cáscara aparte) ya no existen; el
+        // detalle de actividad es el de los adultos, solo con id numérico.
+        '/device/home',
+        '/device/classes',
+        '/device/agenda',
+        '/device/inbox',
         '/device/agenda/12',
         '/activity/abc',
         '/activity/12/edit',
@@ -65,14 +82,18 @@ void main() {
         '/data-export',
         '/device', // sin sub-ruta
         '/devices/x', // prefijo parecido
-        '/device/classes/3', // el detalle propio del dispositivo ya no existe
         '/class/abc',
         '/class/3/extra',
         '/class/3/module/9/extra',
         '/classes/3',
         RouteNames.homeClassesCatalog,
         RouteNames.homeCertifications,
-        RouteNames.honorDetailPath('5'),
+        '/honor/abc',
+        '/honor/5/requirements',
+        '/honor/5/evidence/9/extra',
+        '/certificate-import/b-1',
+        '/certificate-import/b-1/review/extra',
+        '/certificate-import/b-1/proof',
         RouteNames.ownInvestiture,
       ]) {
         expect(
@@ -81,7 +102,7 @@ void main() {
             legalPending: false,
             needsRegistration: false,
           ),
-          RouteNames.deviceHome,
+          RouteNames.homeDashboard,
           reason: path,
         );
       }
@@ -89,9 +110,9 @@ void main() {
 
     test('pending terms block every route, including the shell', () {
       for (final path in [
-        RouteNames.deviceHome,
-        RouteNames.deviceClasses,
-        RouteNames.deviceInbox,
+        RouteNames.homeDashboard,
+        RouteNames.homeClasses,
+        RouteNames.notificationsInbox,
         RouteNames.familyAdd,
       ]) {
         expect(
@@ -125,7 +146,7 @@ void main() {
       );
       expect(
         deviceRouteRedirect(
-          path: RouteNames.deviceHome,
+          path: RouteNames.homeDashboard,
           legalPending: false,
           needsRegistration: true,
         ),
@@ -152,7 +173,7 @@ void main() {
             legalPending: false,
             needsRegistration: false,
           ),
-          RouteNames.deviceHome,
+          RouteNames.homeDashboard,
           reason: path,
         );
       }
@@ -161,7 +182,7 @@ void main() {
     test('trailing slashes are ignored', () {
       expect(
         deviceRouteRedirect(
-          path: '${RouteNames.deviceClasses}/',
+          path: '${RouteNames.homeClasses}/',
           legalPending: false,
           needsRegistration: false,
         ),
@@ -177,13 +198,13 @@ void main() {
       expect(deviceHomeFor(legalPending: false, needsRegistration: true),
           RouteNames.deviceRegistrationPending);
       expect(deviceHomeFor(legalPending: false, needsRegistration: false),
-          RouteNames.deviceHome);
+          RouteNames.homeDashboard);
     });
 
     test('accountHomeFor and supervisedRouteRedirect agree for the device', () {
       expect(
         accountHomeFor(AccountMode.linkedDevice, needsPostRegistration: false),
-        RouteNames.deviceHome,
+        RouteNames.homeDashboard,
       );
       expect(
         accountHomeFor(AccountMode.linkedDevice, needsPostRegistration: true),
@@ -192,21 +213,28 @@ void main() {
       expect(
         supervisedRouteRedirect(
           mode: AccountMode.linkedDevice,
+          path: RouteNames.homeMasterHonors,
+          needsPostRegistration: false,
+        ),
+        RouteNames.homeDashboard,
+      );
+      expect(
+        supervisedRouteRedirect(
+          mode: AccountMode.linkedDevice,
           path: RouteNames.homeDashboard,
           needsPostRegistration: false,
         ),
-        RouteNames.deviceHome,
+        isNull,
       );
     });
   });
 
-  group('accounts cannot enter the device shell', () {
+  group('accounts cannot enter the device-only screens', () {
     test('/device/* goes home for adults and active teens', () {
       for (final mode in [AccountMode.adult, AccountMode.teenSupervised]) {
         for (final path in [
-          RouteNames.deviceHome,
-          RouteNames.deviceClasses,
-          RouteNames.deviceInbox,
+          RouteNames.deviceLegalBlock,
+          RouteNames.deviceRegistrationPending,
         ]) {
           expect(
             supervisedRouteRedirect(
@@ -234,7 +262,7 @@ void main() {
       expect(
         supervisedRouteRedirect(
           mode: AccountMode.teenPending,
-          path: RouteNames.deviceHome,
+          path: RouteNames.deviceLegalBlock,
           needsPostRegistration: false,
         ),
         RouteNames.teenPendingHome,
@@ -242,7 +270,7 @@ void main() {
       expect(
         supervisedRouteRedirect(
           mode: AccountMode.restricted,
-          path: RouteNames.deviceHome,
+          path: RouteNames.deviceLegalBlock,
           needsPostRegistration: false,
         ),
         RouteNames.restrictedAccount,

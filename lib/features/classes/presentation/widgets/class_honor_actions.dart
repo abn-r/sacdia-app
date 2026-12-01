@@ -5,7 +5,6 @@ import 'package:sacdia_app/core/widgets/sac_pressable.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hugeicons/hugeicons.dart';
-import 'package:sacdia_app/core/config/route_access.dart';
 import 'package:sacdia_app/core/config/route_names.dart';
 import 'package:sacdia_app/core/theme/sac_colors.dart';
 import 'package:sacdia_app/core/widgets/sac_pdf_viewer.dart';
@@ -23,9 +22,6 @@ class ClassHonorActionsRow extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.sac;
-    final canOpenHonor = ref
-        .watch(routeAccessProvider)
-        .canOpen(RouteNames.honorDetailPath(honor.honorId.toString()));
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Row(
@@ -89,15 +85,14 @@ class ClassHonorActionsRow extends ConsumerWidget {
                 ),
               ),
             ),
-          if (canOpenHonor)
-            SacButton.text(
-              text: honor.isEnrolled
-                  ? 'classes.honors.continue_honor'.tr()
-                  : 'classes.honors.enroll'.tr(),
-              onPressed: () => context.push(
-                RouteNames.honorDetailPath(honor.honorId.toString()),
-              ),
+          SacButton.text(
+            text: honor.isEnrolled
+                ? 'classes.honors.continue_honor'.tr()
+                : 'classes.honors.enroll'.tr(),
+            onPressed: () => context.push(
+              RouteNames.honorDetailPath(honor.honorId.toString()),
             ),
+          ),
         ],
       ),
     );

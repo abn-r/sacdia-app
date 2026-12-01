@@ -2,6 +2,7 @@ import 'package:dartz/dartz.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sacdia_app/core/config/route_access.dart';
 import 'package:sacdia_app/core/errors/failures.dart';
 import 'package:sacdia_app/core/widgets/instructor_picker.dart';
 import 'package:sacdia_app/core/widgets/instructor_selection.dart';
@@ -13,6 +14,7 @@ import 'package:sacdia_app/features/honors/domain/entities/user_honor.dart';
 import 'package:sacdia_app/features/honors/domain/repositories/honors_repository.dart';
 import 'package:sacdia_app/features/honors/presentation/providers/honors_providers.dart';
 import 'package:sacdia_app/features/honors/presentation/widgets/honor_work_info_tab.dart';
+import 'package:sacdia_app/features/honors/presentation/widgets/instructor_proposal_card.dart';
 
 import '../../../certificate_import/support/test_app.dart';
 import '../../../../support/instructor_fakes.dart';
@@ -101,7 +103,11 @@ Future<void> _settle(WidgetTester tester) async {
   }
 }
 
-Future<void> _pump(WidgetTester tester, _FakeHonorsRepository repo) async {
+Future<void> _pump(
+  WidgetTester tester,
+  _FakeHonorsRepository repo, {
+  RouteAccess access = const RouteAccess(),
+}) async {
   phoneSurface(tester, height: 3200);
   const honor = Honor(
     id: 7,
@@ -120,6 +126,7 @@ Future<void> _pump(WidgetTester tester, _FakeHonorsRepository repo) async {
       userHonorsProvider.overrideWith((ref) async => [repo.row]),
       honorsRepositoryProvider.overrideWithValue(repo),
       FakeInstructorSearch().override,
+      routeAccessProvider.overrideWithValue(access),
     ],
   ));
   await _settle(tester);
@@ -550,6 +557,26 @@ void main() {
       expect(find.text('Sin instructor registrado'), findsOneWidget);
       expect(
           find.widgetWithText(SacButton, 'Proponer instructor'), findsNothing);
+    });
+
+    testWidgets('a linked device sees the instructor but cannot propose',
+        (tester) async {
+      // `member:write` is not a device scope: no proposal controls, no call.
+      final repo = _FakeHonorsRepository(instructor: _juan);
+      await _pump(
+        tester,
+        repo,
+        access: const RouteAccess(isLinkedDevice: true),
+      );
+
+      expect(find.text('Juan López'), findsOneWidget);
+      expect(find.byType(InstructorProposalCard), findsNothing);
+      expect(find.widgetWithText(SacButton, 'Proponer otro instructor'),
+          findsNothing);
+      expect(
+          find.widgetWithText(SacButton, 'Proponer instructor'), findsNothing);
+      expect(repo.proposed, isEmpty);
+      expect(repo.cancelCalls, 0);
     });
   });
 }

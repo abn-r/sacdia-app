@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sacdia_app/core/animations/motion_tokens.dart';
 import 'package:sacdia_app/core/animations/staggered_list_animation.dart';
 import 'package:go_router/go_router.dart';
+import 'package:sacdia_app/core/config/route_access.dart';
 import 'package:sacdia_app/core/config/route_names.dart';
 import 'package:sacdia_app/core/theme/app_colors.dart';
 import 'package:sacdia_app/core/theme/sac_accent.dart';
@@ -51,6 +52,9 @@ class ProfileView extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final profileState = ref.watch(profileNotifierProvider);
+    // El teléfono vinculado ve este mismo perfil sin lo que no puede leer ni
+    // escribir (ver `RouteAccess`).
+    final access = ref.watch(routeAccessProvider);
     final hPad = Responsive.horizontalPadding(context);
 
     final c = context.sac;
@@ -97,6 +101,7 @@ class ProfileView extends ConsumerWidget {
               activeRoleName: activeRoleName,
               resolvedClubType: resolvedClubType,
               showCertifications: showCertifications,
+              access: access,
               hPad: hPad,
               onSettings: () => Navigator.push(
                 context,
@@ -198,6 +203,9 @@ class _ProfileScrollBody extends StatelessWidget {
   /// Certifications are exclusive to invested Master Guides.
   final bool showCertifications;
 
+  /// Qué puede leer y escribir esta sesión (el teléfono vinculado, menos).
+  final RouteAccess access;
+
   final double hPad;
   final Future<void> Function() onRefresh;
   final VoidCallback onRefreshClasses;
@@ -211,6 +219,7 @@ class _ProfileScrollBody extends StatelessWidget {
     required this.activeRoleName,
     required this.resolvedClubType,
     required this.showCertifications,
+    required this.access,
     required this.hPad,
     required this.onRefresh,
     required this.onRefreshClasses,
@@ -312,44 +321,53 @@ class _ProfileScrollBody extends StatelessWidget {
                 clubName: profile.clubName,
                 clubType: resolvedClubType,
                 currentClass: profile.currentClass,
-                onEditProfile: () {
-                  Navigator.push(
-                    context,
-                    SacSharedAxisRoute(
-                      builder: (context) => const EditProfileView(),
-                    ),
-                  );
-                },
+                // Sin `PATCH /users/:id` (teléfono vinculado) no hay edición:
+                // ni toque en la foto ni la insignia del lápiz.
+                onEditProfile: access.canEditProfile
+                    ? () {
+                        Navigator.push(
+                          context,
+                          SacSharedAxisRoute(
+                            builder: (context) => const EditProfileView(),
+                          ),
+                        );
+                      }
+                    : null,
               ),
             ),
 
             // ── 1b. Correo sin verificar: reenviar el enlace ──────
-            EmailVerificationPrompt(horizontalPadding: hPad),
+            // (`POST /auth/verify-email/send` pide `self:password`.)
+            if (access.canEditProfile)
+              EmailVerificationPrompt(horizontalPadding: hPad),
 
             // ── 2. Información médica (inline entry) ──────────────
-            Padding(
-              padding: EdgeInsets.fromLTRB(hPad, 0, hPad, 0),
-              child: Container(
-                decoration: BoxDecoration(
-                  color: c.surface,
-                  borderRadius: BorderRadius.circular(AppTheme.radiusMD),
-                  border: Border.all(color: c.border, width: 1),
-                ),
-                child: SettingTile(
-                  icon: HugeIcons.strokeRoundedFirstAidKit,
-                  title: 'profile.view.medical_info_title'.tr(),
-                  subtitle: 'profile.view.medical_info_subtitle'.tr(),
-                  iconColor: SacAccent.of(context).color,
-                  titleColor: SacAccent.of(context).color,
-                  onTap: () => Navigator.push(
-                    context,
-                    SacSharedAxisRoute(
-                      builder: (_) => const MedicalInfoView(),
+            // Alergias, enfermedades, medicinas y contactos están negados al
+            // teléfono vinculado.
+            if (access.canSeeMedicalInfo)
+              Padding(
+                padding: EdgeInsets.fromLTRB(hPad, 0, hPad, 0),
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: c.surface,
+                    borderRadius: BorderRadius.circular(AppTheme.radiusMD),
+                    border: Border.all(color: c.border, width: 1),
+                  ),
+                  child: SettingTile(
+                    icon: HugeIcons.strokeRoundedFirstAidKit,
+                    title: 'profile.view.medical_info_title'.tr(),
+                    subtitle: 'profile.view.medical_info_subtitle'.tr(),
+                    iconColor: SacAccent.of(context).color,
+                    titleColor: SacAccent.of(context).color,
+                    onTap: () => Navigator.push(
+                      context,
+                      SacSharedAxisRoute(
+                        builder: (_) => const MedicalInfoView(),
+                      ),
                     ),
                   ),
                 ),
               ),
-            ),
 
             // ── 2b. Mi familia / Cambiar de perfil (oculto al actuar por un
             // menor: se gestiona desde el perfil propio del tutor) ──────────
@@ -761,61 +779,56 @@ class _ProfileHeaderCard extends StatelessWidget {
                     const SizedBox(width: 16),
 
                     // ── Right: avatar + edit badge (opens EditProfileView) ──
-                    Semantics(
-                      label: 'profile.view.edit_profile_label'.tr(),
-                      button: true,
-                      onTap: onEditProfile,
-                      excludeSemantics: true,
-                      child: SacPressable(
-                        onTap: onEditProfile,
-                        child: Stack(
-                          clipBehavior: Clip.none,
-                          children: [
-                            Container(
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                border: Border.all(
-                                  color: SacAccent.of(context).light,
-                                  width: 3,
-                                ),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: SacAccent.of(context)
-                                        .color
-                                        .withValues(alpha: 0.15),
-                                    blurRadius: 16,
-                                    offset: const Offset(0, 4),
-                                  ),
-                                ],
+                    _EditableAvatar(
+                      onEdit: onEditProfile,
+                      child: Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          Container(
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: SacAccent.of(context).light,
+                                width: 3,
                               ),
-                              child: ClipOval(
-                                child: SizedBox(
-                                  width: avatarRadius * 2,
-                                  height: avatarRadius * 2,
-                                  child: avatar != null
-                                      ? SacProfileImage(
-                                          imageUrl: avatar!,
-                                          fit: BoxFit.cover,
-                                          memCacheWidth: 176,
-                                          memCacheHeight: 176,
-                                          placeholder: (_, __) =>
-                                              _AvatarInitials(
-                                            name: name,
-                                            fontSize: fallbackFontSize,
-                                          ),
-                                          errorWidget: (_, __, ___) =>
-                                              _AvatarInitials(
-                                            name: name,
-                                            fontSize: fallbackFontSize,
-                                          ),
-                                        )
-                                      : _AvatarInitials(
+                              boxShadow: [
+                                BoxShadow(
+                                  color: SacAccent.of(context)
+                                      .color
+                                      .withValues(alpha: 0.15),
+                                  blurRadius: 16,
+                                  offset: const Offset(0, 4),
+                                ),
+                              ],
+                            ),
+                            child: ClipOval(
+                              child: SizedBox(
+                                width: avatarRadius * 2,
+                                height: avatarRadius * 2,
+                                child: avatar != null
+                                    ? SacProfileImage(
+                                        imageUrl: avatar!,
+                                        fit: BoxFit.cover,
+                                        memCacheWidth: 176,
+                                        memCacheHeight: 176,
+                                        placeholder: (_, __) => _AvatarInitials(
                                           name: name,
                                           fontSize: fallbackFontSize,
                                         ),
-                                ),
+                                        errorWidget: (_, __, ___) =>
+                                            _AvatarInitials(
+                                          name: name,
+                                          fontSize: fallbackFontSize,
+                                        ),
+                                      )
+                                    : _AvatarInitials(
+                                        name: name,
+                                        fontSize: fallbackFontSize,
+                                      ),
                               ),
                             ),
+                          ),
+                          if (onEditProfile != null)
                             Positioned(
                               bottom: 2,
                               right: 2,
@@ -841,8 +854,7 @@ class _ProfileHeaderCard extends StatelessWidget {
                                 ),
                               ),
                             ),
-                          ],
-                        ),
+                        ],
                       ),
                     ),
                   ],
@@ -852,6 +864,27 @@ class _ProfileHeaderCard extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Envuelve el avatar como botón «Editar perfil» cuando hay edición; sin ella
+/// (teléfono vinculado) es solo la foto, sin toque ni semántica de botón.
+class _EditableAvatar extends StatelessWidget {
+  final VoidCallback? onEdit;
+  final Widget child;
+
+  const _EditableAvatar({required this.onEdit, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    if (onEdit == null) return child;
+    return Semantics(
+      label: 'profile.view.edit_profile_label'.tr(),
+      button: true,
+      onTap: onEdit,
+      excludeSemantics: true,
+      child: SacPressable(onTap: onEdit, child: child),
     );
   }
 }

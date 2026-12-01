@@ -615,13 +615,11 @@ class RouteNames {
   static String familyPairDevicePath(String dependentId) =>
       '/family/$dependentId/pair-device';
 
-  // Fase 3b: cáscara del teléfono vinculado de un menor de 13. Ver
-  // `device_route_policy.dart`. Nada de esto existe para una cuenta.
+  // Fase 3b: teléfono vinculado de un menor de 13. Solo la vinculación y las
+  // dos pantallas de bloqueo son propias del teléfono; todo lo demás son las
+  // rutas de los adultos (ver `device_route_policy.dart`). Nada de esto existe
+  // para una cuenta.
   static const String devicePair = '/device/pair';
-  static const String deviceHome = '/device/home';
-  static const String deviceClasses = '/device/classes';
-  static const String deviceAgenda = '/device/agenda';
-  static const String deviceInbox = '/device/inbox';
   static const String deviceLegalBlock = '/device/legal';
   static const String deviceRegistrationPending =
       '/device/registration-pending';
