@@ -6,6 +6,8 @@ import 'package:flutter_riverpod/legacy.dart';
 import '../../../../core/consent/consent_evidence.dart';
 import '../../../../core/errors/failures.dart';
 import '../../../../providers/dio_provider.dart';
+import '../../../auth/domain/entities/authorization_snapshot.dart';
+import '../../../auth/domain/entities/user_entity.dart';
 import '../../../auth/presentation/providers/auth_providers.dart';
 import '../../../dashboard/presentation/providers/dashboard_providers.dart';
 import '../../../classes/data/datasources/classes_remote_data_source.dart';
@@ -152,11 +154,27 @@ class ClubContext {
 /// Usa [selectAsync] para que este provider solo se reconstruya cuando el
 /// [activeGrant] cambia efectivamente, evitando re-fetches innecesarios por
 /// cambios en otras partes del [UserEntity] (e.g. avatar, nombre).
-final clubContextProvider = FutureProvider<ClubContext?>((ref) async {
-  final activeGrant = await ref.watch(
-    authNotifierProvider.selectAsync((u) => u?.authorization?.activeGrant),
-  );
+///
+/// Con la sesión ya cargada el contexto se resuelve en el mismo build, sin
+/// esperar. En Riverpod 3 todo rebuild (cambio de concesión, purga del perfil
+/// con `invalidate`) arranca en `AsyncLoading` con el valor ANTERIOR en
+/// `.value`; si el build esperara a [selectAsync], una pantalla de la sesión
+/// siguiente leería el club de la anterior en su primer frame (y pediría sus
+/// datos: 403).
+final clubContextProvider = FutureProvider<ClubContext?>((ref) {
+  final grant = ref.watch(authNotifierProvider.selectAsync(_activeGrantOf));
+  final auth = ref.read(authNotifierProvider);
+  if (!auth.isLoading && !auth.hasError && auth.hasValue) {
+    grant.ignore();
+    return _clubContextFrom(_activeGrantOf(auth.value));
+  }
+  return grant.then(_clubContextFrom);
+});
 
+AuthorizationGrant? _activeGrantOf(UserEntity? user) =>
+    user?.authorization?.activeGrant;
+
+ClubContext? _clubContextFrom(AuthorizationGrant? activeGrant) {
   if (activeGrant == null ||
       activeGrant.clubId == null ||
       activeGrant.sectionId == null) {
@@ -170,7 +188,7 @@ final clubContextProvider = FutureProvider<ClubContext?>((ref) async {
     roleName: activeGrant.roleName,
     clubTypeName: activeGrant.clubTypeName,
   );
-});
+}
 
 // ── Members state ─────────────────────────────────────────────────────────────
 
