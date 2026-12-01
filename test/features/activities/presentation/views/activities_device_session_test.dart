@@ -17,6 +17,7 @@ import 'package:sacdia_app/features/auth/domain/entities/pending_club_membership
 import 'package:sacdia_app/features/auth/domain/entities/principal_info.dart';
 import 'package:sacdia_app/features/auth/domain/entities/user_entity.dart';
 import 'package:sacdia_app/features/auth/presentation/providers/auth_providers.dart';
+import 'package:sacdia_app/features/members/presentation/providers/members_providers.dart';
 import 'package:sacdia_app/shared/models/catalogs/activity_type_model.dart';
 import 'package:sacdia_app/providers/catalogs_provider.dart';
 
@@ -167,6 +168,30 @@ void main() {
       expect(requested, [7]);
       expect(find.text('Caminata al malecón'), findsOneWidget);
       expect(find.text('Agregar'), findsNothing);
+    });
+
+    testWidgets('ignores a club context left over from an earlier session',
+        (tester) async {
+      // Un adulto cierra sesión y el mismo proceso vincula el teléfono: el
+      // contexto puede seguir con el club del adulto. La agenda debe pedir
+      // el club del teléfono, nunca el ajeno (el servidor responde 403).
+      final requested = <int>[];
+      await pumpScreen(
+        tester,
+        const ActivitiesListView(),
+        user: _staffDevice(clubId: 7),
+        overrides: [
+          clubContextProvider.overrideWith(
+            (ref) async => const ClubContext(clubId: 1, sectionId: 1),
+          ),
+          clubActivitiesProvider.overrideWith((ref, params) async {
+            requested.add(params.clubId);
+            return [_activity(date: DateTime.now())];
+          }),
+        ],
+      );
+
+      expect(requested, [7]);
     });
 
     testWidgets('without a club it says so and asks for no activities',
