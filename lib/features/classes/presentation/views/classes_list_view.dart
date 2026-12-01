@@ -6,6 +6,7 @@ import 'package:hugeicons/hugeicons.dart';
 import 'package:sacdia_app/core/animations/motion_tokens.dart';
 import 'package:sacdia_app/core/animations/page_transitions.dart';
 import 'package:sacdia_app/core/animations/staggered_list_animation.dart';
+import 'package:sacdia_app/core/config/route_access.dart';
 import 'package:sacdia_app/core/config/route_names.dart';
 import 'package:sacdia_app/core/errors/user_error_message.dart';
 import 'package:sacdia_app/core/theme/app_theme.dart';
@@ -32,6 +33,18 @@ import '../sheets/enroll_previous_class_sheet.dart';
 import '../widgets/class_card.dart';
 import '../widgets/class_club_lists.dart';
 import 'class_detail_with_progress_view.dart';
+
+/// «Inscribir clase anterior»: con club activo y una sesión que pueda escribir
+/// clases (el teléfono vinculado no tiene `classes:write`).
+bool _canEnrollPrevious(WidgetRef ref) {
+  final hasActiveClub = ref
+          .watch(authNotifierProvider.select((v) => v.value))
+          ?.authorization
+          ?.activeGrant
+          ?.sectionId !=
+      null;
+  return hasActiveClub && ref.watch(routeAccessProvider).canEnrollClass;
+}
 
 void _openEnrollSheet(BuildContext context) {
   showSacSheet(
@@ -62,12 +75,7 @@ class ClassesListView extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.sac;
-    final hasActiveClub = ref
-            .watch(authNotifierProvider.select((v) => v.value))
-            ?.authorization
-            ?.activeGrant
-            ?.sectionId !=
-        null;
+    final canEnroll = _canEnrollPrevious(ref);
 
     return Scaffold(
       extendBodyBehindAppBar: true,
@@ -77,7 +85,7 @@ class ClassesListView extends ConsumerWidget {
         frosted: true,
         automaticallyImplyLeading: false,
         actions: [
-          if (hasActiveClub)
+          if (canEnroll)
             _OverflowMenu(onEnroll: () => _openEnrollSheet(context)),
         ],
       ),
@@ -140,12 +148,8 @@ class ClassesListViewBody extends ConsumerWidget {
         ref.watch(certificationsAccessProvider).value ?? false;
     final certificationEnrollments =
         ref.watch(userCertificationsProvider).value ?? const [];
-    final hasActiveClub = ref
-            .watch(authNotifierProvider.select((v) => v.value))
-            ?.authorization
-            ?.activeGrant
-            ?.sectionId !=
-        null;
+    final canEnroll = _canEnrollPrevious(ref);
+    final access = ref.watch(routeAccessProvider);
     final listTop = (frostedBar ? SacTopBar.frostedInset(context) : 0.0) + 4;
 
     return classesAsync.when(
@@ -165,7 +169,7 @@ class ClassesListViewBody extends ConsumerWidget {
               SacEntrance(
                 index: 0,
                 child: _EmptyHeader(
-                  hasActiveClub: hasActiveClub,
+                  hasActiveClub: canEnroll,
                   onEnroll: () => _openEnrollSheet(context),
                 ),
               )
@@ -182,7 +186,11 @@ class ClassesListViewBody extends ConsumerWidget {
             ),
             SacEntrance(
               index: classes.isEmpty ? 2 : 4,
-              child: _ExploreSection(showCertifications: showCertifications),
+              child: _ExploreSection(
+                showCatalog: access.canOpen(RouteNames.homeClassesCatalog),
+                showCertifications: showCertifications &&
+                    access.canOpen(RouteNames.homeCertifications),
+              ),
             ),
           ],
         ),
@@ -276,24 +284,32 @@ class _ClubLists extends ConsumerWidget {
 
 // ── Explorar ──────────────────────────────────────────────────────────────────
 
+/// Cada fila solo aparece si la sesión puede abrir su ruta; sin ninguna, el
+/// grupo entero (cabecera incluida) se omite.
 class _ExploreSection extends StatelessWidget {
-  const _ExploreSection({required this.showCertifications});
+  const _ExploreSection({
+    required this.showCatalog,
+    required this.showCertifications,
+  });
 
+  final bool showCatalog;
   final bool showCertifications;
 
   @override
   Widget build(BuildContext context) {
+    if (!showCatalog && !showCertifications) return const SizedBox.shrink();
     return SacGroupedSection(
       label: 'classes.list.section_explore'.tr(),
       count: 0,
       action: const SizedBox.shrink(),
       children: [
-        _ExploreRow(
-          icon: HugeIcons.strokeRoundedLeftToRightListBullet,
-          title: 'classes.list.catalog_chip_title'.tr(),
-          subtitle: 'classes.list.catalog_chip_subtitle'.tr(),
-          onTap: () => context.push(RouteNames.homeClassesCatalog),
-        ),
+        if (showCatalog)
+          _ExploreRow(
+            icon: HugeIcons.strokeRoundedLeftToRightListBullet,
+            title: 'classes.list.catalog_chip_title'.tr(),
+            subtitle: 'classes.list.catalog_chip_subtitle'.tr(),
+            onTap: () => context.push(RouteNames.homeClassesCatalog),
+          ),
         if (showCertifications)
           _ExploreRow(
             icon: HugeIcons.strokeRoundedCertificate01,

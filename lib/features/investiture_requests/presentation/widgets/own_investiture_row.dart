@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hugeicons/hugeicons.dart';
 
+import '../../../../core/config/route_access.dart';
 import '../../../../core/config/route_names.dart';
 import '../../../../core/widgets/status_progress/status_progress.dart';
 import '../../domain/entities/person_status.dart';
@@ -41,6 +42,23 @@ class OwnInvestitureRow extends ConsumerWidget {
       if (!enrollmentInvested) return const SizedBox.shrink();
       return _Row(
         key: const ValueKey('own-row-invested-readonly'),
+        style: SacStatusStyle.of(
+          context,
+          SacStatusKind.validated,
+          label: tr('$_i18n.row_invested'),
+          icon: HugeIcons.strokeRoundedMedal01,
+        ),
+        title: tr('$_i18n.row_invested'),
+        detail: tr('$_i18n.row_invested_registered'),
+        tappable: false,
+      );
+    }
+    // Sin «Mi investidura» (teléfono vinculado) no hay historial que pedir ni
+    // estado que abrir: solo queda el «Investido» de la inscripción.
+    if (!ref.watch(routeAccessProvider).canOpen(RouteNames.ownInvestiture)) {
+      if (!enrollmentInvested) return const SizedBox.shrink();
+      return _Row(
+        key: const ValueKey('own-row-invested-registered'),
         style: SacStatusStyle.of(
           context,
           SacStatusKind.validated,

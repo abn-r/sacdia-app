@@ -137,10 +137,7 @@ import '../../features/device_mode/presentation/providers/device_notice_provider
 import '../../features/device_mode/presentation/views/device_activity_detail_view.dart';
 import '../../features/device_mode/presentation/views/device_agenda_view.dart';
 import '../../features/device_mode/presentation/views/device_blocked_views.dart';
-import '../../features/device_mode/presentation/views/device_class_detail_view.dart';
-import '../../features/device_mode/presentation/views/device_classes_view.dart';
 import '../../features/device_mode/presentation/views/device_home_view.dart';
-import '../../features/device_mode/presentation/views/device_requirement_view.dart';
 import '../../features/device_mode/presentation/views/device_shell.dart';
 import '../../features/device_mode/presentation/views/pair_device_view.dart';
 import '../../features/auth/presentation/views/panel_only_account_view.dart';
@@ -638,8 +635,8 @@ final routerProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: RouteNames.deviceClasses,
-                pageBuilder: (context, state) => _fadeThroughBuild(
-                    context, state, const DeviceClassesView()),
+                pageBuilder: (context, state) =>
+                    _fadeThroughBuild(context, state, const ClassesTabsView()),
               ),
             ],
           ),
@@ -662,33 +659,6 @@ final routerProvider = Provider<GoRouter>((ref) {
             ],
           ),
         ],
-      ),
-      GoRoute(
-        path: RouteNames.deviceClassDetail,
-        pageBuilder: (context, state) => _sharedAxisBuild(
-          context,
-          state,
-          DeviceClassDetailView(
-            classId: int.tryParse(state.pathParameters['classId'] ?? '') ?? 0,
-            enrollmentId:
-                int.tryParse(state.uri.queryParameters['enrollmentId'] ?? ''),
-            className: state.extra is String ? state.extra as String : null,
-          ),
-        ),
-      ),
-      GoRoute(
-        path: RouteNames.deviceRequirement,
-        pageBuilder: (context, state) => _sharedAxisBuild(
-          context,
-          state,
-          DeviceRequirementView(
-            classId: int.tryParse(state.pathParameters['classId'] ?? '') ?? 0,
-            requirementId:
-                int.tryParse(state.pathParameters['requirementId'] ?? '') ?? 0,
-            enrollmentId:
-                int.tryParse(state.uri.queryParameters['enrollmentId'] ?? ''),
-          ),
-        ),
       ),
       GoRoute(
         path: RouteNames.deviceActivityDetail,

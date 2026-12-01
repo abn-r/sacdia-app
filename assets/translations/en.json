@@ -7339,21 +7339,7 @@
       "unlink_failed": "Could not unlink. Please try again."
     },
     "classes": {
-      "title": "My classes",
-      "empty_title": "No classes yet",
-      "empty_body": "When you are enrolled in a class it will show up here.",
-      "error": "We could not load your classes.",
-      "detail_error": "We could not load this class.",
-      "no_requirements": "This class has no requirements yet.",
-      "progress": "{percent}% complete"
-    },
-    "requirement": {
-      "title": "Evidence",
-      "not_found": "We could not find this requirement.",
-      "offline_readonly": "No connection: you can only view your evidence. Connect to upload or send.",
-      "errors": {
-        "action_failed": "We could not complete the action. Please try again."
-      }
+      "error": "We could not load your classes."
     },
     "agenda": {
       "title": "Agenda",

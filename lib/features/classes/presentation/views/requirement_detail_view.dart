@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hugeicons/hugeicons.dart';
 
+import '../../../../core/config/route_access.dart';
 import '../../../../core/config/route_names.dart';
 import '../../../../core/errors/exceptions.dart';
 import '../../../../core/theme/app_theme.dart';
@@ -133,6 +134,11 @@ class _RequirementDetailViewState extends ConsumerState<RequirementDetailView> {
     final linkedHonorId = requirement.linkedHonorId;
     final isHonorLinked = linkedHonorId != null;
     final isOwn = widget.targetUserId == null;
+    // «Ir a la especialidad» solo si la sesión puede abrir su detalle.
+    final canOpenHonor = isHonorLinked &&
+        ref
+            .watch(routeAccessProvider)
+            .canOpen(RouteNames.honorDetailPath('$linkedHonorId'));
     final isSentBack = requirement.status == RequirementStatus.rechazado ||
         requirement.status == RequirementStatus.observado;
     final memberName = widget.memberName?.trim() ?? '';
@@ -197,7 +203,7 @@ class _RequirementDetailViewState extends ConsumerState<RequirementDetailView> {
           ],
         ),
         bottomNavigationBar: isHonorLinked
-            ? (isOwn
+            ? (isOwn && canOpenHonor
                 ? EvidenceFooterBar(
                     child: SacButton.primary(
                       key: const ValueKey('requirement-go-honor'),
@@ -297,7 +303,9 @@ class _RequirementDetailViewState extends ConsumerState<RequirementDetailView> {
                             isCompleted: requirement.linkedHonorCompleted ??
                                 requirement.status ==
                                     RequirementStatus.validado,
-                            isOwn: isOwn,
+                            // Imagen y avance salen de las especialidades de la
+                            // persona; sin esa pantalla tampoco se piden.
+                            isOwn: isOwn && canOpenHonor,
                           ),
                         )
                       else ...[

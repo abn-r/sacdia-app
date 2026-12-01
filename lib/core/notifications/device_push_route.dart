@@ -4,7 +4,7 @@ import '../config/route_names.dart';
 ///
 /// En ese modo se IGNORA `dependent_user_id` (no hay perfiles que confirmar) y
 /// solo se abren pantallas de la cáscara del dispositivo:
-/// - `/class/<id>` → el detalle de esa clase del dispositivo;
+/// - `/class/<id>` → el detalle de esa clase (la misma pantalla de los adultos);
 /// - `/activity/<id>` → el detalle de esa actividad;
 /// - cualquier otro destino (rutas de cuentas, tipos con lógica propia, datos
 ///   inesperados) → la bandeja de avisos, que es lo que el menor puede ver.
@@ -13,7 +13,7 @@ String deviceRouteForPush(Map<String, dynamic> data) {
   if (route is String) {
     final klass = RegExp(r'^/class/(\d+)$').firstMatch(route);
     if (klass != null) {
-      return RouteNames.deviceClassDetailPath(int.parse(klass.group(1)!));
+      return RouteNames.classDetailPath(klass.group(1)!);
     }
     final activity = RegExp(r'^/activity/(\d+)$').firstMatch(route);
     if (activity != null) {

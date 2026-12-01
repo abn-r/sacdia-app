@@ -137,8 +137,8 @@ void main() {
       for (final path in [
         RouteNames.deviceHome,
         RouteNames.deviceClasses,
-        RouteNames.deviceClassDetailPath(3),
-        RouteNames.deviceRequirementPath(3, 9),
+        RouteNames.classDetailPath('3'),
+        RouteNames.classModulePath('3', '9'),
         RouteNames.deviceAgenda,
         RouteNames.deviceActivityDetailPath(12),
         RouteNames.deviceInbox,
@@ -166,7 +166,8 @@ void main() {
         RouteNames.familyPairDevicePath('ana-1'),
         RouteNames.clubDetailPath('1'),
         RouteNames.activityDetailPath(4),
-        RouteNames.classDetailPath('3'),
+        RouteNames.homeClassesCatalog,
+        RouteNames.honorDetailPath('5'),
         RouteNames.postRegistration,
         RouteNames.teenPendingHome,
         RouteNames.restrictedAccount,
@@ -268,7 +269,7 @@ void main() {
       expect(
         isPendingNavigationAllowed(
           user: _device(),
-          route: RouteNames.deviceClassDetailPath(2),
+          route: RouteNames.classDetailPath('2'),
           acting: false,
         ),
         isTrue,
@@ -290,7 +291,7 @@ void main() {
       for (final path in [
         RouteNames.deviceHome,
         RouteNames.deviceClasses,
-        RouteNames.deviceClassDetailPath(1),
+        RouteNames.deviceClasses,
         RouteNames.deviceInbox,
       ]) {
         expect(await redirectFor(c, path), RouteNames.homeDashboard,

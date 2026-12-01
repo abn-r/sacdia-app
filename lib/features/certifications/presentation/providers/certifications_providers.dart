@@ -1,6 +1,8 @@
 import 'package:dio/dio.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../core/config/route_access.dart';
+import '../../../../core/config/route_names.dart';
 import '../../../../core/providers/keep_alive_during.dart';
 import '../../../auth/presentation/providers/auth_providers.dart';
 import '../../../../providers/dio_provider.dart';
@@ -80,6 +82,10 @@ final certificationDetailProvider = FutureProvider.autoDispose
 /// Provider para las certificaciones en las que el usuario autenticado está inscrito.
 final userCertificationsProvider =
     FutureProvider.autoDispose<List<UserCertification>>((ref) async {
+  // Sesión que no puede abrir Certificaciones (teléfono vinculado): ni se pide.
+  if (!ref.watch(routeAccessProvider).canOpen(RouteNames.homeCertifications)) {
+    return const [];
+  }
   final userId = await ref.watch(
     authNotifierProvider.selectAsync((user) => user?.id),
   );
@@ -168,6 +174,9 @@ final certificationEligibilityProvider = FutureProvider.autoDispose
 final certificationsAccessProvider =
     FutureProvider.autoDispose<bool>((ref) async {
   ref.keepAlive();
+  if (!ref.watch(routeAccessProvider).canOpen(RouteNames.homeCertifications)) {
+    return false;
+  }
   final userId = await ref.watch(
     authNotifierProvider.selectAsync((user) => user?.id),
   );

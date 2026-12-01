@@ -7339,21 +7339,7 @@
       "unlink_failed": "No se pudo desvincular. Inténtalo de nuevo."
     },
     "classes": {
-      "title": "Mis clases",
-      "empty_title": "Sin clases todavía",
-      "empty_body": "Cuando te inscriban en una clase aparecerá aquí.",
-      "error": "No pudimos cargar tus clases.",
-      "detail_error": "No pudimos cargar esta clase.",
-      "no_requirements": "Esta clase aún no tiene requisitos.",
-      "progress": "{percent}% completado"
-    },
-    "requirement": {
-      "title": "Evidencias",
-      "not_found": "No encontramos este requisito.",
-      "offline_readonly": "Sin conexión: solo puedes ver tus evidencias. Conéctate para subir o enviar.",
-      "errors": {
-        "action_failed": "No pudimos completar la acción. Inténtalo de nuevo."
-      }
+      "error": "No pudimos cargar tus clases."
     },
     "agenda": {
       "title": "Agenda",
