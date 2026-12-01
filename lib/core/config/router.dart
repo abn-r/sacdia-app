@@ -134,8 +134,6 @@ import '../../features/auth/presentation/views/register_view.dart';
 import '../../features/auth/presentation/views/splash_view.dart';
 import '../../features/teen/presentation/views/teen_pending_home_view.dart';
 import '../../features/device_mode/presentation/providers/device_notice_provider.dart';
-import '../../features/device_mode/presentation/views/device_activity_detail_view.dart';
-import '../../features/device_mode/presentation/views/device_agenda_view.dart';
 import '../../features/device_mode/presentation/views/device_blocked_views.dart';
 import '../../features/device_mode/presentation/views/device_home_view.dart';
 import '../../features/device_mode/presentation/views/device_shell.dart';
@@ -642,10 +640,11 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           StatefulShellBranch(
             routes: [
+              // La misma lista de los adultos; el club sale de la sesión.
               GoRoute(
                 path: RouteNames.deviceAgenda,
-                pageBuilder: (context, state) =>
-                    _fadeThroughBuild(context, state, const DeviceAgendaView()),
+                pageBuilder: (context, state) => _fadeThroughBuild(
+                    context, state, const ActivitiesListView()),
               ),
             ],
           ),
@@ -659,17 +658,6 @@ final routerProvider = Provider<GoRouter>((ref) {
             ],
           ),
         ],
-      ),
-      GoRoute(
-        path: RouteNames.deviceActivityDetail,
-        pageBuilder: (context, state) => _sharedAxisBuild(
-          context,
-          state,
-          DeviceActivityDetailView(
-            activityId:
-                int.tryParse(state.pathParameters['activityId'] ?? '') ?? 0,
-          ),
-        ),
       ),
 
       // Liberación por mayoría de edad (Fase 4). El router solo las deja abrir a

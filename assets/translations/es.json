@@ -1100,7 +1100,11 @@
       "empty_this_day": "No hay actividades este día",
       "empty_this_type": "No hay actividades de este tipo",
       "empty_general": "No hay actividades disponibles",
-      "error_load": "Error al cargar actividades"
+      "error_load": "Error al cargar actividades",
+      "no_club": "Verás aquí las actividades de tu club cuando te acepten.",
+      "pending_title": "Tu solicitud está en revisión",
+      "pending_body": "Pediste unirte a {club} ({type}). Verás aquí sus actividades cuando te acepten.",
+      "pending_body_no_type": "Pediste unirte a {club}. Verás aquí sus actividades cuando te acepten."
     },
     "detail": {
       "delete_title": "Eliminar actividad",
@@ -7340,17 +7344,6 @@
     },
     "classes": {
       "error": "No pudimos cargar tus clases."
-    },
-    "agenda": {
-      "title": "Agenda",
-      "empty": "No hay actividades próximas.",
-      "error": "No pudimos cargar la agenda.",
-      "no_club": "Verás aquí las actividades de tu club cuando te acepten.",
-      "pending_title": "Tu solicitud está en revisión",
-      "pending_body": "Pediste unirte a {club} ({type}). Verás aquí sus actividades cuando te acepten.",
-      "pending_body_no_type": "Pediste unirte a {club}. Verás aquí sus actividades cuando te acepten.",
-      "detail_title": "Actividad",
-      "detail_error": "No pudimos cargar esta actividad."
     },
     "legal_block": {
       "title": "Falta un paso de tu tutor",

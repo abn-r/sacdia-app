@@ -1100,7 +1100,11 @@
       "empty_this_day": "Aucune activité ce jour",
       "empty_this_type": "Aucune activité de ce type",
       "empty_general": "Aucune activité disponible",
-      "error_load": "Erreur lors du chargement des activités"
+      "error_load": "Erreur lors du chargement des activités",
+      "no_club": "Tu verras ici les activités de ton club dès que celui-ci t'aura accepté.",
+      "pending_title": "Ta demande est en cours d'examen",
+      "pending_body": "Tu as demandé à rejoindre {club} ({type}). Tu verras ici ses activités dès que tu auras été accepté.",
+      "pending_body_no_type": "Tu as demandé à rejoindre {club}. Tu verras ici ses activités dès que tu auras été accepté."
     },
     "detail": {
       "delete_title": "Supprimer l'activité",
@@ -7338,17 +7342,6 @@
     },
     "classes": {
       "error": "Nous n'avons pas pu charger tes classes."
-    },
-    "agenda": {
-      "title": "Agenda",
-      "empty": "Il n'y a pas d'activités à venir.",
-      "error": "Nous n'avons pas pu charger l'agenda.",
-      "no_club": "Tu verras ici les activités de ton club dès que celui-ci t'aura accepté.",
-      "pending_title": "Ta demande est en cours d'examen",
-      "pending_body": "Tu as demandé à rejoindre {club} ({type}). Tu verras ici ses activités dès que tu auras été accepté.",
-      "pending_body_no_type": "Tu as demandé à rejoindre {club}. Tu verras ici ses activités dès que tu auras été accepté.",
-      "detail_title": "Activité",
-      "detail_error": "Nous n'avons pas pu charger cette activité."
     },
     "legal_block": {
       "title": "Une étape de ton tuteur est nécessaire",

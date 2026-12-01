@@ -17,6 +17,8 @@ import 'package:sacdia_app/providers/catalogs_provider.dart';
 import 'package:sacdia_app/features/auth/domain/utils/authorization_utils.dart';
 import 'package:sacdia_app/features/auth/presentation/providers/auth_providers.dart';
 import '../../../members/presentation/providers/members_providers.dart';
+import '../../../auth/domain/entities/pending_club_membership.dart';
+import 'package:sacdia_app/core/config/route_access.dart';
 
 import '../../domain/entities/activity.dart';
 import '../providers/activities_providers.dart';
@@ -174,6 +176,10 @@ class _ActivitiesListViewState extends ConsumerState<ActivitiesListView> {
         index: 3 + index,
         maxAnimated: _animateListEntrance ? 6 : 0,
         child: child,
+      );
+
+  PendingClubMembership? _pendingMembership() => ref.watch(
+        authNotifierProvider.select((v) => v.value?.pendingClubMembership),
       );
 
   bool _canCreateActivities() {
@@ -630,9 +636,10 @@ class _ActivitiesListViewState extends ConsumerState<ActivitiesListView> {
   @override
   Widget build(BuildContext context) {
     final clubCtxAsync = ref.watch(clubContextProvider);
-    final resolvedClubId = widget.clubId ?? clubCtxAsync.value?.clubId;
+    final resolvedClubId = widget.clubId ?? ref.watch(agendaClubIdProvider);
     final resolvedSectionId =
         widget.clubSectionId ?? clubCtxAsync.value?.sectionId;
+    final access = ref.watch(routeAccessProvider);
 
     final activitiesAsync = resolvedClubId != null
         ? ref.watch(clubActivitiesProvider(ClubActivitiesParams(
@@ -643,6 +650,14 @@ class _ActivitiesListViewState extends ConsumerState<ActivitiesListView> {
     final activityTypesAsync = ref.watch(activityTypesProvider);
     final c = context.sac;
     final today = DateTime.now();
+
+    // Sin club (ni cargando el contexto): no hay agenda que listar.
+    if (resolvedClubId == null && !clubCtxAsync.isLoading) {
+      return Scaffold(
+        backgroundColor: c.background,
+        body: SafeArea(child: _NoClubAgenda(pending: _pendingMembership())),
+      );
+    }
 
     return Scaffold(
       backgroundColor: c.background,
@@ -696,7 +711,7 @@ class _ActivitiesListViewState extends ConsumerState<ActivitiesListView> {
                         ],
                       ),
                     ),
-                    if (_canCreateActivities())
+                    if (access.canManageActivities && _canCreateActivities())
                       Semantics(
                         label: 'activities.list.add'.tr(),
                         button: true,
@@ -1253,6 +1268,38 @@ class _ActivitiesListViewState extends ConsumerState<ActivitiesListView> {
 // ─────────────────────────────────────────────────────────────────────────────
 // Filter chip helpers
 // ─────────────────────────────────────────────────────────────────────────────
+
+/// Sesión sin club activo. Con una solicitud de ingreso propia en revisión
+/// (`pending_club_membership`, ausente en un servidor anterior) se distingue
+/// «en revisión» de «sin club».
+class _NoClubAgenda extends StatelessWidget {
+  final PendingClubMembership? pending;
+
+  const _NoClubAgenda({required this.pending});
+
+  @override
+  Widget build(BuildContext context) {
+    final pending = this.pending;
+    if (pending == null) {
+      return SacEmptyState(
+        key: const ValueKey('activities_no_club'),
+        title: 'activities.list.no_club'.tr(),
+        icon: HugeIcons.strokeRoundedCalendar01,
+      );
+    }
+    final type = pending.clubTypeName;
+    final hasType = type != null && type.isNotEmpty;
+    return SacEmptyState(
+      key: const ValueKey('activities_pending_membership'),
+      title: 'activities.list.pending_title'.tr(),
+      body: (hasType
+              ? 'activities.list.pending_body'
+              : 'activities.list.pending_body_no_type')
+          .tr(namedArgs: {'club': pending.clubName, if (hasType) 'type': type}),
+      icon: HugeIcons.strokeRoundedClock01,
+    );
+  }
+}
 
 class _FilterChipSkeleton extends StatelessWidget {
   final SacColors c;

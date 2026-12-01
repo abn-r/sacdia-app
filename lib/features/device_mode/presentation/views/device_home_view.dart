@@ -265,7 +265,7 @@ class _NextActivityCard extends ConsumerWidget {
       key: const ValueKey('device_home_next_activity'),
       onTap: next == null
           ? () => context.go(RouteNames.deviceAgenda)
-          : () => context.push(RouteNames.deviceActivityDetailPath(next.id)),
+          : () => context.push(RouteNames.activityDetailPath(next.id)),
       child: Row(
         children: [
           HugeIcon(

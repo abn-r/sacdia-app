@@ -30,6 +30,9 @@ void main() {
         expect(access.canOpen(path), isTrue, reason: path);
       }
       expect(access.canEnrollClass, isTrue);
+      expect(access.canManageActivities, isTrue);
+      expect(access.canRsvp, isTrue);
+      expect(access.canSeeAttendees, isTrue);
     });
 
     test('a linked device only opens what the device allowlist lets in', () {
@@ -39,6 +42,8 @@ void main() {
         RouteNames.classDetailPath('3', enrollmentId: 7),
         RouteNames.classModulePath('3', '9', enrollmentId: 7),
         RouteNames.deviceClasses,
+        RouteNames.deviceAgenda,
+        RouteNames.activityDetailPath(4),
       ]) {
         expect(access.canOpen(path), isTrue, reason: path);
       }
@@ -48,10 +53,14 @@ void main() {
         RouteNames.certificationDetailPath('7'),
         RouteNames.honorDetailPath('5'),
         RouteNames.ownInvestiture,
+        RouteNames.homeActivities,
       ]) {
         expect(access.canOpen(path), isFalse, reason: path);
       }
       expect(access.canEnrollClass, isFalse);
+      expect(access.canManageActivities, isFalse);
+      expect(access.canRsvp, isFalse);
+      expect(access.canSeeAttendees, isFalse);
     });
 
     test('provider follows the session mode', () async {

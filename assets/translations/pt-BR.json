@@ -1100,7 +1100,11 @@
       "empty_this_day": "Nenhuma atividade neste dia",
       "empty_this_type": "Nenhuma atividade deste tipo",
       "empty_general": "Nenhuma atividade disponível",
-      "error_load": "Erro ao carregar atividades"
+      "error_load": "Erro ao carregar atividades",
+      "no_club": "Você verá aqui as atividades do seu clube quando o clube aceitar você.",
+      "pending_title": "Sua solicitação está em análise",
+      "pending_body": "Você pediu para entrar em {club} ({type}). Você verá aqui as atividades do clube quando for aceito.",
+      "pending_body_no_type": "Você pediu para entrar em {club}. Você verá aqui as atividades do clube quando for aceito."
     },
     "detail": {
       "delete_title": "Excluir atividade",
@@ -7338,17 +7342,6 @@
     },
     "classes": {
       "error": "Não foi possível carregar suas classes."
-    },
-    "agenda": {
-      "title": "Agenda",
-      "empty": "Não há atividades próximas.",
-      "error": "Não foi possível carregar a agenda.",
-      "no_club": "Você verá aqui as atividades do seu clube quando o clube aceitar você.",
-      "pending_title": "Sua solicitação está em análise",
-      "pending_body": "Você pediu para entrar em {club} ({type}). Você verá aqui as atividades do clube quando for aceito.",
-      "pending_body_no_type": "Você pediu para entrar em {club}. Você verá aqui as atividades do clube quando for aceito.",
-      "detail_title": "Atividade",
-      "detail_error": "Não foi possível carregar esta atividade."
     },
     "legal_block": {
       "title": "Falta um passo do seu responsável",

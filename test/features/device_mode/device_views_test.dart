@@ -13,8 +13,6 @@ import 'package:sacdia_app/features/classes/domain/entities/class_with_progress.
 import 'package:sacdia_app/features/classes/domain/entities/progressive_class.dart';
 import 'package:sacdia_app/features/classes/presentation/providers/classes_providers.dart';
 import 'package:sacdia_app/features/device_mode/presentation/providers/device_connectivity_provider.dart';
-import 'package:sacdia_app/features/device_mode/presentation/views/device_activity_detail_view.dart';
-import 'package:sacdia_app/features/device_mode/presentation/views/device_agenda_view.dart';
 import 'package:sacdia_app/features/device_mode/presentation/views/device_blocked_views.dart';
 import 'package:sacdia_app/features/device_mode/presentation/views/device_home_view.dart';
 import 'package:sacdia_app/features/qr/domain/entities/qr_member_token.dart';
@@ -106,7 +104,7 @@ void main() {
         stubRoute(RouteNames.deviceClasses),
         stubRoute(RouteNames.deviceAgenda),
         GoRoute(
-          path: RouteNames.deviceActivityDetail,
+          path: RouteNames.activityDetail,
           builder: (_, s) =>
               Scaffold(body: Text('act:${s.pathParameters['activityId']}')),
         ),
@@ -217,132 +215,21 @@ void main() {
       expect(find.textContaining('Todavía no tienes clases'), findsOneWidget);
     });
 
+    testWidgets('the next activity opens the adult detail route',
+        (tester) async {
+      await pump(tester, const DeviceHomeView());
+
+      await tester.tap(find.byKey(const ValueKey('device_home_next_activity')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('act:1'), findsOneWidget);
+    });
+
     testWidgets('without a club there is no activity call', (tester) async {
       await pump(tester, const DeviceHomeView(), overrides: base(clubId: null));
 
       expect(find.byKey(const ValueKey('device_home_next_activity')),
           findsNothing);
-    });
-  });
-
-  group('DeviceAgendaView', () {
-    testWidgets('lists upcoming activities, never attendees', (tester) async {
-      await pump(
-        tester,
-        const DeviceAgendaView(),
-        overrides: base(activities: [
-          activity(
-            1,
-            attendees: const [
-              ActivityAttendee(
-                  userId: 'x', name: 'Luis', paternalLastName: 'Pérez'),
-            ],
-          ),
-          activity(2,
-              name: 'Ayer',
-              date: DateTime.now().subtract(const Duration(days: 2))),
-        ]),
-      );
-
-      expect(find.text('Campamento'), findsOneWidget);
-      expect(find.text('Parque Central'), findsOneWidget);
-      expect(find.text('Ayer'), findsNothing,
-          reason: 'past activities are hidden');
-      expect(find.textContaining('Luis'), findsNothing);
-    });
-
-    testWidgets('without a club it says so', (tester) async {
-      await pump(tester, const DeviceAgendaView(),
-          overrides: base(clubId: null));
-      expect(
-          find.byKey(const ValueKey('device_agenda_no_club')), findsOneWidget);
-    });
-
-    testWidgets('without a club but with a pending request it says so',
-        (tester) async {
-      await pump(
-        tester,
-        const DeviceAgendaView(),
-        overrides: base(
-          clubId: null,
-          pending: const PendingClubMembership(
-            clubName: 'Club Panteras',
-            clubTypeName: 'Aventureros',
-            clubSectionId: 166,
-          ),
-        ),
-      );
-      expect(
-          find.byKey(const ValueKey('device_agenda_pending')), findsOneWidget);
-      expect(find.text('Tu solicitud está en revisión'), findsOneWidget);
-      expect(
-        find.text(
-          'Pediste unirte a Club Panteras (Aventureros). Verás aquí sus '
-          'actividades cuando te acepten.',
-        ),
-        findsOneWidget,
-      );
-      expect(find.byKey(const ValueKey('device_agenda_no_club')), findsNothing);
-    });
-
-    testWidgets('a pending request without a type uses the short body',
-        (tester) async {
-      await pump(
-        tester,
-        const DeviceAgendaView(),
-        overrides: base(
-          clubId: null,
-          pending: const PendingClubMembership(clubName: 'Club Panteras'),
-        ),
-      );
-      expect(
-        find.text(
-          'Pediste unirte a Club Panteras. Verás aquí sus actividades cuando '
-          'te acepten.',
-        ),
-        findsOneWidget,
-      );
-    });
-
-    testWidgets('a pending request never hides an active club agenda',
-        (tester) async {
-      await pump(
-        tester,
-        const DeviceAgendaView(),
-        overrides: base(
-          pending: const PendingClubMembership(clubName: 'Club Panteras'),
-        ),
-      );
-      expect(find.byKey(const ValueKey('device_agenda_pending')), findsNothing);
-      expect(find.text('Campamento'), findsOneWidget);
-    });
-
-    testWidgets('with nothing coming up it says so', (tester) async {
-      await pump(tester, const DeviceAgendaView(),
-          overrides: base(activities: const []));
-      expect(find.byKey(const ValueKey('device_agenda_empty')), findsOneWidget);
-    });
-
-    testWidgets('tapping an activity opens its detail', (tester) async {
-      await pump(tester, const DeviceAgendaView());
-
-      await tester.tap(find.byKey(const ValueKey('device_activity_1')));
-      await tester.pumpAndSettle();
-
-      expect(find.text('act:1'), findsOneWidget);
-    });
-  });
-
-  group('DeviceActivityDetailView', () {
-    testWidgets('shows what, when and where, and nobody else', (tester) async {
-      await pump(tester, const DeviceActivityDetailView(activityId: 4));
-
-      expect(find.text('Campamento'), findsOneWidget);
-      expect(find.text('Parque Central'), findsOneWidget);
-      expect(find.text('Trae tu mochila'), findsOneWidget);
-      // La entidad trae un asistente; el teléfono jamás lo muestra.
-      expect(find.textContaining('Luis'), findsNothing);
-      expect(find.textContaining('Pérez'), findsNothing);
     });
   });
 

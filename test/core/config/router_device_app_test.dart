@@ -28,6 +28,7 @@ import 'package:sacdia_app/features/qr/presentation/providers/qr_member_token_pr
 import 'package:sacdia_app/providers/json_file_cache_provider.dart';
 import 'package:sacdia_app/core/storage/json_file_cache.dart';
 import 'package:sacdia_app/providers/storage_provider.dart';
+import 'package:sacdia_app/features/activities/presentation/views/activity_detail_view.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../features/auth/presentation/providers/auth_notifier_test_support.dart'
@@ -180,6 +181,7 @@ void main() {
     });
 
     testWidgets('the tabs switch between the four sections', (tester) async {
+      final semantics = tester.ensureSemantics();
       final app = await pumpApp(tester, deviceUser(), withGate: false);
       app.router.go(RouteNames.deviceHome);
       await _settle(tester);
@@ -192,11 +194,16 @@ void main() {
       await tester.tap(find.text('Agenda').last);
       await _settle(tester);
       expect(location(app.router), RouteNames.deviceAgenda);
+      // La lista de los adultos abre en el día de hoy; la vista cronológica
+      // trae lo que sigue.
+      await tester.tap(find.bySemanticsLabel('Cambiar vista'));
+      await _settle(tester);
       expect(find.text('Campamento'), findsOneWidget);
 
       await tester.tap(find.text('Avisos').last);
       await _settle(tester);
       expect(location(app.router), RouteNames.deviceInbox);
+      semantics.dispose();
     });
 
     testWidgets('a deep link into Mi familia, security or login goes home',
@@ -280,6 +287,26 @@ void main() {
 
       expect(location(app.router), RouteNames.classDetailPath('3'));
       expect(app.container.read(pendingNavigationProvider), isNull);
+    });
+
+    testWidgets('an activity push opens the adult detail, not a device copy',
+        (tester) async {
+      final app = await pumpApp(tester, deviceUser());
+
+      app.push.handleNotificationTapForTesting(
+        RemoteMessage(data: {'route': '/activity/4'}),
+      );
+      expect(
+        app.container.read(pendingNavigationProvider)?.route,
+        RouteNames.activityDetailPath(4),
+      );
+
+      app.gate.complete();
+      await _settle(tester);
+
+      expect(location(app.router), RouteNames.activityDetailPath(4));
+      expect(find.byType(ActivityDetailView), findsOneWidget);
+      expect(find.text('Campamento'), findsWidgets);
     });
 
     testWidgets('a push with no device destination opens the notices tab',

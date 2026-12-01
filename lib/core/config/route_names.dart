@@ -621,12 +621,8 @@ class RouteNames {
   static const String deviceHome = '/device/home';
   static const String deviceClasses = '/device/classes';
   static const String deviceAgenda = '/device/agenda';
-  static const String deviceActivityDetail = '/device/agenda/:activityId';
   static const String deviceInbox = '/device/inbox';
   static const String deviceLegalBlock = '/device/legal';
   static const String deviceRegistrationPending =
       '/device/registration-pending';
-
-  static String deviceActivityDetailPath(int activityId) =>
-      '/device/agenda/$activityId';
 }

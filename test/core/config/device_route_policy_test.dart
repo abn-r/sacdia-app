@@ -16,7 +16,7 @@ void main() {
         RouteNames.classModulePath('3', '9'),
         RouteNames.classModulePath('3', '9', enrollmentId: 7),
         RouteNames.deviceAgenda,
-        RouteNames.deviceActivityDetailPath(12),
+        RouteNames.activityDetailPath(12),
         RouteNames.deviceInbox,
         RouteNames.notificationsInbox,
       ]) {
@@ -53,6 +53,11 @@ void main() {
         RouteNames.teenPendingHome,
         RouteNames.restrictedAccount,
         RouteNames.devicePair,
+        // El detalle propio del teléfono ya no existe; el de actividad es el de
+        // los adultos y solo con id numérico, sin subrutas.
+        '/device/agenda/12',
+        '/activity/abc',
+        '/activity/12/edit',
         '/security/sessions',
         '/sessions',
         '/mfa',
