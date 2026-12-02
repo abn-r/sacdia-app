@@ -17,6 +17,7 @@ import '../../domain/usecases/verify_consent.dart';
 import '../providers/members_providers.dart';
 import '../widgets/claim_code_section.dart';
 import '../widgets/consent_verification_sections.dart';
+import '../../../../core/widgets/status_progress/status_progress.dart';
 
 /// Verificación del consentimiento de un menor que pide entrar al club
 /// (FP-76, FP-77).
@@ -138,6 +139,16 @@ class _ConsentVerificationViewState
 
   /// La ficha está subida y no hay nada en curso: se puede marcar "revisada".
   bool get _canReview => _hasEvidence && !_pendingFile && !_verifying;
+
+  /// What the state panel says: one state at a time.
+  ConsentScreenState get _screenState {
+    if (_consentVerified) return ConsentScreenState.verified;
+    if (!_hasEvidence || _pendingFile) return ConsentScreenState.missing;
+    if (_mustBeAnotherPerson || _custodianBlocked) {
+      return ConsentScreenState.blocked;
+    }
+    return ConsentScreenState.toReview;
+  }
 
   bool get _canConfirm =>
       _hasEvidence &&
@@ -321,7 +332,6 @@ class _ConsentVerificationViewState
         busy: _verifying,
         onPressed:
             _consentVerified ? _confirm : (_canConfirm ? _confirm : null),
-        notice: _fourEyesNotice,
         helper: _pendingFile
             ? 'members.consent.upload_first'.tr()
             : (_hasEvidence ? null : 'members.consent.upload_required'.tr()),
@@ -330,25 +340,54 @@ class _ConsentVerificationViewState
             _consentVerified ? _reasonFor(_approveError!) : null,
       ),
       body: ListView(
-        padding: EdgeInsets.fromLTRB(hPad, 8, hPad, 24),
+        // The groups bring their own side margins (like Mi familia); the rest
+        // takes the page padding.
+        padding: const EdgeInsets.fromLTRB(0, 8, 0, 24),
         children: [
-          ConsentHeader(
-            request: widget.request,
-            verified: _consentVerified,
-            verifyOnly: _verifyOnly,
+          Padding(
+            padding: EdgeInsets.symmetric(horizontal: hPad),
+            child: ConsentHeader(request: widget.request),
           ),
-          const SizedBox(height: 24),
-          ConsentChecklist(
-            assignmentId: _assignmentId,
-            hasEvidence: _hasEvidence,
-            pendingFile: _pendingFile,
-            reviewed: _reviewed,
-            reviewEnabled: _canReview,
-            onToggleReviewed: () => setState(() => _reviewed = !_reviewed),
-            confirmed: _consentVerified,
-            verifyOnly: _verifyOnly,
+          const SizedBox(height: 16),
+          Padding(
+            padding: EdgeInsets.symmetric(horizontal: hPad),
+            child: ConsentStatePanel(
+              state: _screenState,
+              verifyOnly: _verifyOnly,
+              name: widget.request.fullName,
+              blockedReason: _fourEyesNotice,
+            ),
           ),
-          const SizedBox(height: 24),
+          // The form first: it is what gets reviewed. The one checkbox is a
+          // row of the same group.
+          SacGroupedSection(
+            label: 'members.consent.evidence_title'.tr(),
+            count: _hasEvidence ? 1 : 0,
+            dividerIndent: 62,
+            children: [
+              if (_hasEvidence)
+                ConsentCurrentEvidence(
+                  assignmentId: _assignmentId,
+                  title: 'members.consent.evidence_row_title'.tr(),
+                  onRequestGone: _verifyOnly ? _dropNotPending : null,
+                )
+              else
+                ConsentEmptyEvidence(child: evidenceActions),
+              if (_hasEvidence && !_consentVerified)
+                ConsentReviewRow(
+                  reviewed: _reviewed,
+                  enabled: _canReview && !_mustBeAnotherPerson,
+                  onToggle: () => setState(() => _reviewed = !_reviewed),
+                ),
+            ],
+          ),
+          if (_hasEvidence && evidenceActions != null) ...[
+            const SizedBox(height: 12),
+            Padding(
+              padding: EdgeInsets.symmetric(horizontal: hPad),
+              child: evidenceActions,
+            ),
+          ],
           ConsentGuardiansSection(
             consent: widget.request.consent,
             // Menor bajo custodia del club: se entrega a la familia con un
@@ -361,20 +400,6 @@ class _ConsentVerificationViewState
                   )
                 : null,
           ),
-          ConsentSectionLabel('members.consent.evidence_title'.tr()),
-          const SizedBox(height: 8),
-          if (_hasEvidence) ...[
-            ConsentCurrentEvidence(
-              assignmentId: _assignmentId,
-              title: 'members.consent.evidence_title'.tr(),
-              onRequestGone: _verifyOnly ? _dropNotPending : null,
-            ),
-            if (evidenceActions != null) ...[
-              const SizedBox(height: 12),
-              evidenceActions,
-            ],
-          ] else
-            ConsentEmptyEvidence(child: evidenceActions),
         ],
       ),
     );

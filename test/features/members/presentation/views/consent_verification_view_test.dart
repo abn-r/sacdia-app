@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:dartz/dartz.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sacdia_app/core/widgets/status_progress/status_progress.dart';
 import 'package:sacdia_app/core/consent/consent_evidence.dart';
 import 'package:sacdia_app/core/errors/failures.dart';
 import 'package:sacdia_app/core/widgets/sac_button.dart';
@@ -110,7 +111,9 @@ void main() {
       await open(tester, request: minorRequest());
 
       expect(find.text('Ana Pérez'), findsOneWidget);
-      expect(find.text('Por verificar'), findsOneWidget);
+      // The state is said once, in the panel.
+      expect(find.text('Falta la ficha firmada'), findsOneWidget);
+      expect(find.text('Paso 1 de 3'), findsOneWidget);
       expect(find.text('Tutor principal'), findsOneWidget);
       expect(find.text('María Pérez (Madre)'), findsOneWidget);
       expect(find.text('Aún no hay ficha subida'), findsOneWidget);
@@ -144,7 +147,7 @@ void main() {
       final scrim = tester.getRect(
         find.byKey(const ValueKey('sac-image-viewer-top-scrim')),
       );
-      final title = tester.getRect(find.text('Ficha firmada').last);
+      final title = tester.getRect(find.text('Ficha de consentimiento').last);
       expect(scrim.top, lessThanOrEqualTo(title.top));
       expect(scrim.bottom, greaterThan(title.bottom));
     });
@@ -221,28 +224,46 @@ void main() {
       );
     });
 
-    testWidgets('the checklist follows the state: missing, uploaded, reviewed',
+    testWidgets('the state panel follows the form: missing, then to review',
         (tester) async {
       await open(tester, request: minorRequest());
 
-      expect(find.text('Falta subirla'), findsOneWidget);
-      expect(find.text('Márcalo cuando la hayas revisado'), findsOneWidget);
+      expect(find.text('Falta la ficha firmada'), findsOneWidget);
+      // No form, no checkbox: there is nothing to review yet.
+      expect(find.byType(Checkbox), findsNothing);
 
       await tester.tap(find.text('Subir ficha firmada'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Elegir un PDF'));
       await tester.pumpAndSettle();
-      // Chosen but not uploaded yet: step 1 stays pending.
-      expect(find.text('Falta subirla'), findsOneWidget);
+      // Chosen but not uploaded yet: still missing.
+      expect(find.text('Falta la ficha firmada'), findsOneWidget);
       await tester.tap(find.text('Subir'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Falta subirla'), findsNothing);
+      expect(find.text('Falta la ficha firmada'), findsNothing);
+      expect(find.text('Ficha por revisar'), findsOneWidget);
+      expect(find.text('Paso 2 de 3'), findsOneWidget);
       expect(find.textContaining('Subida'), findsWidgets);
+      expect(find.text('Márcalo cuando la hayas revisado'), findsOneWidget);
+    });
 
-      await tester.tap(find.text('Revisar la ficha'));
+    testWidgets('tapping the state panel opens every state', (tester) async {
+      await open(tester);
+
+      await tester.tap(find.byKey(const ValueKey('consent-state-panel')));
       await tester.pumpAndSettle();
-      expect(find.text('Márcalo cuando la hayas revisado'), findsNothing);
+
+      final sheet = tester.widget<SacStatesSheet>(find.byType(SacStatesSheet));
+      expect(sheet.title, 'Estados del consentimiento');
+      expect(
+        sheet.steps.map((s) => (s.title, s.kind)).toList(),
+        [
+          ('Ficha subida', SacStateKind.done),
+          ('Consentimiento verificado', SacStateKind.current),
+          ('Solicitud aprobada', SacStateKind.pending),
+        ],
+      );
     });
 
     testWidgets('tapping the review row toggles it and enables the button',
@@ -250,13 +271,13 @@ void main() {
       await open(tester);
       expect(confirmButton(tester).onPressed, isNull);
 
-      await tester.tap(find.text('Revisar la ficha'));
+      await tester.tap(find.text('Verifiqué la ficha firmada'));
       await tester.pumpAndSettle();
 
       expect(tester.widget<Checkbox>(find.byType(Checkbox)).value, isTrue);
       expect(confirmButton(tester).onPressed, isNotNull);
 
-      await tester.tap(find.text('Revisar la ficha'));
+      await tester.tap(find.text('Verifiqué la ficha firmada'));
       await tester.pumpAndSettle();
 
       expect(tester.widget<Checkbox>(find.byType(Checkbox)).value, isFalse);
@@ -289,15 +310,11 @@ void main() {
   });
 
   group('confirm gating', () {
-    testWidgets('without a form the review row is locked and Confirm disabled',
+    testWidgets('without a form there is no review row and Confirm disabled',
         (tester) async {
       await open(tester, request: minorRequest());
 
-      expect(tester.widget<Checkbox>(find.byType(Checkbox)).onChanged, isNull);
-      await tester.tap(find.text('Revisar la ficha'));
-      await tester.pumpAndSettle();
-
-      expect(tester.widget<Checkbox>(find.byType(Checkbox)).value, isFalse);
+      expect(find.byType(Checkbox), findsNothing);
       expect(confirmButton(tester).onPressed, isNull);
     });
 
@@ -488,7 +505,7 @@ void main() {
       await confirm(tester);
 
       expect(popped, isNull, reason: 'still on the screen');
-      expect(find.text('Verificado'), findsOneWidget);
+      expect(find.text('Consentimiento verificado'), findsOneWidget);
       expect(
         find.textContaining(
           'La solicitud ya no existe o no pertenece a esta sección.',
