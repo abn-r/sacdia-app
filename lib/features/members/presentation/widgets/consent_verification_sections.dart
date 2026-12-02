@@ -9,12 +9,11 @@ import '../../../../core/consent/consent_evidence_viewer.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/sac_accent.dart';
 import '../../../../core/theme/sac_colors.dart';
-import '../../../../core/widgets/sac_badge.dart';
 import '../../../../core/widgets/sac_button.dart';
-import '../../../../core/widgets/sac_card.dart';
+import '../../../../core/widgets/sac_list_row.dart';
 import '../../../../core/widgets/sac_loading.dart';
 import '../../../../core/widgets/sac_member_avatar.dart';
-import '../../../../core/widgets/sac_pressable.dart';
+import '../../../../core/widgets/status_progress/status_progress.dart';
 import '../../domain/entities/join_request.dart';
 import '../providers/members_providers.dart';
 import '../utils/join_request_labels.dart';
@@ -22,29 +21,17 @@ import '../utils/join_request_labels.dart';
 // Pieces of the «Verificar consentimiento» screen. They only draw: every flag
 // and action comes from the view.
 
-/// Left inset of the checklist dividers: row padding + icon well + gap.
-const double _kStepTextInset = 14 + 36 + 12;
-
 String _formatUploadedAt(BuildContext context, DateTime at) =>
     DateFormat.yMMMd(context.locale.toString()).add_jm().format(at.toLocal());
 
-// ── Header ────────────────────────────────────────────────────────────────
+// ── Identity ──────────────────────────────────────────────────────────────
 
-/// Avatar, name, «Menor sin cuenta · solicitó el …», status badge and a short
-/// hint. The name is never the start of a sentence.
+/// Avatar, name and «Menor sin cuenta · solicitó el …». The state goes in
+/// [ConsentStatePanel], once.
 class ConsentHeader extends StatelessWidget {
-  const ConsentHeader({
-    super.key,
-    required this.request,
-    required this.verified,
-    required this.verifyOnly,
-  });
+  const ConsentHeader({super.key, required this.request});
 
   final JoinRequest request;
-
-  /// The consent is already verified (the approval is what failed).
-  final bool verified;
-  final bool verifyOnly;
 
   @override
   Widget build(BuildContext context) {
@@ -54,63 +41,38 @@ class ConsentHeader extends StatelessWidget {
         ? 'members.requests.minor_no_account'.tr()
         : tr('members.requests.minor_requested', namedArgs: {'date': date});
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    return Row(
       children: [
-        Row(
-          children: [
-            SacMemberAvatar(
-              imageUrl: request.avatar,
-              name: joinRequestAvatarName(request),
-              semanticLabel: joinRequestDisplayName(request),
-              size: 56,
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    joinRequestDisplayName(request),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: SacFontSize.titleLarge,
-                      fontWeight: FontWeight.w700,
-                      color: c.text,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    subtitle,
-                    style: TextStyle(
-                      fontSize: SacFontSize.bodyMedium,
-                      color: c.textSecondary,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  verified
-                      ? SacBadge.success(
-                          label: 'members.requests.status_verified'.tr(),
-                          icon: HugeIcons.strokeRoundedCheckmarkBadge01,
-                        )
-                      : SacBadge.warning(
-                          label: 'members.requests.status_pending'.tr(),
-                          icon: HugeIcons.strokeRoundedClock01,
-                        ),
-                ],
-              ),
-            ),
-          ],
+        SacMemberAvatar(
+          imageUrl: request.avatar,
+          name: joinRequestAvatarName(request),
+          semanticLabel: joinRequestDisplayName(request),
+          size: 48,
         ),
-        const SizedBox(height: 16),
-        Text(
-          verifyOnly
-              ? 'members.consent.header_hint_verify_only'.tr()
-              : 'members.consent.header_hint'.tr(),
-          style: TextStyle(
-            fontSize: SacFontSize.bodyMedium,
-            color: c.textSecondary,
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                joinRequestDisplayName(request),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: SacFontSize.titleLarge,
+                  fontWeight: FontWeight.w700,
+                  color: c.text,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                subtitle,
+                style: TextStyle(
+                  fontSize: SacFontSize.bodyMedium,
+                  color: c.textSecondary,
+                ),
+              ),
+            ],
           ),
         ),
       ],
@@ -118,257 +80,203 @@ class ConsentHeader extends StatelessWidget {
   }
 }
 
-// ── Section label and group container ─────────────────────────────────────
+// ── State ─────────────────────────────────────────────────────────────────
 
-class ConsentSectionLabel extends StatelessWidget {
-  const ConsentSectionLabel(this.label, {super.key});
+/// Where the consent stands, as the screen sees it.
+enum ConsentScreenState {
+  /// No signed form yet (or a chosen file not uploaded).
+  missing,
 
-  final String label;
+  /// The form is there and this person can review it.
+  toReview,
 
-  @override
-  Widget build(BuildContext context) {
-    // Starts at the card edge, like the other screen content.
-    return Padding(
-      padding: EdgeInsets.zero,
-      child: Semantics(
-        header: true,
-        child: Text(
-          label,
-          style: TextStyle(
-            fontSize: SacFontSize.titleSmall,
-            fontWeight: FontWeight.w700,
-            color: context.sac.textSecondary,
-          ),
-        ),
-      ),
-    );
-  }
+  /// Four eyes: someone else must verify it.
+  blocked,
+
+  /// The consent is verified; approving the request is what is left.
+  verified,
 }
 
-/// Rows in one rounded container, split by hairline dividers.
-class ConsentGroup extends StatelessWidget {
-  const ConsentGroup({super.key, required this.children, this.dividerIndent});
+/// Steps of the consent path: form uploaded, consent verified, request
+/// approved.
+const int kConsentStepCount = 3;
 
-  final List<Widget> children;
-  final double? dividerIndent;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.sac;
-    return SacCard(
-      padding: EdgeInsets.zero,
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(AppTheme.radiusMD),
-        child: Column(
-          children: [
-            for (var i = 0; i < children.length; i++) ...[
-              if (i > 0)
-                Divider(
-                  height: 1,
-                  thickness: 1,
-                  indent: dividerIndent ?? 14,
-                  color: c.borderLight,
-                ),
-              children[i],
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-// ── Checklist ─────────────────────────────────────────────────────────────
-
-/// The three steps: form uploaded, form reviewed (the checkbox) and confirmed.
-class ConsentChecklist extends ConsumerWidget {
-  const ConsentChecklist({
+/// Where the consent stands, in the shared state panel: the state, what comes
+/// next and «Paso N de 3». Tapping it opens every state in a sheet. It is the
+/// same panel the guardian sees in Mi familia.
+class ConsentStatePanel extends StatelessWidget {
+  const ConsentStatePanel({
     super.key,
-    required this.assignmentId,
-    required this.hasEvidence,
-    required this.pendingFile,
-    required this.reviewed,
-    required this.reviewEnabled,
-    required this.onToggleReviewed,
-    required this.confirmed,
+    required this.state,
     required this.verifyOnly,
+    required this.name,
+    this.blockedReason,
   });
 
-  final String assignmentId;
-  final bool hasEvidence;
-  final bool pendingFile;
-  final bool reviewed;
-
-  /// The form is uploaded and nothing is in flight: the row can be toggled.
-  final bool reviewEnabled;
-  final VoidCallback onToggleReviewed;
-  final bool confirmed;
+  final ConsentScreenState state;
   final bool verifyOnly;
 
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final formDone = hasEvidence && !pendingFile;
-    // Only a form that exists has a date to fetch (same provider the evidence
-    // row uses, so it is one request).
-    final uploadedAt = hasEvidence
-        ? ref
-            .watch(joinRequestConsentEvidenceProvider(assignmentId))
-            .value
-            ?.uploadedAt
-        : null;
-    final formSubtitle = !formDone
-        ? 'members.consent.step_form_missing'.tr()
-        : uploadedAt == null
-            ? 'members.requests.form_uploaded_short'.tr()
-            : 'members.consent.evidence_uploaded_on'.tr(
-                namedArgs: {'date': _formatUploadedAt(context, uploadedAt)});
+  /// Name of the minor, the subtitle of the states sheet.
+  final String name;
 
-    return ConsentGroup(
-      dividerIndent: _kStepTextInset,
-      children: [
-        _StepRow(
-          number: 1,
-          done: formDone,
-          title: 'members.consent.evidence_title'.tr(),
-          subtitle: formSubtitle,
+  /// Four-eyes reason, shown when [state] is [ConsentScreenState.blocked].
+  final String? blockedReason;
+
+  int get _step => switch (state) {
+        ConsentScreenState.missing => 1,
+        ConsentScreenState.toReview || ConsentScreenState.blocked => 2,
+        ConsentScreenState.verified => 3,
+      };
+
+  @override
+  Widget build(BuildContext context) {
+    final String title;
+    final String message;
+    final SacStatusStyle style;
+    switch (state) {
+      case ConsentScreenState.missing:
+        title = 'members.consent.panel_missing_title'.tr();
+        message = verifyOnly
+            ? 'members.consent.panel_missing_msg_verify_only'.tr()
+            : 'members.consent.panel_missing_msg'.tr();
+        style = SacStatusStyle.of(
+          context,
+          SacStatusKind.pending,
+          label: title,
+          icon: HugeIcons.strokeRoundedFile01,
+        );
+      case ConsentScreenState.toReview:
+        title = 'members.consent.panel_review_title'.tr();
+        message = verifyOnly
+            ? 'members.consent.header_hint_verify_only'.tr()
+            : 'members.consent.header_hint'.tr();
+        style = SacStatusStyle.of(
+          context,
+          SacStatusKind.review,
+          label: title,
+          icon: HugeIcons.strokeRoundedView,
+        );
+      case ConsentScreenState.blocked:
+        title = 'members.consent.panel_blocked_title'.tr();
+        message = blockedReason ?? 'members.consent.another_person'.tr();
+        style = SacStatusStyle.of(
+          context,
+          SacStatusKind.rejected,
+          label: title,
+          icon: HugeIcons.strokeRoundedSquareLock02,
+        );
+      case ConsentScreenState.verified:
+        title = 'members.consent.panel_verified_title'.tr();
+        message = 'members.consent.panel_verified_msg'.tr();
+        style = SacStatusStyle.of(
+          context,
+          SacStatusKind.validated,
+          label: title,
+        );
+    }
+
+    return SacStatePanel(
+      key: const ValueKey('consent-state-panel'),
+      style: style,
+      title: title,
+      message: message,
+      stepLabel: 'members.consent.step'.tr(namedArgs: {
+        'current': '$_step',
+        'total': '$kConsentStepCount',
+      }),
+      stateKey: state.name,
+      semanticsHint: 'members.consent.states_hint'.tr(),
+      onTap: () => _showStates(context),
+    );
+  }
+
+  Future<void> _showStates(BuildContext context) {
+    final current = _step - 1;
+    SacStateKind kindOf(int index) {
+      if (index < current) return SacStateKind.done;
+      if (index == current) return SacStateKind.current;
+      return SacStateKind.pending;
+    }
+
+    final String? verifiedDetail;
+    if (kindOf(1) == SacStateKind.done) {
+      verifiedDetail = null;
+    } else if (state == ConsentScreenState.blocked) {
+      verifiedDetail = 'members.consent.sheet_verified_blocked'.tr();
+    } else {
+      verifiedDetail = 'members.consent.sheet_verified_next'.tr();
+    }
+
+    return showSacStatesSheet(
+      context,
+      title: 'members.consent.sheet_title'.tr(),
+      subtitle: name,
+      steps: [
+        SacStateStep(
+          kind: kindOf(0),
+          title: 'members.consent.sheet_uploaded'.tr(),
+          detail: kindOf(0) == SacStateKind.current
+              ? 'members.consent.sheet_uploaded_next'.tr()
+              : null,
         ),
-        _StepRow(
-          number: 2,
-          done: reviewed,
-          title: 'members.consent.step_review'.tr(),
-          subtitle: reviewed ? null : 'members.consent.step_review_hint'.tr(),
-          checkbox: confirmed
-              ? null
-              : _ReviewCheckbox(
-                  value: reviewed,
-                  enabled: reviewEnabled,
-                  onChanged: onToggleReviewed,
-                ),
-          onTap: confirmed || !reviewEnabled ? null : onToggleReviewed,
+        SacStateStep(
+          kind: kindOf(1),
+          title: 'members.consent.sheet_verified'.tr(),
+          detail: verifiedDetail,
         ),
-        _StepRow(
-          number: 3,
-          done: confirmed,
-          title: verifyOnly
-              ? 'members.consent.step_confirm'.tr()
-              : 'members.consent.confirm'.tr(),
+        SacStateStep(
+          kind: kindOf(2),
+          title: 'members.consent.sheet_approved'.tr(),
+          detail: state == ConsentScreenState.verified
+              ? 'members.consent.panel_verified_msg'.tr()
+              : verifyOnly
+                  ? 'members.consent.sheet_approved_verify_only'.tr()
+                  : 'members.consent.sheet_approved_next'.tr(),
         ),
       ],
+      kindLabels: SacStateKindLabels(
+        done: 'members.consent.kind_done'.tr(),
+        current: 'members.consent.kind_current'.tr(),
+        rejected: 'members.consent.kind_rejected'.tr(),
+        pending: 'members.consent.kind_pending'.tr(),
+      ),
     );
   }
 }
 
-class _StepRow extends StatelessWidget {
-  const _StepRow({
-    required this.number,
-    required this.done,
-    required this.title,
-    this.subtitle,
-    this.checkbox,
-    this.onTap,
+// ── Review row ────────────────────────────────────────────────────────────
+
+/// «Verifiqué la ficha firmada»: the one checkbox, a row of the form group.
+class ConsentReviewRow extends StatelessWidget {
+  const ConsentReviewRow({
+    super.key,
+    required this.reviewed,
+    required this.enabled,
+    required this.onToggle,
   });
 
-  final int number;
-  final bool done;
-  final String title;
-  final String? subtitle;
-  final Widget? checkbox;
-  final VoidCallback? onTap;
+  final bool reviewed;
+
+  /// The form is uploaded and nothing is in flight.
+  final bool enabled;
+  final VoidCallback onToggle;
 
   @override
   Widget build(BuildContext context) {
-    final c = context.sac;
-    final row = ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: 60),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        child: Row(
-          children: [
-            _StepWell(number: number, done: done),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    title,
-                    style: TextStyle(
-                      fontSize: SacFontSize.titleSmall,
-                      fontWeight: FontWeight.w600,
-                      color: c.text,
-                      height: 1.2,
-                    ),
-                  ),
-                  if (subtitle != null) ...[
-                    const SizedBox(height: 2),
-                    Text(
-                      subtitle!,
-                      style: TextStyle(
-                        fontSize: SacFontSize.bodySmall,
-                        color: c.textSecondary,
-                        height: 1.2,
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-            if (checkbox != null) ...[const SizedBox(width: 8), checkbox!],
-          ],
-        ),
-      ),
-    );
-
-    if (checkbox == null) {
-      return Semantics(
-        // «done» is announced as text: the icon alone says nothing.
-        value: done ? '✓' : null,
-        child: row,
-      );
-    }
     return MergeSemantics(
-      child: SacPressable(
-        onTap: onTap,
-        enabled: onTap != null,
-        semanticButton: false,
-        child: row,
+      child: SacListRow(
+        key: const ValueKey('consent-review-row'),
+        leading: _ReviewCheckbox(
+          value: reviewed,
+          enabled: enabled,
+          onChanged: onToggle,
+        ),
+        title: 'members.consent.reviewed'.tr(),
+        subtitle: 'members.consent.step_review_hint'.tr(),
+        showChevron: false,
+        enabled: enabled,
+        onTap: enabled ? onToggle : null,
       ),
-    );
-  }
-}
-
-class _StepWell extends StatelessWidget {
-  const _StepWell({required this.number, required this.done});
-
-  final int number;
-  final bool done;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.sac;
-    return Container(
-      width: 36,
-      height: 36,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: done ? c.successContainer : c.surfaceVariant,
-        borderRadius: BorderRadius.circular(AppTheme.radiusXS + 2),
-      ),
-      child: done
-          ? HugeIcon(
-              icon: HugeIcons.strokeRoundedTick02,
-              size: 20,
-              color: c.onSuccessContainer,
-            )
-          : Text(
-              '$number',
-              style: TextStyle(
-                fontSize: SacFontSize.titleSmall,
-                fontWeight: FontWeight.w700,
-                color: c.textSecondary,
-              ),
-            ),
     );
   }
 }
@@ -388,24 +296,28 @@ class _ReviewCheckbox extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.sac;
     final accent = SacAccent.of(context);
-    return Checkbox(
-      value: value,
-      onChanged: enabled ? (_) => onChanged() : null,
-      activeColor: accent.color,
-      checkColor: accent.onColor,
-      side: WidgetStateBorderSide.resolveWith((states) {
-        if (states.contains(WidgetState.selected)) return BorderSide.none;
-        return BorderSide(
-          color: states.contains(WidgetState.disabled)
-              ? c.borderLight
-              : c.textTertiary,
-          width: 1.5,
-        );
-      }),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppTheme.radius2XS + 2),
+    return SizedBox(
+      width: 36,
+      height: 36,
+      child: Checkbox(
+        value: value,
+        onChanged: enabled ? (_) => onChanged() : null,
+        activeColor: accent.color,
+        checkColor: accent.onColor,
+        side: WidgetStateBorderSide.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) return BorderSide.none;
+          return BorderSide(
+            color: states.contains(WidgetState.disabled)
+                ? c.borderLight
+                : c.textTertiary,
+            width: 1.5,
+          );
+        }),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppTheme.radius2XS + 2),
+        ),
+        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
       ),
-      materialTapTargetSize: MaterialTapTargetSize.padded,
     );
   }
 }
@@ -456,14 +368,11 @@ class ConsentGuardiansSection extends StatelessWidget {
     ];
     if (rows.isEmpty) return const SizedBox.shrink();
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        ConsentSectionLabel('members.consent.guardians'.tr()),
-        const SizedBox(height: 8),
-        ConsentGroup(children: rows),
-        const SizedBox(height: 24),
-      ],
+    return SacGroupedSection(
+      label: 'members.consent.guardians'.tr(),
+      count: consent?.guardians.length ?? 0,
+      dividerIndent: 14,
+      children: rows,
     );
   }
 }
@@ -547,120 +456,118 @@ class ConsentCurrentEvidence extends ConsumerWidget {
       if (next.hasError && isRequestNotFound(next.error)) onRequestGone?.call();
     });
 
-    return SacCard(
-      padding: EdgeInsets.zero,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 64),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-          child: evidence.when(
-            loading: () => Row(
+    // A row of the «Ficha firmada» group: the group draws the card.
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 64),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        child: evidence.when(
+          loading: () => Row(
+            children: [
+              const SacLoadingSmall(),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  'members.consent.evidence_loading'.tr(),
+                  style: TextStyle(
+                    fontSize: SacFontSize.bodyMedium,
+                    color: c.textSecondary,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          error: (error, _) => Row(
+            children: [
+              Expanded(
+                child: Text(
+                  isConsentEvidenceUnavailable(error)
+                      ? consentErrorMessage(error)
+                      : 'members.consent.evidence_load_error'.tr(),
+                  style: TextStyle(
+                    fontSize: SacFontSize.bodyMedium,
+                    color: c.onErrorContainer,
+                  ),
+                ),
+              ),
+              if (!isConsentEvidenceUnavailable(error))
+                SacButton.text(
+                  text: 'core.consent.retry'.tr(),
+                  onPressed: () => ref.invalidate(
+                    joinRequestConsentEvidenceProvider(assignmentId),
+                  ),
+                ),
+            ],
+          ),
+          data: (access) {
+            final uploaded = _uploadedLabel(context, access);
+            return Row(
               children: [
-                const SacLoadingSmall(),
+                Container(
+                  width: 36,
+                  height: 36,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: c.surfaceVariant,
+                    borderRadius: BorderRadius.circular(AppTheme.radiusXS + 2),
+                  ),
+                  child: HugeIcon(
+                    icon: access.isPdf
+                        ? HugeIcons.strokeRoundedPdf01
+                        : HugeIcons.strokeRoundedImage01,
+                    size: 20,
+                    color: c.textSecondary,
+                  ),
+                ),
                 const SizedBox(width: 12),
                 Expanded(
-                  child: Text(
-                    'members.consent.evidence_loading'.tr(),
-                    style: TextStyle(
-                      fontSize: SacFontSize.bodyMedium,
-                      color: c.textSecondary,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            error: (error, _) => Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    isConsentEvidenceUnavailable(error)
-                        ? consentErrorMessage(error)
-                        : 'members.consent.evidence_load_error'.tr(),
-                    style: TextStyle(
-                      fontSize: SacFontSize.bodyMedium,
-                      color: c.onErrorContainer,
-                    ),
-                  ),
-                ),
-                if (!isConsentEvidenceUnavailable(error))
-                  SacButton.text(
-                    text: 'core.consent.retry'.tr(),
-                    onPressed: () => ref.invalidate(
-                      joinRequestConsentEvidenceProvider(assignmentId),
-                    ),
-                  ),
-              ],
-            ),
-            data: (access) {
-              final uploaded = _uploadedLabel(context, access);
-              return Row(
-                children: [
-                  Container(
-                    width: 36,
-                    height: 36,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: c.surfaceVariant,
-                      borderRadius:
-                          BorderRadius.circular(AppTheme.radiusXS + 2),
-                    ),
-                    child: HugeIcon(
-                      icon: access.isPdf
-                          ? HugeIcons.strokeRoundedPdf01
-                          : HugeIcons.strokeRoundedImage01,
-                      size: 20,
-                      color: c.textSecondary,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        title,
+                        style: TextStyle(
+                          fontSize: SacFontSize.titleSmall,
+                          fontWeight: FontWeight.w600,
+                          color: c.text,
+                          height: 1.2,
+                        ),
+                      ),
+                      if (uploaded.isNotEmpty) ...[
+                        const SizedBox(height: 2),
                         Text(
-                          title,
+                          uploaded,
                           style: TextStyle(
-                            fontSize: SacFontSize.titleSmall,
-                            fontWeight: FontWeight.w600,
-                            color: c.text,
+                            fontSize: SacFontSize.bodySmall,
+                            color: c.textSecondary,
                             height: 1.2,
                           ),
                         ),
-                        if (uploaded.isNotEmpty) ...[
-                          const SizedBox(height: 2),
-                          Text(
-                            uploaded,
-                            style: TextStyle(
-                              fontSize: SacFontSize.bodySmall,
-                              color: c.textSecondary,
-                              height: 1.2,
-                            ),
-                          ),
-                        ],
                       ],
-                    ),
+                    ],
                   ),
-                  const SizedBox(width: 8),
-                  SacButton(
-                    text: 'members.consent.evidence_view_short'.tr(),
-                    variant: SacButtonVariant.outline,
-                    size: SacButtonSize.small,
-                    borderRadius: AppTheme.radiusFull,
-                    onPressed: () =>
-                        openConsentEvidence(context, access, title: title),
-                  ),
-                ],
-              );
-            },
-          ),
+                ),
+                const SizedBox(width: 8),
+                SacButton(
+                  text: 'members.consent.evidence_view_short'.tr(),
+                  variant: SacButtonVariant.outline,
+                  size: SacButtonSize.small,
+                  borderRadius: AppTheme.radiusFull,
+                  onPressed: () =>
+                      openConsentEvidence(context, access, title: title),
+                ),
+              ],
+            );
+          },
         ),
       ),
     );
   }
 }
 
-/// Light block for «no form yet». The actions (upload or a note) go inside.
+/// «No form yet», as a row of the «Ficha firmada» group. The actions (upload
+/// or a note) go under it, inside the same row.
 class ConsentEmptyEvidence extends StatelessWidget {
   const ConsentEmptyEvidence({super.key, this.child});
 
@@ -669,47 +576,57 @@ class ConsentEmptyEvidence extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.sac;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: c.surfaceVariant,
-        borderRadius: BorderRadius.circular(AppTheme.radiusMD),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            ExcludeSemantics(
-              child: Center(
-                child: HugeIcon(
-                  icon: HugeIcons.strokeRoundedFile01,
-                  size: 28,
-                  color: c.textTertiary,
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              ExcludeSemantics(
+                child: Container(
+                  width: 36,
+                  height: 36,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: c.surfaceVariant,
+                    borderRadius: BorderRadius.circular(AppTheme.radiusXS + 2),
+                  ),
+                  child: HugeIcon(
+                    icon: HugeIcons.strokeRoundedFile01,
+                    size: 20,
+                    color: c.textSecondary,
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'members.consent.evidence_empty_title'.tr(),
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: SacFontSize.titleSmall,
-                fontWeight: FontWeight.w600,
-                color: c.text,
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'members.consent.evidence_empty_title'.tr(),
+                      style: TextStyle(
+                        fontSize: SacFontSize.titleSmall,
+                        fontWeight: FontWeight.w600,
+                        color: c.text,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'members.consent.evidence_empty_hint'.tr(),
+                      style: TextStyle(
+                        fontSize: SacFontSize.bodySmall,
+                        color: c.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              'members.consent.evidence_empty_hint'.tr(),
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: SacFontSize.bodySmall,
-                color: c.textSecondary,
-              ),
-            ),
-            if (child != null) ...[const SizedBox(height: 12), child!],
-          ],
-        ),
+            ],
+          ),
+          if (child != null) ...[const SizedBox(height: 12), child!],
+        ],
       ),
     );
   }
@@ -736,8 +653,8 @@ class ConsentNote extends StatelessWidget {
 
 // ── Bottom bar ────────────────────────────────────────────────────────────
 
-/// Pinned bar with the primary action. Normal mode: four-eyes notice, helper,
-/// error and the confirm pill. When the consent is verified but the approval
+/// Pinned bar with the primary action. Normal mode: helper, error and the
+/// confirm pill (the four-eyes reason lives in the state panel). When the consent is verified but the approval
 /// failed ([approvalFailedReason] set): the reason and the retry pill.
 class ConsentBottomBar extends StatelessWidget {
   const ConsentBottomBar({
@@ -745,7 +662,6 @@ class ConsentBottomBar extends StatelessWidget {
     required this.label,
     required this.busy,
     required this.onPressed,
-    this.notice,
     this.helper,
     this.error,
     this.approvalFailedReason,
@@ -758,7 +674,6 @@ class ConsentBottomBar extends StatelessWidget {
 
   /// `null` disables the pill.
   final VoidCallback? onPressed;
-  final String? notice;
   final String? helper;
   final Object? error;
   final String? approvalFailedReason;
@@ -798,39 +713,6 @@ class ConsentBottomBar extends StatelessWidget {
                     'members.consent.verified_not_approved'
                         .tr(namedArgs: {'reason': failedReason}),
                     style: errorStyle,
-                  ),
-                )
-              else if (notice != null)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: c.warningContainer,
-                      borderRadius: BorderRadius.circular(AppTheme.radiusSM),
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.all(12),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          HugeIcon(
-                            icon: HugeIcons.strokeRoundedAlert02,
-                            size: 18,
-                            color: c.onWarningContainer,
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              notice!,
-                              style: TextStyle(
-                                fontSize: SacFontSize.bodySmall,
-                                color: c.onWarningContainer,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
                   ),
                 ),
               if (failedReason == null && helper != null)

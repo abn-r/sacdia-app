@@ -148,7 +148,7 @@ void main() {
   }
 
   const anotherPerson =
-      'Otra persona debe verificar este consentimiento: tú registraste al menor, subiste la ficha o lo dejaste bajo custodia del club.';
+      'Tú registraste al menor, subiste la ficha o lo dejaste bajo custodia del club. La verifica otro directivo o un coordinador.';
 
   group('four eyes: the creator or uploader', () {
     testWidgets(
