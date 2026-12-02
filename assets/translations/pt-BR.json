@@ -7094,7 +7094,7 @@
     },
     "access": {
       "title": "Acesso",
-      "pending_guardian": "Você poderá gerenciar o acesso de {name} e ver o resumo quando um diretor verificar o seu consentimento. Até lá, só é possível enviar o formulário assinado.",
+      "pending_guardian": "Você poderá gerenciar o acesso de {name} quando um diretor verificar o seu consentimento. Até lá, só é possível enviar o formulário assinado.",
       "active": "Acesso próprio ativo",
       "disabled": "Acesso desativado",
       "method_handle": "Com usuário",

@@ -7096,7 +7096,7 @@
     },
     "access": {
       "title": "Access",
-      "pending_guardian": "You will be able to manage {name}'s access and see their summary once a director verifies your consent. Until then you can only upload the signed form.",
+      "pending_guardian": "You will be able to manage {name}'s access once a director verifies your consent. Until then you can only upload the signed form.",
       "active": "Own login on",
       "disabled": "Access turned off",
       "method_handle": "With username",

@@ -20,7 +20,9 @@ import 'family_row.dart';
 ///   alcanzó la edad mínima y la función está activa;
 /// - con acceso propio: usuario (copiar), restablecer contraseña y desactivar
 ///   (en rojo); si está desactivado, reactivar;
-/// - el resumen de actividad, siempre para un tutor verificado.
+/// - el resumen de actividad, solo si el menor entra con su acceso propio
+///   activo. Si el tutor puede actuar por él (`canActAs`), «Ver como» abre
+///   las mismas pantallas que usa el menor y el resumen sería un duplicado.
 ///
 /// Es presentacional: cada acción es un callback que el detalle resuelve
 /// (confirmaciones incluidas).
@@ -57,6 +59,9 @@ class AccessSection extends StatelessWidget {
     final verified = summary.guardianship.isVerified;
     final login = summary.supervisedLogin;
     final hasOwnAccess = summary.accessMode == AccessMode.supervisedLogin;
+    // Un menor congelado no tiene resumen; uno por el que se puede actuar lo
+    // ve el tutor con «Ver como», en las pantallas de siempre.
+    final showsSummary = !summary.frozen && summary.hasActiveOwnLogin;
 
     final badge = (hasOwnAccess || login != null)
         ? (login?.isDisabled ?? false)
@@ -79,13 +84,14 @@ class AccessSection extends StatelessWidget {
                 title: 'family.access.own_title'.tr(),
                 enabled: false,
               ),
-              SacListRow(
-                leading: const SacListRowIcon(
-                  HugeIcons.strokeRoundedChartLineData01,
+              if (showsSummary)
+                SacListRow(
+                  leading: const SacListRowIcon(
+                    HugeIcons.strokeRoundedChartLineData01,
+                  ),
+                  title: 'family.access.summary'.tr(),
+                  enabled: false,
                 ),
-                title: 'family.access.summary'.tr(),
-                enabled: false,
-              ),
             ],
           ),
           FamilyFootnote(
@@ -99,7 +105,7 @@ class AccessSection extends StatelessWidget {
 
     final rows = <Widget>[
       ..._ownAccessRows(context),
-      if (!summary.frozen)
+      if (showsSummary)
         SacListRow(
           key: const ValueKey('access_summary'),
           leading: const SacListRowIcon(HugeIcons.strokeRoundedChartLineData01),

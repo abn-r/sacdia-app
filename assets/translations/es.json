@@ -7096,7 +7096,7 @@
     },
     "access": {
       "title": "Acceso",
-      "pending_guardian": "Podrás gestionar el acceso de {name} y ver su resumen cuando un director verifique tu consentimiento. Mientras tanto solo puedes subir el formulario firmado.",
+      "pending_guardian": "Podrás gestionar el acceso de {name} cuando un director verifique tu consentimiento. Mientras tanto solo puedes subir el formulario firmado.",
       "active": "Acceso propio activo",
       "disabled": "Acceso desactivado",
       "method_handle": "Con usuario",
