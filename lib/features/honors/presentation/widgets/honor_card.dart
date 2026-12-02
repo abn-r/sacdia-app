@@ -192,7 +192,8 @@ class HonorCard extends StatelessWidget {
       width: iconWidth,
       height: iconHeight,
       padding: const EdgeInsets.all(2),
-      memCacheWidth: 174,
+      // Height only: fixing both sides decodes the patch into a forced
+      // 174x156 bitmap and flattens any artwork with another proportion.
       memCacheHeight: 156,
       fallbackColor: _categoryPaintColor,
       fallbackIconSize: 24,

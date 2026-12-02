@@ -292,7 +292,8 @@ class _HonorBadge extends StatelessWidget {
       width: 88,
       height: 88,
       padding: const EdgeInsets.all(3),
-      memCacheWidth: 264,
+      // Height only: fixing both sides decodes the patch into a forced square
+      // and flattens any artwork that is not one.
       memCacheHeight: 264,
       fallbackColor: Colors.white,
       fallbackBackgroundColor: AppColors.accent,
