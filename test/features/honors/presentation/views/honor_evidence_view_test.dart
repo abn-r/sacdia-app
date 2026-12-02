@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sacdia_app/core/providers/riverpod_aliases.dart';
-import 'package:sacdia_app/core/widgets/sac_badge.dart';
 import 'package:sacdia_app/core/widgets/sac_button.dart';
 import 'package:sacdia_app/core/widgets/sac_pdf_viewer.dart';
 import 'package:sacdia_app/features/honors/domain/entities/honor.dart';
@@ -11,6 +10,7 @@ import 'package:sacdia_app/features/honors/presentation/providers/honors_provide
 import 'package:sacdia_app/features/honors/presentation/theme/honor_category_palette.dart';
 import 'package:sacdia_app/features/honors/presentation/views/honor_evidence_view.dart';
 import 'package:sacdia_app/features/honors/presentation/widgets/honor_progress_band.dart';
+import 'package:sacdia_app/features/honors/presentation/widgets/honor_state_panel.dart';
 import 'package:sacdia_app/features/honors/presentation/widgets/honor_segmented_tabs.dart';
 import 'package:sacdia_app/features/honors/presentation/widgets/honor_signed_evidence_image.dart';
 import 'package:sacdia_app/features/validation/domain/entities/validation.dart';
@@ -104,6 +104,9 @@ void main() {
   HonorProgressBand bandOf(WidgetTester tester) =>
       tester.widget<HonorProgressBand>(find.byType(HonorProgressBand));
 
+  HonorStatePanel panelOf(WidgetTester tester) =>
+      tester.widget<HonorStatePanel>(find.byType(HonorStatePanel));
+
   List<String> tabsOf(WidgetTester tester) =>
       tester.widget<HonorSegmentedTabs>(find.byType(HonorSegmentedTabs)).labels;
 
@@ -120,15 +123,17 @@ void main() {
   }
 
   group('band', () {
-    testWidgets('new honor: working step, empty ring, external meta',
+    testWidgets('new honor: working state at 0%, external meta',
         (tester) async {
       await pumpEvidence(tester, userHonor());
 
       final band = bandOf(tester);
       expect(band.bandColor, bandColor);
-      expect(band.step, HonorWorkStep.working);
-      expect(band.progress, 0);
-      expect(band.metaLabel, '0% · Fuera de la app');
+      expect(panelOf(tester).currentStep, HonorWorkStep.working);
+      expect(panelOf(tester).percent, 0);
+      expect(find.text('Trabajando · 0%'), findsOneWidget);
+      expect(find.text('Paso 2 de 4'), findsOneWidget);
+      expect(band.metaLabel, 'Fuera de la app');
       expect(band.badge, isNull);
       expect(band.honorName, 'Arte de acampar');
       expect(tabsOf(tester), ['Formato y evidencias', 'Información']);
@@ -136,17 +141,17 @@ void main() {
       expect(find.text('Formato y evidencias'), findsOneWidget);
     });
 
-    testWidgets('the ring is the share of format, evidence and date',
+    testWidgets('the percent is the share of format, evidence and date',
         (tester) async {
       await pumpEvidence(
         tester,
         userHonor(document: 'https://example.com/completed.pdf'),
       );
-      expect(bandOf(tester).progress, closeTo(1 / 3, 1e-9));
-      expect(bandOf(tester).metaLabel, '33% · Fuera de la app');
+      expect(panelOf(tester).percent, 33);
+      expect(find.text('Trabajando · 33%'), findsOneWidget);
     });
 
-    testWidgets('everything ready fills the ring', (tester) async {
+    testWidgets('everything ready reaches 100%', (tester) async {
       await pumpEvidence(
         tester,
         userHonor(
@@ -155,11 +160,11 @@ void main() {
           completedAt: goodDate,
         ),
       );
-      expect(bandOf(tester).progress, 1);
-      expect(bandOf(tester).metaLabel, '100% · Fuera de la app');
+      expect(panelOf(tester).percent, 100);
+      expect(find.text('Trabajando · 100%'), findsOneWidget);
     });
 
-    testWidgets('rejected: "Rechazada" badge and the reason on the first tab',
+    testWidgets('rejected: returned panel and the reason on the first tab',
         (tester) async {
       await pumpEvidence(
         tester,
@@ -169,9 +174,14 @@ void main() {
         ),
       );
 
-      final badge = bandOf(tester).badge! as SacBadge;
-      expect(badge.label, 'Rechazada');
-      expect(bandOf(tester).step, HonorWorkStep.working);
+      expect(bandOf(tester).badge, isNull);
+      expect(panelOf(tester).currentStep, HonorWorkStep.working);
+      expect(
+        find.text(
+          'Fue rechazada: revisa el motivo y vuelve a enviarla.',
+        ),
+        findsOneWidget,
+      );
       expect(
           find.byKey(const ValueKey('honor-rejection-card')), findsOneWidget);
       expect(find.text('La foto no se ve'), findsOneWidget);
@@ -184,7 +194,7 @@ void main() {
       expect(find.byKey(const ValueKey('honor-submit-button')), findsOneWidget);
     });
 
-    testWidgets('under review: "En revisión" badge and the review step',
+    testWidgets('under review: the panel shows the review step',
         (tester) async {
       await pumpEvidence(
         tester,
@@ -196,9 +206,9 @@ void main() {
         ),
       );
 
-      final badge = bandOf(tester).badge! as SacBadge;
-      expect(badge.label, 'En revisión');
-      expect(bandOf(tester).step, HonorWorkStep.inReview);
+      expect(bandOf(tester).badge, isNull);
+      expect(panelOf(tester).currentStep, HonorWorkStep.inReview);
+      expect(find.text('Paso 3 de 4'), findsOneWidget);
     });
 
     testWidgets('the abandon menu sits in the top bar while it can be left',
@@ -389,7 +399,14 @@ void main() {
 
       expect(find.text('Fecha de finalización'), findsOneWidget);
       expect(find.text('Instructor o instructora'), findsOneWidget);
-      expect(find.text('Fuera de la app'), findsOneWidget);
+      // The band carries the mode too; this checks the tab's own row.
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('honor-tab-body-1')),
+          matching: find.text('Fuera de la app'),
+        ),
+        findsOneWidget,
+      );
       expect(find.text('General'), findsOneWidget);
       // Moved out of the first tab.
       expect(find.text('Formato completado'), findsNothing);

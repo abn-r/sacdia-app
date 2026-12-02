@@ -66,7 +66,6 @@ class HonorCatalogDetail extends ConsumerWidget {
       honorName: honor.name,
       categoryName: categoryName,
       imageUrl: honor.imageUrl,
-      step: null,
       metaLabel: honorLevelsMeta(honor),
       tabLabels: [
         count == null

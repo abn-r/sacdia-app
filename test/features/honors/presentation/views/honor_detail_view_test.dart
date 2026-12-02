@@ -7,7 +7,6 @@ import 'package:go_router/go_router.dart';
 import 'package:sacdia_app/core/config/route_names.dart';
 import 'package:sacdia_app/core/providers/riverpod_aliases.dart';
 import 'package:sacdia_app/core/utils/date_formatter.dart';
-import 'package:sacdia_app/core/widgets/sac_badge.dart';
 import 'package:sacdia_app/core/widgets/sac_button.dart';
 import 'package:sacdia_app/core/widgets/sac_skeleton.dart';
 import 'package:sacdia_app/features/auth/domain/entities/user_entity.dart';
@@ -23,6 +22,7 @@ import 'package:sacdia_app/features/honors/presentation/providers/honors_provide
 import 'package:sacdia_app/features/honors/presentation/theme/honor_category_palette.dart';
 import 'package:sacdia_app/features/honors/presentation/views/honor_detail_view.dart';
 import 'package:sacdia_app/features/honors/presentation/widgets/honor_progress_band.dart';
+import 'package:sacdia_app/features/honors/presentation/widgets/honor_state_panel.dart';
 import 'package:sacdia_app/features/honors/presentation/widgets/honor_segmented_tabs.dart';
 
 import '../../../../support/l10n_test_support.dart';
@@ -200,6 +200,9 @@ void main() {
   List<String> tabsOf(WidgetTester tester) =>
       tester.widget<HonorSegmentedTabs>(find.byType(HonorSegmentedTabs)).labels;
 
+  HonorStatePanel panelOf(WidgetTester tester) =>
+      tester.widget<HonorStatePanel>(find.byType(HonorStatePanel));
+
   Future<void> openTab(WidgetTester tester, int index) async {
     await tester.tap(find.byKey(ValueKey('honor-tab-$index')));
     await tester.pump();
@@ -215,14 +218,12 @@ void main() {
   );
 
   group('catalog (not enrolled)', () {
-    testWidgets('band has no ring, no step and shows the levels',
-        (tester) async {
+    testWidgets('band has no state panel and shows the levels', (tester) async {
       await pumpDetail(tester);
 
       final band = bandOf(tester);
       expect(band.bandColor, bandColor);
-      expect(band.step, isNull);
-      expect(band.progress, isNull);
+      expect(find.byType(HonorStatePanel), findsNothing);
       expect(band.honorName, 'Arte de acampar');
       expect(band.categoryName, 'Artes y Actividades Manuales');
       expect(band.metaLabel, 'Básico · General');
@@ -347,18 +348,14 @@ void main() {
   });
 
   group('choose the work mode (undecided)', () {
-    testWidgets('band reaches the first step, no ring, enrolled-on meta',
+    testWidgets('the panel shows the first step, the band the levels',
         (tester) async {
       await pumpDetail(tester, userHonors: [userHonor()]);
 
       final band = bandOf(tester);
-      expect(band.step, HonorWorkStep.enrolled);
-      expect(band.progress, isNull);
-      expect(
-        band.metaLabel,
-        'Inscrita el ${SacDateFormatter.formatCalendar(DateTime(2026, 6, 11), 'd MMM yyyy')}'
-        ' · elige cómo trabajarla',
-      );
+      expect(panelOf(tester).currentStep, HonorWorkStep.enrolled);
+      expect(find.text('Paso 1 de 4'), findsOneWidget);
+      expect(band.metaLabel, 'Básico · General');
       expect(tabsOf(tester), ['Cómo trabajarla', 'Información']);
       expect(find.byKey(const ValueKey('honor-abandon-menu')), findsOneWidget);
     });
@@ -445,7 +442,7 @@ void main() {
       expect(find.text('Modo de trabajo bloqueado'), findsOneWidget);
       expect(find.byKey(const ValueKey('honor-mode-continue-button')),
           findsNothing);
-      expect(bandOf(tester).step, HonorWorkStep.inReview);
+      expect(panelOf(tester).currentStep, HonorWorkStep.inReview);
       // Under review the honor can no longer be abandoned.
       expect(find.byKey(const ValueKey('honor-abandon-menu')), findsNothing);
     });
@@ -473,19 +470,23 @@ void main() {
       );
     }
 
-    testWidgets('band shows the finished path, full ring and the badge',
-        (tester) async {
+    testWidgets('the panel shows the last step with its date', (tester) async {
       await pumpDetail(tester, userHonors: [approved()]);
 
       final band = bandOf(tester);
-      expect(band.step, HonorWorkStep.validated);
-      expect(band.progress, 1);
+      expect(panelOf(tester).currentStep, HonorWorkStep.validated);
+      expect(find.text('Paso 4 de 4'), findsOneWidget);
       expect(
         band.metaLabel,
-        'Validada el ${SacDateFormatter.dateShort(validatedAt)} · Dentro de la app',
+        'Dentro de la app',
       );
-      final badge = band.badge! as SacBadge;
-      expect(badge.label, 'Validada');
+      expect(band.badge, isNull);
+      expect(
+        find.text(
+          'Validada el ${SacDateFormatter.dateShort(validatedAt)}. Ya cuenta en tu progreso.',
+        ),
+        findsOneWidget,
+      );
       expect(tabsOf(tester), ['Resumen', 'Mi trabajo']);
     });
 

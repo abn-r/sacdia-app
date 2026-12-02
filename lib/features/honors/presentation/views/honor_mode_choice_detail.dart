@@ -4,18 +4,19 @@ import 'package:hugeicons/hugeicons.dart';
 
 import 'package:sacdia_app/core/theme/app_theme.dart';
 import 'package:sacdia_app/core/theme/sac_colors.dart';
-import 'package:sacdia_app/core/utils/date_formatter.dart';
 import 'package:sacdia_app/core/widgets/sac_button.dart';
 import 'package:sacdia_app/core/widgets/sac_card.dart';
 import 'package:sacdia_app/features/honors/domain/entities/honor.dart';
 import 'package:sacdia_app/features/honors/domain/entities/user_honor.dart';
 import 'package:sacdia_app/features/honors/presentation/theme/honor_category_palette.dart';
+import 'package:sacdia_app/features/honors/presentation/views/honor_catalog_detail.dart'
+    show honorLevelsMeta;
 import 'package:sacdia_app/features/honors/presentation/widgets/honor_abandon_menu_button.dart';
 import 'package:sacdia_app/features/honors/presentation/widgets/honor_action_bar.dart';
 import 'package:sacdia_app/features/honors/presentation/widgets/honor_band_scaffold.dart';
 import 'package:sacdia_app/features/honors/presentation/widgets/honor_catalog_info_tab.dart';
-import 'package:sacdia_app/features/honors/presentation/widgets/honor_progress_band.dart';
 import 'package:sacdia_app/features/honors/presentation/widgets/honor_work_mode_selector.dart';
+import 'package:sacdia_app/features/honors/presentation/widgets/honor_state_panel.dart';
 
 /// Screen of an enrolled honor whose work mode is not chosen yet.
 ///
@@ -68,12 +69,15 @@ class _HonorModeChoiceDetailState extends State<HonorModeChoiceDetail> {
       honorName: honor.name,
       categoryName: widget.categoryName,
       imageUrl: honor.imageUrl ?? userHonor.honorImageUrl,
-      step: userHonor.isUnderReview
-          ? HonorWorkStep.inReview
-          : HonorWorkStep.enrolled,
-      metaLabel: 'honors.work_mode.band_meta'.tr(namedArgs: {
-        'date': SacDateFormatter.formatCalendar(userHonor.date, 'd MMM yyyy'),
-      }),
+      statePanel: HonorStatePanel(
+        userHonor: userHonor,
+        honorName: honor.name,
+        step: userHonor.isUnderReview
+            ? HonorWorkStep.inReview
+            : HonorWorkStep.enrolled,
+      ),
+      // Identity only; the state panel says it is enrolled and what's next.
+      metaLabel: honorLevelsMeta(honor),
       actions: [
         // Abandoning here keeps the user on the detail, which falls back to
         // the catalog view once the enrollment disappears.

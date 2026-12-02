@@ -16,7 +16,6 @@ import 'package:sacdia_app/core/theme/sac_accent.dart';
 import 'package:sacdia_app/core/theme/sac_colors.dart';
 import 'package:sacdia_app/core/widgets/evidence_staging/staged_file.dart';
 import 'package:sacdia_app/core/widgets/evidence_staging/upload_progress_sheet.dart';
-import 'package:sacdia_app/core/widgets/sac_badge.dart';
 import 'package:sacdia_app/core/widgets/sac_button.dart';
 import 'package:sacdia_app/core/widgets/sac_image_viewer.dart';
 import 'package:sacdia_app/core/widgets/sac_loading.dart';
@@ -40,10 +39,10 @@ import '../utils/honor_submission_readiness.dart';
 import '../widgets/honor_abandon_menu_button.dart';
 import '../widgets/honor_band_scaffold.dart';
 import '../widgets/honor_external_work_tab.dart';
-import '../widgets/honor_progress_band.dart';
 import '../widgets/honor_submit_bar.dart';
 import '../widgets/honor_work_info_tab.dart';
 import '../../../../core/utils/extensions.dart' show AsyncValueExtensions;
+import 'package:sacdia_app/features/honors/presentation/widgets/honor_state_panel.dart';
 
 /// Evidence & progress screen for an enrolled honor in EXTERNAL mode.
 ///
@@ -728,7 +727,6 @@ class _EvidenceBody extends ConsumerWidget {
     final material = honor?.materialUrl?.trim();
     final readiness = computeExternalSubmissionReadiness(userHonor: userHonor);
     final percent = (readiness.fraction * 100).round();
-    final rejected = userHonor.validationStatus.toUpperCase() == 'REJECTED';
 
     return HonorBandScaffold(
       bandColor: bandColor,
@@ -736,19 +734,14 @@ class _EvidenceBody extends ConsumerWidget {
       honorName: honorName,
       categoryName: categoryName,
       imageUrl: honor?.imageUrl ?? userHonor.honorImageUrl,
-      progress: readiness.fraction,
-      badge: rejected
-          ? SacBadge.error(label: 'honors.detail.status_rejected'.tr())
-          : userHonor.isUnderReview
-              ? SacBadge.info(label: 'honors.detail.status_sent'.tr())
-              : null,
-      metaLabel: 'honors.requirements.band_meta'.tr(
-        namedArgs: {
-          'percent': '$percent',
-          'mode': 'honors.detail.mode_external'.tr(),
-        },
+      // The percent lives in the state panel; the band keeps the mode.
+      metaLabel: 'honors.detail.mode_external'.tr(),
+      statePanel: HonorStatePanel(
+        userHonor: userHonor,
+        honorName: honorName,
+        percent: percent,
+        workingMessage: 'honors.state.msg_working_external'.tr(),
       ),
-      step: honorWorkStepFor(userHonor),
       actions: [
         HonorAbandonMenuButton(
           userHonor: userHonor,

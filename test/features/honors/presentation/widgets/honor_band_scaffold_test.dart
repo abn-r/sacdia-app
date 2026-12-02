@@ -19,8 +19,6 @@ Future<void> _pump(WidgetTester tester) async {
         honorName: 'Perros',
         categoryName: 'Estudio de la Naturaleza',
         metaLabel: 'Validada',
-        step: HonorWorkStep.validated,
-        progress: 1,
         tabLabels: const ['Resumen', 'Mi trabajo'],
         tabBuilder: (_, __) => const SizedBox(height: 2000),
       ),
