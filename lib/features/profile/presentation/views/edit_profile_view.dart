@@ -23,6 +23,7 @@ import '../widgets/edit_profile_row.dart';
 import '../widgets/gender_selector.dart';
 import '../widgets/profile_edit_sheets.dart';
 import '../widgets/profile_photo_sheet.dart';
+import '../../../../core/utils/extensions.dart' show AsyncValueExtensions;
 
 /// Edit profile: grouped rows like Settings. Each row opens a bottom sheet (or
 /// the date picker) that edits and saves only that value.
@@ -99,7 +100,7 @@ class _EditProfileViewState extends ConsumerState<EditProfileView> {
   UserDetail? _lastProfile;
 
   UserDetail? get _profile =>
-      ref.read(profileNotifierProvider).value ?? _lastProfile;
+      ref.read(profileNotifierProvider).currentValue ?? _lastProfile;
 
   // ── Saving one field ──────────────────────────────────────────────────────
 
@@ -426,7 +427,8 @@ class _EditProfileViewState extends ConsumerState<EditProfileView> {
 
   @override
   Widget build(BuildContext context) {
-    final profile = ref.watch(profileNotifierProvider).value ?? _lastProfile;
+    final profile =
+        ref.watch(profileNotifierProvider).currentValue ?? _lastProfile;
     if (profile != null) _lastProfile = profile;
 
     final baptized = _pendingBaptized ?? profile?.baptized ?? false;

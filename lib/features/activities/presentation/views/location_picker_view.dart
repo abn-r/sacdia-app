@@ -21,6 +21,7 @@ import 'package:sacdia_app/features/activities/domain/entities/location_search_r
 import 'package:sacdia_app/features/activities/presentation/providers/location_search_providers.dart';
 import 'package:sacdia_app/features/club/presentation/providers/club_providers.dart';
 import 'package:sacdia_app/core/widgets/sac_skeleton.dart';
+import '../../../../core/utils/extensions.dart' show AsyncValueExtensions;
 
 /// Resultado devuelto por [LocationPickerView] al confirmar una ubicación.
 class LocationPickerResult {
@@ -89,7 +90,7 @@ class _LocationPickerViewState extends ConsumerState<LocationPickerView> {
   void initState() {
     super.initState();
     _resolvedAddress = '';
-    final section = ref.read(currentClubSectionProvider).value;
+    final section = ref.read(currentClubSectionProvider).currentValue;
     _currentCenter = widget.initialLocation ??
         locationPickerFallbackCenter(
           clubLat: section?.lat,

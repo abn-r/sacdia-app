@@ -21,6 +21,7 @@ import '../widgets/investiture_message_state.dart';
 import '../widgets/investiture_rows.dart';
 import '../widgets/investiture_skeleton.dart';
 import '../widgets/own_investiture_hero.dart';
+import '../../../../core/utils/extensions.dart' show AsyncValueExtensions;
 
 const _i18n = 'investiture_requests.own';
 
@@ -102,7 +103,7 @@ class OwnInvestitureView extends ConsumerWidget {
     final hero = heroEntry(entries)!;
     final next = hero.status == PersonStatus.invested
         ? nextEnrolledClass(
-            ref.watch(userClassesProvider).value ?? const [],
+            ref.watch(userClassesProvider).currentValue ?? const [],
             hero.classId,
           )
         : null;

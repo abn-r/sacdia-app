@@ -24,6 +24,7 @@ import '../providers/members_providers.dart';
 import '../widgets/continuation_row.dart';
 import '../widgets/join_request_group.dart';
 import '../widgets/members_list_skeleton.dart';
+import '../../../../core/utils/extensions.dart' show AsyncValueExtensions;
 
 /// Lista de no inscritos del año vigente para la sección activa.
 ///
@@ -139,7 +140,7 @@ class _AnnualContinuationsBodyState
     final c = context.sac;
     final accent = SacAccent.of(context);
     final notifier = ref.read(annualContinuationsNotifierProvider.notifier);
-    final classes = _classesById(ref.watch(allClassesProvider).value);
+    final classes = _classesById(ref.watch(allClassesProvider).currentValue);
 
     final ready = state.enrollableItems;
     final blocked = state.items.where((m) => m.isBlocked).toList();

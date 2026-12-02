@@ -17,6 +17,7 @@ import 'package:sacdia_app/features/honors/presentation/widgets/honor_band_scaff
 import 'package:sacdia_app/features/honors/presentation/widgets/honor_requirement_evidence.dart';
 import 'package:sacdia_app/features/honors/presentation/widgets/honor_requirement_row.dart';
 import 'package:sacdia_app/features/honors/presentation/widgets/honor_requirement_sheet.dart';
+import '../../../../core/utils/extensions.dart' show AsyncValueExtensions;
 
 /// Label of a requirement as the member reads it: its display label ("c",
 /// "4.1") or its number.
@@ -174,7 +175,7 @@ class _HonorRequirementGroupViewState
     final c = context.sac;
     final req = widget.requirement;
     final progress =
-        ref.watch(userHonorProgressProvider(widget.honorId)).value ??
+        ref.watch(userHonorProgressProvider(widget.honorId)).currentValue ??
             const <UserHonorRequirementProgress>[];
     final readiness = computeHonorSubmissionReadiness(
       requirements: req.children,

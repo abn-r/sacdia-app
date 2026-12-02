@@ -18,6 +18,7 @@ import '../../../members/presentation/providers/members_providers.dart';
 import '../providers/classes_providers.dart';
 import '../widgets/grouped_class_skeleton.dart';
 import '../widgets/grouped_scope_body.dart';
+import '../../../../core/utils/extensions.dart' show AsyncValueExtensions;
 
 /// Home of the grouped-class flow (`/home/grouped-class`): how every class in
 /// scope is doing. The director sees the whole section; a counselor only the
@@ -30,7 +31,7 @@ class TeachingScopeView extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final clubContextAsync = ref.watch(clubContextProvider);
-    final clubContext = clubContextAsync.value;
+    final clubContext = clubContextAsync.currentValue;
     final user = ref.watch(authNotifierProvider).value;
     final canManageAssignments =
         hasAnyPermission(user, const {'club_roles:read'}) &&

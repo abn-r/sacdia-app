@@ -13,6 +13,7 @@ import '../../domain/entities/progress_scope.dart';
 import '../providers/classes_providers.dart';
 import '../widgets/grouped_class_skeleton.dart';
 import 'class_counselor_assignments_view.dart';
+import '../../../../core/utils/extensions.dart' show AsyncValueExtensions;
 
 /// Route entry of the counselors screen (`/home/grouped-class/assign`): it
 /// takes the club and section from the active context and, when the link has
@@ -25,7 +26,7 @@ class GroupedClassAssignRouteView extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final contextAsync = ref.watch(clubContextProvider);
-    final clubContext = contextAsync.value;
+    final clubContext = contextAsync.currentValue;
 
     int? resolvedYearId = yearId;
     AsyncValue<ProgressScopeResult>? scopeAsync;

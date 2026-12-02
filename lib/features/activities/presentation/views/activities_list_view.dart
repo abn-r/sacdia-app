@@ -31,6 +31,7 @@ import 'package:sacdia_app/core/theme/app_theme.dart';
 import 'package:sacdia_app/core/widgets/sac_empty_state.dart';
 import 'package:sacdia_app/core/widgets/sac_error_state.dart';
 import 'package:sacdia_app/core/errors/user_error_message.dart';
+import '../../../../core/utils/extensions.dart' show AsyncValueExtensions;
 
 /// Vista de lista de actividades - Estilo "Scout Vibrante"
 ///
@@ -638,7 +639,7 @@ class _ActivitiesListViewState extends ConsumerState<ActivitiesListView> {
     final clubCtxAsync = ref.watch(clubContextProvider);
     final resolvedClubId = widget.clubId ?? ref.watch(agendaClubIdProvider);
     final resolvedSectionId =
-        widget.clubSectionId ?? clubCtxAsync.value?.sectionId;
+        widget.clubSectionId ?? clubCtxAsync.currentValue?.sectionId;
     final access = ref.watch(routeAccessProvider);
 
     final activitiesAsync = resolvedClubId != null

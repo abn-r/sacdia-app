@@ -20,6 +20,7 @@ import '../../domain/usecases/get_club_activities.dart';
 import '../../domain/usecases/get_activity_detail.dart';
 import '../../domain/usecases/register_attendance.dart';
 import '../../domain/usecases/upload_activity_image.dart';
+import '../../../../core/utils/extensions.dart' show AsyncValueExtensions;
 
 /// Provider para el data source remoto de actividades
 final activitiesRemoteDataSourceProvider =
@@ -120,7 +121,7 @@ final agendaClubIdProvider = Provider.autoDispose<int?>((ref) {
     ),
   );
   if (session.isLinkedDevice) return session.clubId;
-  final contextClubId = ref.watch(clubContextProvider).value?.clubId;
+  final contextClubId = ref.watch(clubContextProvider).currentValue?.clubId;
   return contextClubId ?? session.clubId;
 });
 

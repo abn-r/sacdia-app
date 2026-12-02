@@ -21,6 +21,7 @@ import '../utils/counselor_rows.dart';
 import '../widgets/counselor_assignment_sheet.dart';
 import '../widgets/counselor_class_row.dart';
 import '../widgets/grouped_class_skeleton.dart';
+import '../../../../core/utils/extensions.dart' show AsyncValueExtensions;
 
 /// Counselor and sub-counselor of each class of the section. Only the
 /// director reaches it (gear of the grouped-class home).
@@ -58,7 +59,8 @@ class ClassCounselorAssignmentsView extends ConsumerWidget {
     final user = ref.watch(authNotifierProvider).value;
     final canAssign = hasAnyPermission(user, const {'club_roles:assign'});
     final canRevoke = hasAnyPermission(user, const {'club_roles:revoke'});
-    final clubTypeName = ref.watch(clubContextProvider).value?.clubTypeName;
+    final clubTypeName =
+        ref.watch(clubContextProvider).currentValue?.clubTypeName;
 
     return Scaffold(
       extendBodyBehindAppBar: true,

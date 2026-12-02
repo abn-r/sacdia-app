@@ -31,8 +31,9 @@ class MasterHonorsView extends ConsumerWidget {
             final top = SacTopBar.frostedInset(context);
             return roadmapAsync.when(
               // A refresh keeps the grid on screen so a mastery that was just
-              // obtained can play its transition instead of being rebuilt.
-              skipLoadingOnReload: true,
+              // obtained can play its transition instead of being rebuilt
+              // (`when` skips loading on a refresh by default). A reload only
+              // comes from another user: the profile purge.
               loading: () => Padding(
                 padding: EdgeInsets.only(top: top),
                 child: const Center(child: SacLoading()),

@@ -10,6 +10,7 @@ import 'package:sacdia_app/core/widgets/status_progress/sac_grouped_section.dart
 import 'package:sacdia_app/features/honors/presentation/providers/honors_providers.dart';
 import 'package:sacdia_app/features/master_honors/domain/entities/master_honor_roadmap.dart';
 import 'package:sacdia_app/features/master_honors/presentation/widgets/master_honor_detail_presentation.dart';
+import '../../../../core/utils/extensions.dart' show AsyncValueExtensions;
 
 /// Requirements of a mastery in the detail sheet.
 ///
@@ -182,7 +183,7 @@ class _MatchedHonorChips extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final honors = ref.watch(allHonorsProvider).value;
+    final honors = ref.watch(allHonorsProvider).currentValue;
     if (honors == null) return const SizedBox.shrink();
 
     final names = {for (final honor in honors) honor.id: honor.name};

@@ -37,6 +37,7 @@ import '../widgets/investiture_skeleton.dart';
 import '../widgets/present_sheet.dart';
 import '../widgets/section_board_summary.dart';
 import '../widgets/waiting_person_sheet.dart';
+import '../../../../core/utils/extensions.dart' show AsyncValueExtensions;
 
 const _i18n = 'investiture_requests.section';
 
@@ -52,7 +53,7 @@ class SectionInvestitureView extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final clubAsync = ref.watch(clubContextProvider);
     final yearAsync = ref.watch(currentEcclesiasticalYearProvider);
-    final club = clubAsync.value;
+    final club = clubAsync.currentValue;
     final user = ref.watch(authNotifierProvider.select((v) => v.value));
     // Directiva de la sección: `investiture.board` (calculada por el servidor
     // sobre la concesión activa) y un contexto de club resuelto.
@@ -600,7 +601,7 @@ class _BoardScaffoldState extends ConsumerState<_BoardScaffold> {
     BuildContext context,
     PresentationCandidate candidate,
   ) {
-    final clubId = ref.read(clubContextProvider).value?.clubId;
+    final clubId = ref.read(clubContextProvider).currentValue?.clubId;
     if (clubId == null) {
       context.push(
         RouteNames.classDetailPath(

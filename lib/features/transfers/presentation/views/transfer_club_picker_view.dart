@@ -22,6 +22,7 @@ import '../../domain/entities/transfer_club_option.dart';
 import '../providers/transfer_providers.dart';
 import '../widgets/club_type_tile.dart';
 import '../widgets/transfer_sheets.dart';
+import '../../../../core/utils/extensions.dart' show AsyncValueExtensions;
 
 /// "Elige tu nuevo club": clubs of the member's local field (or another one),
 /// searchable by name or church. Clubs without the member's club type show,
@@ -124,7 +125,7 @@ class _TransferClubPickerViewState
     // Watched (not read) so the profile is loaded by the time a club is
     // chosen: the class goes into the summary.
     final currentClass =
-        ref.watch(profileNotifierProvider).value?.currentClass?.trim();
+        ref.watch(profileNotifierProvider).currentValue?.currentClass?.trim();
     final typeId = grant?.clubTypeId;
     final fieldId = _otherFieldId ?? grant?.localFieldId;
     final fieldName =

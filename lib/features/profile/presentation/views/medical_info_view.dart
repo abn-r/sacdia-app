@@ -30,6 +30,7 @@ import '../widgets/medico/medicament_tile.dart';
 import '../widgets/medico/empty_hint.dart';
 import 'package:sacdia_app/core/animations/page_transitions.dart';
 import 'package:sacdia_app/core/theme/app_theme.dart';
+import '../../../../core/utils/extensions.dart' show AsyncValueExtensions;
 
 /// Mapea [AllergySeverity] a [SeverityTone] para renderizar chips.
 SeverityTone _severityTone(AllergySeverity severity) => switch (severity) {
@@ -104,7 +105,7 @@ class MedicalInfoView extends ConsumerWidget {
     final profileAsync = ref.watch(profileNotifierProvider);
 
     // Extraer datos crudos para calcular la completitud
-    final rawBlood = profileAsync.value?.blood?.trim();
+    final rawBlood = profileAsync.currentValue?.blood?.trim();
     final blood = BloodType.displayFor(rawBlood);
     final allergies = allergiesAsync.value ?? [];
     final diseases = diseasesAsync.value ?? [];

@@ -38,6 +38,7 @@ import '../../domain/usecases/upload_honor_file.dart';
 import '../../domain/usecases/upload_requirement_evidence.dart';
 import '../../domain/usecases/delete_requirement_evidence.dart';
 import '../../../members/presentation/providers/members_providers.dart';
+import '../../../../core/utils/extensions.dart' show AsyncValueExtensions;
 
 /// Provider para el data source remoto de especialidades
 final honorsRemoteDataSourceProvider = Provider<HonorsRemoteDataSource>((ref) {
@@ -215,7 +216,7 @@ final sectionScopedUserHonorsProvider =
   }
 
   final activeClubTypeId = activeClubTypeAsync.value;
-  final userHonors = userHonorsAsync.value ?? const <UserHonor>[];
+  final userHonors = userHonorsAsync.currentValue ?? const <UserHonor>[];
   if (activeClubTypeId == null) return AsyncValue.data(userHonors);
 
   return AsyncValue.data(
@@ -968,7 +969,7 @@ final honorsWithStatusProvider = Provider.autoDispose<
   }
 
   final honors = filteredAsync.value ?? [];
-  final userHonors = userHonorsAsync.value ?? [];
+  final userHonors = userHonorsAsync.currentValue ?? [];
 
   final result = honors.map((honor) {
     final uh = userHonors.cast<UserHonor?>().firstWhere(

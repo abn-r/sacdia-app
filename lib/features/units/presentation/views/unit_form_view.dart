@@ -23,6 +23,7 @@ import '../../domain/usecases/get_unit_detail.dart';
 import '../providers/units_providers.dart';
 import '../widgets/unit_form_rows.dart';
 import '../widgets/unit_member_picker_sheets.dart';
+import '../../../../core/utils/extensions.dart' show AsyncValueExtensions;
 
 final _unitFormDetailProvider =
     FutureProvider.autoDispose.family<Unit, int>((ref, unitId) async {
@@ -279,7 +280,7 @@ class _UnitFormViewState extends ConsumerState<UnitFormView> {
 
     final clubContextAsync = ref.watch(clubContextProvider);
     final targetSectionId =
-        editUnit?.clubSectionId ?? clubContextAsync.value?.sectionId;
+        editUnit?.clubSectionId ?? clubContextAsync.currentValue?.sectionId;
 
     final membersAsync = targetSectionId == null
         ? const AsyncValue<List<ClubMember>>.loading()

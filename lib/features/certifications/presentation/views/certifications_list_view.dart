@@ -19,6 +19,7 @@ import '../../domain/entities/user_certification.dart';
 import '../providers/certifications_providers.dart';
 import '../utils/certification_status_view.dart';
 import '../widgets/certification_row.dart';
+import '../../../../core/utils/extensions.dart' show AsyncValueExtensions;
 
 /// Catalog of certifications, built like «Clases por club»: grouped lists
 /// («En curso», «Disponibles», «Certificadas») with their count and each
@@ -45,7 +46,7 @@ class CertificationsListView extends ConsumerWidget {
         child: Builder(
           builder: (context) {
             final top = SacTopBar.frostedInset(context);
-            final catalog = catalogAsync.value;
+            final catalog = catalogAsync.currentValue;
             if (catalog == null) {
               if (catalogAsync.hasError) {
                 return Padding(

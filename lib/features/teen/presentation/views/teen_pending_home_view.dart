@@ -24,6 +24,7 @@ import '../../../profile/presentation/views/edit_profile_view.dart';
 import '../../domain/entities/teen_supervision.dart';
 import '../providers/teen_providers.dart';
 import '../teen_error_messages.dart';
+import '../../../../core/utils/extensions.dart' show AsyncValueExtensions;
 
 /// Comparte el texto del código (inyectable para probar sin el plugin).
 typedef ShareText = Future<void> Function(String text);
@@ -145,7 +146,7 @@ class _TeenPendingHomeViewState extends ConsumerState<TeenPendingHomeView> {
     final codeState = ref.watch(teenLinkCodeProvider);
     final generating = codeState.isLoading;
 
-    final fromServer = supervisionAsync.value;
+    final fromServer = supervisionAsync.currentValue;
     // El servidor manda: el texto del código que se generó en esta pantalla solo
     // se muestra mientras `open_link_code` siga abierto. Si ya se canjeó (o
     // venció) la tarjeta desaparece, aunque la respuesta del POST siga en
@@ -154,7 +155,7 @@ class _TeenPendingHomeViewState extends ConsumerState<TeenPendingHomeView> {
         !supervisionAsync.isLoading &&
         !supervisionAsync.hasError &&
         fromServer.openLinkCode == null;
-    final issued = serverSaysNoOpenCode ? null : codeState.value;
+    final issued = serverSaysNoOpenCode ? null : codeState.currentValue;
     final fromMe = user?.principal?.supervision;
     final now = widget.clock();
     // `/auth/me` ya trae el reloj y los tutores; el endpoint propio añade los

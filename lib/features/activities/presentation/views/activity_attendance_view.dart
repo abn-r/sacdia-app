@@ -23,6 +23,7 @@ import '../../domain/entities/activity_rsvp.dart';
 import '../providers/activities_providers.dart';
 import '../widgets/activity_detail_row.dart';
 import 'activity_manual_attendance_view.dart';
+import '../../../../core/utils/extensions.dart' show AsyncValueExtensions;
 
 /// Attendance panel for staff: how many are registered, who, and the two ways
 /// to register more (scan a QR, mark by hand). Virtual activities have no QR.
@@ -125,9 +126,11 @@ class _ActivityAttendanceViewState
   @override
   Widget build(BuildContext context) {
     final rosterAsync = ref.watch(attendanceRosterProvider(widget.activityId));
-    final attendees =
-        ref.watch(activityDetailProvider(widget.activityId)).value?.attendees ??
-            const <String>[];
+    final attendees = ref
+            .watch(activityDetailProvider(widget.activityId))
+            .currentValue
+            ?.attendees ??
+        const <String>[];
     final footerHeight = widget.isVirtual
         ? SacFrostedFooter.height
         : SacFrostedFooter.height + 56;

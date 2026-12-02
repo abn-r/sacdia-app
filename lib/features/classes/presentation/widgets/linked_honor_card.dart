@@ -9,6 +9,7 @@ import '../../../../core/theme/sac_accent.dart';
 import '../../../../core/theme/sac_colors.dart';
 import '../../../../core/widgets/sac_tweened_bar.dart';
 import '../../../honors/presentation/providers/honors_providers.dart';
+import '../../../../core/utils/extensions.dart' show AsyncValueExtensions;
 
 /// The honor a requirement is linked to, in place of the file grid: its image,
 /// its name and, when the member is doing it, how many of its requirements are
@@ -40,14 +41,15 @@ class LinkedHonorCard extends ConsumerWidget {
     int? done;
     int? total;
     if (isOwn) {
-      final userHonors = ref.watch(userHonorsProvider).value;
+      final userHonors = ref.watch(userHonorsProvider).currentValue;
       for (final userHonor in userHonors ?? const []) {
         if (userHonor.honorId == honorId) {
           imageUrl = userHonor.honorImageUrl;
           break;
         }
       }
-      final progress = ref.watch(userHonorProgressProvider(honorId)).value;
+      final progress =
+          ref.watch(userHonorProgressProvider(honorId)).currentValue;
       if (progress != null && progress.isNotEmpty) {
         total = progress.length;
         done = progress.where((p) => p.completed).length;
