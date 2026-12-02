@@ -149,8 +149,10 @@ final clubActivitiesProvider = FutureProvider.autoDispose
     cancelToken: cancelToken,
   );
 
+  // Se lanza el Failure tipado (no Exception(message)) para que la vista
+  // distinga un fallo de conexión del resto.
   return result.fold(
-    (failure) => throw Exception(failure.message),
+    (failure) => throw failure,
     (activities) => activities,
   );
 });

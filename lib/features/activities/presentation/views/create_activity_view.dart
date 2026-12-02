@@ -353,12 +353,6 @@ class _CreateActivityViewState extends ConsumerState<CreateActivityView> {
       return;
     }
 
-    // Para actividades virtuales se requiere imagen
-    if (_selectedPlatform == 1 && _pickedImageFile == null) {
-      _showError('activities.form.error_virtual_no_image'.tr());
-      return;
-    }
-
     // Validar secciones para actividades conjuntas
     if (_isJoint && _selectedSectionIds.length < 2) {
       _showError('activities.form.error_joint_min_sections'.tr());

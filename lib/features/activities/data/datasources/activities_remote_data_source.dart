@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:easy_localization/easy_localization.dart';
 import '../../../../core/constants/api_endpoints.dart';
+import '../../../../core/errors/business_error.dart';
 import '../../../../core/errors/exceptions.dart';
 import '../../../../core/utils/app_logger.dart';
 import '../models/activity_model.dart';
@@ -155,6 +156,10 @@ class ActivitiesRemoteDataSourceImpl implements ActivitiesRemoteDataSource {
     } catch (e) {
       AppLogger.e('Error en getClubActivities', tag: _tag, error: e);
       if (e is DioException) {
+        // No network or server unreachable: keep it a ConnectionException so
+        // the list can say it is offline instead of a generic error.
+        final classified = businessErrorFrom(e);
+        if (classified is ConnectionException) throw classified;
         throw ServerException(
             message: e.message ?? tr('common.error_network'),
             code: e.response?.statusCode);
