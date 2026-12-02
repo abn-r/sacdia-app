@@ -22,6 +22,7 @@ import 'package:sacdia_app/providers/catalogs_provider.dart';
 
 import '../../domain/entities/activity.dart';
 import '../providers/activities_providers.dart';
+import '../utils/activity_place.dart';
 import '../widgets/activity_audience_section.dart';
 import '../widgets/activity_form_widgets.dart';
 import 'location_picker_view.dart';
@@ -86,6 +87,9 @@ class _EditActivityViewState extends ConsumerState<EditActivityView> {
   // ── Plataforma (0=Presencial, 1=Virtual) ──────────────────────────────────
   late int _selectedPlatform;
 
+  /// A virtual activity has no place on the map.
+  bool get _isVirtual => _selectedPlatform == kActivityPlatformVirtual;
+
   // ── Imagen ────────────────────────────────────────────────────────────────
   XFile? _pickedImageFile;
   bool _isUploadingImage = false;
@@ -109,8 +113,10 @@ class _EditActivityViewState extends ConsumerState<EditActivityView> {
     _timeController = TextEditingController(text: a.activityTime ?? '09:00');
     _linkMeetController = TextEditingController(text: a.linkMeet ?? '');
 
-    // Pre-populate location from existing coordinates + place name
-    if (a.lat != null && a.longitude != null) {
+    // Pre-populate location from existing coordinates + place name. A virtual
+    // activity stores (0, 0): that is not a pin, so switching it to in person
+    // asks for a real place.
+    if (hasRealCoordinates(a.lat, a.longitude)) {
       _selectedLocation = LocationPickerResult(
         name: a.activityPlace,
         lat: a.lat!,
@@ -270,7 +276,11 @@ class _EditActivityViewState extends ConsumerState<EditActivityView> {
       return;
     }
 
-    if (_selectedLocation == null) {
+    final place = activityPlaceFields(
+      platform: _selectedPlatform,
+      location: _selectedLocation,
+    );
+    if (place == null) {
       _showError('activities.form.error_no_location'.tr());
       return;
     }
@@ -328,9 +338,9 @@ class _EditActivityViewState extends ConsumerState<EditActivityView> {
       activityId: a.id,
       name: _nameController.text.trim(),
       description: newDescription,
-      lat: _selectedLocation!.lat,
-      long: _selectedLocation!.long,
-      activityPlace: _selectedLocation!.name,
+      lat: place.lat,
+      long: place.long,
+      activityPlace: place.place,
       activityTime: _timeController.text.trim().isEmpty
           ? '09:00'
           : _timeController.text.trim(),
@@ -602,14 +612,17 @@ class _EditActivityViewState extends ConsumerState<EditActivityView> {
                   ),
                   const SizedBox(height: 12),
 
-                  // Selector de ubicación (abre el mapa) *
-                  ActivityLocationPickerField(
-                    result: _selectedLocation,
-                    hasError: _locationTouched && _selectedLocation == null,
-                    enabled: !isLoading,
-                    onTap: isLoading ? null : _openLocationPicker,
-                  ),
-                  const SizedBox(height: 16),
+                  // Selector de ubicación (abre el mapa) *. Una actividad
+                  // virtual no tiene lugar en el mapa.
+                  if (!_isVirtual) ...[
+                    ActivityLocationPickerField(
+                      result: _selectedLocation,
+                      hasError: _locationTouched && _selectedLocation == null,
+                      enabled: !isLoading,
+                      onTap: isLoading ? null : _openLocationPicker,
+                    ),
+                    const SizedBox(height: 16),
+                  ],
 
                   // Fecha de inicio
                   ActivityDatePickerField(
