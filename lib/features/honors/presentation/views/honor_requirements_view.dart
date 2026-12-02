@@ -20,7 +20,6 @@ import 'package:sacdia_app/features/honors/presentation/theme/honor_category_pal
 import 'package:sacdia_app/features/honors/presentation/utils/honor_submission_readiness.dart';
 import 'package:sacdia_app/features/honors/presentation/widgets/honor_abandon_menu_button.dart';
 import 'package:sacdia_app/features/honors/presentation/widgets/honor_band_scaffold.dart';
-import 'package:sacdia_app/features/honors/presentation/widgets/honor_progress_band.dart';
 import 'package:sacdia_app/features/honors/presentation/widgets/honor_rejection_card.dart';
 import 'package:sacdia_app/features/honors/presentation/widgets/honor_requirement_row.dart';
 import 'package:sacdia_app/features/honors/presentation/views/honor_requirement_group_view.dart';
@@ -30,10 +29,11 @@ import 'package:sacdia_app/features/validation/domain/entities/validation.dart';
 import '../../../../core/utils/extensions.dart' show AsyncValueExtensions;
 import 'package:sacdia_app/features/validation/presentation/providers/validation_providers.dart'
     show submitValidationProvider;
+import 'package:sacdia_app/features/honors/presentation/widgets/honor_state_panel.dart';
 
 /// In-progress screen of an honor worked inside the app.
 ///
-/// A colored band (patch, progress ring, four-step path) over two tabs:
+/// A colored band (patch and name), the state panel on its edge and two tabs:
 /// "Requisitos" lists the top-level requirements as compact rows (each opens
 /// a sheet that owns its edits) and "Información" holds the completion date,
 /// instructor, material and levels. A sticky bar sends the honor to review
@@ -187,14 +187,18 @@ class _HonorRequirementsViewState extends ConsumerState<HonorRequirementsView> {
       honorName: name,
       categoryName: categoryName,
       imageUrl: honor?.imageUrl ?? userHonor.honorImageUrl,
-      progress: readiness.fraction,
-      metaLabel: 'honors.requirements.band_meta'.tr(
-        namedArgs: {
-          'percent': '$percent',
-          'mode': 'honors.detail.mode_in_app'.tr(),
-        },
+      // The percent lives in the state panel; the band keeps the mode.
+      metaLabel: 'honors.detail.mode_in_app'.tr(),
+      statePanel: HonorStatePanel(
+        userHonor: userHonor,
+        honorName: name,
+        percent: percent,
+        // The counts live in the tab and the submit bar; the panel says
+        // what comes next.
+        workingMessage: readiness.doneCount >= readiness.totalCount
+            ? 'honors.state.msg_working_ready'.tr()
+            : 'honors.state.msg_working_in_app'.tr(),
       ),
-      step: honorWorkStepFor(userHonor),
       actions: [
         HonorAbandonMenuButton(
           userHonor: userHonor,

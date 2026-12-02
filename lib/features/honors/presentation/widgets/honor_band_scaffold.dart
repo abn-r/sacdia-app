@@ -28,6 +28,15 @@ const double kHonorPagePadding = 20;
 /// How far the tabs overlap the band's bottom edge.
 const double kHonorTabsOverlap = 22;
 
+/// Room under the band content when the tabs sit on its edge.
+const double kHonorBandBottomPadding = 34;
+
+/// Room under the band content when the state panel sits on its edge.
+const double kHonorBandBottomPaddingWithPanel = 16;
+
+/// How far the state panel overlaps the band's bottom edge.
+const double kHonorStatePanelOverlap = 32;
+
 /// Page frame shared by every honor screen: a transparent top bar with a
 /// progressive frosted veil on scroll, the [HonorProgressBand], two floating
 /// [HonorSegmentedTabs], the tab body and an optional sticky [bottomBar].
@@ -49,12 +58,11 @@ class HonorBandScaffold extends StatefulWidget {
     required this.paintColor,
     required this.honorName,
     required this.metaLabel,
-    required this.step,
     required this.tabLabels,
     required this.tabBuilder,
     this.categoryName,
     this.imageUrl,
-    this.progress,
+    this.statePanel,
     this.badge,
     this.actions = const [],
     this.bottomBar,
@@ -69,11 +77,12 @@ class HonorBandScaffold extends StatefulWidget {
   final String? categoryName;
   final String? imageUrl;
 
-  /// 0..1, or null for a band without ring.
-  final double? progress;
+  /// Where the honor stands (`HonorStatePanel`). It sits on the band's
+  /// bottom edge and the tabs go under it; null (the catalog, not enrolled)
+  /// leaves the tabs on the edge.
+  final Widget? statePanel;
   final Widget? badge;
   final String metaLabel;
-  final HonorWorkStep? step;
   final List<String> tabLabels;
   final Widget Function(BuildContext context, int tab) tabBuilder;
 
@@ -111,6 +120,14 @@ class _HonorBandScaffoldState extends State<HonorBandScaffold> {
     // mode the regular text color does.
     final onTint = isDark ? c.text : widget.bandColor;
     final screenHeight = MediaQuery.sizeOf(context).height;
+    final statePanel = widget.statePanel;
+    final tabs = HonorSegmentedTabs(
+      labels: widget.tabLabels,
+      selectedIndex: _tab,
+      accent: widget.paintColor,
+      selectedTextColor: onTint,
+      onChanged: (i) => setState(() => _tab = i),
+    );
 
     return Scaffold(
       extendBodyBehindAppBar: true,
@@ -150,32 +167,44 @@ class _HonorBandScaffoldState extends State<HonorBandScaffold> {
                                 honorName: widget.honorName,
                                 categoryName: widget.categoryName,
                                 imageUrl: widget.imageUrl,
-                                progress: widget.progress,
                                 badge: widget.badge,
                                 metaLabel: widget.metaLabel,
-                                step: widget.step,
                                 topInset: SacTopBar.frostedInset(context),
+                                bottomPadding: statePanel == null
+                                    ? kHonorBandBottomPadding
+                                    : kHonorBandBottomPaddingWithPanel,
                               ),
-                              const SizedBox(
-                                height: HonorSegmentedTabs.height -
-                                    kHonorTabsOverlap,
-                              ),
+                              if (statePanel != null)
+                                HonorBandSeam(
+                                  color: widget.bandColor,
+                                  child: statePanel,
+                                )
+                              else
+                                const SizedBox(
+                                  height: HonorSegmentedTabs.height -
+                                      kHonorTabsOverlap,
+                                ),
                             ],
                           ),
-                          Positioned(
-                            left: kHonorPagePadding,
-                            right: kHonorPagePadding,
-                            bottom: 0,
-                            child: HonorSegmentedTabs(
-                              labels: widget.tabLabels,
-                              selectedIndex: _tab,
-                              accent: widget.paintColor,
-                              selectedTextColor: onTint,
-                              onChanged: (i) => setState(() => _tab = i),
+                          if (statePanel == null)
+                            Positioned(
+                              left: kHonorPagePadding,
+                              right: kHonorPagePadding,
+                              bottom: 0,
+                              child: tabs,
                             ),
-                          ),
                         ],
                       ),
+                      if (statePanel != null)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(
+                            kHonorPagePadding,
+                            12,
+                            kHonorPagePadding,
+                            0,
+                          ),
+                          child: tabs,
+                        ),
                       Padding(
                         padding: const EdgeInsets.fromLTRB(
                           kHonorPagePadding,
@@ -408,3 +437,32 @@ Color honorOnTint(BuildContext context, Color bandColor) =>
     Theme.brightnessOf(context) == Brightness.dark
         ? context.sac.text
         : bandColor;
+
+/// The state panel on the band's bottom edge: its top [kHonorStatePanelOverlap]
+/// points are painted with the band color, so the card reads as floating over
+/// the edge without measuring the band.
+class HonorBandSeam extends StatelessWidget {
+  const HonorBandSeam({super.key, required this.color, required this.child});
+
+  final Color color;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      children: [
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          height: kHonorStatePanelOverlap,
+          child: ColoredBox(color: color),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: kHonorPagePadding),
+          child: child,
+        ),
+      ],
+    );
+  }
+}

@@ -6,8 +6,6 @@ import 'package:hugeicons/hugeicons.dart';
 
 import 'package:sacdia_app/core/config/route_names.dart';
 import 'package:sacdia_app/core/theme/sac_colors.dart';
-import 'package:sacdia_app/core/utils/date_formatter.dart';
-import 'package:sacdia_app/core/widgets/sac_badge.dart';
 import 'package:sacdia_app/core/widgets/sac_button.dart';
 import 'package:sacdia_app/core/widgets/sac_card.dart';
 import 'package:sacdia_app/core/widgets/sac_empty_state.dart';
@@ -18,7 +16,7 @@ import 'package:sacdia_app/features/honors/presentation/theme/honor_category_pal
 import 'package:sacdia_app/features/honors/presentation/widgets/honor_action_bar.dart';
 import 'package:sacdia_app/features/honors/presentation/widgets/honor_band_scaffold.dart';
 import 'package:sacdia_app/features/honors/presentation/widgets/honor_history_cards.dart';
-import 'package:sacdia_app/features/honors/presentation/widgets/honor_progress_band.dart';
+import 'package:sacdia_app/features/honors/presentation/widgets/honor_state_panel.dart';
 
 /// Screen of a validated (APPROVED) honor.
 ///
@@ -52,7 +50,6 @@ class HonorCompletedDetail extends ConsumerWidget {
     );
     final onTint = honorOnTint(context, bandColor);
     final modeLabel = completedModeLabel(userHonor);
-    final validatedAt = userHonor.validatedAt;
 
     return HonorBandScaffold(
       bandColor: bandColor,
@@ -60,18 +57,13 @@ class HonorCompletedDetail extends ConsumerWidget {
       honorName: honor.name,
       categoryName: categoryName,
       imageUrl: honor.imageUrl ?? userHonor.honorImageUrl,
-      progress: 1,
-      step: HonorWorkStep.validated,
-      badge: SacBadge.success(
-        icon: HugeIcons.strokeRoundedCheckmarkCircle02,
-        label: 'honors.detail.status_validated'.tr(),
+      statePanel: HonorStatePanel(
+        userHonor: userHonor,
+        honorName: honor.name,
+        step: HonorWorkStep.validated,
       ),
-      metaLabel: validatedAt == null
-          ? modeLabel
-          : 'honors.detail.completed_meta'.tr(namedArgs: {
-              'date': SacDateFormatter.dateShort(validatedAt),
-              'mode': modeLabel,
-            }),
+      // The validation date lives in the state panel.
+      metaLabel: modeLabel,
       tabLabels: [
         'honors.detail.tab_summary'.tr(),
         'honors.detail.tab_my_work'.tr(),

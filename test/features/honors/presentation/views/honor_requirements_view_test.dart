@@ -13,6 +13,7 @@ import 'package:sacdia_app/features/honors/presentation/providers/honors_provide
 import 'package:sacdia_app/features/honors/presentation/theme/honor_category_palette.dart';
 import 'package:sacdia_app/features/honors/presentation/views/honor_requirements_view.dart';
 import 'package:sacdia_app/features/honors/presentation/widgets/honor_progress_band.dart';
+import 'package:sacdia_app/features/honors/presentation/widgets/honor_state_panel.dart';
 import 'package:sacdia_app/features/validation/domain/entities/validation.dart';
 import 'package:sacdia_app/features/validation/presentation/providers/validation_providers.dart';
 
@@ -206,30 +207,37 @@ void main() {
       );
       expect(find.text('Arte de acampar'), findsOneWidget);
       expect(find.text('Artes y Actividades Manuales'), findsOneWidget);
-      expect(find.text('0% · Dentro de la app'), findsOneWidget);
+      expect(find.text('Dentro de la app'), findsOneWidget);
+      expect(find.text('Trabajando · 0%'), findsOneWidget);
     });
 
     for (final entry in {
-      'IN_PROGRESS': (HonorWorkStep.working, 'Etapa 2 de 4: Trabajando'),
-      'REJECTED': (HonorWorkStep.working, 'Etapa 2 de 4: Trabajando'),
-      'PENDING_REVIEW': (HonorWorkStep.inReview, 'Etapa 3 de 4: En revisión'),
+      'IN_PROGRESS': (HonorWorkStep.working, 'Paso 2 de 4'),
+      'REJECTED': (HonorWorkStep.working, 'Paso 2 de 4'),
+      'PENDING_REVIEW': (HonorWorkStep.inReview, 'Paso 3 de 4'),
     }.entries) {
       testWidgets('${entry.key} sits on step ${entry.value.$1.name}',
           (tester) async {
-        final handle = tester.ensureSemantics();
         await pumpView(
           tester,
           userHonorValue: userHonor(status: entry.key),
         );
 
         expect(
-          tester.widget<HonorStepPath>(find.byType(HonorStepPath)).step,
+          tester
+              .widget<HonorStatePanel>(find.byType(HonorStatePanel))
+              .currentStep,
           entry.value.$1,
         );
-        expect(find.bySemanticsLabel(entry.value.$2), findsOneWidget);
-        handle.dispose();
+        expect(find.text(entry.value.$2), findsOneWidget);
       });
     }
+
+    testWidgets('the band has no step path', (tester) async {
+      await pumpView(tester, userHonorValue: userHonor(status: 'IN_PROGRESS'));
+
+      expect(find.byKey(const ValueKey('honor-step-path')), findsNothing);
+    });
 
     test('APPROVED maps to the last step', () {
       expect(
@@ -284,7 +292,7 @@ void main() {
       expect(find.text('1 de 3 hechos'), findsOneWidget);
       expect(find.text('Elige 1 · 0 hechos'), findsOneWidget);
       // 1 done + partial 1/3 + 0, averaged over three requirements.
-      expect(find.text('44% · Dentro de la app'), findsOneWidget);
+      expect(find.text('Trabajando · 44%'), findsOneWidget);
     });
 
     testWidgets('a requirement that needs evidence shows "Falta foto"',
@@ -547,7 +555,7 @@ void main() {
 
       expect(find.text('Todo listo para enviar'), findsOneWidget);
       expect(find.text('Requisitos 2/2'), findsOneWidget);
-      expect(find.text('100% · Dentro de la app'), findsOneWidget);
+      expect(find.text('Trabajando · 100%'), findsOneWidget);
       expect(submitButton(tester).onPressed, isNotNull);
 
       // The list reloads with the new status after the submit.
@@ -563,9 +571,11 @@ void main() {
       expect(submitNotifier.calls.single.type, ValidationEntityType.honor);
       expect(submitNotifier.calls.single.id, 77);
       expect(find.text('Enviada a revisión'), findsOneWidget);
-      // The band moved to "En revisión" and the button is gone.
+      // The state panel moved to "En revisión" and the button is gone.
       expect(
-        tester.widget<HonorStepPath>(find.byType(HonorStepPath)).step,
+        tester
+            .widget<HonorStatePanel>(find.byType(HonorStatePanel))
+            .currentStep,
         HonorWorkStep.inReview,
       );
       expect(find.byKey(const ValueKey('honor-submit-button')), findsNothing);
