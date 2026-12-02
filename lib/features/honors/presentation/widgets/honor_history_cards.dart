@@ -908,8 +908,11 @@ class _HistoryImageRow extends StatelessWidget {
                 width: 42,
                 height: 42,
                 fit: BoxFit.cover,
-                memCacheWidth: 126,
-                memCacheHeight: 126,
+                // One side only: fixing both decodes the photo into a forced
+                // square, so a 4:3 picture is squashed instead of cropped.
+                // 168 keeps the short side of a 4:3 photo at 126 px (42 at 3x)
+                // in either orientation.
+                memCacheHeight: 168,
                 errorWidget: (_, __, ___) => Container(
                   width: 42,
                   height: 42,
