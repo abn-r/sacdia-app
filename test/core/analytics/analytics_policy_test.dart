@@ -359,6 +359,11 @@ void main() {
       auth.emit(_teen('person-1'));
       await tester.pump();
       expect(recorded.events, ['identify:person-1', 'reset']);
+
+      // Una sesión nueva vuelve a validar el arranque: se deja terminar antes
+      // de que el teardown deseche el router.
+      await container.read(appBootstrapProvider.future);
+      await tester.pump();
     });
   });
 }

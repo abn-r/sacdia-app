@@ -2119,6 +2119,9 @@ final routerProvider = Provider<GoRouter>((ref) {
     }
   }
 
+  // Usuario de la sesión para la que el arranque validó por última vez.
+  String? sessionUserId = initialUser?.id;
+
   // Listen to auth state changes and refresh the router so the redirect
   // callback re-evaluates with the latest state. This replaces the previous
   // ref.watch() pattern which caused the GoRouter instance to be recreated on
@@ -2128,6 +2131,18 @@ final routerProvider = Provider<GoRouter>((ref) {
 
     if (user is UserEntity) {
       wasAuthenticated = true;
+      // Sesión nueva (vincular el teléfono, iniciar sesión, cambiar de
+      // perfil): el resultado del arranque es de la sesión anterior. Este
+      // oyente corre ANTES que el del arranque (se suscribió al crear el
+      // router; el arranque se vuelve a suscribir en cada reconstrucción), así
+      // que sin invalidarlo aquí el redirect decidía con ese resultado viejo:
+      // un teléfono vinculado tras «Desvincular este teléfono» iba a /login
+      // y rebotaba a /device/pair. No se invalida mientras auth carga (el
+      // reintento del arranque recarga auth con el mismo usuario).
+      if (!next.isLoading && user.id != sessionUserId) {
+        sessionUserId = user.id;
+        ref.invalidate(appBootstrapProvider);
+      }
       // Mientras se actúa por un dependiente, la analítica sigue con el tutor.
       unawaited(
         ref.read(analyticsPolicyProvider).apply(
@@ -2139,6 +2154,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       clearUserStateOnLogout(ref);
       wasAuthenticated = false;
     }
+    if (user == null && !next.isLoading) sessionUserId = null;
 
     router.refresh();
     deliverPendingNavigation();
