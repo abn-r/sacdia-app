@@ -155,6 +155,78 @@ void main() {
     expect(find.text('Editar actividad'), findsOneWidget);
     expect(find.text('Modifica los datos de la actividad'), findsNothing);
   });
+
+  testWidgets('a virtual activity does not ask for a place on the map',
+      (tester) async {
+    tester.view.physicalSize = const Size(400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(_app(translations));
+    await tester.pumpAndSettle();
+
+    final scrollable = find.byType(Scrollable).first;
+    await tester.scrollUntilVisible(
+      find.text('Seleccionar lugar en el mapa'),
+      300,
+      scrollable: scrollable,
+    );
+    expect(find.text('Seleccionar lugar en el mapa'), findsOneWidget);
+
+    await tester.scrollUntilVisible(find.text('Virtual'), 300,
+        scrollable: scrollable);
+    await tester.tap(find.text('Virtual'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Seleccionar lugar en el mapa', skipOffstage: false),
+        findsNothing);
+  });
+
+  testWidgets(
+      'editing a virtual activity hides the place, and switching it to in '
+      'person asks for a real one', (tester) async {
+    tester.view.physicalSize = const Size(400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      _app(
+        translations,
+        home: EditActivityView(
+          activity: Activity(
+            id: 9,
+            name: 'Reunión',
+            activityPlace: 'Virtual',
+            activityType: 1,
+            platform: 1,
+            active: true,
+            clubSectionId: 2,
+            clubTypeId: 3,
+            lat: 0,
+            longitude: 0,
+            linkMeet: 'https://meet.example.com/abc',
+            activityDate: DateTime(2026, 12, 1),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Seleccionar lugar en el mapa', skipOffstage: false),
+        findsNothing);
+
+    final scrollable = find.byType(Scrollable).first;
+    await tester.scrollUntilVisible(find.text('Presencial'), 300,
+        scrollable: scrollable);
+    await tester.tap(find.text('Presencial'));
+    await tester.pumpAndSettle();
+
+    // The stored (0, 0) is not a pin: the field is empty, not «Virtual».
+    expect(find.text('Seleccionar lugar en el mapa', skipOffstage: false),
+        findsOneWidget);
+  });
 }
 
 Widget _app(Map<String, dynamic> translations, {Widget? home}) =>

@@ -23,6 +23,7 @@ import '../../domain/entities/create_activity_request.dart';
 import '../../domain/entities/activity_series.dart';
 import '../../domain/entities/recurrence_rule.dart';
 import '../providers/activities_providers.dart';
+import '../utils/activity_place.dart';
 import '../widgets/activity_form_widgets.dart';
 import '../widgets/activity_audience_section.dart';
 import '../widgets/activity_series_form_section.dart';
@@ -84,6 +85,9 @@ class _CreateActivityViewState extends ConsumerState<CreateActivityView> {
 
   // Valores de picker / selector
   int _selectedPlatform = 0; // 0 = Presencial, 1 = Virtual
+
+  /// A virtual activity has no place on the map.
+  bool get _isVirtual => _selectedPlatform == kActivityPlatformVirtual;
   int _selectedActivityType = 1; // 1 = Regular, 2 = Especial, 3 = Camporee
   String? _selectedActivityTypeName;
 
@@ -224,6 +228,10 @@ class _CreateActivityViewState extends ConsumerState<CreateActivityView> {
   }
 
   CreateActivityRequest _buildRequest({bool withRecurrence = true}) {
+    final place = activityPlaceFields(
+      platform: _selectedPlatform,
+      location: _selectedLocation,
+    );
     return CreateActivityRequest(
       name: _nameController.text.trim().isEmpty
           ? 'Serie'
@@ -231,12 +239,12 @@ class _CreateActivityViewState extends ConsumerState<CreateActivityView> {
       description: _descriptionController.text.trim().isEmpty
           ? null
           : _descriptionController.text.trim(),
-      lat: _selectedLocation?.lat ?? 0,
-      long: _selectedLocation?.long ?? 0,
+      lat: place?.lat ?? 0,
+      long: place?.long ?? 0,
       activityTime: _timeController.text.trim().isEmpty
           ? '09:00'
           : _timeController.text.trim(),
-      activityPlace: _selectedLocation?.name ?? 'place',
+      activityPlace: place?.place ?? 'place',
       image: null,
       platform: _selectedPlatform,
       activityTypeId: _selectedActivityType,
@@ -329,7 +337,11 @@ class _CreateActivityViewState extends ConsumerState<CreateActivityView> {
       return;
     }
 
-    if (_selectedLocation == null) {
+    final place = activityPlaceFields(
+      platform: _selectedPlatform,
+      location: _selectedLocation,
+    );
+    if (place == null) {
       _showError('activities.form.error_no_location'.tr());
       return;
     }
@@ -364,12 +376,12 @@ class _CreateActivityViewState extends ConsumerState<CreateActivityView> {
       description: _descriptionController.text.trim().isEmpty
           ? null
           : _descriptionController.text.trim(),
-      lat: _selectedLocation!.lat,
-      long: _selectedLocation!.long,
+      lat: place.lat,
+      long: place.long,
       activityTime: _timeController.text.trim().isEmpty
           ? '09:00'
           : _timeController.text.trim(),
-      activityPlace: _selectedLocation!.name,
+      activityPlace: place.place,
       image: null,
       platform: _selectedPlatform,
       activityTypeId: _selectedActivityType,
@@ -678,14 +690,17 @@ class _CreateActivityViewState extends ConsumerState<CreateActivityView> {
                   ),
                   const SizedBox(height: 12),
 
-                  // Selector de ubicación (tappable — abre el mapa) *
-                  ActivityLocationPickerField(
-                    result: _selectedLocation,
-                    hasError: _locationTouched && _selectedLocation == null,
-                    enabled: !isLoading,
-                    onTap: isLoading ? null : _openLocationPicker,
-                  ),
-                  const SizedBox(height: 16),
+                  // Selector de ubicación (tappable — abre el mapa) *. Una
+                  // actividad virtual no tiene lugar en el mapa.
+                  if (!_isVirtual) ...[
+                    ActivityLocationPickerField(
+                      result: _selectedLocation,
+                      hasError: _locationTouched && _selectedLocation == null,
+                      enabled: !isLoading,
+                      onTap: isLoading ? null : _openLocationPicker,
+                    ),
+                    const SizedBox(height: 16),
+                  ],
 
                   // Fecha de inicio (obligatoria: sin fecha la actividad no
                   // aparece en el calendario).
