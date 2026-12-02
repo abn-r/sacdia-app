@@ -27,6 +27,7 @@ import '../utils/investiture_history_grouping.dart';
 import '../widgets/investiture_message_state.dart';
 import '../widgets/investiture_rows.dart';
 import '../widgets/investiture_skeleton.dart';
+import '../../../../core/utils/extensions.dart' show AsyncValueExtensions;
 
 const _i18n = 'investiture_requests.history';
 const _sectionI18n = 'investiture_requests.section';
@@ -57,7 +58,7 @@ class _SectionInvestitureHistoryViewState
   Widget build(BuildContext context) {
     final c = context.sac;
     final clubAsync = ref.watch(clubContextProvider);
-    final club = clubAsync.value;
+    final club = clubAsync.currentValue;
     final isBoard = hasCapability(
       ref.watch(authNotifierProvider.select((v) => v.value)),
       'investiture.board',

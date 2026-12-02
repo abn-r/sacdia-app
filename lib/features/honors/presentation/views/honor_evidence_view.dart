@@ -43,6 +43,7 @@ import '../widgets/honor_external_work_tab.dart';
 import '../widgets/honor_progress_band.dart';
 import '../widgets/honor_submit_bar.dart';
 import '../widgets/honor_work_info_tab.dart';
+import '../../../../core/utils/extensions.dart' show AsyncValueExtensions;
 
 /// Evidence & progress screen for an enrolled honor in EXTERNAL mode.
 ///
@@ -84,7 +85,7 @@ class _HonorEvidenceViewState extends ConsumerState<HonorEvidenceView> {
 
     // Show loading only the first time: a refresh (after saving the instructor
     // or the date) keeps the screen, and the cards, where they are.
-    if (userHonorsAsync.isLoading && !userHonorsAsync.hasValue) {
+    if (userHonorsAsync.isLoading && userHonorsAsync.currentValue == null) {
       return const Scaffold(body: Center(child: SacLoading()));
     }
 

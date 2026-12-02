@@ -19,6 +19,7 @@ import 'package:sacdia_app/features/honors/presentation/providers/honors_provide
 import 'package:sacdia_app/features/honors/presentation/widgets/honor_badge_image.dart';
 
 import '../error/certificate_import_error_mapper.dart';
+import '../../../../core/utils/extensions.dart' show AsyncValueExtensions;
 
 /// Words that carry no meaning on their own in an honor name.
 const _stopWords = {
@@ -212,8 +213,8 @@ class _HonorPickerSheetState extends ConsumerState<HonorPickerSheet>
   @override
   Widget build(BuildContext context) {
     final c = context.sac;
-    final categories =
-        ref.watch(honorCategoriesProvider).value ?? const <HonorCategory>[];
+    final categories = ref.watch(honorCategoriesProvider).currentValue ??
+        const <HonorCategory>[];
     return PopScope(
         canPop: false,
         onPopInvokedWithResult: _onDismissRequested,

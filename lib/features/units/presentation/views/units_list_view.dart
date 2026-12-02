@@ -32,6 +32,7 @@ import 'member_of_month_history_view.dart';
 import 'unit_detail_view.dart';
 import 'unit_form_view.dart';
 import 'package:sacdia_app/core/theme/app_colors.dart';
+import '../../../../core/utils/extensions.dart' show AsyncValueExtensions;
 
 // ── Permission helpers ────────────────────────────────────────────────────────
 
@@ -104,7 +105,7 @@ class _UnitsListViewState extends ConsumerState<UnitsListView> {
       state.units,
       hasAnyPermission(user, const {'units:create'}),
       user?.id,
-      clubAsync.value?.sectionId,
+      clubAsync.currentValue?.sectionId,
     );
     if (visible.length != 1) return;
 
@@ -156,7 +157,7 @@ class _UnitsListViewState extends ConsumerState<UnitsListView> {
     final authAsync = ref.watch(authNotifierProvider);
     final currentUser = authAsync.value;
 
-    final sectionId = clubContextAsync.value?.sectionId;
+    final sectionId = clubContextAsync.currentValue?.sectionId;
     final userId = currentUser?.id;
     final canManage = hasAnyPermission(currentUser, const {'units:update'});
     final canCreate = hasAnyPermission(currentUser, const {'units:create'});

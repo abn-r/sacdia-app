@@ -149,4 +149,14 @@ extension AsyncValueExtensions<T> on AsyncValue<T> {
 
   /// Verifica si el AsyncValue es exitoso (tiene datos, no está en error ni cargando)
   bool get isSuccess => !isLoading && !hasError && hasValue;
+
+  /// El valor de ESTE build, o `null` mientras una recarga arrastra el
+  /// anterior.
+  ///
+  /// En Riverpod 3 un provider que se reconstruye conserva el valor previo en
+  /// [AsyncValue.value]. Tras la purga de perfil (`invalidate(asReload:
+  /// true)`) o un cambio de dependencia ese valor es del perfil anterior; un
+  /// refresco (`ref.invalidate`, `ref.refresh`) sí lo conserva aquí. Úsalo en
+  /// vez de `.value` al leer un provider del registro de perfil.
+  T? get currentValue => isReloading ? null : value;
 }

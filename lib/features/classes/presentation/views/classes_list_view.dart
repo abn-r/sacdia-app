@@ -33,6 +33,7 @@ import '../sheets/enroll_previous_class_sheet.dart';
 import '../widgets/class_card.dart';
 import '../widgets/class_club_lists.dart';
 import 'class_detail_with_progress_view.dart';
+import '../../../../core/utils/extensions.dart' show AsyncValueExtensions;
 
 /// «Inscribir clase anterior»: con club activo y una sesión que pueda escribir
 /// clases (el teléfono vinculado no tiene `classes:write`).
@@ -145,7 +146,7 @@ class ClassesListViewBody extends ConsumerWidget {
     // Certifications only show for someone eligible for one (or already
     // enrolled): the access provider asks the server once per session.
     final showCertifications =
-        ref.watch(certificationsAccessProvider).value ?? false;
+        ref.watch(certificationsAccessProvider).currentValue ?? false;
     final certificationEnrollments =
         ref.watch(userCertificationsProvider).value ?? const [];
     final canEnroll = _canEnrollPrevious(ref);

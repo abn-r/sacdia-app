@@ -35,6 +35,14 @@ final profileScopedProvidersProvider = Provider<List<ProviderOrFamily>>(
 /// invalidar un dependiente desde el `Ref` de su dependencia y mataba el cambio
 /// de perfil antes de pedir `/auth/me`. `ProviderContainer.invalidate` hace lo
 /// mismo en release sin ese assert y mantiene el orden síncrono.
+///
+/// Se invalida con `asReload: true`. Riverpod 3 conserva el valor anterior en
+/// toda reconstrucción: con una invalidación normal el estado queda como
+/// `AsyncData(isLoading: true)` y `when()` sigue pintando los datos del perfil
+/// anterior hasta que llegan los nuevos. Como recarga queda `AsyncLoading`:
+/// `when()` pinta la carga y `currentValue` devuelve `null`. El `.value`
+/// sigue siendo el anterior: un provider del registro se lee con
+/// `currentValue`.
 void purgeProfileScopeProviders(Ref ref) {
   final container = ref.container;
   for (final provider in ref.read(profileScopedProvidersProvider)) {
@@ -44,7 +52,7 @@ void purgeProfileScopeProviders(Ref ref) {
     if (provider is ProviderBase<Object?> && !container.exists(provider)) {
       continue;
     }
-    container.invalidate(provider);
+    container.invalidate(provider, asReload: true);
   }
 }
 

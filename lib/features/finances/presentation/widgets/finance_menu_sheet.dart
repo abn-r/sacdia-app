@@ -20,6 +20,7 @@ import '../../domain/entities/finance_export.dart';
 import '../providers/finance_export_providers.dart';
 import '../providers/finances_providers.dart';
 import '../utils/finance_export_files.dart';
+import '../../../../core/utils/extensions.dart' show AsyncValueExtensions;
 
 /// Abre el menú del mes de Finanzas: exportar a Excel/PDF y ver el informe.
 ///
@@ -46,7 +47,8 @@ class FinanceMenuSheet extends ConsumerWidget {
     final sac = context.sac;
     final selected = ref.watch(selectedMonthProvider);
     final running = ref.watch(financeExportProvider).running;
-    final enrollmentId = ref.watch(currentEnrollmentProvider).value?.endpointId;
+    final enrollmentId =
+        ref.watch(currentEnrollmentProvider).currentValue?.endpointId;
     final hasReport = enrollmentId != null && enrollmentId != '0';
     final bottomPadding = MediaQuery.paddingOf(context).bottom;
 

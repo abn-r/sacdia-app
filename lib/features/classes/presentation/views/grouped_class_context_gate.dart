@@ -10,6 +10,7 @@ import '../../../../core/widgets/sac_error_state.dart';
 import '../../../../core/widgets/sac_top_bar.dart';
 import '../../../members/presentation/providers/members_providers.dart';
 import '../widgets/grouped_class_skeleton.dart';
+import '../../../../core/utils/extensions.dart' show AsyncValueExtensions;
 
 /// Gives [builder] the club and section of a grouped-class route. A link made
 /// by the app carries them in the query; one opened from outside does not, so
@@ -33,7 +34,7 @@ class GroupedClassContextGate extends ConsumerWidget {
     if (club != null && section != null) return builder(club, section);
 
     final contextAsync = ref.watch(clubContextProvider);
-    final clubContext = contextAsync.value;
+    final clubContext = contextAsync.currentValue;
     if (clubContext != null) {
       return builder(clubContext.clubId, clubContext.sectionId);
     }

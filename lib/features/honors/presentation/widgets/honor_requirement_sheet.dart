@@ -17,6 +17,7 @@ import 'package:sacdia_app/features/honors/domain/entities/user_honor_requiremen
 import 'package:sacdia_app/features/honors/presentation/providers/honors_providers.dart';
 import 'package:sacdia_app/features/honors/presentation/utils/honor_submission_readiness.dart';
 import 'package:sacdia_app/features/honors/presentation/widgets/honor_requirement_evidence.dart';
+import '../../../../core/utils/extensions.dart' show AsyncValueExtensions;
 
 /// Focused sheet that works ONE requirement without sub-items: its text,
 /// "Tu respuesta", its evidence (when it asks for it) and the folded
@@ -109,7 +110,8 @@ class _HonorRequirementSheetState extends ConsumerState<HonorRequirementSheet> {
   @override
   void initState() {
     super.initState();
-    final row = _row(ref.read(userHonorProgressProvider(widget.honorId)).value);
+    final row =
+        _row(ref.read(userHonorProgressProvider(widget.honorId)).currentValue);
     _savedAnswer = row?.textResponse ?? '';
     _answer = TextEditingController(text: _savedAnswer)
       ..addListener(() => setState(() {}));
@@ -149,7 +151,8 @@ class _HonorRequirementSheetState extends ConsumerState<HonorRequirementSheet> {
     final answer = _answer.text.trim();
     final done = answer.isNotEmpty;
     final progress =
-        ref.read(userHonorProgressProvider(widget.honorId)).value ?? const [];
+        ref.read(userHonorProgressProvider(widget.honorId)).currentValue ??
+            const [];
     final row = _row(progress);
 
     // The progress as it will be once this answer is saved.
@@ -228,7 +231,7 @@ class _HonorRequirementSheetState extends ConsumerState<HonorRequirementSheet> {
     final c = context.sac;
     final req = widget.requirement;
     final row =
-        _row(ref.watch(userHonorProgressProvider(widget.honorId)).value);
+        _row(ref.watch(userHonorProgressProvider(widget.honorId)).currentValue);
     final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
     final reference = req.referenceText?.trim() ?? '';
     final duration =

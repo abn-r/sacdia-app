@@ -17,6 +17,7 @@ import '../views/enrollment_form_view.dart';
 import 'package:sacdia_app/core/animations/page_transitions.dart';
 import 'package:sacdia_app/core/theme/app_theme.dart';
 import 'package:sacdia_app/core/utils/icon_helper.dart';
+import '../../../../core/utils/extensions.dart' show AsyncValueExtensions;
 
 const _enrollmentCreatePermissions = {'club_instances:create'};
 
@@ -50,8 +51,10 @@ final annualEnrollmentTaskProvider =
   if (!hasAnyPermission(user, _enrollmentCreatePermissions)) return null;
 
   final enrollment = ref.watch(currentEnrollmentProvider);
-  if (!enrollment.hasValue) return null;
-  final value = enrollment.value;
+  // A reload (profile purge) still carries the previous profile: wait.
+  // previous-value-checked: isReloading is ruled out in the same condition.
+  if (!enrollment.hasValue || enrollment.isReloading) return null;
+  final value = enrollment.currentValue;
   if (value == null) return const AnnualEnrollmentTask();
   if (_isSubmitted(value) || _isSettled(value)) return null;
   return AnnualEnrollmentTask(
@@ -76,12 +79,12 @@ void openAnnualEnrollmentForm(
   WidgetRef ref,
   AnnualEnrollmentTask task,
 ) {
-  final ctx = ref.read(clubContextProvider).value;
+  final ctx = ref.read(clubContextProvider).currentValue;
   if (ctx == null) return;
   // Editing (rejected or inactive): start from what was sent, not blank.
   final current = task.enrollmentId == null
       ? null
-      : ref.read(currentEnrollmentProvider).value;
+      : ref.read(currentEnrollmentProvider).currentValue;
   Navigator.of(context).push(
     SacSharedAxisRoute(
       builder: (_) => EnrollmentFormView(

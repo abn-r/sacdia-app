@@ -5,6 +5,7 @@ import '../../features/members/presentation/providers/members_providers.dart';
 import '../../providers/catalogs_provider.dart';
 import '../utils/app_logger.dart';
 import 'realtime_ref.dart';
+import '../utils/extensions.dart';
 
 /// Callback signature for provider invalidation handlers.
 ///
@@ -142,8 +143,9 @@ class RealtimeResourceRegistry {
   static void _invalidateActivities(RealtimeRef ref, int sectionId) {
     final ctxAsync = ref.read(clubContextProvider);
 
-    // Use .value — safe even when the provider is in loading/error state.
-    final ctx = ctxAsync.value;
+    // Null while loading, on error or while the purge reloads the previous
+    // profile's context.
+    final ctx = ctxAsync.currentValue;
 
     if (ctx == null) {
       AppLogger.i(
@@ -186,8 +188,9 @@ class RealtimeResourceRegistry {
   static void _invalidateMembers(RealtimeRef ref, int sectionId) {
     final ctxAsync = ref.read(clubContextProvider);
 
-    // Use .value — safe even when the provider is in loading/error state.
-    final ctx = ctxAsync.value;
+    // Null while loading, on error or while the purge reloads the previous
+    // profile's context.
+    final ctx = ctxAsync.currentValue;
 
     if (ctx == null) {
       AppLogger.i(

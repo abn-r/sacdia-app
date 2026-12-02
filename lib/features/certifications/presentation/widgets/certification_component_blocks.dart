@@ -14,6 +14,7 @@ import '../../../honors/presentation/providers/honors_providers.dart';
 import '../../domain/entities/certification_requirement_component.dart';
 import '../providers/certification_requirement_providers.dart';
 import 'certification_pick_sheets.dart';
+import '../../../../core/utils/extensions.dart' show AsyncValueExtensions;
 
 /// Max length of a written answer (the backend's limit).
 const int kCertificationAnswerMaxLength = 4000;
@@ -378,7 +379,7 @@ class CertificationHonorBlock extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final honors =
-        selectedId == null ? null : ref.watch(userHonorsProvider).value;
+        selectedId == null ? null : ref.watch(userHonorsProvider).currentValue;
     final chosen = [
       for (final h in honors ?? const [])
         if (h.id == selectedId) h,

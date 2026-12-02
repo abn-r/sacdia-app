@@ -19,6 +19,7 @@ import '../../data/repositories/virtual_card_repository_impl.dart';
 import '../../domain/entities/virtual_card.dart';
 import '../../domain/repositories/virtual_card_repository.dart';
 import '../utils/credential_club_type.dart';
+import '../../../../core/utils/extensions.dart' show AsyncValueExtensions;
 
 /// Dio de la credencial virtual. Público solo para poder probar sus callbacks.
 @visibleForTesting
@@ -111,7 +112,7 @@ Future<VirtualCard> _buildFallbackCard(
   required bool isOffline,
 }) async {
   final profileValue = ref.read(profileNotifierProvider);
-  UserDetail? profile = profileValue.value;
+  UserDetail? profile = profileValue.currentValue;
   if (profile == null) {
     try {
       profile = await ref.read(profileNotifierProvider.future);

@@ -21,6 +21,7 @@ import '../widgets/achievement_badge.dart';
 import '../widgets/achievement_detail_parts.dart';
 import '../widgets/achievement_hero_glow.dart';
 import 'package:sacdia_app/core/theme/app_theme.dart';
+import '../../../../core/utils/extensions.dart' show AsyncValueExtensions;
 
 const double _kHeroSize = 252;
 
@@ -78,7 +79,7 @@ class _AchievementDetailSheetState extends ConsumerState<AchievementDetailSheet>
   /// The freshest copy of the achievement the sheet was opened for.
   AchievementWithProgress _current() {
     final opened = widget.achievementWithProgress;
-    final response = ref.watch(userAchievementsProvider).value;
+    final response = ref.watch(userAchievementsProvider).currentValue;
     if (response == null) return opened;
     final id = opened.achievement.achievementId;
     for (final group in response.categories) {
@@ -257,7 +258,7 @@ class _AchievementDetailSheetState extends ConsumerState<AchievementDetailSheet>
   _Prerequisite? _prerequisiteOf(Achievement achievement) {
     final id = achievement.prerequisiteId;
     if (id == null) return null;
-    final response = ref.watch(userAchievementsProvider).value;
+    final response = ref.watch(userAchievementsProvider).currentValue;
     for (final group in response?.categories ?? const []) {
       for (final item in group.achievements) {
         if (item.achievement.achievementId == id) {

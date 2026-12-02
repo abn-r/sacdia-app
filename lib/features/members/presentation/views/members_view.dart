@@ -45,6 +45,7 @@ import 'member_profile_view.dart';
 import 'role_assignment_view.dart';
 import 'package:sacdia_app/core/animations/page_transitions.dart';
 import 'package:sacdia_app/core/theme/app_theme.dart';
+import '../../../../core/utils/extensions.dart' show AsyncValueExtensions;
 
 /// The mode the members screen shows. Without `club_members:approve` only
 /// the member list (mode 0) exists; a verify-only reviewer (`consent:verify`)
@@ -133,13 +134,13 @@ class _MembersViewState extends ConsumerState<MembersView> {
     // "Registrar un menor": permiso `dependents:create` Y bandera del servidor.
     final registerSectionId =
         canRegisterMinor(ref.watch(authNotifierProvider).value)
-            ? clubCtxAsync.value?.sectionId
+            ? clubCtxAsync.currentValue?.sectionId
             : null;
     // «Agregar directivo»: capacidad de asignar cargos de sección y sección
     // de Aventureros o Conquistadores (no Guías Mayores).
     final canAddBoard = canAddBoardMember(
       ref.watch(authNotifierProvider).value,
-      clubCtxAsync.value,
+      clubCtxAsync.currentValue,
     );
     final onContinuations = canContinue && mode == 2;
     final fadeDuration = SacMotion.reducedFade;

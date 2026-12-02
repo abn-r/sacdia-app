@@ -24,6 +24,7 @@ import '../utils/monthly_report_period.dart';
 import '../widgets/monthly_report_history.dart';
 import '../widgets/monthly_report_motion.dart';
 import 'monthly_report_detail_view.dart';
+import '../../../../core/utils/extensions.dart' show AsyncValueExtensions;
 
 /// Inicio de Reportes: arriba «Por atender» con el borrador del mes en curso,
 /// debajo el historial agrupado por año.
@@ -43,7 +44,7 @@ class MonthlyReportsVisibleListView extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final reportsAsync = ref.watch(monthlyReportsHistoryProvider);
-    final hasClubContext = ref.watch(clubContextProvider).value != null;
+    final hasClubContext = ref.watch(clubContextProvider).currentValue != null;
 
     return Scaffold(
       extendBodyBehindAppBar: true,

@@ -31,6 +31,7 @@ import '../../../members/presentation/providers/members_providers.dart';
 import 'package:sacdia_app/core/animations/page_transitions.dart';
 import 'package:sacdia_app/core/widgets/sac_date_picker.dart';
 import 'package:sacdia_app/core/widgets/sac_loading.dart';
+import '../../../../core/utils/extensions.dart' show AsyncValueExtensions;
 
 /// Vista para editar una actividad existente.
 ///
@@ -404,7 +405,7 @@ class _EditActivityViewState extends ConsumerState<EditActivityView> {
       ref.watch(authNotifierProvider.select((v) => v.value)),
       'club.active_director',
     );
-    final ownSectionId = clubCtxAsync.value?.sectionId;
+    final ownSectionId = clubCtxAsync.currentValue?.sectionId;
 
     // Sync activity type name once types are loaded
     if (_selectedActivityTypeName == null && activityTypeItems.isNotEmpty) {

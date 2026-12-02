@@ -17,6 +17,7 @@ import '../../../members/presentation/providers/members_providers.dart';
 import '../../domain/entities/unit.dart';
 import '../../domain/weekly_points_history.dart';
 import '../providers/unit_points_history_provider.dart';
+import '../../../../core/utils/extensions.dart' show AsyncValueExtensions;
 
 /// Puntos por miembro en las semanas del año eclesiástico activo.
 class UnitPointsHistoryView extends ConsumerWidget {
@@ -64,7 +65,7 @@ class UnitPointsHistoryView extends ConsumerWidget {
               );
             }
 
-            final ctx = clubAsync.value;
+            final ctx = clubAsync.currentValue;
             if (clubAsync.hasError || ctx == null) {
               return SacErrorState(
                 title: 'units.form.club_context_error'.tr(),

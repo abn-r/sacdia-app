@@ -42,6 +42,7 @@ import 'activity_manual_attendance_view.dart';
 import 'activity_my_qr_view.dart';
 import 'edit_activity_view.dart';
 import 'package:sacdia_app/core/widgets/sac_badge.dart';
+import '../../../../core/utils/extensions.dart' show AsyncValueExtensions;
 
 /// Activity detail screen.
 ///
@@ -143,7 +144,8 @@ class _ActivityDetailViewState extends ConsumerState<ActivityDetailView> {
 
   /// Staff attendance panel (QR and manual marking) for every platform.
   void _openAttendance() {
-    final activity = ref.read(activityDetailProvider(widget.activityId)).value;
+    final activity =
+        ref.read(activityDetailProvider(widget.activityId)).currentValue;
     Navigator.of(context).push(
       SacSharedAxisRoute(
         builder: (_) => ActivityAttendanceView(
@@ -156,7 +158,8 @@ class _ActivityDetailViewState extends ConsumerState<ActivityDetailView> {
   }
 
   void _openMyQr() {
-    final activity = ref.read(activityDetailProvider(widget.activityId)).value;
+    final activity =
+        ref.read(activityDetailProvider(widget.activityId)).currentValue;
     Navigator.of(context).push(
       SacSharedAxisRoute(
         builder: (_) => ActivityMyQrView(
@@ -170,7 +173,8 @@ class _ActivityDetailViewState extends ConsumerState<ActivityDetailView> {
 
   /// Virtual activities: staff marks who actually attended.
   Future<void> _openRoster() async {
-    final activity = ref.read(activityDetailProvider(widget.activityId)).value;
+    final activity =
+        ref.read(activityDetailProvider(widget.activityId)).currentValue;
     final saved = await Navigator.of(context).push<bool>(
       SacSharedAxisRoute(
         builder: (_) => ActivityManualAttendanceView(
@@ -523,7 +527,7 @@ class _ActivityDetailViewState extends ConsumerState<ActivityDetailView> {
             hasCapability(user, 'club.operational_staff'));
     final canEdit = access.canManageActivities && canUpdateActivities(user);
     final canDelete = access.canManageActivities && canDeleteActivities(user);
-    final activity = activityAsync.value;
+    final activity = activityAsync.currentValue;
     final moreAction = activity == null
         ? null
         : _buildMoreAction(

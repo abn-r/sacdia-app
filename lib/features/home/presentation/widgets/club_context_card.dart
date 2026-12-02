@@ -15,6 +15,7 @@ import '../../../auth/presentation/providers/auth_providers.dart';
 import '../../../club/presentation/providers/club_providers.dart';
 import '../../../profile/presentation/providers/profile_providers.dart';
 import 'package:sacdia_app/core/theme/app_theme.dart';
+import '../../../../core/utils/extensions.dart' show AsyncValueExtensions;
 
 /// Card que muestra el club/sección activo y permite cambiar de contexto.
 ///
@@ -47,7 +48,7 @@ class ClubContextCard extends ConsumerWidget {
 
     // Try to get the club type name from the section data
     final sectionAsync = ref.watch(currentClubSectionProvider);
-    final clubTypeName = sectionAsync.value?.clubTypeName ??
+    final clubTypeName = sectionAsync.currentValue?.clubTypeName ??
         tr('home.club_context.default_club_type');
 
     final c = context.sac;

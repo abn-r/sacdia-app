@@ -21,6 +21,7 @@ import '../widgets/member_ranking_list_tile.dart';
 import '../widgets/ranking_empty_state.dart';
 import '../widgets/ranking_skeleton.dart';
 import 'package:sacdia_app/core/theme/app_theme.dart';
+import '../../../../core/utils/extensions.dart' show AsyncValueExtensions;
 
 /// Pantalla de ranking de miembros clasificados dentro de una sección.
 ///
@@ -66,7 +67,7 @@ class SectionRankingScreen extends ConsumerWidget {
                     reason: RankingEmptyReason.noData);
               }
 
-              final ctx = ctxAsync.value;
+              final ctx = ctxAsync.currentValue;
               final user = authView.user;
               if (ctx == null || !canViewSectionRankings(user)) {
                 if (ctxAsync.isLoading || authView.isLoading) {

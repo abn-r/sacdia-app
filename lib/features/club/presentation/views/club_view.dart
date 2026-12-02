@@ -21,6 +21,7 @@ import '../../domain/entities/club_info.dart';
 import '../providers/club_providers.dart';
 import '../widgets/club_profile_widgets.dart';
 import 'club_edit_view.dart';
+import '../../../../core/utils/extensions.dart' show AsyncValueExtensions;
 
 /// Mi club: the club's ficha, read-only for everyone.
 ///
@@ -35,7 +36,7 @@ class ClubView extends ConsumerWidget {
     final c = context.sac;
     final sectionAsync = ref.watch(currentClubSectionProvider);
     final canEdit = ref.watch(canEditClubProvider).value ?? false;
-    final section = sectionAsync.value;
+    final section = sectionAsync.currentValue;
     final clubId = section?.mainClubId ?? '';
     final club =
         clubId.isEmpty ? null : ref.watch(clubInfoProvider(clubId)).value;

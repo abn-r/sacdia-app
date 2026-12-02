@@ -20,6 +20,7 @@ import '../../../auth/presentation/providers/auth_providers.dart';
 import '../../../qr/presentation/providers/qr_member_token_provider.dart';
 import '../../../virtual_card/presentation/widgets/virtual_card_qr_tile.dart';
 import '../providers/activities_providers.dart';
+import '../../../../core/utils/extensions.dart' show AsyncValueExtensions;
 
 /// "Mi asistencia": the member's QR, big and bright, for a leader to scan.
 /// While open it polls the activity; once the member shows up in the
@@ -88,8 +89,10 @@ class _ActivityMyQrViewState extends ConsumerState<ActivityMyQrView> {
     final userId = ref.watch(authNotifierProvider.select((v) => v.value?.id));
     final userName =
         ref.watch(authNotifierProvider.select((v) => v.value?.name)) ?? '';
-    final attendees =
-        ref.watch(activityDetailProvider(widget.activityId)).value?.attendees;
+    final attendees = ref
+        .watch(activityDetailProvider(widget.activityId))
+        .currentValue
+        ?.attendees;
     final registered = _isRegistered(attendees, userId);
 
     ref.listen(activityDetailProvider(widget.activityId), (_, next) {

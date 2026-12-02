@@ -43,6 +43,7 @@ import 'medical_info_view.dart';
 import 'settings_view.dart';
 import 'package:sacdia_app/core/animations/page_transitions.dart';
 import 'package:sacdia_app/core/theme/app_theme.dart';
+import '../../../../core/utils/extensions.dart' show AsyncValueExtensions;
 
 // ─── Main screen ─────────────────────────────────────────────────────────────
 
@@ -60,14 +61,23 @@ class ProfileView extends ConsumerWidget {
     final c = context.sac;
 
     // Use cached data if available so the header shows immediately on re-visits.
-    final cachedProfile = profileState.value;
+    // Only this user's: after a logout or a switch to a dependent the purge
+    // reloads the provider still holding the previous profile. The notifier's
+    // own reloads (saving, refreshing) keep the current profile on screen.
+    final userId = ref.watch(authNotifierProvider.select((v) => v.value?.id));
+    // previous-value-checked: kept only when it is this user's profile.
+    final previous = profileState.value;
+    final cachedProfile =
+        previous != null && previous.id.trim() == userId?.trim()
+            ? previous
+            : null;
     final isFirstLoad = cachedProfile == null && profileState.isLoading;
 
     return Scaffold(
       backgroundColor: c.background,
       body: SafeArea(
         child: profileState.when(
-          skipLoadingOnReload: true,
+          skipLoadingOnReload: cachedProfile != null,
           data: (profile) {
             if (profile == null) {
               return Center(
@@ -94,7 +104,7 @@ class ProfileView extends ConsumerWidget {
             // Same rule as Mis clases: only for someone eligible for a
             // certification or already enrolled in one.
             final showCertifications =
-                ref.watch(certificationsAccessProvider).value ?? false;
+                ref.watch(certificationsAccessProvider).currentValue ?? false;
 
             return _ProfileScrollBody(
               profile: profile,
@@ -134,8 +144,8 @@ class ProfileView extends ConsumerWidget {
             if (isFirstLoad) {
               return _ProfileFirstLoadSkeleton(hPad: hPad);
             }
-            // Should not reach here because skipLoadingOnReload: true keeps
-            // the previous data visible during background refreshes.
+            // Should not reach here: this user's profile stays visible during
+            // background reloads (skipLoadingOnReload).
             return const SizedBox.shrink();
           },
           error: (error, stack) => Center(

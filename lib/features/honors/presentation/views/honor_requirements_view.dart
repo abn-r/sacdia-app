@@ -27,6 +27,7 @@ import 'package:sacdia_app/features/honors/presentation/views/honor_requirement_
 import 'package:sacdia_app/features/honors/presentation/widgets/honor_submit_bar.dart';
 import 'package:sacdia_app/features/honors/presentation/widgets/honor_work_info_tab.dart';
 import 'package:sacdia_app/features/validation/domain/entities/validation.dart';
+import '../../../../core/utils/extensions.dart' show AsyncValueExtensions;
 import 'package:sacdia_app/features/validation/presentation/providers/validation_providers.dart'
     show submitValidationProvider;
 
@@ -94,7 +95,7 @@ class _HonorRequirementsViewState extends ConsumerState<HonorRequirementsView> {
 
     final honor = ref
         .watch(allHonorsProvider)
-        .value
+        .currentValue
         ?.where((h) => h.id == widget.honorId)
         .firstOrNull;
     final categoryId = honor?.categoryId ?? userHonor?.honorCategoryId;
@@ -141,7 +142,7 @@ class _HonorRequirementsViewState extends ConsumerState<HonorRequirementsView> {
     // Keep showing the last data while a reload runs (a save or a submit
     // invalidates the providers); only a first load shows the skeleton.
     final requirements = requirementsAsync.value;
-    final progress = progressAsync.value;
+    final progress = progressAsync.currentValue;
     if (requirements == null || progress == null) {
       final error = requirementsAsync.hasError
           ? requirementsAsync.error

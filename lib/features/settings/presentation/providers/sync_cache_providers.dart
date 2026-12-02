@@ -14,6 +14,7 @@ import '../../domain/entities/cache_info.dart';
 import '../../domain/entities/sync_result.dart';
 import '../../domain/repositories/cache_repository.dart';
 import 'server_cache_invalidation.dart';
+import '../../../../core/utils/extensions.dart' show AsyncValueExtensions;
 
 /// Singleton repository. Kept non-autoDispose — the repo is cheap and we
 /// want [cacheInfoProvider] / mutations to share one instance across
@@ -78,7 +79,7 @@ class SyncController extends Notifier<SyncControllerState> {
       await bumpCatalogCacheGeneration(storage);
       await clearDashboardSummaryDiskCache(storage);
       await ref.read(jsonFileCacheProvider).deleteAll();
-      final ctx = rtRef.read(clubContextProvider).value;
+      final ctx = rtRef.read(clubContextProvider).currentValue;
       RealtimeResourceRegistry.invalidateAll(rtRef, ctx?.sectionId ?? -1);
       invalidateSessionServerCaches(rtRef);
       result = await repo.recordSuccessfulSync(DateTime.now());
@@ -135,7 +136,7 @@ class ClearCacheController extends Notifier<ClearCacheState> {
         await repo.clearAllData();
         ref.read(jsonFileCacheProvider).resetSession();
         final rtRef = RealtimeRef.fromRef(ref);
-        final ctx = ref.read(clubContextProvider).value;
+        final ctx = ref.read(clubContextProvider).currentValue;
         RealtimeResourceRegistry.invalidateAll(rtRef, ctx?.sectionId ?? -1);
         invalidateSessionServerCaches(rtRef);
       }

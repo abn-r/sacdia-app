@@ -9,6 +9,7 @@ import '../../../../core/widgets/sac_pressable.dart';
 import '../../../../core/widgets/sac_sheet.dart';
 import '../../../classes/domain/entities/progressive_class.dart';
 import '../../../classes/presentation/providers/classes_providers.dart';
+import '../../../../core/utils/extensions.dart' show AsyncValueExtensions;
 
 // ── Estado visual de cada clase ──────────────────────────────────────────────
 
@@ -36,7 +37,7 @@ class ClassStatusCircles extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final classesAsync = ref.watch(userClassesProvider);
-    final catalog = ref.watch(allClassesProvider).value ?? const [];
+    final catalog = ref.watch(allClassesProvider).currentValue ?? const [];
     return classesAsync.when(
       data: (classes) => _buildContent(context, classes, catalog),
       loading: () => const SizedBox(height: 80),

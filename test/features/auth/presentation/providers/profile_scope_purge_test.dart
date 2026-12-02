@@ -6,6 +6,7 @@ import 'package:sacdia_app/core/auth/acting_for_session.dart';
 import 'package:sacdia_app/core/errors/failures.dart';
 import 'package:sacdia_app/core/providers/riverpod_aliases.dart';
 import 'package:sacdia_app/core/storage/json_file_cache.dart';
+import 'package:sacdia_app/core/utils/extensions.dart';
 import 'package:sacdia_app/features/achievements/domain/repositories/achievements_repository.dart';
 import 'package:sacdia_app/features/achievements/presentation/providers/achievements_providers.dart';
 import 'package:sacdia_app/features/auth/domain/entities/acting_for_info.dart';
@@ -45,6 +46,24 @@ final _derivedFromAuth = Provider<int>((ref) {
 final _neverMounted = Provider<int>((ref) {
   fail('a provider that was never mounted must not be instantiated');
 });
+
+/// Whose data a profile-scoped provider loads: the test switches it before
+/// purging, like `/auth/me` answering for the next profile.
+String _owner = 'tutor';
+
+/// Async state of ONE profile, registered in the purge like the real ones.
+final _profileData = FutureProvider<String>((ref) async {
+  final owner = _owner;
+  await Future<void>.delayed(const Duration(milliseconds: 10));
+  return owner;
+});
+
+/// What a screen built with `when()` and its defaults shows.
+String _rendered(AsyncValue<String> value) => value.when(
+      data: (owner) => 'data:$owner',
+      error: (_, __) => 'error',
+      loading: () => 'loading',
+    );
 
 class _FakeAchievementsRepo implements AchievementsRepository {
   _FakeAchievementsRepo(this.onCall);
@@ -105,6 +124,7 @@ void main() {
 
   setUp(() {
     _derivedBuilds = 0;
+    _owner = 'tutor';
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(
       const MethodChannel('home_widget'),
@@ -146,6 +166,62 @@ void main() {
       container.read(_authLikeProvider.notifier).purge();
 
       expect(container.exists(_neverMounted), isFalse);
+    });
+  });
+
+  group('after a purge, the previous profile is never shown', () {
+    late ProviderContainer container;
+
+    setUp(() {
+      container = createTestContainer(
+        overrides: [
+          profileScopedProvidersProvider.overrideWithValue([_profileData]),
+        ],
+      );
+    });
+
+    test('a screen kept mounted renders loading, then the next profile',
+        () async {
+      final rendered = <String>[];
+      final screen = container.listen<AsyncValue<String>>(
+        _profileData,
+        (_, next) => rendered.add(_rendered(next)),
+      );
+      addTearDown(screen.close);
+      expect(await container.read(_profileData.future), 'tutor');
+      rendered.clear();
+
+      _owner = 'ana';
+      container.read(_authLikeProvider.notifier).purge();
+      expect(await container.read(_profileData.future), 'ana');
+
+      expect(rendered, isNot(contains('data:tutor')));
+      expect(rendered.last, 'data:ana');
+    });
+
+    test('the first screen of the next profile renders loading', () async {
+      expect(await container.read(_profileData.future), 'tutor');
+
+      _owner = 'ana';
+      container.read(_authLikeProvider.notifier).purge();
+
+      final first = container.read(_profileData);
+      expect(_rendered(first), 'loading');
+      expect(first.currentValue, isNull);
+      expect(await container.read(_profileData.future), 'ana');
+      expect(container.read(_profileData).currentValue, 'ana');
+    });
+
+    test('a plain refresh keeps the current value on screen', () async {
+      final screen = container.listen(_profileData, (_, __) {});
+      addTearDown(screen.close);
+      expect(await container.read(_profileData.future), 'tutor');
+
+      container.invalidate(_profileData);
+      final refreshing = container.read(_profileData);
+      expect(refreshing.isLoading, isTrue);
+      expect(_rendered(refreshing), 'data:tutor');
+      expect(refreshing.currentValue, 'tutor');
     });
   });
 

@@ -12,6 +12,7 @@ import '../../../members/presentation/providers/members_providers.dart';
 import '../providers/classes_providers.dart';
 import '../widgets/grouped_class_skeleton.dart';
 import '../widgets/grouped_members_body.dart';
+import '../../../../core/utils/extensions.dart' show AsyncValueExtensions;
 
 /// Members of one class and how far along each is, lowest progress first.
 /// Route: `/home/grouped-class/class/:classId`.
@@ -75,7 +76,8 @@ class _ClassMembersProgressViewState
     final query = _query;
     final membersAsync = ref.watch(classMembersProgressProvider(query));
     final className = _resolveClassName();
-    final clubTypeName = ref.watch(clubContextProvider).value?.clubTypeName;
+    final clubTypeName =
+        ref.watch(clubContextProvider).currentValue?.clubTypeName;
 
     return Scaffold(
       extendBodyBehindAppBar: true,
