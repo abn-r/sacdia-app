@@ -1126,6 +1126,7 @@
       "empty_this_type": "Nenhuma atividade deste tipo",
       "empty_general": "Nenhuma atividade disponível",
       "error_load": "Erro ao carregar atividades",
+      "offline_title": "Sem conexão",
       "no_club": "Você verá aqui as atividades do seu clube quando o clube aceitar você.",
       "pending_title": "Sua solicitação está em análise",
       "pending_body": "Você pediu para entrar em {club} ({type}). Você verá aqui as atividades do clube quando for aceito.",

@@ -112,6 +112,10 @@ Activity _activity({
 /// El servidor rechaza la agenda (p. ej. 403 de un club ajeno). Cuenta los
 /// intentos para comprobar que «Reintentar» vuelve a pedirla.
 class _ForbiddenRepo implements ActivitiesRepository {
+  _ForbiddenRepo(
+      {this.failure = const ServerFailure(message: 'Forbidden', code: 403)});
+
+  final Failure failure;
   int calls = 0;
 
   @override
@@ -122,7 +126,7 @@ class _ForbiddenRepo implements ActivitiesRepository {
     RequestCancelToken? cancelToken,
   }) async {
     calls++;
-    return const Left(ServerFailure(message: 'Forbidden', code: 403));
+    return Left(failure);
   }
 
   @override
@@ -495,6 +499,28 @@ void main() {
       );
 
       await expectErrorWithRetry(tester, repo);
+    });
+
+    testWidgets('a connection failure says so and keeps the retry',
+        (tester) async {
+      final repo = _ForbiddenRepo(
+        failure: const ConnectionFailure(message: 'unreachable'),
+      );
+      await pumpScreen(
+        tester,
+        const ActivitiesListView(),
+        user: _staffDevice(clubId: 7),
+        overrides: [activitiesRepositoryProvider.overrideWithValue(repo)],
+      );
+
+      expect(find.text('Sin conexión'), findsOneWidget);
+      expect(find.text('Error de conexión. Comprueba tu red.'), findsOneWidget);
+      expect(find.text('Error al cargar actividades'), findsNothing);
+
+      await tester.tap(find.text('Reintentar'));
+      await tester.pumpAndSettle();
+      expect(repo.calls, 2);
+      expect(find.text('Sin conexión'), findsOneWidget);
     });
   });
 }

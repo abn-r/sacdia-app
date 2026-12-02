@@ -44,6 +44,8 @@ class ActivitiesRepositoryImpl implements ActivitiesRepository {
       return Right(activities);
     } on ServerException catch (e) {
       return Left(ServerFailure(message: e.message, code: e.code));
+    } on ConnectionException catch (e) {
+      return Left(ConnectionFailure(message: e.message));
     } on AuthException catch (e) {
       return Left(AuthFailure(message: e.message, code: e.code));
     } catch (e) {

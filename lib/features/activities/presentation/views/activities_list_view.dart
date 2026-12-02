@@ -618,8 +618,13 @@ class _ActivitiesListViewState extends ConsumerState<ActivitiesListView> {
                     },
                     child: SacErrorState(
                       scrollable: true,
-                      title: 'activities.list.error_load'.tr(),
+                      title: isConnectivityError(error)
+                          ? 'activities.list.offline_title'.tr()
+                          : 'activities.list.error_load'.tr(),
                       message: userErrorMessage(error),
+                      icon: isConnectivityError(error)
+                          ? HugeIcons.strokeRoundedWifiOff01
+                          : HugeIcons.strokeRoundedAlert02,
                       onRetry: () {
                         ref.invalidate(clubActivitiesProvider);
                       },

@@ -27,10 +27,15 @@ String userErrorMessage(
     final message = key.tr();
     if (message != key) return message;
   }
-  if (error is ConnectionException ||
-      error is ConnectionFailure ||
-      error is NetworkFailure) {
+  if (isConnectivityError(error)) {
     return 'errors.connection_error'.tr();
   }
   return fallbackKey.tr();
 }
+
+/// `true` cuando el error es de conectividad (sin red, timeout o servidor
+/// inalcanzable). Las vistas lo usan para mostrar un estado «sin conexión».
+bool isConnectivityError(Object? error) =>
+    error is ConnectionException ||
+    error is ConnectionFailure ||
+    error is NetworkFailure;
