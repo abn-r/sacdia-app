@@ -51,6 +51,12 @@ String _formatHistoryDate(BuildContext context, DateTime? date) {
   return SacDateFormatter.dateTimeShort(date);
 }
 
+/// The enrollment date is a calendar date (sent as midnight UTC): it has no
+/// time and must not shift to the local zone, or west of UTC it shows the day
+/// before at 18:00.
+String _formatEnrollmentDate(DateTime date) =>
+    SacDateFormatter.formatCalendar(date, 'd MMM yyyy');
+
 String? honorTrimmedOrNull(String? value) {
   final trimmed = value?.trim();
   return trimmed == null || trimmed.isEmpty ? null : trimmed;
@@ -169,7 +175,7 @@ class HonorValidationHistoryCard extends StatelessWidget {
       _HistoryInfoRow(
         icon: HugeIcons.strokeRoundedCalendar01,
         label: 'honors.detail.history_registered_label'.tr(),
-        value: _formatHistoryDate(context, userHonor.date),
+        value: _formatEnrollmentDate(userHonor.date),
       ),
       _HistoryInfoRow(
         icon: HugeIcons.strokeRoundedClock01,
