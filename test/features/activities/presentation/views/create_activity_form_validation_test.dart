@@ -3,8 +3,10 @@ import 'dart:io';
 
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:sacdia_app/features/activities/domain/entities/create_activity_request.dart';
 import 'package:sacdia_app/features/activities/domain/entities/activity.dart';
 import 'package:sacdia_app/features/activities/presentation/providers/activities_providers.dart';
 import 'package:sacdia_app/features/activities/presentation/views/edit_activity_view.dart';
@@ -227,9 +229,78 @@ void main() {
     expect(find.text('Seleccionar lugar en el mapa', skipOffstage: false),
         findsOneWidget);
   });
+
+  testWidgets('a virtual activity can be saved without an image',
+      (tester) async {
+    tester.view.physicalSize = const Size(400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final spy = _SpyCreateNotifier();
+    await tester.pumpWidget(
+      _app(
+        translations,
+        extraOverrides: [
+          createActivityNotifierProvider.overrideWith(() => spy)
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final scrollable = find.byType(Scrollable).first;
+    await tester.enterText(find.byType(TextFormField).first, 'Reunión virtual');
+
+    await tester.scrollUntilVisible(find.text('Virtual'), 300,
+        scrollable: scrollable);
+    await tester.tap(find.text('Virtual'));
+    await tester.pumpAndSettle();
+
+    // The image picker is still offered, as an optional field.
+    expect(find.text('Imagen de la actividad'), findsOneWidget);
+
+    await tester.scrollUntilVisible(find.text('Fecha *'), 300,
+        scrollable: scrollable);
+    await tester.tap(find.text('Seleccionar fecha').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Aceptar'));
+    await tester.pumpAndSettle();
+
+    final saveButton = find.text('Crear Actividad');
+    await tester.scrollUntilVisible(saveButton, 300, scrollable: scrollable);
+    await tester.tap(saveButton);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Selecciona una imagen para la actividad virtual'),
+        findsNothing);
+    expect(spy.createCalls, 1);
+    expect(spy.lastPlatform, 1);
+    expect(spy.lastImage, isNull);
+  });
 }
 
-Widget _app(Map<String, dynamic> translations, {Widget? home}) =>
+class _SpyCreateNotifier extends CreateActivityNotifier {
+  int createCalls = 0;
+  int? lastPlatform;
+  String? lastImage;
+
+  @override
+  Future<bool> create({
+    required int clubId,
+    required CreateActivityRequest request,
+  }) async {
+    createCalls++;
+    lastPlatform = request.platform;
+    lastImage = request.image;
+    return false;
+  }
+}
+
+Widget _app(
+  Map<String, dynamic> translations, {
+  Widget? home,
+  List<Override> extraOverrides = const [],
+}) =>
     testProviderScope(
       overrides: [
         activityTypesProvider.overrideWith(
@@ -240,6 +311,7 @@ Widget _app(Map<String, dynamic> translations, {Widget? home}) =>
         currentEcclesiasticalYearProvider.overrideWith((ref) async => null),
         clubContextProvider.overrideWith((ref) async => null),
         clubSectionsForActivityProvider.overrideWith((ref) async => []),
+        ...extraOverrides,
       ],
       child: EasyLocalization(
         supportedLocales: const [Locale('es')],
