@@ -109,7 +109,15 @@ class AppBootstrapNotifier extends AsyncNotifier<AppBootstrapState> {
   Future<AppBootstrapState> _validateAndRetry() async {
     UserEntity? user;
     try {
-      user = await ref.read(authNotifierProvider.future);
+      // Con auth ya resuelto se lee su estado, no `.future`: esta construcción
+      // puede correr mientras auth notifica una sesión nueva (el router lee el
+      // arranque desde su oyente de auth), y en ese momento Riverpod aún no
+      // actualizó `.future`, que resuelve la sesión ANTERIOR. Validarla dejaba
+      // el arranque en `AppBootstrapUnauthenticated` con la sesión iniciada.
+      final authState = ref.read(authNotifierProvider);
+      user = authState.isLoading || authState.hasError
+          ? await ref.read(authNotifierProvider.future)
+          : authState.value;
     } catch (e, st) {
       AppLogger.e('Auth future threw: $e', tag: _tag, error: e, stackTrace: st);
       return AppBootstrapError(
