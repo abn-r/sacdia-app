@@ -353,7 +353,8 @@ class _HonorGridItem extends StatelessWidget {
                   ? SacNetworkImage(
                       imageUrl: imageUrl,
                       fit: BoxFit.contain,
-                      memCacheWidth: 288,
+                      // Height only: fixing both sides decodes the patch into
+                      // a forced square and flattens the oval ones.
                       memCacheHeight: 288,
                       errorWidget: (_, __, ___) => _InitialsBox(
                         initials: initials,

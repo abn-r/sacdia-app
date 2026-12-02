@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sacdia_app/core/widgets/sac_network_image.dart';
 import 'package:sacdia_app/features/honors/domain/entities/user_honor.dart';
 import 'package:sacdia_app/features/honors/presentation/providers/honors_providers.dart';
 import 'package:sacdia_app/features/master_honors/presentation/providers/master_honors_providers.dart';
@@ -88,6 +89,32 @@ void main() {
         find.text('profile.honors_section.status_rejected'),
         findsOneWidget,
       );
+    });
+
+    testWidgets(
+        'decodes the patch by height only so an oval one is not flattened',
+        (tester) async {
+      await pumpSection(tester, [
+        UserHonor(
+          id: 1,
+          honorId: 1,
+          userId: 'user-1',
+          honorName: 'Acuarios',
+          honorImageUrl: 'https://example.com/acuarios.png',
+          honorCategoryName: 'Naturaleza',
+          honorCategoryId: 1,
+          validationStatus: 'APPROVED',
+          date: DateTime(2026, 6, 11),
+        ),
+      ]);
+
+      final image = tester.widget<SacNetworkImage>(
+        find.byType(SacNetworkImage),
+      );
+
+      expect(image.memCacheWidth, isNull);
+      expect(image.memCacheHeight, 288);
+      expect(image.fit, BoxFit.contain);
     });
   });
 }
