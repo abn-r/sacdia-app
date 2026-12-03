@@ -103,8 +103,11 @@ class ClubMemberModel extends ClubMember {
       classCounselorEligible: classCounselorEligibleRaw is bool
           ? classCounselorEligibleRaw
           : _looksLikeGuideMajor(currentClassName),
+      // Sin el campo NO se asume inscrito: `GET /users/:id` (detalle y perfil de
+      // una solicitud) no lo trae y un aspirante aparecía como «Inscrito». La
+      // lista del club sí lo manda siempre (`is_enrolled: member.active`).
       isEnrolled:
-          json['is_enrolled'] as bool? ?? json['enrolled'] as bool? ?? true,
+          json['is_enrolled'] as bool? ?? json['enrolled'] as bool? ?? false,
       clubSectionId: json['club_section_id'] is int
           ? json['club_section_id'] as int
           : int.tryParse(json['club_section_id']?.toString() ?? ''),

@@ -11,6 +11,7 @@ import 'package:sacdia_app/core/theme/sac_colors.dart';
 import 'package:sacdia_app/core/utils/responsive.dart';
 import 'package:sacdia_app/core/utils/role_utils.dart';
 import 'package:sacdia_app/core/widgets/sac_badge.dart';
+import 'package:sacdia_app/core/errors/forbidden.dart';
 import 'package:sacdia_app/core/errors/user_error_message.dart';
 import 'package:sacdia_app/core/widgets/sac_error_state.dart';
 import 'package:sacdia_app/core/widgets/sac_loading.dart';
@@ -108,6 +109,9 @@ class MemberProfileView extends ConsumerWidget {
               ),
               data: (fullDetail) => _ProfileScrollBody(
                 detail: fullDetail,
+                // `GET /users/:id` no dice si está inscrito: lo sabe la fila que
+                // se abrió (lista del club = real; solicitud = no inscrito).
+                isEnrolled: member.isEnrolled,
                 hPad: hPad,
                 canViewMedical: canViewMedical,
                 // Fase 4: el director puede generar un código de acceso para una
@@ -130,6 +134,7 @@ class MemberProfileView extends ConsumerWidget {
 
 class _ProfileScrollBody extends StatelessWidget {
   final ClubMember detail;
+  final bool isEnrolled;
   final double hPad;
   final bool canViewMedical;
   final bool showAdultClaim;
@@ -137,6 +142,7 @@ class _ProfileScrollBody extends StatelessWidget {
 
   const _ProfileScrollBody({
     required this.detail,
+    required this.isEnrolled,
     required this.hPad,
     required this.canViewMedical,
     this.showAdultClaim = false,
@@ -152,7 +158,7 @@ class _ProfileScrollBody extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const SizedBox(height: 16),
-          _MemberProfileHeader(member: detail),
+          _MemberProfileHeader(member: detail, isEnrolled: isEnrolled),
           if (showAdultClaim && claimSectionId != null) ...[
             const SizedBox(height: 16),
             DirectorAdultClaimRow(
@@ -165,7 +171,7 @@ class _ProfileScrollBody extends StatelessWidget {
           const SizedBox(height: 24),
           _PersonalInfoSection(detail: detail),
           const SizedBox(height: 20),
-          _ClubInfoSection(detail: detail),
+          _ClubInfoSection(detail: detail, isEnrolled: isEnrolled),
           const SizedBox(height: 20),
           _ClassesSection(userId: detail.userId),
           const SizedBox(height: 20),
@@ -243,8 +249,9 @@ class _PersonalInfoSection extends StatelessWidget {
 
 class _ClubInfoSection extends StatelessWidget {
   final ClubMember detail;
+  final bool isEnrolled;
 
-  const _ClubInfoSection({required this.detail});
+  const _ClubInfoSection({required this.detail, required this.isEnrolled});
 
   @override
   Widget build(BuildContext context) {
@@ -271,7 +278,7 @@ class _ClubInfoSection extends StatelessWidget {
         InfoItem(
           icon: HugeIcons.strokeRoundedTicketStar,
           label: 'members.profile_view.enrollment_status_label'.tr(),
-          value: detail.isEnrolled
+          value: isEnrolled
               ? 'members.common.enrolled'.tr()
               : 'members.common.not_enrolled'.tr(),
         ),
@@ -689,8 +696,8 @@ class _AllergiesBody extends ConsumerWidget {
         padding: EdgeInsets.symmetric(vertical: 4),
         child: SacLoadingSmall(),
       ),
-      error: (e, _) => SacErrorState.inline(
-        message: 'members.profile_view.load_error'.tr(),
+      error: (e, _) => _medicalLoadError(
+        e,
         onRetry: () => ref.invalidate(memberAllergiesProvider(userId)),
       ),
       data: (allergies) => allergies.isEmpty
@@ -717,8 +724,8 @@ class _DiseasesBody extends ConsumerWidget {
         padding: EdgeInsets.symmetric(vertical: 4),
         child: SacLoadingSmall(),
       ),
-      error: (e, _) => SacErrorState.inline(
-        message: 'members.profile_view.load_error'.tr(),
+      error: (e, _) => _medicalLoadError(
+        e,
         onRetry: () => ref.invalidate(memberDiseasesProvider(userId)),
       ),
       data: (diseases) => diseases.isEmpty
@@ -745,8 +752,8 @@ class _MedicinesBody extends ConsumerWidget {
         padding: EdgeInsets.symmetric(vertical: 4),
         child: SacLoadingSmall(),
       ),
-      error: (e, _) => SacErrorState.inline(
-        message: 'members.profile_view.load_error'.tr(),
+      error: (e, _) => _medicalLoadError(
+        e,
         onRetry: () => ref.invalidate(memberMedicinesProvider(userId)),
       ),
       data: (medicines) => medicines.isEmpty
@@ -774,8 +781,8 @@ class _EmergencyContactsBody extends ConsumerWidget {
         padding: EdgeInsets.symmetric(vertical: 4),
         child: SacLoadingSmall(),
       ),
-      error: (e, _) => SacErrorState.inline(
-        message: 'members.profile_view.load_error'.tr(),
+      error: (e, _) => _medicalLoadError(
+        e,
         onRetry: () => ref.invalidate(memberEmergencyContactsProvider(userId)),
       ),
       data: (contacts) {
@@ -907,6 +914,20 @@ class _ChipWrap extends StatelessWidget {
   }
 }
 
+/// Error de una tarjeta médica. Un 403 en el perfil de un aspirante significa
+/// «todavía sin acceso» (se abre al aprobar la solicitud), no un fallo: sin
+/// «Reintentar». Cualquier otro error conserva el aviso con reintento.
+Widget _medicalLoadError(Object error, {required VoidCallback onRetry}) {
+  if (isForbiddenFailure(error)) {
+    return _EmptyLabel(
+        'members.profile_view.medical_available_on_approval'.tr());
+  }
+  return SacErrorState.inline(
+    message: 'members.profile_view.load_error'.tr(),
+    onRetry: onRetry,
+  );
+}
+
 class _EmptyLabel extends StatelessWidget {
   final String text;
 
@@ -929,8 +950,9 @@ class _EmptyLabel extends StatelessWidget {
 
 class _MemberProfileHeader extends StatelessWidget {
   final ClubMember member;
+  final bool isEnrolled;
 
-  const _MemberProfileHeader({required this.member});
+  const _MemberProfileHeader({required this.member, required this.isEnrolled});
 
   @override
   Widget build(BuildContext context) {
@@ -978,10 +1000,10 @@ class _MemberProfileHeader extends StatelessWidget {
                       variant: SacBadgeVariant.secondary,
                     ),
                   SacBadge(
-                    label: member.isEnrolled
+                    label: isEnrolled
                         ? 'members.common.enrolled'.tr()
                         : 'members.common.not_enrolled'.tr(),
-                    variant: member.isEnrolled
+                    variant: isEnrolled
                         ? SacBadgeVariant.secondary
                         : SacBadgeVariant.neutral,
                   ),

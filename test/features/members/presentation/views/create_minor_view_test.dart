@@ -165,7 +165,7 @@ void main() {
     expect(container.read(createdMinorUserIdsProvider), {'luis-9'});
     expect(
       find.text(
-          'Luis quedó registrado. Falta que otra persona verifique la ficha firmada.'),
+          'Se registró a Luis. Falta que otra persona verifique la ficha firmada.'),
       findsOneWidget,
     );
     await tester.pumpAndSettle();
