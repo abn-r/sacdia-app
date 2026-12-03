@@ -76,7 +76,7 @@ class _FakeAuthRemoteDataSource implements AuthRemoteDataSource {
   Future<void> switchContext(String assignmentId) => throw UnimplementedError();
 
   @override
-  Future<UserModel> updatePassword(
+  Future<void> updatePassword(
     String currentPassword,
     String newPassword,
   ) =>

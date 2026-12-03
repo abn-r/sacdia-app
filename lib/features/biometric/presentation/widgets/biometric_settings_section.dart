@@ -16,14 +16,28 @@ import '../providers/biometric_provider.dart';
 /// Si el dispositivo no soporta biometría o no tiene factores enrolados,
 /// el tile se renderea pero el switch queda deshabilitado con subtítulo
 /// explicativo.
-class BiometricSettingsSection extends ConsumerWidget {
+class BiometricSettingsSection extends ConsumerStatefulWidget {
   const BiometricSettingsSection({super.key});
 
-  Future<void> _onToggle(
-    BuildContext context,
-    WidgetRef ref,
-    bool newValue,
-  ) async {
+  @override
+  ConsumerState<BiometricSettingsSection> createState() =>
+      _BiometricSettingsSectionState();
+}
+
+class _BiometricSettingsSectionState
+    extends ConsumerState<BiometricSettingsSection> {
+  @override
+  void initState() {
+    super.initState();
+    // La capacidad pudo cambiar desde la última vez (huella enrolada o
+    // eliminada en Ajustes del sistema): se vuelve a evaluar al abrir
+    // Seguridad. Tras el primer frame para no invalidar durante el build.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) ref.invalidate(biometricCapabilityProvider);
+    });
+  }
+
+  Future<void> _onToggle(bool newValue) async {
     final notifier = ref.read(biometricProvider.notifier);
     if (!newValue) {
       await notifier.disable();
@@ -32,7 +46,7 @@ class BiometricSettingsSection extends ConsumerWidget {
     final result = await notifier.enable(
       reason: 'biometric.enroll_reason'.tr(),
     );
-    if (!context.mounted) return;
+    if (!mounted) return;
     switch (result) {
       case BiometricEnableResult.ok:
         SacSnackBar.show(context, 'biometric.enabled_success'.tr());
@@ -50,7 +64,7 @@ class BiometricSettingsSection extends ConsumerWidget {
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final state = ref.watch(biometricProvider);
     final capAsync = ref.watch(biometricCapabilityProvider);
 
@@ -77,7 +91,7 @@ class BiometricSettingsSection extends ConsumerWidget {
       title: 'biometric.tile_title'.tr(),
       subtitle: subtitle,
       value: state.enabled,
-      onChanged: switchEnabled ? (v) => _onToggle(context, ref, v) : null,
+      onChanged: switchEnabled ? _onToggle : null,
     );
   }
 }

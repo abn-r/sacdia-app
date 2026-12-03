@@ -247,6 +247,8 @@ class PersonalInfoRemoteDataSourceImpl implements PersonalInfoRemoteDataSource {
           .toList();
     } on DioException catch (e) {
       if (e.type == DioExceptionType.cancel) rethrow;
+      // Un 403 conserva su tipo: la vista distingue «aún sin acceso» de un fallo.
+      if (e.response?.statusCode == 403) throw businessErrorFrom(e);
       throw Exception(
           '${tr('post_registration.personal_info.errors.fetch_emergency_contacts')}: ${e.message}');
     }
@@ -370,6 +372,8 @@ class PersonalInfoRemoteDataSourceImpl implements PersonalInfoRemoteDataSource {
     } on DioException catch (e) {
       if (e.type == DioExceptionType.cancel) rethrow;
       if (e.response?.statusCode == 404) return [];
+      // Un 403 conserva su tipo: la vista distingue «aún sin acceso» de un fallo.
+      if (e.response?.statusCode == 403) throw businessErrorFrom(e);
       throw Exception(
           '${tr('post_registration.personal_info.errors.fetch_user_allergies')}: ${e.message}');
     }
@@ -440,6 +444,8 @@ class PersonalInfoRemoteDataSourceImpl implements PersonalInfoRemoteDataSource {
     } on DioException catch (e) {
       if (e.type == DioExceptionType.cancel) rethrow;
       if (e.response?.statusCode == 404) return [];
+      // Un 403 conserva su tipo: la vista distingue «aún sin acceso» de un fallo.
+      if (e.response?.statusCode == 403) throw businessErrorFrom(e);
       throw Exception(
           '${tr('post_registration.personal_info.errors.fetch_user_diseases')}: ${e.message}');
     }
@@ -510,6 +516,8 @@ class PersonalInfoRemoteDataSourceImpl implements PersonalInfoRemoteDataSource {
     } on DioException catch (e) {
       if (e.type == DioExceptionType.cancel) rethrow;
       if (e.response?.statusCode == 404) return [];
+      // Un 403 conserva su tipo: la vista distingue «aún sin acceso» de un fallo.
+      if (e.response?.statusCode == 403) throw businessErrorFrom(e);
       throw Exception(
           '${tr('post_registration.personal_info.errors.fetch_user_medicines')}: ${e.message}');
     }

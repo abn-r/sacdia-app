@@ -350,6 +350,9 @@ class _LoginViewState extends ConsumerState<LoginView> {
                                           LoginNotice.supervisedAccessRevoked =>
                                             'auth.login.notice.supervised_access_revoked'
                                                 .tr(),
+                                          LoginNotice.passwordChanged =>
+                                            'auth.login.notice.password_changed'
+                                                .tr(),
                                         },
                                         onDismiss: () => ref
                                             .read(loginNoticeProvider.notifier)

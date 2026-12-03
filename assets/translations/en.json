@@ -371,7 +371,7 @@
     "forgot_password_success_body": "Check your inbox at {email}",
     "back_to_login": "Back to sign in",
     "forgot_password_button": "Send link",
-    "register_success": "Account created. You can now sign in.",
+    "register_success": "Account created.",
     "register_error": "Error registering account",
     "register_title": "Create account",
     "name_label": "Name",
@@ -379,7 +379,7 @@
     "paternal_surname_label": "Paternal surname",
     "paternal_surname_hint": "Paternal",
     "paternal_surname_field_name": "paternal surname",
-    "maternal_surname_label": "Maternal surname",
+    "maternal_surname_label": "Maternal surname (optional)",
     "maternal_surname_hint": "Maternal",
     "maternal_surname_field_name": "maternal surname",
     "password_hint": "Minimum 12 characters, uppercase, lowercase, number and symbol",
@@ -417,6 +417,14 @@
       "birthday_label": "Date of birth",
       "birthday_hint": "Select your date of birth",
       "birthday_required": "Select your date of birth",
+      "missing_hint": "Complete: {fields}",
+      "missing_name": "name",
+      "missing_paternal": "paternal surname",
+      "missing_birthday": "date of birth",
+      "missing_email": "valid email",
+      "missing_password": "password",
+      "missing_password_match": "matching passwords",
+      "missing_terms": "accept the terms",
       "age_gate": {
         "title": "You can't create an account yet",
         "message": "Ask your guardian to register you from My family.",
@@ -433,7 +441,8 @@
         "too_long": "That is too long"
       },
       "notice": {
-        "supervised_access_revoked": "Your guardian turned off or changed your access. Sign in again with your updated details."
+        "supervised_access_revoked": "Your guardian turned off or changed your access. Sign in again with your updated details.",
+        "password_changed": "Your password changed. Sign in again."
       }
     }
   },
@@ -648,6 +657,7 @@
     "guardianship_guardian_self_verify": "You cannot verify the consent of a minor you are a guardian of. Another authorized person from the club must do it.",
     "post_reg_duplicate_membership": "There is already an active membership or request in another club. Check it before sending a new one.",
     "auth_invalid_credentials": "Wrong email, username or password.",
+    "auth_invalid_password": "The current password is incorrect.",
     "auth_login_locked": "Too many attempts. Try again later.",
     "auth_login_locked_wait": "Too many attempts. Try again in {minutes} min.",
     "auth_login_throttled": "Too many attempts. Wait a moment and try again.",
@@ -3090,6 +3100,7 @@
       "medicines_title": "Medications",
       "emergency_contacts_title": "Emergency Contacts",
       "no_allergies": "No allergies registered",
+      "medical_available_on_approval": "Available once the request is approved",
       "no_diseases": "No diseases registered",
       "no_medicines": "No medications registered",
       "no_emergency_contacts": "No emergency contacts registered",
@@ -3326,7 +3337,7 @@
       "legal_prefix": "On behalf of the minor, I accept the ",
       "legal_unavailable": "The legal documents could not be loaded.",
       "submit": "Register minor",
-      "created_toast": "{name} is registered. Another person still has to verify the signed form.",
+      "created_toast": "{name} was registered. Another person still has to verify the signed form.",
       "errors": {
         "age_out_of_range": "That age is not valid to register a minor. The person must be under the age of majority in the club's country.",
         "no_active_year": "There is no current ecclesiastical year. The minor was not registered."

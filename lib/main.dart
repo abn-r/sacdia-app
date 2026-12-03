@@ -24,6 +24,8 @@ import 'core/l10n/sunday_first_material_localizations.dart';
 import 'core/config/router.dart';
 import 'core/onboarding/sac_onboarding.dart';
 import 'core/providers/app_provider_retry.dart';
+import 'core/storage/install_marker.dart';
+import 'core/storage/secure_storage.dart';
 import 'core/network/network_info.dart';
 import 'core/realtime/realtime_invalidation_handler.dart';
 import 'core/realtime/realtime_ref.dart';
@@ -35,6 +37,7 @@ import 'core/widgets/dismiss_keyboard_on_tap_outside.dart';
 import 'features/accessibility/presentation/providers/accessibility_provider.dart';
 import 'features/auth/presentation/providers/auth_providers.dart';
 import 'features/auth/presentation/widgets/acting_notice_listener.dart';
+import 'features/biometric/presentation/providers/biometric_provider.dart';
 import 'features/biometric/presentation/widgets/biometric_gate.dart';
 import 'features/family/presentation/widgets/acting_for_banner.dart';
 import 'features/family/presentation/widgets/family_prompt_host.dart';
@@ -198,6 +201,13 @@ Future<void> main() async {
     appRunner: () async {
       // Aseguramos que las dependencias de Flutter estén inicializadas
       WidgetsFlutterBinding.ensureInitialized();
+      // Primera ejecución tras (re)instalar: el Keychain de iOS sobrevive a la
+      // desinstalación, así que se vacía ANTES de leer cualquier token o el
+      // modo de sesión (R1-01).
+      await ensureFreshInstallCleanup(
+        prefs: await SharedPreferences.getInstance(),
+        secureStorage: SecureStorageImpl(),
+      );
       // Teléfono vinculado de un menor de 13: PostHog ni se inicializa
       // (privacidad §6.1, FP3-52). FCM sí se inicializa más adelante.
       if (await readPersistedSessionMode() == SessionMode.device) {
@@ -369,7 +379,15 @@ class _MyAppState extends ConsumerState<MyApp> with WidgetsBindingObserver {
   /// arrived while the app was backgrounded and were staged to SharedPreferences.
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden) {
+      // Hora de salida para volver a pedir biometría tras un rato (R2-02).
+      ref.read(biometricProvider.notifier).onAppBackgrounded();
+    }
     if (state == AppLifecycleState.resumed) {
+      ref.read(biometricProvider.notifier).onAppResumed();
+      // El usuario pudo enrolar o quitar huellas en Ajustes del sistema.
+      ref.invalidate(biometricCapabilityProvider);
       final auth = ref.read(authNotifierProvider.notifier);
       // Un adolescente cuyo tutor se verificó (o se fue) mientras la app estaba
       // en segundo plano cambia de pantalla sin reiniciar. No hace nada para

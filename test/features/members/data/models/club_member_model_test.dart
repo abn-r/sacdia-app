@@ -3,6 +3,28 @@ import 'package:sacdia_app/features/members/data/models/club_member_model.dart';
 
 void main() {
   group('ClubMemberModel.fromJson', () {
+    test('a payload without is_enrolled is NOT enrolled (R1-19)', () {
+      final member = ClubMemberModel.fromJson({
+        'user_id': 'user-9',
+        'name': 'Aspirante',
+      });
+
+      expect(member.isEnrolled, isFalse);
+    });
+
+    test('is_enrolled true/false from the members list is honored', () {
+      expect(
+        ClubMemberModel.fromJson({'user_id': 'a', 'is_enrolled': true})
+            .isEnrolled,
+        isTrue,
+      );
+      expect(
+        ClubMemberModel.fromJson({'user_id': 'b', 'is_enrolled': false})
+            .isEnrolled,
+        isFalse,
+      );
+    });
+
     test('parses backend current_class class_id projection', () {
       final member = ClubMemberModel.fromJson({
         'assignment_id': 'assignment-1',

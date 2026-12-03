@@ -371,7 +371,7 @@
     "forgot_password_success_body": "Verifique sua caixa de entrada em {email}",
     "back_to_login": "Voltar ao login",
     "forgot_password_button": "Enviar link",
-    "register_success": "Conta criada. Agora você pode entrar.",
+    "register_success": "Conta criada.",
     "register_error": "Erro ao cadastrar a conta",
     "register_title": "Criar conta",
     "name_label": "Nome",
@@ -379,7 +379,7 @@
     "paternal_surname_label": "Sobrenome paterno",
     "paternal_surname_hint": "Paterno",
     "paternal_surname_field_name": "sobrenome paterno",
-    "maternal_surname_label": "Sobrenome materno",
+    "maternal_surname_label": "Sobrenome materno (opcional)",
     "maternal_surname_hint": "Materno",
     "maternal_surname_field_name": "sobrenome materno",
     "password_hint": "Mínimo 12 caracteres, maiúscula, minúscula, número e símbolo",
@@ -417,6 +417,14 @@
       "birthday_label": "Data de nascimento",
       "birthday_hint": "Selecione sua data de nascimento",
       "birthday_required": "Selecione sua data de nascimento",
+      "missing_hint": "Preencha: {fields}",
+      "missing_name": "nome",
+      "missing_paternal": "sobrenome paterno",
+      "missing_birthday": "data de nascimento",
+      "missing_email": "e-mail válido",
+      "missing_password": "senha",
+      "missing_password_match": "senhas iguais",
+      "missing_terms": "aceitar os termos",
       "age_gate": {
         "title": "Você ainda não pode criar uma conta",
         "message": "Peça ao seu tutor que cadastre você em Minha família.",
@@ -433,7 +441,8 @@
         "too_long": "Está muito longo"
       },
       "notice": {
-        "supervised_access_revoked": "Seu responsável desativou ou alterou seu acesso. Entre novamente com seus dados atualizados."
+        "supervised_access_revoked": "Seu responsável desativou ou alterou seu acesso. Entre novamente com seus dados atualizados.",
+        "password_changed": "Sua senha foi alterada. Entre novamente."
       }
     }
   },
@@ -648,6 +657,7 @@
     "guardianship_guardian_self_verify": "Você não pode verificar o consentimento de um menor do qual é responsável. Outra pessoa autorizada do clube deve fazê-lo.",
     "post_reg_duplicate_membership": "Já existe uma associação ou solicitação ativa em outro clube. Verifique-a antes de enviar uma nova.",
     "auth_invalid_credentials": "E-mail, usuário ou senha incorretos.",
+    "auth_invalid_password": "A senha atual está incorreta.",
     "auth_login_locked": "Muitas tentativas. Tente novamente mais tarde.",
     "auth_login_locked_wait": "Muitas tentativas. Tente novamente em {minutes} min.",
     "auth_login_throttled": "Muitas tentativas. Aguarde um momento e tente novamente.",
@@ -3089,6 +3099,7 @@
       "medicines_title": "Medicamentos",
       "emergency_contacts_title": "Contatos de Emergência",
       "no_allergies": "Sem alergias registradas",
+      "medical_available_on_approval": "Disponível quando a solicitação for aprovada",
       "no_diseases": "Sem doenças registradas",
       "no_medicines": "Sem medicamentos registrados",
       "no_emergency_contacts": "Sem contatos de emergência registrados",
@@ -3325,7 +3336,7 @@
       "legal_prefix": "Em nome do menor, aceito os ",
       "legal_unavailable": "Não foi possível carregar os documentos legais.",
       "submit": "Cadastrar menor",
-      "created_toast": "{name} foi cadastrado. Outra pessoa ainda precisa verificar a ficha assinada.",
+      "created_toast": "O cadastro de {name} foi concluído. Outra pessoa ainda precisa verificar a ficha assinada.",
       "errors": {
         "age_out_of_range": "Essa idade não é válida para cadastrar um menor. A pessoa deve ser menor de idade conforme o país do clube.",
         "no_active_year": "Não há um ano eclesiástico vigente. O menor não foi cadastrado."

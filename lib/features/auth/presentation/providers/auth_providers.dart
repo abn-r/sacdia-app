@@ -1296,6 +1296,11 @@ class AuthNotifier extends AsyncNotifier<UserEntity?> {
   ///
   /// Requiere la contraseña actual para re-autenticación en el backend.
   /// Retorna null en caso de éxito, o un mensaje de error localizado.
+  ///
+  /// Éxito = el servidor revocó TODAS las sesiones, la de este teléfono
+  /// incluida. En vez de pedir `/auth/me` con un token muerto y aterrizar en el
+  /// login sin explicación, se cierra la sesión local a propósito y el login
+  /// muestra [LoginNotice.passwordChanged].
   Future<String?> updatePassword({
     required String currentPassword,
     required String newPassword,
@@ -1309,21 +1314,32 @@ class AuthNotifier extends AsyncNotifier<UserEntity?> {
       ),
     );
 
-    return result.fold(
-      (failure) {
-        final msg = failure is AuthFailure
-            ? failure.message
-            : 'auth.errors.change_password_failed'.tr();
-        AppLogger.w('Cambio de contraseña fallido: $msg', tag: _tag);
-        return msg;
-      },
-      (user) {
-        AppLogger.i('Contraseña actualizada correctamente', tag: _tag);
-        _cacheUser(user);
-        state = AsyncValue.data(user);
-        return null;
-      },
-    );
+    final failure = result.fold<Failure?>((f) => f, (_) => null);
+    if (failure != null) {
+      final msg = _updatePasswordErrorMessage(failure);
+      AppLogger.w('Cambio de contraseña fallido: $msg', tag: _tag);
+      return msg;
+    }
+
+    AppLogger.i('Contraseña actualizada correctamente', tag: _tag);
+    ref.read(loginNoticeProvider.notifier).state = LoginNotice.passwordChanged;
+    await signOut();
+    return null;
+  }
+
+  /// Texto del fallo al cambiar la contraseña: primero la traducción del
+  /// `code` de negocio (`AUTH_INVALID_PASSWORD` → `errors.auth_invalid_password`),
+  /// si no el mensaje que ya armó la capa de datos.
+  String _updatePasswordErrorMessage(Failure failure) {
+    final code = failure.errorCode;
+    if (code != null && code.isNotEmpty) {
+      final key = 'errors.${code.toLowerCase()}';
+      final translated = key.tr();
+      if (translated != key) return translated;
+    }
+    return failure is AuthFailure
+        ? failure.message
+        : 'auth.errors.change_password_failed'.tr();
   }
 
   /// Elimina permanentemente la cuenta del usuario autenticado.

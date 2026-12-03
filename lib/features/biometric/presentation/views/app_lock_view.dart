@@ -9,15 +9,16 @@ import '../../../../core/widgets/sac_button.dart';
 import '../../../auth/presentation/providers/auth_providers.dart';
 import '../providers/biometric_provider.dart';
 
-/// Pantalla de bloqueo que se muestra en cada cold start cuando biometría
-/// está habilitada.
+/// Pantalla de bloqueo que se muestra en cada cold start (y al volver de
+/// segundo plano tras un rato, ver `BiometricRelockObserver`) cuando
+/// biometría está habilitada.
 ///
 /// Flujo:
 /// 1. En `initState` se dispara el prompt biométrico.
 /// 2. Si el usuario acierta → `biometricProvider.markUnlocked()` y
 ///    `BiometricGate` rendea los hijos normales.
-/// 3. Si falla 3 veces → mostramos fallback: "Iniciar sesión con contraseña"
-///    que cierra sesión y navega a `/login` (el router redirige solo).
+/// 3. "Iniciar sesión con contraseña" está SIEMPRE visible como acción
+///    secundaria: cierra sesión y navega a `/login` (el router redirige solo).
 ///
 /// NO almacena datos biométricos — solo rebota al backend nativo de local_auth.
 class AppLockView extends ConsumerStatefulWidget {
@@ -28,11 +29,7 @@ class AppLockView extends ConsumerStatefulWidget {
 }
 
 class _AppLockViewState extends ConsumerState<AppLockView> {
-  static const int _maxAttempts = 3;
-
-  int _failedAttempts = 0;
   bool _authenticating = false;
-  bool _showPasswordFallback = false;
 
   @override
   void initState() {
@@ -53,11 +50,7 @@ class _AppLockViewState extends ConsumerState<AppLockView> {
       setState(() => _authenticating = false);
       return;
     }
-    _failedAttempts++;
-    setState(() {
-      _authenticating = false;
-      _showPasswordFallback = _failedAttempts >= _maxAttempts;
-    });
+    setState(() => _authenticating = false);
   }
 
   Future<void> _signOutAndGoToLogin() async {
@@ -118,16 +111,14 @@ class _AppLockViewState extends ConsumerState<AppLockView> {
                 isLoading: _authenticating,
                 onPressed: _authenticating ? null : _tryAuthenticate,
               ),
-              if (_showPasswordFallback) ...[
-                const SizedBox(height: 12),
-                SizedBox(
-                  width: double.infinity,
-                  child: SacButton.text(
-                    text: 'biometric.fallback_password'.tr(),
-                    onPressed: _signOutAndGoToLogin,
-                  ),
+              const SizedBox(height: 12),
+              SizedBox(
+                width: double.infinity,
+                child: SacButton.text(
+                  text: 'biometric.fallback_password'.tr(),
+                  onPressed: _authenticating ? null : _signOutAndGoToLogin,
                 ),
-              ],
+              ),
               const SizedBox(height: 8),
             ],
           ),

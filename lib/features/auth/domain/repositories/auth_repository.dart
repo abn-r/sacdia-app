@@ -36,8 +36,9 @@ abstract class AuthRepository {
   /// Solicita un correo de recuperación de contraseña
   Future<Either<Failure, void>> resetPassword(String email);
 
-  /// Actualiza la contraseña del usuario
-  Future<Either<Failure, UserEntity>> updatePassword(
+  /// Actualiza la contraseña del usuario. El servidor revoca todas las sesiones
+  /// al aceptarla: no hay usuario que devolver.
+  Future<Either<Failure, void>> updatePassword(
       String currentPassword, String newPassword);
 
   /// Inicia sesión con Google (SDK nativo). Devuelve [SocialSignInCancelledFailure]

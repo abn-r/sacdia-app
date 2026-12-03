@@ -6,6 +6,10 @@ enum LoginNotice {
   /// 401 `AUTH_SUPERVISED_ACCESS_REVOKED`: el tutor desactivó, restableció o
   /// cambió el acceso del menor (FP3-32).
   supervisedAccessRevoked,
+
+  /// La persona cambió su contraseña: el servidor revocó todas las sesiones y
+  /// la app cerró la local a propósito (R1-18).
+  passwordChanged,
 }
 
 /// Aviso pendiente para el login. Vive en memoria; lo escribe el cierre de

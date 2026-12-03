@@ -139,14 +139,15 @@ class AuthRepositoryImpl implements AuthRepository {
   }
 
   @override
-  Future<Either<Failure, UserEntity>> updatePassword(
+  Future<Either<Failure, void>> updatePassword(
       String currentPassword, String newPassword) async {
     try {
-      final user =
-          await remoteDataSource.updatePassword(currentPassword, newPassword);
-      return Right(user);
+      await remoteDataSource.updatePassword(currentPassword, newPassword);
+      return const Right(null);
     } on core_exceptions.AuthException catch (e) {
-      return Left(AuthFailure(message: e.message, code: e.code));
+      return Left(
+        AuthFailure(message: e.message, code: e.code, errorCode: e.errorCode),
+      );
     } catch (e) {
       return Left(ServerFailure(message: e.toString()));
     }

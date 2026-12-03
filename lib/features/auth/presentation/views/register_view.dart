@@ -51,6 +51,57 @@ _LegalSnapshot? _legalSnapshot(List<LegalDocument>? documents) {
   );
 }
 
+/// Llaves de traducción de lo que falta para habilitar «Crear cuenta», en el
+/// orden del formulario. El apellido materno es opcional y nunca aparece.
+@visibleForTesting
+List<String> registerMissingFieldKeys({
+  required bool hasName,
+  required bool hasPaternalSurname,
+  required bool hasBirthday,
+  required bool hasValidEmail,
+  required bool hasPassword,
+  required bool passwordsMatch,
+  required bool acceptedLegal,
+}) {
+  return [
+    if (!hasName) 'auth.register.missing_name',
+    if (!hasPaternalSurname) 'auth.register.missing_paternal',
+    if (!hasBirthday) 'auth.register.missing_birthday',
+    if (!hasValidEmail) 'auth.register.missing_email',
+    if (!hasPassword)
+      'auth.register.missing_password'
+    else if (!passwordsMatch)
+      'auth.register.missing_password_match',
+    if (!acceptedLegal) 'auth.register.missing_terms',
+  ];
+}
+
+/// Aviso bajo «Crear cuenta» cuando está deshabilitado: dice qué falta.
+class _MissingFieldsHint extends StatelessWidget {
+  const _MissingFieldsHint({required this.missing});
+
+  final List<String> missing;
+
+  @override
+  Widget build(BuildContext context) {
+    if (missing.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Text(
+        'auth.register.missing_hint'.tr(
+          namedArgs: {'fields': missing.join(', ')},
+        ),
+        key: const ValueKey('register_missing_hint'),
+        textAlign: TextAlign.center,
+        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              color: context.sac.textSecondary,
+              height: 1.4,
+            ),
+      ),
+    );
+  }
+}
+
 /// Abre el selector de fecha de nacimiento y devuelve la fecha elegida.
 typedef BirthdayPicker = Future<DateTime?> Function(
   BuildContext context, {
@@ -102,9 +153,14 @@ class _RegisterViewState extends ConsumerState<RegisterView> {
   /// si no, el login lo mostraba al volver.
   String? _serverError;
 
+  /// Último correo visto, para distinguir un cambio de texto de un simple
+  /// movimiento del cursor (el listener del controlador dispara en ambos).
+  String _lastEmail = '';
+
   @override
   void initState() {
     super.initState();
+    _emailController.addListener(_clearServerErrorOnEmailChange);
     _nameController.addListener(_validateFields);
     _paternalController.addListener(_validateFields);
     _maternalController.addListener(_validateFields);
@@ -124,25 +180,49 @@ class _RegisterViewState extends ConsumerState<RegisterView> {
     super.dispose();
   }
 
+  /// El aviso del servidor (p. ej. «correo ya registrado») habla del correo
+  /// que se envió: al cambiarlo deja de aplicar.
+  void _clearServerErrorOnEmailChange() {
+    final email = _emailController.text;
+    if (email == _lastEmail) return;
+    _lastEmail = email;
+    if (_serverError != null) setState(() => _serverError = null);
+  }
+
+  bool get _isEmailValid => RegExp(r'^[\w\-.]+@([\w\-]+\.)+[\w\-]{2,}$')
+      .hasMatch(_emailController.text.trim());
+
+  bool get _passwordsMatch =>
+      _passwordController.text.isNotEmpty &&
+      _confirmPasswordController.text.isNotEmpty &&
+      _passwordController.text == _confirmPasswordController.text;
+
   void _validateFields() {
+    // El apellido materno es opcional.
     final allFilled = _nameController.text.isNotEmpty &&
         _paternalController.text.isNotEmpty &&
-        _maternalController.text.isNotEmpty &&
         _emailController.text.isNotEmpty &&
         _passwordController.text.isNotEmpty &&
         _confirmPasswordController.text.isNotEmpty;
 
-    final emailValid = RegExp(r'^[\w\-.]+@([\w\-]+\.)+[\w\-]{2,}$')
-        .hasMatch(_emailController.text.trim());
-
-    final passwordsMatch = _passwordController.text.isNotEmpty &&
-        _confirmPasswordController.text.isNotEmpty &&
-        _passwordController.text == _confirmPasswordController.text;
-
     setState(() {
       _isButtonEnabled =
-          allFilled && emailValid && passwordsMatch && _birthday != null;
+          allFilled && _isEmailValid && _passwordsMatch && _birthday != null;
     });
+  }
+
+  /// Qué falta para habilitar «Crear cuenta», ya traducido y en el orden del
+  /// formulario. Vacío cuando el botón está habilitado.
+  List<String> _missingFields(_LegalSnapshot? legal) {
+    return registerMissingFieldKeys(
+      hasName: _nameController.text.trim().isNotEmpty,
+      hasPaternalSurname: _paternalController.text.trim().isNotEmpty,
+      hasBirthday: _birthday != null,
+      hasValidEmail: _isEmailValid,
+      hasPassword: _passwordController.text.isNotEmpty,
+      passwordsMatch: _passwordsMatch,
+      acceptedLegal: _acceptedLegal && legal != null,
+    ).map((key) => key.tr()).toList();
   }
 
   bool get _ageGateActive => _blockedByServer;
@@ -222,6 +302,7 @@ class _RegisterViewState extends ConsumerState<RegisterView> {
             password: _passwordController.text.trim(),
             name: _nameController.text.trim(),
             paternalSurname: _paternalController.text.trim(),
+            // Opcional: vacío = el servidor no recibe el campo.
             maternalSurname: _maternalController.text.trim(),
             acceptedTermsVersion: legal.termsVersion,
             acceptedPrivacyVersion: legal.privacyVersion,
@@ -359,35 +440,24 @@ class _RegisterViewState extends ConsumerState<RegisterView> {
                           ),
                           const SizedBox(height: 16),
 
-                          // Surnames in a row
-                          Row(
-                            children: [
-                              Expanded(
-                                child: SacTextField(
-                                  controller: _paternalController,
-                                  label: 'auth.paternal_surname_label'.tr(),
-                                  hint: 'auth.paternal_surname_hint'.tr(),
-                                  keyboardType: TextInputType.name,
-                                  validator: (v) => Validators.validateRequired(
-                                      v,
-                                      'auth.paternal_surname_field_name'.tr()),
-                                  textInputAction: TextInputAction.next,
-                                ),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: SacTextField(
-                                  controller: _maternalController,
-                                  label: 'auth.maternal_surname_label'.tr(),
-                                  hint: 'auth.maternal_surname_hint'.tr(),
-                                  keyboardType: TextInputType.name,
-                                  validator: (v) => Validators.validateRequired(
-                                      v,
-                                      'auth.maternal_surname_field_name'.tr()),
-                                  textInputAction: TextInputAction.next,
-                                ),
-                              ),
-                            ],
+                          // Surnames: stacked so the «(opcional)» label of the
+                          // maternal one never misaligns a half-width row.
+                          SacTextField(
+                            controller: _paternalController,
+                            label: 'auth.paternal_surname_label'.tr(),
+                            hint: 'auth.paternal_surname_hint'.tr(),
+                            keyboardType: TextInputType.name,
+                            validator: (v) => Validators.validateRequired(
+                                v, 'auth.paternal_surname_field_name'.tr()),
+                            textInputAction: TextInputAction.next,
+                          ),
+                          const SizedBox(height: 16),
+                          SacTextField(
+                            controller: _maternalController,
+                            label: 'auth.maternal_surname_label'.tr(),
+                            hint: 'auth.maternal_surname_hint'.tr(),
+                            keyboardType: TextInputType.name,
+                            textInputAction: TextInputAction.next,
                           ),
                           const SizedBox(height: 16),
 
@@ -532,6 +602,10 @@ class _RegisterViewState extends ConsumerState<RegisterView> {
                               isEnabled: _canSubmit(legal),
                               onPressed: _canSubmit(legal) ? _signUp : null,
                             ),
+                            if (!_canSubmit(legal) && !isLoading)
+                              _MissingFieldsHint(
+                                missing: _missingFields(legal),
+                              ),
                           ],
                           const SizedBox(height: 24),
 
