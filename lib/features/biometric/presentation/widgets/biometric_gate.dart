@@ -7,7 +7,8 @@ import '../views/app_lock_view.dart';
 
 /// Gate de alto nivel que bloquea el árbol de widgets con [AppLockView]
 /// cuando hay una sesión autenticada, biometría está habilitada y la sesión
-/// en memoria todavía no ha sido desbloqueada en este cold start.
+/// en memoria todavía no ha sido desbloqueada (cold start, o regreso de
+/// segundo plano tras [kBiometricRelockAfter]; ver `BiometricNotifier`).
 ///
 /// Contrato:
 /// - Sin usuario autenticado → renderea [child] (login/rutas públicas).
