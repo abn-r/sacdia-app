@@ -102,6 +102,17 @@ class ActivitiesRemoteDataSourceImpl implements ActivitiesRemoteDataSource {
   })  : _dio = dio,
         _baseUrl = baseUrl;
 
+  /// No network or server unreachable: rethrow it as a [ConnectionException]
+  /// so the screens can say they are offline instead of a generic error.
+  /// Every other error goes on to each method's own mapping.
+  void _rethrowIfOffline(Object error) {
+    if (error is ConnectionException) throw error;
+    if (error is DioException) {
+      final classified = businessErrorFrom(error);
+      if (classified is ConnectionException) throw classified;
+    }
+  }
+
   @override
   Future<List<ActivityModel>> getClubActivities(
     int clubId, {
@@ -154,12 +165,9 @@ class ActivitiesRemoteDataSourceImpl implements ActivitiesRemoteDataSource {
 
       return all;
     } catch (e) {
+      _rethrowIfOffline(e);
       AppLogger.e('Error en getClubActivities', tag: _tag, error: e);
       if (e is DioException) {
-        // No network or server unreachable: keep it a ConnectionException so
-        // the list can say it is offline instead of a generic error.
-        final classified = businessErrorFrom(e);
-        if (classified is ConnectionException) throw classified;
         throw ServerException(
             message: e.message ?? tr('common.error_network'),
             code: e.response?.statusCode);
@@ -188,6 +196,7 @@ class ActivitiesRemoteDataSourceImpl implements ActivitiesRemoteDataSource {
           message: tr('activities.errors.fetch_one'),
           code: response.statusCode);
     } catch (e) {
+      _rethrowIfOffline(e);
       AppLogger.e('Error en getActivityById', tag: _tag, error: e);
       if (e is DioException) {
         throw ServerException(
@@ -222,6 +231,7 @@ class ActivitiesRemoteDataSourceImpl implements ActivitiesRemoteDataSource {
           message: tr('activities.errors.fetch_attendance'),
           code: response.statusCode);
     } catch (e) {
+      _rethrowIfOffline(e);
       AppLogger.e('Error en getActivityAttendance', tag: _tag, error: e);
       if (e is DioException) {
         throw ServerException(
@@ -259,6 +269,7 @@ class ActivitiesRemoteDataSourceImpl implements ActivitiesRemoteDataSource {
       throw ServerException(
           message: tr('activities.errors.create'), code: response.statusCode);
     } catch (e) {
+      _rethrowIfOffline(e);
       AppLogger.e('Error en createActivity', tag: _tag, error: e);
       if (e is DioException) {
         final message = e.response?.data is Map
@@ -343,6 +354,7 @@ class ActivitiesRemoteDataSourceImpl implements ActivitiesRemoteDataSource {
       throw ServerException(
           message: tr('activities.errors.update'), code: response.statusCode);
     } catch (e) {
+      _rethrowIfOffline(e);
       AppLogger.e('Error en updateActivity', tag: _tag, error: e);
       if (e is DioException) {
         throw ServerException(
@@ -371,6 +383,7 @@ class ActivitiesRemoteDataSourceImpl implements ActivitiesRemoteDataSource {
       throw ServerException(
           message: tr('activities.errors.delete'), code: response.statusCode);
     } catch (e) {
+      _rethrowIfOffline(e);
       AppLogger.e('Error en deleteActivity', tag: _tag, error: e);
       if (e is DioException) {
         throw ServerException(
@@ -408,6 +421,7 @@ class ActivitiesRemoteDataSourceImpl implements ActivitiesRemoteDataSource {
           message: tr('activities.errors.register_attendance'),
           code: response.statusCode);
     } catch (e) {
+      _rethrowIfOffline(e);
       AppLogger.e('Error en registerAttendance', tag: _tag, error: e);
       if (e is DioException) {
         // Validation errors come back with `message` as a list of strings.
@@ -446,6 +460,7 @@ class ActivitiesRemoteDataSourceImpl implements ActivitiesRemoteDataSource {
       }
       throw ServerException(message: tr('activities.errors.fetch_attendance'));
     } catch (e) {
+      _rethrowIfOffline(e);
       _throwServerException(e, tr('activities.errors.fetch_attendance'));
     }
   }
@@ -463,6 +478,7 @@ class ActivitiesRemoteDataSourceImpl implements ActivitiesRemoteDataSource {
       }
       return status;
     } catch (e) {
+      _rethrowIfOffline(e);
       _throwServerException(e, tr('activities.errors.register_attendance'));
     }
   }
@@ -487,6 +503,7 @@ class ActivitiesRemoteDataSourceImpl implements ActivitiesRemoteDataSource {
           )
           .toList();
     } catch (e) {
+      _rethrowIfOffline(e);
       _throwServerException(e, tr('activities.errors.fetch_attendance'));
     }
   }
@@ -535,6 +552,7 @@ class ActivitiesRemoteDataSourceImpl implements ActivitiesRemoteDataSource {
         code: response.statusCode,
       );
     } catch (e) {
+      _rethrowIfOffline(e);
       AppLogger.e('Error en uploadActivityImage', tag: _tag, error: e);
       if (e is DioException) {
         final message = e.response?.data is Map
@@ -576,6 +594,7 @@ class ActivitiesRemoteDataSourceImpl implements ActivitiesRemoteDataSource {
         code: response.statusCode,
       );
     } catch (e) {
+      _rethrowIfOffline(e);
       AppLogger.e('Error en getClubSections', tag: _tag, error: e);
       if (e is DioException) {
         throw ServerException(
@@ -635,6 +654,7 @@ class ActivitiesRemoteDataSourceImpl implements ActivitiesRemoteDataSource {
         code: response.statusCode,
       );
     } catch (e) {
+      _rethrowIfOffline(e);
       AppLogger.e('Error en previewActivitySeries', tag: _tag, error: e);
       if (e is DioException) {
         throw _fromDio(e, tr('common.error_network'));
@@ -672,6 +692,7 @@ class ActivitiesRemoteDataSourceImpl implements ActivitiesRemoteDataSource {
         code: response.statusCode,
       );
     } catch (e) {
+      _rethrowIfOffline(e);
       AppLogger.e('Error en createActivitySeries', tag: _tag, error: e);
       if (e is DioException) {
         throw _fromDio(e, tr('common.error_network'));
@@ -717,6 +738,7 @@ class ActivitiesRemoteDataSourceImpl implements ActivitiesRemoteDataSource {
         code: response.statusCode,
       );
     } catch (e) {
+      _rethrowIfOffline(e);
       AppLogger.e('Error en getActivitySeries', tag: _tag, error: e);
       if (e is DioException) {
         throw _fromDio(e, tr('common.error_network'));
@@ -742,6 +764,7 @@ class ActivitiesRemoteDataSourceImpl implements ActivitiesRemoteDataSource {
         code: response.statusCode,
       );
     } catch (e) {
+      _rethrowIfOffline(e);
       AppLogger.e('Error en cancelFutureActivitySeries', tag: _tag, error: e);
       if (e is DioException) {
         throw _fromDio(e, tr('common.error_network'));
@@ -770,6 +793,7 @@ class ActivitiesRemoteDataSourceImpl implements ActivitiesRemoteDataSource {
         code: response.statusCode,
       );
     } catch (e) {
+      _rethrowIfOffline(e);
       AppLogger.e('Error en extendActivitySeries', tag: _tag, error: e);
       if (e is DioException) {
         throw _fromDio(e, tr('common.error_network'));

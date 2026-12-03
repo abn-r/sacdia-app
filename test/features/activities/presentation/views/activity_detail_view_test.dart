@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:sacdia_app/core/errors/failures.dart';
 import 'package:sacdia_app/core/theme/app_colors.dart';
+import 'package:sacdia_app/core/usecases/cancellation_token.dart';
 import 'package:sacdia_app/features/activities/domain/entities/activity.dart';
 import 'package:sacdia_app/features/activities/domain/entities/activity_rsvp.dart';
 import 'package:sacdia_app/features/activities/domain/repositories/activities_repository.dart';
@@ -35,6 +36,18 @@ class _FakeDelete extends DeleteActivityNotifier {
 
 /// Only the calls the detail makes; anything else would be a test bug.
 class _FakeRepo implements ActivitiesRepository {
+  _FakeRepo({this.loadFailure});
+
+  /// When set, loading the activity fails with it.
+  final Failure? loadFailure;
+
+  @override
+  Future<Either<Failure, Activity>> getActivityById(
+    int activityId, {
+    RequestCancelToken? cancelToken,
+  }) async =>
+      Left(loadFailure!);
+
   @override
   Future<Either<Failure, MyActivityRsvp>> getMyRsvp(int activityId) async =>
       const Right(MyActivityRsvp(status: null, eligible: false));
@@ -101,6 +114,7 @@ void main() {
     Activity activity, {
     UserEntity? user,
     bool deleteOk = false,
+    Failure? loadFailure,
   }) async {
     tester.view.physicalSize = const Size(1200, 2600);
     tester.view.devicePixelRatio = 2;
@@ -109,8 +123,10 @@ void main() {
       tester,
       overrides: [
         authNotifierProvider.overrideWith(() => _FakeAuth(user ?? _user())),
-        activityDetailProvider.overrideWith((ref, id) async => activity),
-        activitiesRepositoryProvider.overrideWithValue(_FakeRepo()),
+        if (loadFailure == null)
+          activityDetailProvider.overrideWith((ref, id) async => activity),
+        activitiesRepositoryProvider
+            .overrideWithValue(_FakeRepo(loadFailure: loadFailure)),
         if (deleteOk)
           deleteActivityNotifierProvider.overrideWith(_FakeDelete.new),
       ],
@@ -141,6 +157,33 @@ void main() {
   }
 
   final moreAction = find.byKey(const ValueKey('activity-more-action'));
+
+  group('load error', () {
+    testWidgets('a connection failure says the detail is offline',
+        (tester) async {
+      await pumpDetail(
+        tester,
+        _activity(),
+        loadFailure: const ConnectionFailure(message: 'unreachable'),
+      );
+
+      expect(find.text('Sin conexión'), findsOneWidget);
+      expect(find.text('Error de conexión. Comprueba tu red.'), findsOneWidget);
+      expect(find.text('No se pudo cargar la actividad'), findsNothing);
+      expect(find.text('Reintentar'), findsOneWidget);
+    });
+
+    testWidgets('any other failure keeps the load error', (tester) async {
+      await pumpDetail(
+        tester,
+        _activity(),
+        loadFailure: const ServerFailure(message: 'boom', code: 500),
+      );
+
+      expect(find.text('No se pudo cargar la actividad'), findsOneWidget);
+      expect(find.text('Sin conexión'), findsNothing);
+    });
+  });
 
   group('top bar', () {
     testWidgets('shows the standard title and no ⋯ without permissions',

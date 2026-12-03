@@ -546,8 +546,13 @@ class _ActivityDetailViewState extends ConsumerState<ActivityDetailView> {
       body: activityAsync.when(
         loading: () => const ActivityDetailSkeleton(),
         error: (error, _) => SacErrorState(
-          title: 'activities.detail.error_load'.tr(),
+          title: isConnectivityError(error)
+              ? 'activities.detail.offline_title'.tr()
+              : 'activities.detail.error_load'.tr(),
           message: userErrorMessage(error),
+          icon: isConnectivityError(error)
+              ? HugeIcons.strokeRoundedWifiOff01
+              : HugeIcons.strokeRoundedAlert02,
           onRetry: () =>
               ref.invalidate(activityDetailProvider(widget.activityId)),
         ),
