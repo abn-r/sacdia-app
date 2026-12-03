@@ -185,6 +185,34 @@ void main() {
       });
     });
 
+    test('a mixed-case email travels lowercased and trimmed', () async {
+      final adapter = _HeaderAdapter(200, _loginOk(email: 'a@example.com'));
+
+      await _dataSource(adapter).signInWithIdentifier(
+        identifier: '  Director-Club@SACDIA.com ',
+        password: 'Password123',
+      );
+
+      expect(adapter.lastRequest?.data, {
+        'email': 'director-club@sacdia.com',
+        'password': 'Password123',
+      });
+    });
+
+    test('a handle keeps its case', () async {
+      final adapter = _HeaderAdapter(200, _loginOk());
+
+      await _dataSource(adapter).signInWithIdentifier(
+        identifier: 'Ana-7KQ4M9',
+        password: 'Password123',
+      );
+
+      expect(adapter.lastRequest?.data, {
+        'identifier': 'Ana-7KQ4M9',
+        'password': 'Password123',
+      });
+    });
+
     test('a handle login never turns the handle into the account email',
         () async {
       final user = await _dataSource(_HeaderAdapter(200, _loginOk()))
