@@ -583,6 +583,7 @@
     "tile_subtitle": "Pede sua digital ou seu rosto ao abrir o app"
   },
   "errors": {
+    "validation_failed": "Confira os dados que você digitou e tente de novo.",
     "auth_failed": "Erro de autenticação",
     "invalid_response": "Resposta do servidor inválida",
     "missing_token": "Token de autenticação não recebido",

@@ -583,6 +583,7 @@
     "tile_subtitle": "Pide tu huella o rostro al abrir la app"
   },
   "errors": {
+    "validation_failed": "Revisa los datos que escribiste e inténtalo de nuevo.",
     "auth_failed": "Error de autenticación",
     "invalid_response": "Respuesta del servidor inválida",
     "missing_token": "No se recibió token de autenticación",
