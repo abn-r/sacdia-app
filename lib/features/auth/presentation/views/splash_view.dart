@@ -68,7 +68,11 @@ class _SplashViewState extends ConsumerState<SplashView>
   Widget _buildStatusWidget() {
     final bootstrapAsync = ref.watch(appBootstrapProvider);
 
+    // Mientras el arranque se vuelve a validar (login nuevo, reintento) se
+    // pinta la carga, nunca el resultado anterior: un error viejo aparecía
+    // en pantalla mientras el siguiente login seguía en curso.
     return bootstrapAsync.when(
+      skipLoadingOnRefresh: false,
       loading: () => const SacLoading(color: AppColors.loginBrandBlue),
       error: (_, __) => _buildErrorWidget('auth.error_unexpected'.tr()),
       data: (state) => switch (state) {
