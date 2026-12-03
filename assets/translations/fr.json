@@ -371,7 +371,7 @@
     "forgot_password_success_body": "Vérifiez votre boîte de réception à {email}",
     "back_to_login": "Retour à la connexion",
     "forgot_password_button": "Envoyer le lien",
-    "register_success": "Compte créé. Vous pouvez maintenant vous connecter.",
+    "register_success": "Compte créé.",
     "register_error": "Erreur lors de l'inscription du compte",
     "register_title": "Créer un compte",
     "name_label": "Prénom",
@@ -379,7 +379,7 @@
     "paternal_surname_label": "Nom de famille paternel",
     "paternal_surname_hint": "Paternel",
     "paternal_surname_field_name": "nom de famille paternel",
-    "maternal_surname_label": "Nom de famille maternel",
+    "maternal_surname_label": "Nom de famille maternel (facultatif)",
     "maternal_surname_hint": "Maternel",
     "maternal_surname_field_name": "nom de famille maternel",
     "password_hint": "Minimum 12 caractères, majuscule, minuscule, chiffre et symbole",
@@ -417,6 +417,14 @@
       "birthday_label": "Date de naissance",
       "birthday_hint": "Sélectionnez votre date de naissance",
       "birthday_required": "Sélectionnez votre date de naissance",
+      "missing_hint": "À compléter : {fields}",
+      "missing_name": "prénom",
+      "missing_paternal": "nom de famille paternel",
+      "missing_birthday": "date de naissance",
+      "missing_email": "e-mail valide",
+      "missing_password": "mot de passe",
+      "missing_password_match": "mots de passe identiques",
+      "missing_terms": "accepter les conditions",
       "age_gate": {
         "title": "Vous ne pouvez pas encore créer de compte",
         "message": "Demandez à votre tuteur de vous inscrire depuis Ma famille.",
@@ -433,7 +441,8 @@
         "too_long": "C'est trop long"
       },
       "notice": {
-        "supervised_access_revoked": "Votre tuteur a désactivé ou modifié votre accès. Reconnectez-vous avec vos informations mises à jour."
+        "supervised_access_revoked": "Votre tuteur a désactivé ou modifié votre accès. Reconnectez-vous avec vos informations mises à jour.",
+        "password_changed": "Votre mot de passe a changé. Reconnectez-vous."
       }
     }
   },
@@ -648,6 +657,7 @@
     "guardianship_guardian_self_verify": "Vous ne pouvez pas vérifier le consentement d'un mineur dont vous êtes le tuteur. Une autre personne autorisée du club doit le faire.",
     "post_reg_duplicate_membership": "Il existe déjà une adhésion ou une demande active dans un autre club. Vérifiez-la avant d'en envoyer une nouvelle.",
     "auth_invalid_credentials": "E-mail, nom d'utilisateur ou mot de passe incorrect.",
+    "auth_invalid_password": "Le mot de passe actuel est incorrect.",
     "auth_login_locked": "Trop de tentatives. Réessayez plus tard.",
     "auth_login_locked_wait": "Trop de tentatives. Réessayez dans {minutes} min.",
     "auth_login_throttled": "Trop de tentatives. Patientez un instant puis réessayez.",
@@ -3089,6 +3099,7 @@
       "medicines_title": "Médicaments",
       "emergency_contacts_title": "Contacts d'Urgence",
       "no_allergies": "Aucune allergie enregistrée",
+      "medical_available_on_approval": "Disponible une fois la demande approuvée",
       "no_diseases": "Aucune maladie enregistrée",
       "no_medicines": "Aucun médicament enregistré",
       "no_emergency_contacts": "Aucun contact d'urgence enregistré",
@@ -3325,7 +3336,7 @@
       "legal_prefix": "Au nom du mineur, j'accepte les ",
       "legal_unavailable": "Impossible de charger les documents juridiques.",
       "submit": "Inscrire le mineur",
-      "created_toast": "{name} est inscrit. Une autre personne doit encore vérifier la fiche signée.",
+      "created_toast": "L'inscription de {name} est enregistrée. Une autre personne doit encore vérifier la fiche signée.",
       "errors": {
         "age_out_of_range": "Cet âge n'est pas valide pour inscrire un mineur. La personne doit être mineure selon le pays du club.",
         "no_active_year": "Il n'y a pas d'année ecclésiastique en cours. Le mineur n'a pas été inscrit."

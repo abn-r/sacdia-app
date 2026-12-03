@@ -51,8 +51,12 @@ abstract class AuthRemoteDataSource {
   /// Envía un correo de recuperación de contraseña
   Future<void> resetPassword(String email);
 
-  /// Actualiza la contraseña del usuario
-  Future<UserModel> updatePassword(String currentPassword, String newPassword);
+  /// Actualiza la contraseña del usuario.
+  ///
+  /// Un éxito significa que el servidor revocó TODAS las sesiones (también esta):
+  /// por eso no devuelve el usuario ni vuelve a pedir `/auth/me` con el token
+  /// revocado. Quien llama debe cerrar la sesión local.
+  Future<void> updatePassword(String currentPassword, String newPassword);
 
   /// Login nativo con Google: abre la hoja del SDK y envía el idToken al
   /// backend. Lanza [SocialSignInCancelledException] si el usuario cancela.
@@ -597,7 +601,9 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
         'password': password,
         'name': name,
         'paternal_last_name': paternalSurname,
-        'maternal_last_name': maternalSurname,
+        // Opcional: solo se envía si la persona lo escribió.
+        if (maternalSurname.trim().isNotEmpty)
+          'maternal_last_name': maternalSurname.trim(),
         'accepted_terms_version': acceptedTermsVersion,
         'accepted_privacy_version': acceptedPrivacyVersion,
         if (birthday != null) 'birthday': birthday,
@@ -741,7 +747,7 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
   }
 
   @override
-  Future<UserModel> updatePassword(
+  Future<void> updatePassword(
       String currentPassword, String newPassword) async {
     try {
       final token = await _secureStorage.read(AppConstants.tokenKey);
@@ -757,15 +763,18 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
         },
         options: Options(headers: {'Authorization': 'Bearer $token'}),
       );
-
-      final user = await getCurrentUser();
-      if (user == null) {
-        throw AuthException(message: tr('errors.refresh_user_failed'));
-      }
-      return user;
     } catch (e) {
       if (e is DioException) {
-        throw AuthException(message: e.message ?? tr('errors.update_password'));
+        // Solo `code`: `details` no existe en producción (ruling #11528). El
+        // `e.message` de Dio es texto técnico en inglés: nunca se muestra.
+        final data = e.response?.data;
+        throw AuthException(
+          message: e.response == null
+              ? tr('common.error_network')
+              : tr('errors.update_password'),
+          code: e.response?.statusCode,
+          errorCode: data is Map ? data['code']?.toString() : null,
+        );
       }
       if (e is AuthException) rethrow;
       throw AuthException(message: e.toString());

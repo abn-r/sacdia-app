@@ -112,11 +112,11 @@ Future<_Harness> _pump(
   return _Harness(auth, repo);
 }
 
-Future<void> _fillForm(WidgetTester tester) async {
+Future<void> _fillForm(WidgetTester tester, {String maternal = 'Lopez'}) async {
   final fields = find.byType(TextFormField);
   await tester.enterText(fields.at(0), 'Ana');
   await tester.enterText(fields.at(1), 'Perez');
-  await tester.enterText(fields.at(2), 'Lopez');
+  await tester.enterText(fields.at(2), maternal);
   await tester.enterText(fields.at(3), 'ana@example.com');
   await tester.enterText(fields.at(4), 'Password123!x');
   await tester.enterText(fields.at(5), 'Password123!x');
@@ -245,5 +245,87 @@ void main() {
 
     expect(h.repo.calls, 2);
     expect(tester.widget<Checkbox>(find.byType(Checkbox)).value, isTrue);
+  });
+
+  testWidgets('the maternal surname is optional: the form still submits',
+      (tester) async {
+    final h = await _pump(tester, _FakeLegalRepository());
+    await _fillForm(tester, maternal: '');
+    await tester.tap(find.byType(Checkbox));
+    await tester.pump();
+
+    expect(_registerButton(tester).isEnabled, isTrue);
+    _registerButton(tester).onPressed!();
+    await tester.pump();
+    await tester.pump();
+
+    expect(h.auth.sent, hasLength(1));
+  });
+
+  testWidgets('a disabled button says what is missing, and hides it when ready',
+      (tester) async {
+    await _pump(tester, _FakeLegalRepository());
+    expect(find.byKey(const ValueKey('register_missing_hint')), findsOneWidget);
+
+    await _fillForm(tester);
+    // Only the consent is still missing.
+    expect(find.byKey(const ValueKey('register_missing_hint')), findsOneWidget);
+
+    await tester.tap(find.byType(Checkbox));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('register_missing_hint')), findsNothing);
+  });
+
+  testWidgets('the server error banner clears when the email changes',
+      (tester) async {
+    await _pump(tester, _FakeLegalRepository());
+    await _fillForm(tester);
+    await tester.tap(find.byType(Checkbox));
+    await tester.pump();
+
+    _registerButton(tester).onPressed!();
+    await tester.pump();
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('auth.register_error'), findsOneWidget);
+
+    await tester.enterText(
+        find.byType(TextFormField).at(3), 'otra@example.com');
+    await tester.pump();
+
+    expect(find.text('auth.register_error'), findsNothing);
+  });
+
+  test('registerMissingFieldKeys lists only what is missing, in form order',
+      () {
+    expect(
+      registerMissingFieldKeys(
+        hasName: true,
+        hasPaternalSurname: false,
+        hasBirthday: false,
+        hasValidEmail: true,
+        hasPassword: true,
+        passwordsMatch: false,
+        acceptedLegal: false,
+      ),
+      [
+        'auth.register.missing_paternal',
+        'auth.register.missing_birthday',
+        'auth.register.missing_password_match',
+        'auth.register.missing_terms',
+      ],
+    );
+    expect(
+      registerMissingFieldKeys(
+        hasName: true,
+        hasPaternalSurname: true,
+        hasBirthday: true,
+        hasValidEmail: true,
+        hasPassword: true,
+        passwordsMatch: true,
+        acceptedLegal: true,
+      ),
+      isEmpty,
+    );
   });
 }

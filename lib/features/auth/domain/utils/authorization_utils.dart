@@ -198,6 +198,18 @@ AuthorizationGrant? membershipGrantForDisplay(
   return null;
 }
 
+/// ¿El usuario tiene alguna concesión de club (activa, pendiente, inactiva...),
+/// sin contar la designación futura de director (`designated`)?
+///
+/// Es «tiene club» a secas, más amplio que [canAccessClubOperationalSurface]
+/// (que además exige que no esté pendiente o inactivo). Sin autorización
+/// (estado transitorio) es `false`.
+bool hasClubGrant(UserEntity? user) {
+  final authorization = user?.authorization;
+  if (authorization == null) return false;
+  return visibleClubAssignments(authorization.clubAssignments).isNotEmpty;
+}
+
 bool canAccessClubOperationalSurface(UserEntity? user) {
   final authorization = user?.authorization;
   if (authorization == null) return false;

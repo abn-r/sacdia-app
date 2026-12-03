@@ -69,6 +69,32 @@ void main() {
     });
   });
 
+  test('register body omits the maternal surname when it is empty', () async {
+    final adapter = JsonAdapter(201, {'success': true, 'userId': 'user-1'});
+    final dio = Dio(BaseOptions(baseUrl: 'http://localhost:3000'))
+      ..httpClientAdapter = adapter;
+    final dataSource = AuthRemoteDataSourceImpl(
+      dio: dio,
+      baseUrl: 'http://localhost:3000',
+      secureStorage: _MemorySecureStorage(),
+      socialAuth: _NoSocialAuthClient(),
+    );
+
+    await dataSource.signUpWithEmailAndPassword(
+      email: 'ana@example.com',
+      password: 'Password123',
+      name: 'Ana',
+      paternalSurname: 'Perez',
+      maternalSurname: '  ',
+      acceptedTermsVersion: '1.0.0',
+      acceptedPrivacyVersion: '1.0.0',
+    );
+
+    final body = adapter.lastRequest?.data as Map;
+    expect(body.containsKey('maternal_last_name'), isFalse);
+    expect(body['paternal_last_name'], 'Perez');
+  });
+
   AuthRemoteDataSourceImpl build(JsonAdapter adapter) {
     final dio = Dio(BaseOptions(baseUrl: 'http://localhost:3000'))
       ..httpClientAdapter = adapter;

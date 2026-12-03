@@ -153,7 +153,8 @@ void main() {
     expect(find.byKey(const ValueKey('password-error')), findsOneWidget);
   });
 
-  testWidgets('success closes the sheet and shows the message', (tester) async {
+  testWidgets('success closes the sheet (the login shows the notice)',
+      (tester) async {
     final auth = await pump(tester);
 
     await type(tester, 'password-current', 'actual');
@@ -163,6 +164,7 @@ void main() {
 
     expect(auth.calls, hasLength(1));
     expect(find.byType(SacTextField), findsNothing);
-    expect(find.text('profile.settings.password_updated'.tr()), findsOneWidget);
+    // No snackbar: the notifier signs out and the login explains why.
+    expect(find.text('profile.settings.password_updated'.tr()), findsNothing);
   });
 }

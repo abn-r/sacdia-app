@@ -111,7 +111,7 @@ class FakeAuthRepository implements AuthRepository {
       throw UnimplementedError();
 
   @override
-  Future<Either<Failure, UserEntity>> updatePassword(
+  Future<Either<Failure, void>> updatePassword(
     String currentPassword,
     String newPassword,
   ) =>
