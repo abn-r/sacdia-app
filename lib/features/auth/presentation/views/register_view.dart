@@ -132,8 +132,8 @@ class _RegisterViewState extends ConsumerState<RegisterView> {
         _passwordController.text.isNotEmpty &&
         _confirmPasswordController.text.isNotEmpty;
 
-    final emailValid = RegExp(r'^[\w\-.]+@([\w\-]+\.)+[\w\-]{2,4}$')
-        .hasMatch(_emailController.text);
+    final emailValid = RegExp(r'^[\w\-.]+@([\w\-]+\.)+[\w\-]{2,}$')
+        .hasMatch(_emailController.text.trim());
 
     final passwordsMatch = _passwordController.text.isNotEmpty &&
         _confirmPasswordController.text.isNotEmpty &&

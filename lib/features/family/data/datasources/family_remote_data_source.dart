@@ -7,6 +7,7 @@ import '../../../../core/errors/exceptions.dart';
 import '../../../../core/network/api_error_mapper.dart';
 import '../../../../core/network/interceptors/auth_interceptor.dart';
 import '../../../../core/utils/app_logger.dart';
+import '../../../../core/utils/email_normalizer.dart';
 import '../../../post_registration/data/models/relationship_type_model.dart';
 import '../../domain/entities/dependent.dart';
 import '../../domain/entities/dependent_progress_summary.dart';
@@ -327,7 +328,8 @@ class FamilyRemoteDataSourceImpl implements FamilyRemoteDataSource {
           _login(dependentId),
           data: {
             'method': method.wire,
-            if (method == SupervisedLoginMethod.email) 'email': email,
+            if (method == SupervisedLoginMethod.email)
+              'email': email == null ? null : normalizeEmail(email),
             'password': password,
           },
           options: _options,

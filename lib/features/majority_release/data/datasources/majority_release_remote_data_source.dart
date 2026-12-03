@@ -6,6 +6,7 @@ import '../../../../core/errors/exceptions.dart';
 import '../../../../core/network/api_error_mapper.dart';
 import '../../../../core/network/interceptors/auth_interceptor.dart';
 import '../../../../core/utils/app_logger.dart';
+import '../../../../core/utils/email_normalizer.dart';
 import '../../domain/entities/adult_claim_code.dart';
 import '../../domain/entities/released_entry.dart';
 
@@ -83,7 +84,7 @@ class MajorityReleaseRemoteDataSourceImpl
       'addEmail',
       () => _dio.post(
         '$_baseUrl${ApiEndpoints.users}/me/release/email',
-        data: {'email': email},
+        data: {'email': normalizeEmail(email)},
         options: _options,
       ),
     );
@@ -99,7 +100,11 @@ class MajorityReleaseRemoteDataSourceImpl
       'redeemAdultClaim',
       () => _dio.post(
         '$_baseUrl${ApiEndpoints.auth}/adult-claim/redeem',
-        data: {'code': code, 'email': email, 'password': password},
+        data: {
+          'code': code,
+          'email': normalizeEmail(email),
+          'password': password
+        },
         options: _options,
       ),
     );

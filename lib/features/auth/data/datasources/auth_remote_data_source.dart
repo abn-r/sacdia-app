@@ -14,6 +14,7 @@ import '../../../../core/errors/exceptions.dart';
 import '../../../../core/network/interceptors/auth_interceptor.dart';
 import '../../../../core/storage/secure_storage.dart';
 import '../../../../core/utils/app_logger.dart';
+import '../../../../core/utils/email_normalizer.dart';
 import '../../domain/entities/delete_account_reauth.dart';
 import '../../domain/entities/onboarding_mode.dart';
 import '../models/user_model.dart';
@@ -514,7 +515,7 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
     required String identifier,
     required String password,
   }) async {
-    final value = identifier.trim();
+    final value = normalizeLoginIdentifier(identifier);
     // Un correo viaja como `email` (campo heredado que el servidor sigue
     // aceptando): así el login de correo sigue funcionando también contra un
     // backend anterior a los usuarios supervisados. Un usuario (handle) viaja
@@ -592,7 +593,7 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
 
       final response =
           await _dio.post('$_baseUrl${ApiEndpoints.auth}/register', data: {
-        'email': email,
+        'email': normalizeEmail(email),
         'password': password,
         'name': name,
         'paternal_last_name': paternalSurname,
@@ -720,7 +721,7 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
 
       final response = await _dio.post(
         '$_baseUrl${ApiEndpoints.auth}/password/reset-request',
-        data: {'email': email},
+        data: {'email': normalizeEmail(email)},
       );
 
       if (response.statusCode == 200 || response.statusCode == 201) {
