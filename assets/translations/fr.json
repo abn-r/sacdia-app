@@ -1139,6 +1139,7 @@
       "deleted_ok": "Activité supprimée avec succès",
       "error_delete": "Erreur lors de la suppression",
       "error_load": "Impossible de charger l'activité",
+      "offline_title": "Pas de connexion",
       "section_description": "Description",
       "organizer": "Organisateur",
       "creator_system": "Système",

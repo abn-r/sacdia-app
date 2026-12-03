@@ -1139,6 +1139,7 @@
       "deleted_ok": "Activity deleted successfully",
       "error_delete": "Error deleting",
       "error_load": "Could not load the activity",
+      "offline_title": "No connection",
       "section_description": "Description",
       "organizer": "Organizer",
       "creator_system": "System",

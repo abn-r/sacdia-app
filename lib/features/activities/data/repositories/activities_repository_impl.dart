@@ -66,6 +66,8 @@ class ActivitiesRepositoryImpl implements ActivitiesRepository {
       return Right(activityModel.toEntity());
     } on ServerException catch (e) {
       return Left(ServerFailure(message: e.message, code: e.code));
+    } on ConnectionException catch (e) {
+      return Left(ConnectionFailure(message: e.message));
     } on AuthException catch (e) {
       return Left(AuthFailure(message: e.message, code: e.code));
     } catch (e) {
@@ -88,6 +90,8 @@ class ActivitiesRepositoryImpl implements ActivitiesRepository {
       return Right(attendances);
     } on ServerException catch (e) {
       return Left(ServerFailure(message: e.message, code: e.code));
+    } on ConnectionException catch (e) {
+      return Left(ConnectionFailure(message: e.message));
     } on AuthException catch (e) {
       return Left(AuthFailure(message: e.message, code: e.code));
     } catch (e) {
@@ -108,6 +112,8 @@ class ActivitiesRepositoryImpl implements ActivitiesRepository {
       return Right(sections);
     } on ServerException catch (e) {
       return Left(ServerFailure(message: e.message, code: e.code));
+    } on ConnectionException catch (e) {
+      return Left(ConnectionFailure(message: e.message));
     } on AuthException catch (e) {
       return Left(AuthFailure(message: e.message, code: e.code));
     } catch (e) {
@@ -128,6 +134,8 @@ class ActivitiesRepositoryImpl implements ActivitiesRepository {
       return Right(activityModel.toEntity());
     } on ServerException catch (e) {
       return Left(ServerFailure(message: e.message, code: e.code));
+    } on ConnectionException catch (e) {
+      return Left(ConnectionFailure(message: e.message));
     } on AuthException catch (e) {
       return Left(AuthFailure(message: e.message, code: e.code));
     } catch (e) {
@@ -180,6 +188,8 @@ class ActivitiesRepositoryImpl implements ActivitiesRepository {
       return Right(activityModel.toEntity());
     } on ServerException catch (e) {
       return Left(ServerFailure(message: e.message, code: e.code));
+    } on ConnectionException catch (e) {
+      return Left(ConnectionFailure(message: e.message));
     } on AuthException catch (e) {
       return Left(AuthFailure(message: e.message, code: e.code));
     } catch (e) {
@@ -194,6 +204,8 @@ class ActivitiesRepositoryImpl implements ActivitiesRepository {
       return const Right(null);
     } on ServerException catch (e) {
       return Left(ServerFailure(message: e.message, code: e.code));
+    } on ConnectionException catch (e) {
+      return Left(ConnectionFailure(message: e.message));
     } on AuthException catch (e) {
       return Left(AuthFailure(message: e.message, code: e.code));
     } catch (e) {
@@ -214,6 +226,8 @@ class ActivitiesRepositoryImpl implements ActivitiesRepository {
       return Right(recordedCount);
     } on ServerException catch (e) {
       return Left(ServerFailure(message: e.message, code: e.code));
+    } on ConnectionException catch (e) {
+      return Left(ConnectionFailure(message: e.message));
     } on AuthException catch (e) {
       return Left(AuthFailure(message: e.message, code: e.code));
     } catch (e) {
@@ -232,6 +246,8 @@ class ActivitiesRepositoryImpl implements ActivitiesRepository {
       return Right(url);
     } on ServerException catch (e) {
       return Left(ServerFailure(message: e.message, code: e.code));
+    } on ConnectionException catch (e) {
+      return Left(ConnectionFailure(message: e.message));
     } on AuthException catch (e) {
       return Left(AuthFailure(message: e.message, code: e.code));
     } catch (e) {
@@ -253,6 +269,8 @@ class ActivitiesRepositoryImpl implements ActivitiesRepository {
       );
     } on ServerException catch (e) {
       return Left(ServerFailure(message: e.message, code: e.code));
+    } on ConnectionException catch (e) {
+      return Left(ConnectionFailure(message: e.message));
     } on AuthException catch (e) {
       return Left(AuthFailure(message: e.message, code: e.code));
     } catch (e) {
@@ -274,6 +292,8 @@ class ActivitiesRepositoryImpl implements ActivitiesRepository {
       );
     } on ServerException catch (e) {
       return Left(ServerFailure(message: e.message, code: e.code));
+    } on ConnectionException catch (e) {
+      return Left(ConnectionFailure(message: e.message));
     } on AuthException catch (e) {
       return Left(AuthFailure(message: e.message, code: e.code));
     } catch (e) {
@@ -289,6 +309,8 @@ class ActivitiesRepositoryImpl implements ActivitiesRepository {
       return Right(await remoteDataSource.getActivitySeries(seriesId));
     } on ServerException catch (e) {
       return Left(ServerFailure(message: e.message, code: e.code));
+    } on ConnectionException catch (e) {
+      return Left(ConnectionFailure(message: e.message));
     } on AuthException catch (e) {
       return Left(AuthFailure(message: e.message, code: e.code));
     } catch (e) {
@@ -302,6 +324,8 @@ class ActivitiesRepositoryImpl implements ActivitiesRepository {
       return Right(await remoteDataSource.cancelFutureActivitySeries(seriesId));
     } on ServerException catch (e) {
       return Left(ServerFailure(message: e.message, code: e.code));
+    } on ConnectionException catch (e) {
+      return Left(ConnectionFailure(message: e.message));
     } on AuthException catch (e) {
       return Left(AuthFailure(message: e.message, code: e.code));
     } catch (e) {
@@ -315,6 +339,8 @@ class ActivitiesRepositoryImpl implements ActivitiesRepository {
       return Right(await remoteDataSource.getMyRsvp(activityId));
     } on ServerException catch (e) {
       return Left(ServerFailure(message: e.message, code: e.code));
+    } on ConnectionException catch (e) {
+      return Left(ConnectionFailure(message: e.message));
     } on AuthException catch (e) {
       return Left(AuthFailure(message: e.message, code: e.code));
     } catch (e) {
@@ -331,6 +357,8 @@ class ActivitiesRepositoryImpl implements ActivitiesRepository {
       return Right(await remoteDataSource.setMyRsvp(activityId, status));
     } on ServerException catch (e) {
       return Left(ServerFailure(message: e.message, code: e.code));
+    } on ConnectionException catch (e) {
+      return Left(ConnectionFailure(message: e.message));
     } on AuthException catch (e) {
       return Left(AuthFailure(message: e.message, code: e.code));
     } catch (e) {
@@ -346,6 +374,8 @@ class ActivitiesRepositoryImpl implements ActivitiesRepository {
       return Right(await remoteDataSource.getAttendanceRoster(activityId));
     } on ServerException catch (e) {
       return Left(ServerFailure(message: e.message, code: e.code));
+    } on ConnectionException catch (e) {
+      return Left(ConnectionFailure(message: e.message));
     } on AuthException catch (e) {
       return Left(AuthFailure(message: e.message, code: e.code));
     } catch (e) {
@@ -367,6 +397,8 @@ class ActivitiesRepositoryImpl implements ActivitiesRepository {
       );
     } on ServerException catch (e) {
       return Left(ServerFailure(message: e.message, code: e.code));
+    } on ConnectionException catch (e) {
+      return Left(ConnectionFailure(message: e.message));
     } on AuthException catch (e) {
       return Left(AuthFailure(message: e.message, code: e.code));
     } catch (e) {
