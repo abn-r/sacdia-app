@@ -241,8 +241,9 @@ bool isClubStaffMode(UserEntity? user) {
   return hasAnyPermission(user, clubStaffHomePermissions);
 }
 
-/// ¿Es un pastor «solo pastor» (`admin_panel.pastor_only`: roles globales no
-/// vacíos y todos pastor) sin ninguna presencia en un club?
+/// ¿Es un pastor «solo pastor» (`admin_panel.pastor_only`: tiene el rol
+/// pastor y ningún otro rol global salvo el base `user`) sin ninguna presencia
+/// en un club?
 ///
 /// Esa persona no ve el inicio de un miembro: la app le muestra solo
 /// «Autorizaciones» y su perfil. El post-registro no depende de esto: lo decide
