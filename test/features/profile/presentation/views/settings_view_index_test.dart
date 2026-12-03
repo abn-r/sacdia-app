@@ -26,6 +26,26 @@ class _FakePrefs extends NotificationPreferencesNotifier {
   Future<NotificationPreferences> build() async => initial;
 }
 
+/// Adulto con club (concesión activa): ve «Mi credencial» y «Cambiar de club».
+const _clubMember = UserEntity(
+  id: 'guardian-1',
+  email: 'maria@example.com',
+  name: 'María',
+  postRegisterComplete: true,
+  authorization: AuthorizationSnapshot(
+    clubAssignments: [
+      AuthorizationGrant(
+        assignmentId: 'a-1',
+        roleName: 'member',
+        clubId: 1,
+        sectionId: 1,
+        status: 'active',
+      ),
+    ],
+    activeAssignmentId: 'a-1',
+  ),
+);
+
 /// Índice de Ajustes: grupos, valores de las filas y la puerta de la directiva.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -69,7 +89,7 @@ void main() {
 
   testWidgets('shows the topic groups, the identity row and no old rows',
       (tester) async {
-    await pump(tester);
+    await pump(tester, user: _clubMember);
 
     expect(find.text('María'), findsOneWidget);
     expect(find.text('maria@example.com'), findsOneWidget);
@@ -105,6 +125,17 @@ void main() {
     ]) {
       expect(find.text(key.tr()), findsNothing, reason: key);
     }
+  });
+
+  testWidgets('without a club there is no credential or club change (R1-22)',
+      (tester) async {
+    await pump(tester);
+
+    expect(find.text('settings.member_qr'.tr()), findsNothing);
+    expect(find.text('profile.settings.change_club_tile'.tr()), findsNothing);
+    // Mi familia sigue ahí, así que el grupo existe.
+    expect(find.text('family.profile.entry_title'.tr()), findsOneWidget);
+    expect(find.text('profile.settings.logout_tile'.tr()), findsOneWidget);
   });
 
   group('Directiva (escaneo de credencial)', () {

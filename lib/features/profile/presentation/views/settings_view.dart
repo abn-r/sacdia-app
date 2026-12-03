@@ -146,6 +146,14 @@ class SettingsView extends ConsumerWidget {
         (hasAnyPermission(user, const {'attendance:manage'}) ||
             hasCapability(user, 'club.operational_staff'));
 
+    // «Mi credencial» y «Cambiar de club» son de quien tiene club y actúa como
+    // sí mismo: se ocultan al actuar por un menor y sin concesión de club. El
+    // teléfono vinculado no se evalúa por concesión (su credencial es propia).
+    final hasClub = isDevice || hasClubGrant(user);
+    final showClubCredential = !acting && hasClub;
+    final showChangeClub =
+        !acting && !teen && hasClub && access.canUseAccountTools;
+
     final c = context.sac;
 
     String upper(String key) => key.tr().toUpperCase();
@@ -183,18 +191,20 @@ class SettingsView extends ConsumerWidget {
                 ],
 
                 // ── MI CLUB ───────────────────────────────────────────────
-                SacSettingsGroup(
-                  title: upper('settings.section_my_club'),
-                  children: [
-                    SacSettingsTile(
-                      icon: HugeIcons.strokeRoundedQrCode,
-                      title: 'settings.member_qr'.tr(),
-                      onTap: () => _push(context, const VirtualCardView()),
-                    ),
+                // Sin club (o actuando por un menor) no hay credencial ni
+                // cambio de club que ofrecer; el grupo entero desaparece si
+                // queda vacío.
+                ...(() {
+                  final tiles = <Widget>[
+                    if (showClubCredential)
+                      SacSettingsTile(
+                        icon: HugeIcons.strokeRoundedQrCode,
+                        title: 'settings.member_qr'.tr(),
+                        onTap: () => _push(context, const VirtualCardView()),
+                      ),
                     // Mi familia lives here for everyone (most users have no
                     // minors); the profile shows it only to guardians.
-                    if (!acting && !teen) ...[
-                      const SacSettingsDivider(),
+                    if (!acting && !teen)
                       SacSettingsTile(
                         key: const ValueKey('settings-family'),
                         icon: HugeIcons.strokeRoundedUserGroup,
@@ -207,10 +217,9 @@ class SettingsView extends ConsumerWidget {
                             : 'settings.family_subtitle'.tr(),
                         onTap: () => context.push(RouteNames.family),
                       ),
-                    ],
-                    if (!teen && access.canUseAccountTools) ...[
-                      const SacSettingsDivider(),
+                    if (showChangeClub)
                       SacSettingsTile(
+                        key: const ValueKey('settings-change-club'),
                         icon: HugeIcons.strokeRoundedExchange01,
                         title: 'profile.settings.change_club_tile'.tr(),
                         // «Mis solicitudes»: muestra la pendiente (si hay) y
@@ -219,10 +228,21 @@ class SettingsView extends ConsumerWidget {
                         onTap: () =>
                             _push(context, const TransferRequestsView()),
                       ),
-                    ],
-                  ],
-                ),
-                const SizedBox(height: 24),
+                  ];
+                  if (tiles.isEmpty) return const <Widget>[];
+                  return <Widget>[
+                    SacSettingsGroup(
+                      title: upper('settings.section_my_club'),
+                      children: [
+                        for (var i = 0; i < tiles.length; i++) ...[
+                          if (i > 0) const SacSettingsDivider(),
+                          tiles[i],
+                        ],
+                      ],
+                    ),
+                    const SizedBox(height: 24),
+                  ];
+                })(),
 
                 // ── PREFERENCIAS ──────────────────────────────────────────
                 SacSettingsGroup(

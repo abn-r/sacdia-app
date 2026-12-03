@@ -2187,6 +2187,11 @@ class _NavItemConfig {
   /// set this to false so a coordinator without a usable club keeps them.
   final bool requiresClubSurface;
 
+  /// Whether the tab only makes sense for someone who belongs to a club (has a
+  /// club grant). «Clases» is the case: a user with no club has none, and the
+  /// tab would be an empty screen.
+  final bool requiresClubGrant;
+
   const _NavItemConfig({
     required this.branchIndex,
     required this.route,
@@ -2194,6 +2199,7 @@ class _NavItemConfig {
     required this.labelKey,
     this.screenId,
     this.requiresClubSurface = true,
+    this.requiresClubGrant = false,
   });
 
   String get label => tr(labelKey);
@@ -2212,6 +2218,7 @@ const List<_NavItemConfig> _navItemsConfig = [
     icon: HugeIcons.strokeRoundedCourse,
     labelKey: 'router.nav.classes',
     screenId: 'app-classes',
+    requiresClubGrant: true,
   ),
   _NavItemConfig(
     branchIndex: 2,
@@ -2343,6 +2350,11 @@ List<_NavItemConfig> _filterNavItems(
     if (item.requiresClubSurface && !canAccessClubOperationalSurface(user)) {
       return false;
     }
+    // «Clases» no existe para quien no tiene club. Los teléfonos vinculados
+    // salen antes (rama `isLinkedDevice`) y pastor/coordinación/supervisión sin
+    // club tienen su propia barra, así que esto solo afecta a una cuenta
+    // normal sin concesión de club.
+    if (item.requiresClubGrant && !hasClubGrant(user)) return false;
     return canViewScreen(subject, screenId);
   }).toList();
 }

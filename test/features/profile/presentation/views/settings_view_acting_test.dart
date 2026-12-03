@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:sacdia_app/core/auth/acting_for_session.dart';
+import 'package:sacdia_app/features/auth/domain/entities/authorization_snapshot.dart';
 import 'package:sacdia_app/features/auth/domain/entities/principal_info.dart';
 import 'package:sacdia_app/features/auth/domain/entities/user_entity.dart';
 import 'package:sacdia_app/features/auth/presentation/providers/auth_providers.dart';
@@ -12,6 +13,25 @@ import 'package:sacdia_app/providers/storage_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../family/family_test_harness.dart';
+
+const _clubAdult = UserEntity(
+  id: 'guardian-1',
+  email: 'maria@example.com',
+  name: 'María',
+  postRegisterComplete: true,
+  authorization: AuthorizationSnapshot(
+    clubAssignments: [
+      AuthorizationGrant(
+        assignmentId: 'a-1',
+        roleName: 'member',
+        clubId: 1,
+        sectionId: 1,
+        status: 'active',
+      ),
+    ],
+    activeAssignmentId: 'a-1',
+  ),
+);
 
 /// FP-56: mientras se actúa por un menor, Ajustes no ofrece Mis datos
 /// (exportación y borrado de cuenta); Seguridad se queda con lo que es del
@@ -75,7 +95,7 @@ void main() {
 
   testWidgets('while acting Mis datos is gone but Seguridad stays (biometrics)',
       (tester) async {
-    await pump(tester, acting: true);
+    await pump(tester, acting: true, user: _clubAdult);
 
     expect(find.text(guardianOnly.tr()), findsNothing);
     expect(find.text(security.tr()), findsOneWidget);
@@ -85,7 +105,20 @@ void main() {
     );
     // El resto de Ajustes sigue disponible.
     expect(find.text('profile.settings.logout_tile'.tr()), findsOneWidget);
+    // Actuando por un menor no hay credencial ni cambio de club (R1-22).
+    expect(find.text('settings.member_qr'.tr()), findsNothing);
+    expect(find.text('profile.settings.change_club_tile'.tr()), findsNothing);
+  });
+
+  testWidgets('a guardian with a club sees the credential when not acting',
+      (tester) async {
+    await pump(tester, acting: false, user: _clubAdult);
+
     expect(find.text('settings.member_qr'.tr()), findsOneWidget);
+    expect(
+      find.text('profile.settings.change_club_tile'.tr()),
+      findsOneWidget,
+    );
   });
 
   group('supervised teen (FP3-32)', () {
@@ -106,8 +139,9 @@ void main() {
       expect(find.text('profile.settings.logout_tile'.tr()), findsOneWidget);
     });
 
-    testWidgets('an adult still sees the club change', (tester) async {
-      await pump(tester, acting: false);
+    testWidgets('an adult with a club still sees the club change',
+        (tester) async {
+      await pump(tester, acting: false, user: _clubAdult);
 
       expect(
         find.text('profile.settings.change_club_tile'.tr()),
