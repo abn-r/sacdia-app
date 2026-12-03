@@ -56,7 +56,8 @@ List<String> capabilitiesFor({
   final g = globalRoles.map(_norm).where((r) => r.isNotEmpty).toSet();
   final a = _norm(activeClubRole);
   final out = <String>{};
-  if (g.isNotEmpty && g.every((r) => r == 'pastor')) {
+  // Pastor y ningún otro rol global; el rol base `user` no cuenta.
+  if (g.contains('pastor') && g.every((r) => r == 'pastor' || r == 'user')) {
     out.add('admin_panel.pastor_only');
   }
   if (g.any(kHubViewRoles.contains)) out.add('coordination.hub_view');
