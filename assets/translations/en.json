@@ -583,6 +583,7 @@
     "tile_subtitle": "Asks for your fingerprint or face when you open the app"
   },
   "errors": {
+    "validation_failed": "Check the information you entered and try again.",
     "auth_failed": "Authentication error",
     "invalid_response": "Invalid server response",
     "missing_token": "Authentication token was not received",
