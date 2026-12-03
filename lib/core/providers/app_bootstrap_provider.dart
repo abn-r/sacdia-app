@@ -114,11 +114,26 @@ class AppBootstrapNotifier extends AsyncNotifier<AppBootstrapState> {
       // arranque desde su oyente de auth), y en ese momento Riverpod aún no
       // actualizó `.future`, que resuelve la sesión ANTERIOR. Validarla dejaba
       // el arranque en `AppBootstrapUnauthenticated` con la sesión iniciada.
+      //
+      // Un error de auth ya resuelto es el de una acción del usuario (login,
+      // registro, OAuth con contraseña o código malos), no una sesión rota:
+      // `.future` lo relanzaría y el arranque guardaba «Error inesperado al
+      // verificar sesión», que el splash pintaba durante el siguiente login.
+      // Se valida el usuario que quede (ninguno tras un login fallido).
       final authState = ref.read(authNotifierProvider);
-      user = authState.isLoading || authState.hasError
+      user = authState.isLoading
           ? await ref.read(authNotifierProvider.future)
           : authState.value;
     } catch (e, st) {
+      // La espera empezó con un login en curso que terminó fallando: no hay
+      // sesión, así que es el login, no el arranque. (Si esta construcción ya
+      // fue reemplazada, su resultado se descarta.)
+      if (!ref.mounted) return const AppBootstrapUnauthenticated();
+      final settled = ref.read(authNotifierProvider);
+      if (!settled.isLoading && settled.value == null) {
+        _autoRetryCount = 0;
+        return const AppBootstrapUnauthenticated();
+      }
       AppLogger.e('Auth future threw: $e', tag: _tag, error: e, stackTrace: st);
       return AppBootstrapError(
           tr('core.bootstrap.unexpected_session_error'), 0);

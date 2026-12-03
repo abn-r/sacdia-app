@@ -165,6 +165,42 @@ void main() {
       expect(state, isA<AppBootstrapUnauthenticated>());
     });
 
+    test('a failed login is not a session error; the next login enters',
+        () async {
+      final fakeAuth = _LoginFakeAuthNotifier();
+      final container = createTestContainer(
+        overrides: [authNotifierProvider.overrideWith(() => fakeAuth)],
+      );
+      await container.read(authNotifierProvider.future);
+      container.listen(appBootstrapProvider, (_, __) {});
+      expect(await container.read(appBootstrapProvider.future),
+          isA<AppBootstrapUnauthenticated>());
+
+      // Wrong password: auth ends in AsyncError without a user. The bootstrap
+      // used to rethrow it through `.future` and keep «Error inesperado al
+      // verificar sesión», which splash painted during the next login.
+      fakeAuth.failLogin();
+      await Future<void>.delayed(Duration.zero);
+      expect(await container.read(appBootstrapProvider.future),
+          isA<AppBootstrapUnauthenticated>());
+
+      // A second wrong password, failing while the bootstrap already waits
+      // on the login in flight: still no session, never an error.
+      fakeAuth.startLogin();
+      await Future<void>.delayed(Duration.zero);
+      fakeAuth.rejectLogin();
+      await Future<void>.delayed(Duration.zero);
+      expect(await container.read(appBootstrapProvider.future),
+          isA<AppBootstrapUnauthenticated>());
+
+      fakeAuth.startLogin();
+      await Future<void>.delayed(Duration.zero);
+      fakeAuth.finishLogin(_buildValidUser());
+      await Future<void>.delayed(Duration.zero);
+      expect(await container.read(appBootstrapProvider.future),
+          isA<AppBootstrapReady>());
+    });
+
     test(
         'returns AppBootstrapError when user has empty permissions after retries',
         () async {
@@ -442,4 +478,27 @@ class _MutableFakeAuthNotifier extends AuthNotifier {
 
   @override
   Future<UserEntity?> build() async => user;
+}
+
+/// Fake [AuthNotifier] that mimics `signIn`: loading, then error or data.
+class _LoginFakeAuthNotifier extends AuthNotifier {
+  @override
+  Future<UserEntity?> build() async => null;
+
+  void failLogin() {
+    state = const AsyncValue.loading();
+    state = AsyncValue.error(
+      'Correo, usuario o contraseña incorrectos.',
+      StackTrace.current,
+    );
+  }
+
+  void startLogin() => state = const AsyncValue.loading();
+
+  void rejectLogin() => state = AsyncValue.error(
+        'Correo, usuario o contraseña incorrectos.',
+        StackTrace.current,
+      );
+
+  void finishLogin(UserEntity user) => state = AsyncValue.data(user);
 }
