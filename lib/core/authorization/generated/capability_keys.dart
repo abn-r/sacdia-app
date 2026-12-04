@@ -4,6 +4,7 @@ const Set<String> kCapabilityKeys = {
   'admin_panel.access',
   'admin_panel.pastor_only',
   'analytics.operations_dashboard',
+  'annual_progress.configure_national',
   'annual_progress.view_territory',
   'app.clubless_surface',
   'audit.read_system',
