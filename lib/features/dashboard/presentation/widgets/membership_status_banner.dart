@@ -139,7 +139,7 @@ class _PendingBanner extends ConsumerWidget {
                   size: SacButtonSize.small,
                   isLoading: isCancelling,
                   isEnabled: !isCancelling,
-                  onPressed: () => _cancelPendingRequest(context, ref),
+                  onPressed: () => cancelPendingMembershipRequest(context, ref),
                 ),
               ],
             ),
@@ -317,7 +317,14 @@ void _navigateToReapply(BuildContext context) {
   context.go(RouteNames.postRegistration);
 }
 
-Future<void> _cancelPendingRequest(BuildContext context, WidgetRef ref) async {
+/// Pide confirmación, cancela la solicitud de membresía pendiente del usuario
+/// en sesión y lo lleva de vuelta a la selección de club del post-registro.
+///
+/// La usan el banner pendiente y la pantalla «Solicitud enviada» del inicio.
+Future<void> cancelPendingMembershipRequest(
+  BuildContext context,
+  WidgetRef ref,
+) async {
   final confirmed = await SacDialog.show(
     context,
     title: tr('dashboard.banner.cancel_request_title'),

@@ -127,6 +127,26 @@ void main() {
   );
 
   testWidgets(
+    'a pending grant can be cancelled from the pending membership state',
+    (tester) async {
+      await tester.pumpWidget(
+        testProviderScope(
+          overrides: [
+            dashboardNotifierProvider.overrideWith(_NullDashboardNotifier.new),
+            authNotifierProvider.overrideWith(_FakeAuthNotifier.new),
+            profileNotifierProvider.overrideWith(_NullProfileNotifier.new),
+          ],
+          child: const MaterialApp(home: DashboardView()),
+        ),
+      );
+
+      await tester.pumpAndSettle();
+
+      expect(find.text('dashboard.banner.cancel_request'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
     'does not load profile just to render pending membership state',
     (tester) async {
       var profileBuilds = 0;
@@ -182,6 +202,8 @@ void main() {
     expect(find.text('dashboard.pending_state.title'), findsOneWidget);
     expect(find.text('dashboard.pending_state.body_club'), findsOneWidget);
     expect(find.text('dashboard.load_null_error'), findsNothing);
+    // Sin concesión pendiente no hay asignación que cancelar.
+    expect(find.text('dashboard.banner.cancel_request'), findsNothing);
   });
 
   testWidgets(
