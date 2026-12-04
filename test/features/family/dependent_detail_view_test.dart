@@ -294,7 +294,7 @@ void main() {
       await openLeave(tester);
 
       expect(
-        find.text('El club quedará a cargo de Ana mientras tanto.'),
+        find.text('El club se hará cargo de Ana mientras tanto.'),
         findsOneWidget,
       );
     });
@@ -335,7 +335,7 @@ void main() {
       expect(
         find.text(
           'Dejaste de gestionar el perfil de Ana. '
-          'El club quedará a cargo de Ana mientras tanto.',
+          'El club se hará cargo de Ana mientras tanto.',
         ),
         findsOneWidget,
         reason: 'snackbar with the confirmation and the real outcome, shown '
