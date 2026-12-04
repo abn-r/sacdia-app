@@ -85,6 +85,7 @@ void main() {
     expect(find.textContaining('formación personal'), findsOneWidget);
     expect(find.text('Ir a mi perfil'), findsOneWidget);
     expect(find.text('Ir a Mi familia'), findsNothing);
+    expect(find.text('Cancelar solicitud'), findsOneWidget);
   });
 
   testWidgets(
@@ -108,6 +109,8 @@ void main() {
     expect(find.textContaining('formación personal'), findsNothing);
     expect(find.text('Ir a mi perfil'), findsNothing);
     expect(find.text('Ir a Mi familia'), findsOneWidget);
+    // Actuando por un menor no se cancela su solicitud desde aquí.
+    expect(find.text('Cancelar solicitud'), findsNothing);
   });
 
   testWidgets(

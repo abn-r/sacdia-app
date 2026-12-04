@@ -101,7 +101,9 @@ class DashboardView extends ConsumerWidget {
                   : null;
               if (statusGrant?.isPending ?? false) {
                 return _PendingMembershipDashboardState(
-                    pendingClub: pendingClub);
+                  pendingClub: pendingClub,
+                  cancellable: true,
+                );
               }
               if (pendingClub != null) {
                 return _PendingMembershipDashboardState(
@@ -310,11 +312,19 @@ List<Widget> _memberChildren(
 /// formación personal y la acción lleva a Mi familia: primero se sale de
 /// "actuar por" porque esas rutas están bloqueadas con un menor activo.
 class _PendingMembershipDashboardState extends ConsumerWidget {
-  const _PendingMembershipDashboardState({this.pendingClub});
+  const _PendingMembershipDashboardState({
+    this.pendingClub,
+    this.cancellable = false,
+  });
 
   /// Solicitud propia con el nombre del club (adolescente supervisado sin
   /// club). Nulo en el resto de casos: se usa el texto genérico.
   final PendingClubMembership? pendingClub;
+
+  /// Hay una concesión pendiente en `authorization`: la solicitud se puede
+  /// cancelar para volver a elegir club (la misma acción del banner
+  /// pendiente, que aquí no se monta porque el dashboard es nulo).
+  final bool cancellable;
 
   /// Sale de "actuar por" y abre Mi familia del tutor.
   ///
@@ -372,6 +382,14 @@ class _PendingMembershipDashboardState extends ConsumerWidget {
     final actingUserId = ref.watch(actingDependentProvider)?.userId;
     final formReceived = actingUserId != null &&
         ref.watch(actingConsentFormUploadedProvider).contains(actingUserId);
+    final routeAccess = ref.watch(routeAccessProvider);
+    // Cancelar pasa por el post-registro: el teléfono vinculado no lo abre.
+    // Actuando por un menor la acción es Mi familia, no cancelar.
+    final canCancel = cancellable &&
+        !acting &&
+        routeAccess.canOpen(RouteNames.postRegistration);
+    final isCancelling = canCancel &&
+        ref.watch(cancelPendingMembershipRequestProvider).isLoading;
 
     return Center(
       child: SingleChildScrollView(
@@ -425,14 +443,22 @@ class _PendingMembershipDashboardState extends ConsumerWidget {
                 icon: HugeIcons.strokeRoundedUserGroup,
                 onPressed: () => _openFamily(context, ref),
               )
-            else if (ref
-                .watch(routeAccessProvider)
-                .canOpen(RouteNames.homeProfile))
+            else if (routeAccess.canOpen(RouteNames.homeProfile))
               SacButton.primary(
                 text: tr('dashboard.pending_state.profile_action'),
                 icon: HugeIcons.strokeRoundedUser,
                 onPressed: () => context.go(RouteNames.homeProfile),
               ),
+            if (canCancel) ...[
+              const SizedBox(height: 12),
+              SacButton(
+                text: tr('dashboard.banner.cancel_request'),
+                variant: SacButtonVariant.outline,
+                isLoading: isCancelling,
+                isEnabled: !isCancelling,
+                onPressed: () => cancelPendingMembershipRequest(context, ref),
+              ),
+            ],
           ],
         ),
       ),

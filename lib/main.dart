@@ -490,12 +490,16 @@ class _MyAppState extends ConsumerState<MyApp> with WidgetsBindingObserver {
             builder: (context, child) => DismissKeyboardOnTapOutside(
               child: SacOnboardingScope(
                 child: ActingNoticeListener(
-                  // Banner "Viendo como {nombre}" sobre TODO el navegador.
                   child: FamilyPromptHost(
                     // Nota de transparencia del adolescente con tutor (una vez).
                     child: SupervisionInfoNoticeHost(
-                      child: ActingForBannerHost(
-                        child: BiometricGate(
+                      // El bloqueo tapa también el banner "Viendo como
+                      // {nombre}": sin desbloquear no se ve el nombre del
+                      // menor ni se puede volver al perfil del tutor.
+                      child: BiometricGate(
+                        // Banner "Viendo como {nombre}" sobre TODO el
+                        // navegador.
+                        child: ActingForBannerHost(
                           child: child ?? const SizedBox.shrink(),
                         ),
                       ),
