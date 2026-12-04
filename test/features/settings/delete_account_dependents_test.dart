@@ -102,7 +102,7 @@ void main() {
       expect(find.text('Otro tutor seguirá a cargo de Ana Pérez.'),
           findsOneWidget);
       expect(
-        find.text('El club quedará a cargo de Eva Pérez mientras tanto.'),
+        find.text('El club se hará cargo de Eva Pérez mientras tanto.'),
         findsOneWidget,
       );
       expect(
