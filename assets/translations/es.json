@@ -7067,7 +7067,7 @@
     },
     "outcome": {
       "other_guardian": "Otro tutor seguirá a cargo de {name}.",
-      "club_custody": "El club quedará a cargo de {name} mientras tanto.",
+      "club_custody": "El club se hará cargo de {name} mientras tanto.",
       "frozen": "{name} quedará congelado y su información se borrará en 90 días.",
       "pending_guardian": "{name} se quedará sin tutor verificado: su acceso se limitará y tendrá 90 días para vincular a otro tutor."
     },
