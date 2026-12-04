@@ -535,8 +535,13 @@ final routerProvider = Provider<GoRouter>((ref) {
       // Splash Screen
       GoRoute(
         path: RouteNames.splash,
-        pageBuilder: (context, state) =>
-            _sharedAxisBuild(context, state, const SplashView()),
+        // Sin transición: un cambio de perfil pasa por splash y vuelve a la
+        // cáscara. Con animación, la cáscara saliente seguía montada debajo
+        // de splash mientras entraba; si el perfil nuevo cargaba antes de que
+        // terminara, las dos compartían la GlobalKey del shell y el inicio
+        // quedaba en blanco (R1-12).
+        pageBuilder: (context, state) => NoTransitionPage<void>(
+            key: state.pageKey, child: const SplashView()),
       ),
 
       GoRoute(
