@@ -57,8 +57,8 @@ void main() {
     expect(used.difference(known), isEmpty);
   });
 
-  test('kCapabilityKeys is the generated catalog of 61 sorted keys', () {
-    expect(kCapabilityKeys, hasLength(61));
+  test('kCapabilityKeys is the generated catalog of 63 sorted keys', () {
+    expect(kCapabilityKeys, hasLength(63));
     final sorted = kCapabilityKeys.toList()..sort();
     expect(kCapabilityKeys.toList(), sorted);
     // Una capacidad tiene forma `a.b`, nunca `a:b` (eso es un permiso).
