@@ -27,7 +27,7 @@ const Set<String> kCapabilityKeys = {
   'club_roles.designate_director',
   'club_roles.succeed_director',
   'club_sections.create_active',
-  'clubs.deactivate_active',
+  'clubs.deactivate',
   'clubs.manage_active',
   'clubs.view_territory',
   'coordination.hub_view',
