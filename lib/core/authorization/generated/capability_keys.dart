@@ -49,6 +49,7 @@ const Set<String> kCapabilityKeys = {
   'rbac.view_user_roles',
   'reports.regenerate_periodic',
   'reports.view_all',
+  'reports.view_club_periodic',
   'reports.view_local_field',
   'reports.view_periodic',
   'reports.view_territory',
