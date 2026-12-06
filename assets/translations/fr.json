@@ -1774,7 +1774,7 @@
     },
     "history": {
       "ready_to_send": "Prêt à envoyer",
-      "sent_on": "Envoyé le {date}",
+      "sent_on": "Remis le {date}",
       "changes_requested": "Le champ local a demandé des modifications"
     },
     "pending_sections": {
@@ -1798,8 +1798,8 @@
     },
     "state": {
       "draft_message": "Il est généré le {date} avec ce que vous avez.",
-      "generated_title": "Généré : à envoyer",
-      "generated_message": "Relisez-le et envoyez-le au champ local.",
+      "generated_title": "Généré",
+      "generated_message": "Il est remis automatiquement au champ local.",
       "submitted_message": "Le champ local le révise ; nous vous prévenons dès qu'il est approuvé.",
       "approved_message": "Le champ local a approuvé le rapport.",
       "rejected_message": "Corrigez ce que demande le champ local et renvoyez-le.",
@@ -1814,8 +1814,8 @@
       "draft_current": "Vous remplissez les données du mois",
       "generated_pending": "Généré le {date}",
       "generated_on": "{date} · le PDF a été créé",
-      "submitted_pending": "Vous l'envoyez au champ local",
-      "submitted_on": "Envoyé le {date} au champ local",
+      "submitted_pending": "Remis automatiquement à la clôture du mois",
+      "submitted_on": "Remis le {date} au champ local",
       "approved_pending": "Le champ local l'approuve ou demande des modifications",
       "approved_done": "Approuvé par le champ local",
       "rejected_detail": "Le champ local a demandé des modifications",
@@ -1824,7 +1824,6 @@
     "actions": {
       "review_data": "Relire ce que vous avez rempli",
       "fill_pending": "Remplir ce qui manque",
-      "send": "Envoyer au champ local",
       "fix_and_resend": "Corriger et renvoyer"
     },
     "detail": {
@@ -1834,11 +1833,6 @@
       "pdf_viewer_title": "Rapport mensuel",
       "pdf_error": "Impossible d'obtenir le PDF : {error}",
       "view_pdf_button": "Voir le PDF",
-      "send_title": "Envoyer le rapport ?",
-      "send_body": "Le rapport de {period} sera envoyé au champ local pour révision.",
-      "send_confirm": "Envoyer",
-      "sent": "Rapport envoyé au champ local",
-      "send_error": "Impossible d'envoyer le rapport",
       "no_data": "Pas de donnée",
       "attendees": {
         "one": "{} participant",
@@ -2212,19 +2206,19 @@
       "period_empty_body": "Aucun club de votre périmètre n'a de rapport attendu pour cette période.",
       "clubs_title": "Par club",
       "due_on": "Date limite : {date}",
-      "progress": "{submitted} sur {expected} envoyés",
+      "progress": "{submitted} sur {expected} remis",
       "no_pdf": "Pas encore de PDF disponible",
       "view_pdf": "Voir le PDF",
       "view_pdf_type": "Voir le PDF · {type}",
       "pdf_error": "Impossible d'ouvrir le PDF. Réessayez.",
       "list_error": "Impossible de charger les PDF des rapports.",
       "stat": {
-        "submitted": "Envoyés",
+        "submitted": "Remis",
         "pending": "En attente",
         "overdue": "En retard"
       },
       "status": {
-        "submitted": "Envoyé",
+        "submitted": "Remis",
         "pending": "En attente",
         "overdue": "En retard",
         "not_due": "En cours"
@@ -5463,7 +5457,8 @@
       "profile": "Profil",
       "authorizations": "Autorisations",
       "coordination": "Coordination",
-      "supervision": "Supervision"
+      "supervision": "Supervision",
+      "clubs": "Clubs"
     },
     "evidence_folder": {
       "title": "Dossier annuel de preuves",
@@ -7547,6 +7542,11 @@
       "dismiss": "Ignorer l'avis"
     }
   },
+  "pastor": {
+    "clubs": {
+      "empty_body": "Il n'y a aucun club à afficher dans vos districts."
+    }
+  },
   "supervision": {
     "hub": {
       "level_union": "Union",
@@ -7945,8 +7945,8 @@
       "load_more_error": "Impossible d'en charger plus.",
       "empty_reports_title": "Aucun rapport pour l'instant",
       "empty_reports_body": "Les rapports de ce mois apparaîtront ici lorsque les clubs les généreront.",
-      "status_submitted": "Envoyé",
-      "status_submitted_on": "Envoyé le {}",
+      "status_submitted": "Remis",
+      "status_submitted_on": "Remis le {}",
       "status_generated": "Généré, non envoyé",
       "status_draft": "Brouillon, sans PDF",
       "status_unknown": "État inconnu",

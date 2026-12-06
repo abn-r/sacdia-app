@@ -452,7 +452,7 @@ void main() {
       expect(find.text('Próximamente'), findsNothing);
       final tiles = tester
           .widgetList<SacStatTile>(find.byType(SacStatTile))
-          .where((t) => t.label == 'Enviados' || t.label == 'Vencidos')
+          .where((t) => t.label == 'Entregados' || t.label == 'Vencidos')
           .toList();
       expect(tiles.map((t) => t.value), [10, 2]);
 

@@ -1774,7 +1774,7 @@
     },
     "history": {
       "ready_to_send": "Ready to send",
-      "sent_on": "Sent {date}",
+      "sent_on": "Delivered {date}",
       "changes_requested": "The local field asked for changes"
     },
     "pending_sections": {
@@ -1798,8 +1798,8 @@
     },
     "state": {
       "draft_message": "It is generated on {date} with whatever you have.",
-      "generated_title": "Generated: not sent yet",
-      "generated_message": "Review it and send it to the local field.",
+      "generated_title": "Generated",
+      "generated_message": "It goes to the local field on its own.",
       "submitted_message": "The local field is reviewing it; we will tell you when it is approved.",
       "approved_message": "The local field approved the report.",
       "rejected_message": "Fix what the local field asks for and send it again.",
@@ -1814,8 +1814,8 @@
       "draft_current": "You are filling in the month's data",
       "generated_pending": "Generated on {date}",
       "generated_on": "{date} · the PDF was built",
-      "submitted_pending": "You send it to the local field",
-      "submitted_on": "Sent {date} to the local field",
+      "submitted_pending": "Delivered on its own when the month closes",
+      "submitted_on": "Delivered {date} to the local field",
       "approved_pending": "The local field approves it or asks for changes",
       "approved_done": "Approved by the local field",
       "rejected_detail": "The local field asked for changes",
@@ -1824,7 +1824,6 @@
     "actions": {
       "review_data": "Review what you filled in",
       "fill_pending": "Fill in what is missing",
-      "send": "Send to the local field",
       "fix_and_resend": "Fix and resend"
     },
     "detail": {
@@ -1834,11 +1833,6 @@
       "pdf_viewer_title": "Monthly report",
       "pdf_error": "Could not get the PDF: {error}",
       "view_pdf_button": "View PDF",
-      "send_title": "Send the report?",
-      "send_body": "The {period} report will go to the local field for review.",
-      "send_confirm": "Send",
-      "sent": "Report sent to the local field",
-      "send_error": "Could not send the report",
       "no_data": "No data",
       "attendees": {
         "one": "{} attendee",
@@ -2212,19 +2206,19 @@
       "period_empty_body": "No club in your scope has reports expected for this period.",
       "clubs_title": "By club",
       "due_on": "Due date: {date}",
-      "progress": "{submitted} of {expected} submitted",
+      "progress": "{submitted} of {expected} delivered",
       "no_pdf": "No PDF available yet",
       "view_pdf": "View PDF",
       "view_pdf_type": "View PDF · {type}",
       "pdf_error": "Could not open the PDF. Try again.",
       "list_error": "Could not load the report PDFs.",
       "stat": {
-        "submitted": "Submitted",
+        "submitted": "Delivered",
         "pending": "Pending",
         "overdue": "Overdue"
       },
       "status": {
-        "submitted": "Submitted",
+        "submitted": "Delivered",
         "pending": "Pending",
         "overdue": "Overdue",
         "not_due": "In progress"
@@ -5465,7 +5459,8 @@
       "profile": "Profile",
       "authorizations": "Authorizations",
       "coordination": "Coordination",
-      "supervision": "Supervision"
+      "supervision": "Supervision",
+      "clubs": "Clubs"
     },
     "evidence_folder": {
       "title": "Annual Evidence Folder",
@@ -7549,6 +7544,11 @@
       "dismiss": "Dismiss notice"
     }
   },
+  "pastor": {
+    "clubs": {
+      "empty_body": "There are no clubs to show in your districts."
+    }
+  },
   "supervision": {
     "hub": {
       "level_union": "Union",
@@ -7947,8 +7947,8 @@
       "load_more_error": "Could not load more.",
       "empty_reports_title": "No reports yet",
       "empty_reports_body": "The reports of this month will show here once the clubs generate them.",
-      "status_submitted": "Submitted",
-      "status_submitted_on": "Submitted on {}",
+      "status_submitted": "Delivered",
+      "status_submitted_on": "Delivered on {}",
       "status_generated": "Generated, not submitted",
       "status_draft": "Draft, no PDF",
       "status_unknown": "Unknown status",
