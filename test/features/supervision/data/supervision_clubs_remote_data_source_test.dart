@@ -51,14 +51,20 @@ void main() {
       final uri =
           await capture(filter: SupervisionClubActiveFilter.all, search: '  ');
       expect(uri.path, '/api/v1/clubs');
-      expect(uri.queryParameters, {'page': '2', 'limit': '25'});
+      expect(uri.queryParameters,
+          {'scope': 'managed', 'page': '2', 'limit': '25'});
     });
 
     test('sends trimmed search and active flag', () async {
       var uri = await capture(
           filter: SupervisionClubActiveFilter.active, search: ' ori ');
-      expect(uri.queryParameters,
-          {'search': 'ori', 'active': 'true', 'page': '2', 'limit': '25'});
+      expect(uri.queryParameters, {
+        'scope': 'managed',
+        'search': 'ori',
+        'active': 'true',
+        'page': '2',
+        'limit': '25',
+      });
       uri = await capture(
           filter: SupervisionClubActiveFilter.inactive, search: '');
       expect(uri.queryParameters['active'], 'false');

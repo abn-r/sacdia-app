@@ -149,13 +149,13 @@ void main() {
     await _pump(tester);
 
     expect(find.byType(SacStatTile), findsNWidgets(3));
-    expect(find.text('Enviados'), findsOneWidget);
+    expect(find.text('Entregados'), findsOneWidget);
     expect(find.text('Vencidos'), findsOneWidget);
 
     expect(find.text('Club Alfa'), findsOneWidget);
     expect(find.text('Campo Norte'), findsOneWidget);
-    expect(find.text('2 de 2 enviados'), findsOneWidget);
-    expect(find.widgetWithText(SacBadge, 'Enviado'), findsOneWidget);
+    expect(find.text('2 de 2 entregados'), findsOneWidget);
+    expect(find.widgetWithText(SacBadge, 'Entregado'), findsOneWidget);
     expect(find.widgetWithText(SacBadge, 'Vencido'), findsOneWidget);
 
     // Only the generated/submitted monthly report offers a PDF.

@@ -159,14 +159,16 @@ void main() {
     expect(find.text('Se guarda solo'), findsOneWidget);
   });
 
-  testWidgets('generated: one 2x2 box of figures and a single send action',
+  testWidgets(
+      'generated: one 2x2 box of figures, delivered on its own with no send action',
       (tester) async {
     await pumpDetail(
       tester,
       _report(status: 'generated', manual: _twoMissing, snapshot: _snapshot),
     );
 
-    expect(find.text('Generado: falta enviar'), findsOneWidget);
+    expect(find.text('Generado'), findsWidgets);
+    expect(find.text('Se entrega solo al campo local.'), findsOneWidget);
     expect(find.text('Paso 2 de 4'), findsOneWidget);
 
     final box = find.byKey(const Key('monthly-report-figures'));
@@ -193,7 +195,8 @@ void main() {
     expect(find.text('ACTIVIDAD MISIONERA'), findsOneWidget);
     expect(find.text('LO LLENAS TÚ'), findsNothing);
 
-    expect(find.text('Enviar al campo local'), findsOneWidget);
+    expect(find.text('Enviar al campo local'), findsNothing);
+    expect(find.text('Ver PDF'), findsOneWidget);
     expect(find.text('Llenar lo que falta'), findsNothing);
   });
 

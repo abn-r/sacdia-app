@@ -782,8 +782,8 @@ void main() {
       // The local field is the group; the row keeps the club type.
       expect(find.text('ASOCIACIÓN NORTE'), findsOneWidget);
       expect(find.text('Conquistadores'), findsWidgets);
-      expect(find.text('Enviado el ${_dayMonth(sent)}'), findsOneWidget);
-      expect(find.text('Enviado'), findsOneWidget);
+      expect(find.text('Entregado el ${_dayMonth(sent)}'), findsOneWidget);
+      expect(find.text('Entregado'), findsOneWidget);
       expect(find.text('Generado, sin enviar'), findsOneWidget);
       expect(find.text('Aventureros'), findsOneWidget);
       expect(find.text('Borrador, sin PDF'), findsOneWidget);
@@ -1225,7 +1225,7 @@ void main() {
       await tester.pumpAndSettle();
       await _scrollTo(tester, find.text('$_longName 3'));
 
-      expect(find.textContaining('Enviado el'), findsWidgets);
+      expect(find.textContaining('Entregado el'), findsWidgets);
       expectNoLayoutException(tester);
     });
 

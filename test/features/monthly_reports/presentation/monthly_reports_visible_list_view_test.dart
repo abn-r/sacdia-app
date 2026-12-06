@@ -93,7 +93,7 @@ void main() {
       expect(
           find.byKey(const ValueKey('monthly-report-row-draft')), findsNothing);
       expect(find.byType(MonthlyReportHistoryRow), findsNWidgets(3));
-      expect(find.text('Enviado el 6 mar'), findsOneWidget);
+      expect(find.text('Entregado el 6 mar'), findsOneWidget);
       expect(find.text('El campo local pidió cambios'), findsOneWidget);
 
       // Each history row has its status chip.

@@ -187,6 +187,8 @@ void main() {
         RouteNames.homeMedicalInfo,
         RouteNames.investitureAuthorize,
         RouteNames.investitureAuthorizeDetailPath('req-123'),
+        RouteNames.pastorClubs,
+        RouteNames.pastorClubDetail('7'),
       ]) {
         expect(await redirectFor(container, allowed), isNull, reason: allowed);
       }
@@ -207,6 +209,9 @@ void main() {
         RouteNames.ownInvestiture,
         RouteNames.notificationsInbox,
         RouteNames.clubDetailPath('1'),
+        RouteNames.supervisionClubs,
+        RouteNames.supervisionClubDetail('7'),
+        '/pastor/clubs/abc',
         RouteNames.classDetailPath('3'),
         RouteNames.camporeeDetail,
         '/investiture/authorized',
@@ -219,6 +224,60 @@ void main() {
           reason: blocked,
         );
       }
+    });
+
+    // El redirect propio de `/pastor/clubs` (la lista blanca del pastor no
+    // alcanza a quien no lo es: la ruta vive en el shell de todos).
+    testWidgets('/pastor/clubs sends anyone who is not a club-less pastor home',
+        (tester) async {
+      GoRoute? find(List<RouteBase> routes) {
+        for (final route in routes) {
+          if (route is GoRoute && route.path == RouteNames.pastorClubs) {
+            return route;
+          }
+          final nested = switch (route) {
+            StatefulShellRoute(:final branches) => [
+                for (final b in branches) ...b.routes,
+              ],
+            _ => route.routes,
+          };
+          final hit = find(nested);
+          if (hit != null) return hit;
+        }
+        return null;
+      }
+
+      Future<String?> routeRedirect(UserEntity user) async {
+        final container = await setUpRouter(tester, user);
+        final route = find(container.read(routerProvider).configuration.routes);
+        expect(route, isNotNull);
+        final state = GoRouterState(
+          container.read(routerProvider).configuration,
+          uri: Uri.parse(RouteNames.pastorClubs),
+          matchedLocation: RouteNames.pastorClubs,
+          path: RouteNames.pastorClubs,
+          fullPath: RouteNames.pastorClubs,
+          pathParameters: const {},
+          pageKey: const ValueKey(RouteNames.pastorClubs),
+        );
+        return route!.redirect!(context, state);
+      }
+
+      expect(await routeRedirect(_exemptPastor()), isNull);
+      expect(
+        await routeRedirect(
+          _user(
+            role: 'pastor',
+            postRegisterComplete: true,
+            clubAssignments: const [_activeClubGrant],
+          ),
+        ),
+        RouteNames.homeDashboard,
+      );
+      expect(
+        await routeRedirect(_user(role: 'user', postRegisterComplete: true)),
+        RouteNames.homeDashboard,
+      );
     });
 
     testWidgets('users with a club or other roles are not restricted',
@@ -314,14 +373,18 @@ void main() {
   });
 
   group('shell navigation', () {
-    test('a pastor without a club only gets Authorizations and Profile', () {
+    test('a pastor without a club gets Authorizations, Clubs and Profile', () {
       final items = shellNavItemsForTesting(_user(role: 'pastor'));
       expect(items.map((i) => i.route), [
         RouteNames.homeDashboard,
+        RouteNames.pastorClubs,
         RouteNames.homeProfile,
       ]);
-      expect(items.first.labelKey, 'router.nav.authorizations');
-      expect(items.last.labelKey, 'router.nav.profile');
+      expect(items.map((i) => i.labelKey), [
+        'router.nav.authorizations',
+        'router.nav.clubs',
+        'router.nav.profile',
+      ]);
     });
 
     test('other users keep the regular tabs', () {

@@ -1774,7 +1774,7 @@
     },
     "history": {
       "ready_to_send": "Listo para enviar",
-      "sent_on": "Enviado el {date}",
+      "sent_on": "Entregado el {date}",
       "changes_requested": "El campo local pidió cambios"
     },
     "pending_sections": {
@@ -1798,8 +1798,8 @@
     },
     "state": {
       "draft_message": "Se genera solo el {date} con lo que tengas.",
-      "generated_title": "Generado: falta enviar",
-      "generated_message": "Revísalo y envíalo al campo local.",
+      "generated_title": "Generado",
+      "generated_message": "Se entrega solo al campo local.",
       "submitted_message": "El campo local lo revisa; te avisamos cuando lo apruebe.",
       "approved_message": "El campo local aprobó el informe.",
       "rejected_message": "Corrige lo que pide el campo local y vuelve a enviarlo.",
@@ -1814,8 +1814,8 @@
       "draft_current": "Estás llenando los datos del mes",
       "generated_pending": "Se genera solo el {date}",
       "generated_on": "{date} · se armó el PDF",
-      "submitted_pending": "Lo envías al campo local",
-      "submitted_on": "Enviado el {date} al campo local",
+      "submitted_pending": "Se entrega solo al cerrar el mes",
+      "submitted_on": "Entregado el {date} al campo local",
       "approved_pending": "El campo local lo aprueba o te pide cambios",
       "approved_done": "Aprobado por el campo local",
       "rejected_detail": "El campo local pidió cambios",
@@ -1824,7 +1824,6 @@
     "actions": {
       "review_data": "Revisar lo que llenaste",
       "fill_pending": "Llenar lo que falta",
-      "send": "Enviar al campo local",
       "fix_and_resend": "Corregir y reenviar"
     },
     "detail": {
@@ -1834,11 +1833,6 @@
       "pdf_viewer_title": "Informe mensual",
       "pdf_error": "Error al obtener el PDF: {error}",
       "view_pdf_button": "Ver PDF",
-      "send_title": "¿Enviar el informe?",
-      "send_body": "El informe de {period} irá al campo local para su revisión.",
-      "send_confirm": "Enviar",
-      "sent": "Informe enviado al campo local",
-      "send_error": "No se pudo enviar el informe",
       "no_data": "Sin dato",
       "attendees": {
         "one": "{} asistente",
@@ -2212,19 +2206,19 @@
       "period_empty_body": "Ningún club de tu alcance tiene informes esperados para este periodo.",
       "clubs_title": "Por club",
       "due_on": "Fecha límite: {date}",
-      "progress": "{submitted} de {expected} enviados",
+      "progress": "{submitted} de {expected} entregados",
       "no_pdf": "Sin PDF disponible todavía",
       "view_pdf": "Ver PDF",
       "view_pdf_type": "Ver PDF · {type}",
       "pdf_error": "No se pudo abrir el PDF. Inténtalo de nuevo.",
       "list_error": "No se pudieron cargar los PDF de los informes.",
       "stat": {
-        "submitted": "Enviados",
+        "submitted": "Entregados",
         "pending": "Pendientes",
         "overdue": "Vencidos"
       },
       "status": {
-        "submitted": "Enviado",
+        "submitted": "Entregado",
         "pending": "Pendiente",
         "overdue": "Vencido",
         "not_due": "En curso"
@@ -5465,7 +5459,8 @@
       "profile": "Perfil",
       "authorizations": "Autorizaciones",
       "coordination": "Coordinación",
-      "supervision": "Supervisión"
+      "supervision": "Supervisión",
+      "clubs": "Clubes"
     },
     "evidence_folder": {
       "title": "Carpeta Anual de Evidencias",
@@ -7549,6 +7544,11 @@
       "dismiss": "Descartar aviso"
     }
   },
+  "pastor": {
+    "clubs": {
+      "empty_body": "No hay clubes que mostrar en tus distritos."
+    }
+  },
   "supervision": {
     "hub": {
       "level_union": "Unión",
@@ -7947,8 +7947,8 @@
       "load_more_error": "No se pudo cargar más.",
       "empty_reports_title": "Aún no hay informes",
       "empty_reports_body": "Los informes de este mes aparecerán aquí cuando los clubes los generen.",
-      "status_submitted": "Enviado",
-      "status_submitted_on": "Enviado el {}",
+      "status_submitted": "Entregado",
+      "status_submitted_on": "Entregado el {}",
       "status_generated": "Generado, sin enviar",
       "status_draft": "Borrador, sin PDF",
       "status_unknown": "Estado desconocido",

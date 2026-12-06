@@ -8,7 +8,6 @@ import 'package:sacdia_app/core/theme/sac_colors.dart';
 import 'package:sacdia_app/core/utils/app_logger.dart';
 import 'package:sacdia_app/core/utils/icon_helper.dart';
 import 'package:sacdia_app/core/widgets/sac_button.dart';
-import 'package:sacdia_app/core/widgets/sac_dialog.dart';
 import 'package:sacdia_app/core/widgets/sac_error_state.dart';
 import 'package:sacdia_app/core/widgets/sac_pdf_viewer.dart';
 import 'package:sacdia_app/core/widgets/sac_pressable.dart';
@@ -25,13 +24,14 @@ import 'monthly_report_manual_data_form_view.dart';
 
 const _tag = 'MonthlyReportDetailView';
 
-/// La única acción fija de cada estado.
-enum _PrimaryAction { fill, send, viewPdf, fix }
+/// La única acción fija de cada estado. El club nunca envía el informe: al
+/// cerrar el mes el sistema lo genera y lo entrega solo.
+enum _PrimaryAction { fill, viewPdf, fix }
 
 _PrimaryAction _primaryActionOf(MonthlyReport report) =>
     switch (report.reportStatus) {
       MonthlyReportStatus.draft => _PrimaryAction.fill,
-      MonthlyReportStatus.generated => _PrimaryAction.send,
+      MonthlyReportStatus.generated ||
       MonthlyReportStatus.submitted ||
       MonthlyReportStatus.approved =>
         _PrimaryAction.viewPdf,
@@ -68,32 +68,6 @@ class _MonthlyReportDetailViewState
     ref.invalidate(monthlyReportDetailProvider(report.id));
     ref.invalidate(monthlyReportsByEnrollmentProvider);
     ref.invalidate(visibleMonthlyReportsProvider);
-  }
-
-  Future<void> _submit(MonthlyReport report) async {
-    final confirmed = await SacDialog.show(
-      context,
-      title: 'monthly_reports.detail.send_title'.tr(),
-      content: 'monthly_reports.detail.send_body'.tr(namedArgs: {
-        'period': '${report.monthName} ${report.year}',
-      }),
-      cancelLabel: 'common.cancel'.tr(),
-      confirmLabel: 'monthly_reports.detail.send_confirm'.tr(),
-    );
-    if (confirmed != true || !mounted) return;
-
-    final notifier = ref.read(monthlyReportMutationProvider.notifier);
-    final ok = await notifier.submit(report.id);
-    if (!mounted) return;
-    final error = ref.read(monthlyReportMutationProvider).errorMessage;
-    SacSnackBar.show(
-      context,
-      ok
-          ? 'monthly_reports.detail.sent'.tr()
-          : error ?? 'monthly_reports.detail.send_error'.tr(),
-      behavior: SnackBarBehavior.fixed,
-      isError: !ok,
-    );
   }
 
   Future<void> _openPdf(MonthlyReport report) async {
@@ -146,8 +120,7 @@ class _MonthlyReportDetailViewState
             : '${report.monthName} ${report.year}',
         frosted: true,
         actions: [
-          // El PDF de un informe generado sigue a un toque aunque la acción
-          // fija sea «Enviar».
+          // El PDF sigue a un toque aunque la acción fija sea otra.
           if (report != null &&
               report.canDownloadPdf &&
               primary != _PrimaryAction.viewPdf)
@@ -193,7 +166,6 @@ class _MonthlyReportDetailViewState
                   report: report,
                   isOpeningPdf: _isOpeningPdf,
                   onFill: () => _openForm(report),
-                  onSend: () => _submit(report),
                   onViewPdf: () => _openPdf(report),
                 ),
               ],
@@ -275,14 +247,12 @@ class _PrimaryActionBar extends ConsumerWidget {
   final MonthlyReport report;
   final bool isOpeningPdf;
   final VoidCallback onFill;
-  final VoidCallback onSend;
   final VoidCallback onViewPdf;
 
   const _PrimaryActionBar({
     required this.report,
     required this.isOpeningPdf,
     required this.onFill,
-    required this.onSend,
     required this.onViewPdf,
   });
 
@@ -301,10 +271,6 @@ class _PrimaryActionBar extends ConsumerWidget {
             : 'monthly_reports.actions.fill_pending'.tr();
         icon = HugeIcons.strokeRoundedNoteEdit;
         onPressed = onFill;
-      case _PrimaryAction.send:
-        text = 'monthly_reports.actions.send'.tr();
-        icon = HugeIcons.strokeRoundedUpload01;
-        onPressed = onSend;
       case _PrimaryAction.viewPdf:
         text = isOpeningPdf
             ? 'monthly_reports.detail.downloading_pdf'.tr()
@@ -322,7 +288,6 @@ class _PrimaryActionBar extends ConsumerWidget {
         key: ValueKey('monthly-report-action-${action.name}'),
         text: text,
         icon: icon,
-        isLoading: busy && action == _PrimaryAction.send,
         onPressed: busy || (action == _PrimaryAction.viewPdf && isOpeningPdf)
             ? null
             : onPressed,

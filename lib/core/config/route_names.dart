@@ -378,6 +378,10 @@ class RouteNames {
   static const String supervisionOperations = '/supervision/operations';
   static const String supervisionClubs = '/supervision/clubs';
   static const String supervisionClubDetailRoute = '/supervision/clubs/:clubId';
+
+  // Pastor sin club: clubes de sus distritos (rama 6 del shell, solo lectura).
+  static const String pastorClubs = '/pastor/clubs';
+  static const String pastorClubDetailRoute = '/pastor/clubs/:clubId';
   static const String supervisionReports = '/supervision/reports';
   static const String supervisionAnnualProgress =
       '/supervision/annual-progress';
@@ -395,6 +399,7 @@ class RouteNames {
       '/supervision/folders/$folderId/sections/$sectionId';
   static String supervisionClubDetail(String clubId) =>
       '/supervision/clubs/$clubId';
+  static String pastorClubDetail(String clubId) => '/pastor/clubs/$clubId';
 
   /// Operations dashboard of a territory below the actor's own (drill-down).
   /// With no id it is the actor's own scope.

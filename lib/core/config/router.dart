@@ -1104,6 +1104,42 @@ final routerProvider = Provider<GoRouter>((ref) {
               ),
             ],
           ),
+
+          // ── Branch 6: Clubes del pastor ──────────────────────────────────
+          // Read-only clubs of a club-less pastor's districts. Appended last
+          // so the branch indexes 0-5 stay stable. Reuses the supervision
+          // views; the route-level redirect keeps everyone else out.
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: RouteNames.pastorClubs,
+                redirect: (context, state) =>
+                    isPastorWithoutClub(ref.read(authNotifierProvider).value)
+                        ? null
+                        : RouteNames.homeDashboard,
+                pageBuilder: (context, state) => _fadeThroughBuild(
+                  context,
+                  state,
+                  const SupervisionClubsView(
+                    detailPath: RouteNames.pastorClubDetail,
+                    emptyBodyKey: 'pastor.clubs.empty_body',
+                  ),
+                ),
+                routes: [
+                  GoRoute(
+                    path: ':clubId',
+                    pageBuilder: (context, state) => _sharedAxisBuild(
+                      context,
+                      state,
+                      SupervisionClubDetailView(
+                        clubId: state.pathParameters['clubId']!,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ],
       ),
 
@@ -2286,14 +2322,21 @@ List<_NavItemConfig> _supervisorNavItems(UserEntity? user) {
   ];
 }
 
-/// Navegación del pastor sin club: solo «Autorizaciones» (su inicio) y el
-/// perfil. El resto de las pestañas pertenece a un miembro de club.
+/// Navegación del pastor sin club: «Autorizaciones» (su inicio), «Clubes» (los
+/// de sus distritos, solo lectura) y el perfil. El resto de las pestañas
+/// pertenece a un miembro de club.
 const List<_NavItemConfig> _pastorNavItems = [
   _NavItemConfig(
     branchIndex: 0,
     route: RouteNames.homeDashboard,
     icon: HugeIcons.strokeRoundedMedal01,
     labelKey: 'router.nav.authorizations',
+  ),
+  _NavItemConfig(
+    branchIndex: 6,
+    route: RouteNames.pastorClubs,
+    icon: HugeIcons.strokeRoundedBuilding04,
+    labelKey: 'router.nav.clubs',
   ),
   _NavItemConfig(
     branchIndex: 3,
