@@ -202,7 +202,11 @@ void main() {
       );
       expect(
         items.map((i) => i.route),
-        [RouteNames.homeDashboard, RouteNames.homeProfile],
+        [
+          RouteNames.homeDashboard,
+          RouteNames.pastorClubs,
+          RouteNames.homeProfile,
+        ],
       );
       expect(items.first.labelKey, 'router.nav.authorizations');
     });
@@ -240,10 +244,11 @@ void main() {
       // member shell is the one that has the coordination root branch.
       final shell = router.configuration.routes
           .whereType<StatefulShellRoute>()
-          .singleWhere((s) => s.branches.length == 6);
+          .singleWhere((s) => s.branches.length == 7);
 
-      // Branch 5 is supervision (appended after coordination).
-      expect(shell.branches, hasLength(6));
+      // Branch 5 is supervision (appended after coordination) and branch 6
+      // the pastor clubs.
+      expect(shell.branches, hasLength(7));
       final root = shell.branches[4].routes.single as GoRoute;
       expect(root.path, RouteNames.coordinator);
       expect(
@@ -252,6 +257,8 @@ void main() {
       );
       final supervision = shell.branches[5].routes.single as GoRoute;
       expect(supervision.path, RouteNames.supervision);
+      final pastorClubs = shell.branches[6].routes.single as GoRoute;
+      expect(pastorClubs.path, RouteNames.pastorClubs);
     });
 
     testWidgets('tab root and drill-ins keep their full paths inside the shell',

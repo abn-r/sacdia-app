@@ -21,8 +21,22 @@ import 'package:sacdia_app/features/supervision/presentation/widgets/supervision
 
 /// Directory of the clubs of the territory: search by club, church, district
 /// or local field, and open the summary of one.
+///
+/// The pastor reuses it for the clubs of their districts: [detailPath] builds
+/// the route of the detail it pushes and [emptyBodyKey] swaps the «territory»
+/// wording of the empty state.
 class SupervisionClubsView extends ConsumerWidget {
-  const SupervisionClubsView({super.key});
+  const SupervisionClubsView({
+    super.key,
+    this.detailPath = RouteNames.supervisionClubDetail,
+    this.emptyBodyKey = 'supervision.clubs.empty_body',
+  });
+
+  /// Builds the path of one club's detail from its id.
+  final String Function(String clubId) detailPath;
+
+  /// Translation key of the empty list body (no search active).
+  final String emptyBodyKey;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -69,10 +83,9 @@ class SupervisionClubsView extends ConsumerWidget {
                       _ => 'supervision.clubs.empty_title',
                     })
               .tr(),
-          body: (searching
-                  ? 'supervision.clubs.empty_search_body'
-                  : 'supervision.clubs.empty_body')
-              .tr(),
+          body:
+              (searching ? 'supervision.clubs.empty_search_body' : emptyBodyKey)
+                  .tr(),
         ),
       );
     } else {
@@ -95,9 +108,7 @@ class SupervisionClubsView extends ConsumerWidget {
               group: groups[index],
               // More pages can still add clubs to a field.
               showCount: !state.hasMore,
-              onOpen: (club) => context.push(
-                RouteNames.supervisionClubDetail('${club.id}'),
-              ),
+              onOpen: (club) => context.push(detailPath('${club.id}')),
             );
           },
         ),

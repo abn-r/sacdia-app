@@ -83,6 +83,10 @@ class SupervisionClubsRemoteDataSourceImpl
       final response = await _dio.get(
         _root,
         queryParameters: {
+          // Always `managed`: the directory mode returns every club to an
+          // actor without territory (the pastor). For union and division the
+          // server cuts the same territory with or without it.
+          'scope': 'managed',
           if (term.isNotEmpty) 'search': term,
           if (filter != SupervisionClubActiveFilter.all)
             'active':
