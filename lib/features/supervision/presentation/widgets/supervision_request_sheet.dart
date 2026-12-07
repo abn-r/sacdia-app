@@ -2,6 +2,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hugeicons/hugeicons.dart';
+import 'package:sacdia_app/core/utils/review_reason.dart';
 import 'package:sacdia_app/core/widgets/sac_member_avatar.dart';
 import 'package:sacdia_app/core/widgets/sac_move_box.dart';
 import 'package:sacdia_app/core/widgets/sac_sheet.dart';
@@ -19,9 +20,6 @@ import 'package:sacdia_app/features/supervision/presentation/widgets/supervision
 import 'package:sacdia_app/features/supervision/presentation/widgets/supervision_messages.dart';
 import 'package:sacdia_app/features/supervision/presentation/widgets/supervision_quote.dart';
 import 'package:sacdia_app/features/transfers/presentation/widgets/club_type_tile.dart';
-
-/// Server limit of a review comment.
-const int _kCommentMaxLength = 500;
 
 /// «Club Orión (Conquistadores)», with whatever part the server sent.
 String? requestClubLabel(String? club, String? section) {
@@ -95,7 +93,8 @@ class _RequestSheetState extends ConsumerState<_RequestSheet> {
           ? 'supervision.requests.comment_hint_approve'.tr()
           : 'supervision.requests.comment_hint_reject'.tr(),
       confirmLabel: 'coordinator.actions.$action'.tr(),
-      maxLength: _kCommentMaxLength,
+      minLength: approve ? 0 : kReviewReasonMin,
+      maxLength: kReviewReasonMax,
       destructive: !approve,
     );
     if (comment == null || !mounted) return;

@@ -446,9 +446,12 @@ class MembersNotifier extends AsyncNotifier<MembersData> {
   }
 
   /// Rechaza una solicitud de ingreso y recarga los datos
-  Future<bool> rejectRequest(String assignmentId) async {
+  Future<bool> rejectRequest(
+    String assignmentId, {
+    required String reason,
+  }) async {
     final repo = ref.read(membersRepositoryProvider);
-    final result = await repo.rejectJoinRequest(assignmentId);
+    final result = await repo.rejectJoinRequest(assignmentId, reason: reason);
     return result.fold(
       (_) => false,
       (_) {

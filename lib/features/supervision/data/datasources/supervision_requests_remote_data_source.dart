@@ -105,8 +105,9 @@ class SupervisionRequestsRemoteDataSourceImpl
     try {
       final body = <String, dynamic>{
         'action': approve ? 'approved' : 'rejected',
-        if (comment != null && comment.trim().isNotEmpty)
-          'comment': comment.trim(),
+        // A reject always carries its reason; an approval comment is optional.
+        if (!approve || (comment != null && comment.trim().isNotEmpty))
+          'comment': (comment ?? '').trim(),
       };
       final response = await _dio.post(
         '${_path(kind)}/$requestId/review',

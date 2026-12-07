@@ -3157,6 +3157,8 @@
       "reject_confirm_title": "Reject request?",
       "reject_confirm_body": "{name} will not join the section. This cannot be undone.",
       "reject_confirm_action": "Reject",
+      "reject_reason_label": "Reason for rejection",
+      "reject_reason_hint": "Explain why the request is not accepted",
       "load_error": "Error loading",
       "no_club_title": "No club assigned",
       "no_club_subtitle": "You must belong to a club to view members.",
@@ -6921,7 +6923,7 @@
       "reject_sheet": {
         "title": "Reject {name}",
         "reason_label": "Reason (only leadership sees it)",
-        "reason_helper": "Required · max. 1000 characters",
+        "reason_helper": "Required · 5 to 500 characters",
         "save": "Save reason"
       },
       "result": {

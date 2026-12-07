@@ -522,11 +522,15 @@ void main() {
       adapter.replies['POST $base/reject'] =
           _Reply(200, _ok({'assignment_id': 'req-1', 'status': 'rejected'}));
 
-      final result = await repository.rejectJoinRequest(id);
+      final result = await repository.rejectJoinRequest(
+        id,
+        reason: '  Falta el permiso ',
+      );
 
       expect(result.isRight(), isTrue);
       expect(adapter.sent.last.method, 'POST');
       expect(adapter.sent.last.uri.path, '$base/reject');
+      expect(adapter.sent.last.data, {'reason': 'Falta el permiso'});
     });
   });
 

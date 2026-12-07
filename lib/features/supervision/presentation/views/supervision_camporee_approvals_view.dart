@@ -38,12 +38,7 @@ import 'package:sacdia_app/features/supervision/presentation/widgets/supervision
 import 'package:sacdia_app/features/supervision/presentation/widgets/supervision_voucher_card.dart';
 import 'package:sacdia_app/features/transfers/presentation/widgets/club_type_tile.dart';
 import 'package:sacdia_app/core/theme/club_type.dart';
-
-/// Server limit of a rejection reason.
-const int _kReasonMaxLength = 500;
-
-/// Shortest reason worth keeping in the audit trail.
-const int _kReasonMinLength = 5;
+import 'package:sacdia_app/core/utils/review_reason.dart';
 
 /// Late registrations and payments of one union camporee that wait for a
 /// decision: clubs, members and payments, each with approve and reject.
@@ -558,8 +553,8 @@ class _ItemSheetState extends ConsumerState<_ItemSheet> {
         fieldLabel: 'supervision.union_camporees.reason_label'.tr(),
         fieldHint: 'supervision.union_camporees.reason_hint'.tr(),
         confirmLabel: 'coordinator.actions.reject'.tr(),
-        minLength: _kReasonMinLength,
-        maxLength: _kReasonMaxLength,
+        minLength: kReviewReasonMin,
+        maxLength: kReviewReasonMax,
       );
       if (reason == null || !mounted) return;
     }

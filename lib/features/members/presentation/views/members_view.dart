@@ -1,16 +1,19 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
-import 'package:sacdia_app/core/widgets/sac_dialog.dart';
 import 'package:sacdia_app/core/widgets/sac_pressable.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:sacdia_app/core/animations/motion_tokens.dart';
+import 'package:sacdia_app/core/authorization/access_subject.dart';
+import 'package:sacdia_app/core/authorization/screen_catalog.dart';
 import 'package:sacdia_app/core/consent/consent_error_messages.dart';
 import 'package:sacdia_app/core/errors/forbidden.dart';
 import 'package:sacdia_app/core/errors/user_error_message.dart';
 import 'package:sacdia_app/core/theme/sac_accent.dart';
 import 'package:sacdia_app/core/theme/sac_colors.dart';
 import 'package:sacdia_app/core/utils/responsive.dart';
+import 'package:sacdia_app/core/utils/review_reason.dart';
+import 'package:sacdia_app/features/supervision/presentation/widgets/supervision_decision_sheet.dart';
 import 'package:sacdia_app/core/widgets/sac_button.dart';
 import 'package:sacdia_app/core/widgets/sac_loading.dart';
 import 'package:sacdia_app/core/widgets/fixed_input_icon_slot.dart';
@@ -111,7 +114,14 @@ class _MembersViewState extends ConsumerState<MembersView> {
     final pendingCount = ref.watch(pendingRequestsCountProvider);
     final isDirector = _canManageClubRoles(ref);
     final access = _requestsAccess(ref);
-    final canContinue = access == JoinRequestsAccess.approve;
+    final canApproveRequests = access == JoinRequestsAccess.approve;
+    // Annual continuations follow the catalog gate (capability AND permission):
+    // union/division roles hold club_members:approve but the API answers 403.
+    final canContinue = canApproveRequests &&
+        canViewScreen(
+          subjectFromUser(ref.read(authNotifierProvider).value),
+          'annual_continuations',
+        );
     final verifyOnly = access == JoinRequestsAccess.verifyOnly;
     final canRequests = access != JoinRequestsAccess.none;
     // Continuations need club_members:approve and the requests need that or
@@ -120,7 +130,8 @@ class _MembersViewState extends ConsumerState<MembersView> {
     final mode = effectiveMembersMode(
       _mode,
       canApprove: canContinue,
-      canVerify: verifyOnly,
+      // Approvers without the continuations gate keep the requests tab only.
+      canVerify: verifyOnly || (canApproveRequests && !canContinue),
     );
     if (_mode != mode) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -244,7 +255,7 @@ class _MembersViewState extends ConsumerState<MembersView> {
                         if (canRequests)
                           _JoinRequestsTab(
                             clubContext: ctx,
-                            canApprove: canContinue,
+                            canApprove: canApproveRequests,
                             membersAsync: membersAsync,
                             verifyOnly: verifyOnly,
                           ),
@@ -862,22 +873,26 @@ class _JoinRequestsTabState extends ConsumerState<_JoinRequestsTab> {
     BuildContext context,
     JoinRequest request,
   ) async {
-    // Rejecting is final for the applicant, so a stray tap must not do it.
-    final confirmed = await SacDialog.show(
-      context,
+    // Rejecting is final for the applicant: the reason sheet (5-500 chars)
+    // doubles as the confirmation, so a stray tap cannot reject.
+    final reason = await showSupervisionDecisionSheet(
+      context: context,
       title: 'members.view.reject_confirm_title'.tr(),
-      content: tr('members.view.reject_confirm_body',
+      message: tr('members.view.reject_confirm_body',
           namedArgs: {'name': joinRequestDisplayName(request)}),
+      fieldLabel: 'members.view.reject_reason_label'.tr(),
+      fieldHint: 'members.view.reject_reason_hint'.tr(),
       confirmLabel: 'members.view.reject_confirm_action'.tr(),
-      confirmIsDestructive: true,
+      minLength: kReviewReasonMin,
+      maxLength: kReviewReasonMax,
     );
-    if (confirmed != true || !mounted) return;
+    if (reason == null || !mounted) return;
 
     setState(() => _processingIds.add(request.assignmentId));
     try {
       final success = await ref
           .read(membersNotifierProvider.notifier)
-          .rejectRequest(request.assignmentId);
+          .rejectRequest(request.assignmentId, reason: reason);
 
       if (context.mounted) {
         SacSnackBar.show(

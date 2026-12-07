@@ -12,6 +12,7 @@ import 'package:sacdia_app/core/widgets/sac_value_row.dart';
 import 'package:sacdia_app/core/widgets/status_progress/sac_grouped_section.dart';
 import 'package:sacdia_app/features/auth/domain/utils/authorization_utils.dart';
 import 'package:sacdia_app/features/auth/presentation/providers/auth_providers.dart';
+import 'package:sacdia_app/core/utils/review_reason.dart';
 import 'package:sacdia_app/features/supervision/domain/entities/supervision_enrollment.dart';
 import 'package:sacdia_app/features/supervision/presentation/providers/supervision_enrollments_providers.dart';
 import 'package:sacdia_app/features/supervision/presentation/widgets/supervision_actions.dart';
@@ -19,10 +20,6 @@ import 'package:sacdia_app/features/supervision/presentation/widgets/supervision
 import 'package:sacdia_app/features/supervision/presentation/widgets/supervision_format.dart';
 import 'package:sacdia_app/features/supervision/presentation/widgets/supervision_messages.dart';
 import 'package:sacdia_app/features/supervision/presentation/widgets/supervision_quote.dart';
-
-/// Server limits of a rejection reason.
-const int _kReasonMinLength = 5;
-const int _kReasonMaxLength = 500;
 
 /// «Conquistadores · Asociación Norte», skipping whatever the server omitted.
 String enrollmentPlaceLine(SupervisionEnrollment enrollment) => [
@@ -77,8 +74,8 @@ class _EnrollmentSheetState extends ConsumerState<_EnrollmentSheet> {
       fieldLabel: 'supervision.enrollments.reason_label'.tr(),
       fieldHint: 'supervision.enrollments.reason_hint'.tr(),
       confirmLabel: 'supervision.enrollments.reject_title'.tr(),
-      minLength: _kReasonMinLength,
-      maxLength: _kReasonMaxLength,
+      minLength: kReviewReasonMin,
+      maxLength: kReviewReasonMax,
     );
     if (reason == null || !mounted) return;
     await _decide(

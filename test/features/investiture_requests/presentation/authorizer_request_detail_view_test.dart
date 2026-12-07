@@ -158,10 +158,29 @@ void main() {
       expect(find.text('Rechazar · motivo agregado'), findsNothing);
     });
 
-    testWidgets('limits the reason to 1000 characters', (tester) async {
+    testWidgets('limits the reason to 500 characters', (tester) async {
       await _pump(tester, repoWith());
       await _tapKey(tester, _reject('p1'));
-      expect(tester.widget<TextField>(find.byType(TextField)).maxLength, 1000);
+      expect(tester.widget<TextField>(find.byType(TextField)).maxLength, 500);
+    });
+
+    testWidgets('a reason under 5 characters shows an error and cannot save',
+        (tester) async {
+      await _pump(tester, repoWith());
+      await _tapKey(tester, _reject('p1'));
+      await tester.enterText(find.byType(TextField), '  abcd ');
+      await tester.pump();
+      expect(find.text('Escribe al menos 5 caracteres.'), findsOneWidget);
+      var save = tester
+          .widget<SacButton>(find.widgetWithText(SacButton, 'Guardar motivo'));
+      expect(save.onPressed, isNull);
+
+      await tester.enterText(find.byType(TextField), 'abcde');
+      await tester.pump();
+      expect(find.text('Escribe al menos 5 caracteres.'), findsNothing);
+      save = tester
+          .widget<SacButton>(find.widgetWithText(SacButton, 'Guardar motivo'));
+      expect(save.onPressed, isNotNull);
     });
 
     testWidgets('a saved reason marks the row and counts as a rejection',

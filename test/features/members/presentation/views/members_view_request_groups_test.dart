@@ -18,6 +18,7 @@ const _director = UserEntity(
   postRegisterComplete: true,
   authorization: AuthorizationSnapshot(
     effectivePermissions: ['club_members:approve'],
+    capabilities: ['club_members.annual_continuations'],
     activeAssignmentId: 'asg-dir',
     clubAssignments: [
       AuthorizationGrant(
@@ -148,7 +149,7 @@ void main() {
     expect(find.text('Ver perfil'), findsOneWidget);
   });
 
-  testWidgets('the sheet «Rechazar» closes it and asks for confirmation',
+  testWidgets('the sheet «Rechazar» closes it and asks for a reason',
       (tester) async {
     repo.requests = [adultRequest()];
     await openRequests(tester);
@@ -162,9 +163,18 @@ void main() {
     expect(find.text('¿Rechazar solicitud?'), findsOneWidget);
     expect(repo.rejectCalls, isEmpty);
 
+    // Too short: inline error, the sheet stays open and nothing is sent.
+    await tester.enterText(find.byType(TextFormField), 'no');
+    await tester.tap(find.text('Rechazar').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Escribe al menos 5 caracteres.'), findsOneWidget);
+    expect(repo.rejectCalls, isEmpty);
+
+    await tester.enterText(find.byType(TextFormField), '  Falta el permiso  ');
     await tester.tap(find.text('Rechazar').last);
     await tester.pumpAndSettle();
     expect(repo.rejectCalls, ['12/membership-requests/req-2']);
+    expect(repo.rejectReasons, ['Falta el permiso']);
   });
 
   testWidgets('the sheet «Aprobar» approves a ready request', (tester) async {

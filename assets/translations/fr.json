@@ -3156,6 +3156,8 @@
       "reject_confirm_title": "Refuser la demande ?",
       "reject_confirm_body": "{name} ne rejoindra pas la section. Cette action est irréversible.",
       "reject_confirm_action": "Refuser",
+      "reject_reason_label": "Motif du refus",
+      "reject_reason_hint": "Expliquez pourquoi la demande n'est pas acceptée",
       "load_error": "Erreur de chargement",
       "no_club_title": "Aucun club assigné",
       "no_club_subtitle": "Vous devez appartenir à un club pour voir les membres.",
@@ -6919,7 +6921,7 @@
       "reject_sheet": {
         "title": "Refuser {name}",
         "reason_label": "Motif (visible seulement par la direction)",
-        "reason_helper": "Obligatoire · 1000 caractères max.",
+        "reason_helper": "Obligatoire · de 5 à 500 caractères",
         "save": "Enregistrer le motif"
       },
       "result": {

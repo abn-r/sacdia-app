@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:sacdia_app/core/theme/sac_colors.dart';
 import 'package:sacdia_app/core/utils/responsive.dart';
+import 'package:sacdia_app/core/utils/review_reason.dart';
 import 'package:sacdia_app/core/widgets/sac_button.dart';
 import 'package:sacdia_app/core/widgets/sac_dialog.dart';
 import 'package:sacdia_app/core/widgets/sac_sheet.dart';
@@ -17,9 +18,9 @@ enum _ApprovalPending { approve, reject }
 /// state while the other stays disabled. [onApprove] and [onReject] are called
 /// on tap; the confirmation (dialog or sheet) is the caller's job.
 
-/// Backend limits (ApproveEvidenceDto.comments / RejectEvidenceDto.reason).
+/// Backend limit of ApproveEvidenceDto.comments. The reject reason (5-500)
+/// uses the shared [kReviewReasonMin] / [kReviewReasonMax].
 const int kApproveCommentMaxLength = 500;
-const int kRejectReasonMaxLength = 1000;
 
 class ApprovalActionBar extends StatefulWidget {
   const ApprovalActionBar({
@@ -255,11 +256,20 @@ class _RejectSheetState extends State<_RejectSheet> {
                         label: 'coordinator.actions.reject_reason_label'.tr(),
                         hint: 'coordinator.actions.reject_reason_hint'.tr(),
                         maxLines: 4,
-                        maxLength: kRejectReasonMaxLength,
+                        maxLength: kReviewReasonMax,
                         textCapitalization: TextCapitalization.sentences,
-                        validator: (v) => (v == null || v.trim().isEmpty)
-                            ? 'coordinator.actions.reject_reason_required'.tr()
-                            : null,
+                        validator: (v) {
+                          final length = (v ?? '').trim().length;
+                          if (length == 0) {
+                            return 'coordinator.actions.reject_reason_required'
+                                .tr();
+                          }
+                          return isValidReviewReason(v)
+                              ? null
+                              : 'supervision.decision.text_too_short'.tr(
+                                  args: ['$kReviewReasonMin'],
+                                );
+                        },
                       ),
                     ),
                     const SizedBox(height: 20),

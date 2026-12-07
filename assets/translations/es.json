@@ -3157,6 +3157,8 @@
       "reject_confirm_title": "¿Rechazar solicitud?",
       "reject_confirm_body": "{name} no se unirá a la sección. Esta acción no se puede deshacer.",
       "reject_confirm_action": "Rechazar",
+      "reject_reason_label": "Motivo del rechazo",
+      "reject_reason_hint": "Explica por qué no se acepta la solicitud",
       "load_error": "Error al cargar",
       "no_club_title": "Sin club asignado",
       "no_club_subtitle": "Debes pertenecer a un club para ver los miembros.",
@@ -6921,7 +6923,7 @@
       "reject_sheet": {
         "title": "Rechazar a {name}",
         "reason_label": "Motivo (solo lo ve la directiva)",
-        "reason_helper": "Obligatorio · máx. 1000 caracteres",
+        "reason_helper": "Obligatorio · de 5 a 500 caracteres",
         "save": "Guardar motivo"
       },
       "result": {

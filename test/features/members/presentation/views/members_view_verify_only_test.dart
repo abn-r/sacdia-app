@@ -19,29 +19,49 @@ UserEntity _user(
   List<String> permissions, {
   List<AuthorizationGrant> globalGrants = const [],
   List<String> activeRolePermissions = const [],
+  bool continuations = true,
 }) =>
     UserEntity(
       id: 'user-1',
       email: 'user@example.com',
       name: 'Laura',
       postRegisterComplete: true,
-      authorization: withDerivedCapabilities(
-        AuthorizationSnapshot(
-          effectivePermissions: permissions,
-          activeAssignmentId: 'asg-1',
-          globalGrants: globalGrants,
-          clubAssignments: [
-            AuthorizationGrant(
-              assignmentId: 'asg-1',
-              roleName: 'counselor',
-              permissions: activeRolePermissions,
-              clubId: 1,
-              sectionId: 12,
-              status: 'active',
-            ),
-          ],
+      authorization: _withContinuations(
+        withDerivedCapabilities(
+          AuthorizationSnapshot(
+            effectivePermissions: permissions,
+            activeAssignmentId: 'asg-1',
+            globalGrants: globalGrants,
+            clubAssignments: [
+              AuthorizationGrant(
+                assignmentId: 'asg-1',
+                roleName: 'counselor',
+                permissions: activeRolePermissions,
+                clubId: 1,
+                sectionId: 12,
+                status: 'active',
+              ),
+            ],
+          ),
         ),
+        enabled: continuations && permissions.contains('club_members:approve'),
       ),
+    );
+
+/// Adds the server capability that gates the annual continuations.
+AuthorizationSnapshot _withContinuations(
+  AuthorizationSnapshot snapshot, {
+  required bool enabled,
+}) =>
+    AuthorizationSnapshot(
+      effectivePermissions: snapshot.effectivePermissions,
+      globalGrants: snapshot.globalGrants,
+      clubAssignments: snapshot.clubAssignments,
+      activeAssignmentId: snapshot.activeAssignmentId,
+      capabilities: [
+        ...snapshot.capabilities,
+        if (enabled) 'club_members.annual_continuations',
+      ],
     );
 
 /// Rol global de coordinación con `consent:verify` (como lo entrega
@@ -149,6 +169,19 @@ void main() {
 
       expect(find.text('Solicitudes'), findsWidgets);
       expect(find.text('No inscritos'), findsWidgets);
+    });
+
+    testWidgets(
+        'approve without the continuations capability keeps requests only',
+        (tester) async {
+      await openMembers(
+        tester,
+        ['club_members:approve'],
+        user: _user(['club_members:approve'], continuations: false),
+      );
+
+      expect(find.text('Solicitudes'), findsWidgets);
+      expect(find.text('No inscritos'), findsNothing);
     });
 
     testWidgets(
