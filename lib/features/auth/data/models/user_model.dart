@@ -3,6 +3,7 @@ import 'package:easy_localization/easy_localization.dart';
 import '../../domain/entities/acting_for_info.dart';
 import '../../domain/entities/authorization_snapshot.dart';
 import '../../domain/entities/onboarding_mode.dart';
+import '../../domain/entities/club_membership_outcome.dart';
 import '../../domain/entities/pending_club_membership.dart';
 import '../../domain/entities/principal_info.dart';
 import '../../domain/entities/user_entity.dart';
@@ -28,6 +29,7 @@ class UserModel extends UserEntity {
     super.analyticsAnonymous,
     super.serverMode,
     super.pendingClubMembership,
+    super.lastClubMembershipOutcome,
     super.authorizationStale,
     super.onboardingMode,
   });
@@ -65,6 +67,9 @@ class UserModel extends UserEntity {
       serverMode: _parseMode(data),
       pendingClubMembership:
           _parsePendingClubMembership(data['pending_club_membership']),
+      lastClubMembershipOutcome: parseClubMembershipOutcome(
+        data['last_club_membership_outcome'],
+      ),
       onboardingMode: OnboardingMode.parse(data['onboarding_mode']),
     );
   }
@@ -244,6 +249,33 @@ class UserModel extends UserEntity {
       clubTypeName: (type == null || type.isEmpty) ? null : type,
       clubSectionId: int.tryParse(value['club_section_id']?.toString() ?? ''),
       requestedAt: _parseDateTime(value['requested_at']),
+    );
+  }
+
+  /// `data.last_club_membership_outcome`: `{status, club_name, club_type_name,
+  /// reason, decided_at}`. Ausente (servidor anterior), `null`, malformado o
+  /// con un `status` desconocido es nulo: sin aviso.
+  static ClubMembershipOutcome? parseClubMembershipOutcome(dynamic value) {
+    if (value is! Map) return null;
+    final status = switch (value['status']) {
+      'rejected' => ClubMembershipOutcomeStatus.rejected,
+      'expired' => ClubMembershipOutcomeStatus.expired,
+      _ => null,
+    };
+    if (status == null) return null;
+    String? text(dynamic raw) {
+      final trimmed = raw?.toString().trim();
+      return (trimmed == null || trimmed.isEmpty) ? null : trimmed;
+    }
+
+    return ClubMembershipOutcome(
+      status: status,
+      clubName: text(value['club_name']),
+      clubTypeName: text(value['club_type_name']),
+      reason: status == ClubMembershipOutcomeStatus.rejected
+          ? text(value['reason'])
+          : null,
+      decidedAt: _parseDateTime(value['decided_at']),
     );
   }
 
@@ -546,6 +578,7 @@ class UserModel extends UserEntity {
     bool? analyticsAnonymous,
     AccountMode? serverMode,
     PendingClubMembership? pendingClubMembership,
+    ClubMembershipOutcome? lastClubMembershipOutcome,
     bool? authorizationStale,
     OnboardingMode? onboardingMode,
   }) {
@@ -570,6 +603,8 @@ class UserModel extends UserEntity {
       serverMode: serverMode ?? this.serverMode,
       pendingClubMembership:
           pendingClubMembership ?? this.pendingClubMembership,
+      lastClubMembershipOutcome:
+          lastClubMembershipOutcome ?? this.lastClubMembershipOutcome,
       authorizationStale: authorizationStale ?? this.authorizationStale,
       onboardingMode: onboardingMode ?? this.onboardingMode,
     );

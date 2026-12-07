@@ -19,6 +19,7 @@ import '../widgets/bottom_sheet_picker.dart';
 import '../widgets/acting_consent_form_card.dart';
 import '../widgets/club_type_selector.dart';
 import '../widgets/guardian_only_exit.dart';
+import '../widgets/membership_outcome_notice.dart';
 import 'package:sacdia_app/core/errors/user_error_message.dart';
 import '../utils/acting_copy.dart';
 import 'package:sacdia_app/core/theme/app_theme.dart';
@@ -145,6 +146,8 @@ class _ClubSelectionStepViewState extends ConsumerState<ClubSelectionStepView> {
                   color: context.sac.textSecondary,
                 ),
           ),
+          // R5-04: la solicitud anterior se rechazó o venció.
+          if (!widget.isClubTransfer) const MembershipOutcomeNotice(),
           const SizedBox(height: 32),
 
           // ── Location section header ──────────────────────────────────────

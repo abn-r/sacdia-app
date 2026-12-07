@@ -1447,7 +1447,14 @@
       "search_class": "Search class...",
       "select_progressive_class": "Select progressive class",
       "loading_classes": "Loading classes...",
-      "error_loading_classes": "Error loading classes: {error}"
+      "error_loading_classes": "Error loading classes: {error}",
+      "outcome": {
+        "rejected": "The request to {club} was not accepted. Choose a club to apply again.",
+        "rejected_generic": "The previous request was not accepted. Choose a club to apply again.",
+        "expired": "The request to {club} expired without an answer. Choose a club to apply again.",
+        "expired_generic": "The previous request expired without an answer. Choose a club to apply again.",
+        "reason": "Reason: {reason}"
+      }
     },
     "errors": {
       "fetch_completion_status": "Error fetching completion status",

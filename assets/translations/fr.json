@@ -1447,7 +1447,14 @@
       "search_class": "Rechercher une classe...",
       "select_progressive_class": "Sélectionner une classe progressive",
       "loading_classes": "Chargement des classes...",
-      "error_loading_classes": "Erreur lors du chargement des classes : {error}"
+      "error_loading_classes": "Erreur lors du chargement des classes : {error}",
+      "outcome": {
+        "rejected": "La demande auprès de {club} n'a pas été acceptée. Choisissez un club pour refaire une demande.",
+        "rejected_generic": "La demande précédente n'a pas été acceptée. Choisissez un club pour refaire une demande.",
+        "expired": "La demande auprès de {club} a expiré sans réponse. Choisissez un club pour refaire une demande.",
+        "expired_generic": "La demande précédente a expiré sans réponse. Choisissez un club pour refaire une demande.",
+        "reason": "Motif : {reason}"
+      }
     },
     "errors": {
       "fetch_completion_status": "Erreur lors de la récupération du statut de complétion",

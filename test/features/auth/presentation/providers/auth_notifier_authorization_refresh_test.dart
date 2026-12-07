@@ -396,6 +396,24 @@ void main() {
         ),
         isTrue,
       );
+      // R5-04: un rechazo reabre la selección de club en el servidor.
+      expect(
+        AuthNotifier.authorizationChanged(
+          UserEntity(
+            id: a.id,
+            email: a.email,
+            authorization: a.authorization,
+            postRegisterComplete: true,
+          ),
+          UserEntity(
+            id: a.id,
+            email: a.email,
+            authorization: a.authorization,
+            postRegisterComplete: false,
+          ),
+        ),
+        isTrue,
+      );
     });
   });
 

@@ -3,6 +3,7 @@ import 'package:equatable/equatable.dart';
 import 'acting_for_info.dart';
 import 'authorization_snapshot.dart';
 import 'onboarding_mode.dart';
+import 'club_membership_outcome.dart';
 import 'pending_club_membership.dart';
 import 'principal_info.dart';
 
@@ -59,6 +60,11 @@ class UserEntity extends Equatable {
   /// carga y nunca se cachea.
   final PendingClubMembership? pendingClubMembership;
 
+  /// La última solicitud de ingreso terminó rechazada o vencida
+  /// (`/auth/me.last_club_membership_outcome`). Nulo = nada que avisar.
+  /// Se deriva en cada carga y nunca se cachea.
+  final ClubMembershipOutcome? lastClubMembershipOutcome;
+
   /// La autorización ([authorization]) NO viene de una respuesta fresca de
   /// `/auth/me` sino de la caché de disco (restauración sin red). Mientras es
   /// `true` la app no permite mutaciones (POST/PUT/PATCH/DELETE reciben
@@ -90,6 +96,7 @@ class UserEntity extends Equatable {
     this.analyticsAnonymous,
     this.serverMode,
     this.pendingClubMembership,
+    this.lastClubMembershipOutcome,
     this.authorizationStale = false,
     this.onboardingMode = OnboardingMode.club,
   });
@@ -114,6 +121,7 @@ class UserEntity extends Equatable {
         analyticsAnonymous: analyticsAnonymous,
         serverMode: serverMode,
         pendingClubMembership: pendingClubMembership,
+        lastClubMembershipOutcome: lastClubMembershipOutcome,
         authorizationStale: authorizationStale,
         onboardingMode: onboardingMode,
       );
@@ -223,6 +231,7 @@ class UserEntity extends Equatable {
         analyticsAnonymous,
         serverMode,
         pendingClubMembership,
+        lastClubMembershipOutcome,
         authorizationStale,
         onboardingMode,
       ];

@@ -993,6 +993,7 @@ class AuthNotifier extends AsyncNotifier<UserEntity?> {
       analyticsAnonymous: current.analyticsAnonymous,
       serverMode: current.serverMode,
       pendingClubMembership: current.pendingClubMembership,
+      lastClubMembershipOutcome: current.lastClubMembershipOutcome,
       authorizationStale: current.authorizationStale,
       onboardingMode: current.onboardingMode,
     );
@@ -1612,7 +1613,8 @@ class AuthNotifier extends AsyncNotifier<UserEntity?> {
     // cambien: sin esto el router no saldría de `/release`.
     if (before.principal != after.principal ||
         before.serverMode != after.serverMode ||
-        before.onboardingMode != after.onboardingMode) {
+        before.onboardingMode != after.onboardingMode ||
+        before.postRegisterComplete != after.postRegisterComplete) {
       return true;
     }
     final a = before.authorization;
