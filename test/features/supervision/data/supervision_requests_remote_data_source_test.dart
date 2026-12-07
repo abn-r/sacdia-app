@@ -99,6 +99,24 @@ void main() {
     expect(r.status, SupervisionRequestStatus.approved);
   });
 
+  test('review: a reject always sends the comment, even when blank', () async {
+    late RequestOptions captured;
+    final ds = _ds((o, h) {
+      captured = o;
+      h.resolve(Response<Object>(
+          requestOptions: o,
+          statusCode: 201,
+          data: {..._transfer, 'status': 'rejected'}));
+    });
+    await ds.review(
+      kind: SupervisionRequestKind.transfer,
+      requestId: 'T1',
+      approve: false,
+      comment: '   ',
+    );
+    expect(captured.data, {'action': 'rejected', 'comment': ''});
+  });
+
   test('review: rejects with trimmed comment on assignments', () async {
     late RequestOptions captured;
     final ds = _ds((o, h) {

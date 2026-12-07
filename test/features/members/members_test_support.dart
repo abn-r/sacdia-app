@@ -204,6 +204,7 @@ class FakeMembersRepository implements MembersRepository {
   final approveCalls = <String>[];
   final approveConfirmedFlags = <bool>[];
   final rejectCalls = <String>[];
+  final rejectReasons = <String>[];
   final assignRoleCalls = <({String userId, String role})>[];
   final uploadCalls = <({String assignmentId, String fileName})>[];
   final evidenceReads = <String>[];
@@ -293,9 +294,11 @@ class FakeMembersRepository implements MembersRepository {
 
   @override
   Future<Either<Failure, JoinRequest>> rejectJoinRequest(
-    String assignmentId,
-  ) async {
+    String assignmentId, {
+    required String reason,
+  }) async {
     rejectCalls.add(assignmentId);
+    rejectReasons.add(reason);
     return Right(requests.first);
   }
 

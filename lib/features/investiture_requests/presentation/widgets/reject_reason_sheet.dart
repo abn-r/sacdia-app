@@ -3,10 +3,10 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/sac_colors.dart';
+import '../../../../core/utils/review_reason.dart';
 import '../../../../core/widgets/sac_button.dart';
 import '../../../../core/widgets/sac_sheet.dart';
 import '../../../../core/widgets/sac_text_field.dart';
-import '../utils/authorizer_decisions.dart';
 import 'investiture_rows.dart';
 
 const _i18n = 'investiture_requests.authorizer.reject_sheet';
@@ -59,7 +59,7 @@ class _RejectReasonSheetState extends State<RejectReasonSheet> {
     super.dispose();
   }
 
-  bool get _valid => _controller.text.trim().isNotEmpty;
+  bool get _valid => isValidReviewReason(_controller.text);
 
   @override
   Widget build(BuildContext context) {
@@ -128,13 +128,30 @@ class _RejectReasonSheetState extends State<RejectReasonSheet> {
                   controller: _controller,
                   label: tr('$_i18n.reason_label'),
                   helperText: tr('$_i18n.reason_helper'),
-                  maxLength: kRejectionReasonMax,
+                  maxLength: kReviewReasonMax,
                   maxLines: 4,
                   keyboardType: TextInputType.multiline,
                   textCapitalization: TextCapitalization.sentences,
                   onChanged: (_) => setState(() {}),
                 ),
               ),
+              if (_controller.text.trim().isNotEmpty && !_valid)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
+                  child: Semantics(
+                    liveRegion: true,
+                    child: Text(
+                      'supervision.decision.text_too_short'.tr(
+                        args: ['$kReviewReasonMin'],
+                      ),
+                      key: const ValueKey('reason-error'),
+                      style: TextStyle(
+                        fontSize: SacFontSize.bodySmall,
+                        color: c.error,
+                      ),
+                    ),
+                  ),
+                ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
                 child: Row(

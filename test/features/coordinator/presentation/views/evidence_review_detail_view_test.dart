@@ -381,6 +381,22 @@ void main() {
       expect(find.byType(BottomSheet), findsOneWidget);
     });
 
+    testWidgets('a reason under 5 characters shows an inline error',
+        (tester) async {
+      final repo = _FakeRepository(detail: _evidence());
+      await _pumpDetail(tester, repo);
+
+      await tester.tap(find.widgetWithText(SacButton, 'Rechazar'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextFormField), ' abcd ');
+      await tester.tap(_inSheet('Rechazar'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Escribe al menos 5 caracteres.'), findsOneWidget);
+      expect(find.byType(BottomSheet), findsOneWidget);
+      expect(repo.rejections, isEmpty);
+    });
+
     testWidgets('cancelling the sheet sends nothing', (tester) async {
       final repo = _FakeRepository(detail: _evidence());
       await _pumpDetail(tester, repo);

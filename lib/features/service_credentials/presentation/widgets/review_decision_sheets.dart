@@ -4,6 +4,7 @@ import 'package:hugeicons/hugeicons.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/sac_colors.dart';
+import '../../../../core/utils/review_reason.dart';
 import '../../../../core/widgets/sac_button.dart';
 import '../../../../core/widgets/sac_date_picker.dart';
 import '../../../../core/widgets/sac_sheet.dart';
@@ -11,15 +12,8 @@ import '../../../../core/widgets/sac_text_field.dart';
 import '../../../activities/presentation/widgets/activity_form_widgets.dart';
 
 /// Server bounds of the rejection reason (`POST .../reject`).
-const int kServiceCredentialReasonMin = 5;
-const int kServiceCredentialReasonMax = 500;
-
 /// A reason is valid once trimmed text has 5 to 500 characters.
-bool isValidRejectionReason(String raw) {
-  final length = raw.trim().length;
-  return length >= kServiceCredentialReasonMin &&
-      length <= kServiceCredentialReasonMax;
-}
+bool isValidRejectionReason(String raw) => isValidReviewReason(raw);
 
 /// Decision to approve. [expiresAt] is optional: no date = the credential does
 /// not expire.
@@ -194,7 +188,7 @@ class _RejectSheetState extends State<_RejectSheet> {
             key: const ValueKey('reject-reason-field'),
             controller: _controller,
             label: 'service_credentials.review.reason_label'.tr(),
-            maxLength: kServiceCredentialReasonMax,
+            maxLength: kReviewReasonMax,
             maxLines: 4,
             keyboardType: TextInputType.multiline,
             textCapitalization: TextCapitalization.sentences,

@@ -1,6 +1,3 @@
-/// Límite del backend para el motivo de un rechazo.
-const int kRejectionReasonMax = 1000;
-
 /// Decisión que el autorizador toma sobre una persona antes de confirmar.
 sealed class DecisionChoice {
   const DecisionChoice();

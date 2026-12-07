@@ -3156,6 +3156,8 @@
       "reject_confirm_title": "Recusar solicitação?",
       "reject_confirm_body": "{name} não entrará na seção. Esta ação não pode ser desfeita.",
       "reject_confirm_action": "Recusar",
+      "reject_reason_label": "Motivo da recusa",
+      "reject_reason_hint": "Explique por que a solicitação não é aceita",
       "load_error": "Erro ao carregar",
       "no_club_title": "Sem clube atribuído",
       "no_club_subtitle": "Você deve pertencer a um clube para ver os membros.",
@@ -6919,7 +6921,7 @@
       "reject_sheet": {
         "title": "Rejeitar {name}",
         "reason_label": "Motivo (somente a diretoria vê)",
-        "reason_helper": "Obrigatório · máx. 1000 caracteres",
+        "reason_helper": "Obrigatório · de 5 a 500 caracteres",
         "save": "Salvar motivo"
       },
       "result": {

@@ -122,9 +122,14 @@ class MembersRepositoryImpl implements MembersRepository {
 
   @override
   Future<Either<Failure, JoinRequest>> rejectJoinRequest(
-      String assignmentId) async {
+    String assignmentId, {
+    required String reason,
+  }) async {
     try {
-      final request = await remoteDataSource.rejectJoinRequest(assignmentId);
+      final request = await remoteDataSource.rejectJoinRequest(
+        assignmentId,
+        reason: reason,
+      );
       return Right(request);
     } on AuthException catch (e) {
       return Left(AuthFailure(message: e.message, code: e.code));

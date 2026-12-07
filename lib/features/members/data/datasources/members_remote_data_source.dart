@@ -44,7 +44,10 @@ abstract class MembersRemoteDataSource {
   });
 
   /// Rechaza una solicitud de ingreso
-  Future<JoinRequestModel> rejectJoinRequest(String assignmentId);
+  Future<JoinRequestModel> rejectJoinRequest(
+    String assignmentId, {
+    required String reason,
+  });
 
   /// Asigna un rol a un miembro en una sección del club
   Future<bool> assignClubRole({
@@ -365,10 +368,14 @@ class MembersRemoteDataSourceImpl implements MembersRemoteDataSource {
   }
 
   @override
-  Future<JoinRequestModel> rejectJoinRequest(String assignmentId) async {
+  Future<JoinRequestModel> rejectJoinRequest(
+    String assignmentId, {
+    required String reason,
+  }) async {
     try {
       final response = await _dio.post(
         '$_baseUrl${ApiEndpoints.clubSections}/$assignmentId/reject',
+        data: {'reason': reason.trim()},
       );
 
       if (response.statusCode != 200 && response.statusCode != 201) {

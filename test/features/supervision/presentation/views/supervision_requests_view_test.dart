@@ -947,15 +947,27 @@ void main() {
       expect(find.text('Solicitud rechazada'), findsOneWidget);
     });
 
-    testWidgets('the comment is optional also for a rejection', (tester) async {
+    testWidgets('a rejection needs a reason of at least 5 characters', (
+      tester,
+    ) async {
       final repo = _FakeRepo()..serve(transfers: [_tr('t1')]);
       await _pump(tester, repo: repo);
       await _openSheet(tester, 'Persona t1');
 
       await _review(tester, 'Rechazar');
+      expect(find.text('Escribe el motivo.'), findsOneWidget);
+      expect(repo.reviews, isEmpty);
 
-      expect(repo.reviews.single.approve, isFalse);
-      expect(repo.reviews.single.comment, isNull);
+      await tester.enterText(find.byType(TextFormField), '  no  ');
+      await tester.tap(_confirm('Rechazar'));
+      await tester.pumpAndSettle();
+      expect(find.text('Escribe al menos 5 caracteres.'), findsOneWidget);
+      expect(repo.reviews, isEmpty);
+
+      await tester.enterText(find.byType(TextFormField), 'Sin aval');
+      await tester.tap(_confirm('Rechazar'));
+      await tester.pumpAndSettle();
+      expect(repo.reviews.single.comment, 'Sin aval');
     });
 
     testWidgets('the comment is capped at 500 characters', (tester) async {
@@ -1014,7 +1026,7 @@ void main() {
       await tester.pumpAndSettle();
       await _openSheet(tester, 'Persona a1');
 
-      await _review(tester, 'Rechazar');
+      await _review(tester, 'Rechazar', comment: 'Sin aval');
 
       expect(_sheetOpen, findsNothing);
       expect(find.text('Esta solicitud ya fue resuelta.'), findsOneWidget);
@@ -1078,7 +1090,7 @@ void main() {
       await _pump(tester, repo: repo);
       await _openSheet(tester, 'Persona t1');
 
-      await _review(tester, 'Rechazar');
+      await _review(tester, 'Rechazar', comment: 'Sin aval');
 
       expect(find.text('boom'), findsOneWidget);
       expect(_sheetOpen, findsOneWidget);

@@ -39,7 +39,10 @@ abstract class MembersRepository {
   });
 
   /// Rechaza una solicitud de ingreso
-  Future<Either<Failure, JoinRequest>> rejectJoinRequest(String assignmentId);
+  Future<Either<Failure, JoinRequest>> rejectJoinRequest(
+    String assignmentId, {
+    required String reason,
+  });
 
   /// Asigna un rol de club a un miembro
   Future<Either<Failure, bool>> assignClubRole({
