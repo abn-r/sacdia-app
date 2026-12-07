@@ -7,6 +7,7 @@ import 'package:sacdia_app/features/auth/data/datasources/auth_remote_data_sourc
 import 'package:sacdia_app/features/auth/data/models/user_model.dart';
 import 'package:sacdia_app/features/auth/data/repositories/auth_repository_impl.dart';
 import 'package:sacdia_app/features/auth/domain/entities/delete_account_reauth.dart';
+import 'package:sacdia_app/features/auth/domain/entities/mfa.dart';
 
 class _FakeNetworkInfo implements NetworkInfo {
   _FakeNetworkInfo(this.connected);
@@ -74,6 +75,9 @@ class _FakeAuthRemoteDataSource implements AuthRemoteDataSource {
 
   @override
   Future<void> switchContext(String assignmentId) => throw UnimplementedError();
+
+  @override
+  Future<MfaVerifyResult> verifyMfa(String code) => throw UnimplementedError();
 
   @override
   Future<void> updatePassword(

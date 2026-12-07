@@ -8,6 +8,10 @@ class RouteNames {
   static const String login = '/login';
   static const String register = '/register';
   static const String forgotPassword = '/forgot-password';
+
+  /// Código de verificación en dos pasos tras un login con TOTP activo
+  /// (`mfaChallengeProvider`). Solo se llega aquí mientras hay un desafío.
+  static const String mfaChallenge = '/login/two-step';
   static const String postRegistration = '/post-registration';
   static const String legalAcceptance = '/legal-acceptance';
 

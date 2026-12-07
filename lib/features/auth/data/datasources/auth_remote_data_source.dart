@@ -16,6 +16,7 @@ import '../../../../core/storage/secure_storage.dart';
 import '../../../../core/utils/app_logger.dart';
 import '../../../../core/utils/email_normalizer.dart';
 import '../../domain/entities/delete_account_reauth.dart';
+import '../../domain/entities/mfa.dart';
 import '../../domain/entities/onboarding_mode.dart';
 import '../models/user_model.dart';
 
@@ -75,6 +76,15 @@ abstract class AuthRemoteDataSource {
   /// Cambia el contexto activo de autorización del usuario.
   /// Llama a PATCH /auth/me/context con el assignment_id indicado.
   Future<void> switchContext(String assignmentId);
+
+  /// Envía el código de verificación en dos pasos (`POST /auth/mfa/verify`)
+  /// con el token restringido del login. Si el servidor lo acepta guarda el
+  /// token completo que devuelve (reemplaza al restringido; el refresh token
+  /// no cambia) y devuelve [MfaVerifyResult.verified].
+  ///
+  /// Lanza [AuthException] (con `errorCode`, p. ej. `AUTH_MFA_LOCKED`) o
+  /// [ConnectionException] si no hay respuesta.
+  Future<MfaVerifyResult> verifyMfa(String code);
 
   /// Elimina la cuenta del usuario autenticado.
   ///
@@ -428,6 +438,11 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
         return user;
       }
 
+      if (response.statusCode == 403 &&
+          _errorCodeOf(response.data) == kMfaRequiredErrorCode) {
+        throw _mfaRequired();
+      }
+
       if (response.statusCode == 401 || response.statusCode == 403) {
         AppLogger.w('Token inválido (${response.statusCode}), limpiando sesión',
             tag: _tag);
@@ -458,6 +473,13 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
               : null,
           stackTrace: e.stackTrace,
         );
+      }
+
+      // Falta el segundo paso (TOTP): la sesión es válida pero restringida.
+      // Los tokens se conservan para `POST /auth/mfa/verify`.
+      if (statusCode == 403 &&
+          _errorCodeOf(e.response?.data) == kMfaRequiredErrorCode) {
+        throw _mfaRequired();
       }
 
       if (statusCode == 401 || statusCode == 403) {
@@ -503,6 +525,76 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
     } catch (e, stackTrace) {
       AppLogger.e('Error al obtener usuario actual', tag: _tag, error: e);
       throw ServerException(message: e.toString(), stackTrace: stackTrace);
+    }
+  }
+
+  /// `code` de un cuerpo de error del servidor. Nunca se lee `details`.
+  static String? _errorCodeOf(Object? data) =>
+      data is Map && data['code'] is String ? data['code'] as String : null;
+
+  static AuthException _mfaRequired() {
+    AppLogger.i('Sesión pendiente de verificación en dos pasos', tag: _tag);
+    return AuthException(
+      message: tr('auth.mfa.description'),
+      code: 403,
+      errorCode: kMfaRequiredErrorCode,
+    );
+  }
+
+  @override
+  Future<MfaVerifyResult> verifyMfa(String code) async {
+    final token = await _secureStorage.read(AppConstants.tokenKey);
+    if (token == null) {
+      throw AuthException(
+        message: tr('auth.mfa.errors.session_expired'),
+        code: 401,
+      );
+    }
+    try {
+      final response = await _dio.post(
+        '$_baseUrl${ApiEndpoints.auth}/mfa/verify',
+        data: {'code': code},
+        options: Options(headers: {'Authorization': 'Bearer $token'}),
+      );
+      final raw = response.data;
+      // El servidor responde `{verified, accessToken}`; se acepta también
+      // envuelto en `data` por si cambia el sobre.
+      final body = raw is Map && raw['data'] is Map ? raw['data'] : raw;
+      if (body is Map && body['verified'] == true) {
+        final accessToken = body['accessToken'];
+        if (accessToken is! String || accessToken.isEmpty) {
+          throw ServerException(message: tr('auth.mfa.errors.generic'));
+        }
+        await _secureStorage.write(AppConstants.tokenKey, accessToken);
+        _authStateController.add(true);
+        AppLogger.i('Verificación en dos pasos completa', tag: _tag);
+        return MfaVerifyResult.verified;
+      }
+      return MfaVerifyResult.invalidCode;
+    } on DioException catch (e) {
+      // Nunca se registra el código.
+      AppLogger.w(
+          'Verificación en dos pasos fallida '
+          '(${e.response?.statusCode ?? 'sin respuesta'})',
+          tag: _tag);
+      if (e.response == null) {
+        final inner = e.error;
+        if (inner is ConnectionException) throw inner;
+        throw ConnectionException(
+          message: tr('errors.connection_error'),
+          stackTrace: e.stackTrace,
+        );
+      }
+      final data = e.response?.data;
+      throw AuthException(
+        message: data is Map && data['message'] is String
+            ? data['message'] as String
+            : tr('auth.mfa.errors.generic'),
+        code: e.response?.statusCode,
+        errorCode: _errorCodeOf(data),
+        retryAfterSeconds: _retryAfterSeconds(e.response),
+        stackTrace: e.stackTrace,
+      );
     }
   }
 

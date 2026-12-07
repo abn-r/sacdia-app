@@ -25,3 +25,11 @@ final loginNoticeProvider = StateProvider<LoginNotice?>((ref) => null);
 /// SOLO en memoria (nunca la contraseña) y se limpia en cuanto el login termina
 /// bien. La pantalla lo usa para rellenar el campo.
 final lastLoginIdentifierProvider = StateProvider<String>((ref) => '');
+
+/// `true` mientras el login espera el código de verificación en dos pasos: el
+/// servidor ya creó la sesión (token restringido, `mfa_pending`) pero
+/// `/auth/me` responde `GUARD_MFA_REQUIRED` hasta `POST /auth/mfa/verify`. No
+/// hay usuario cargado; el router lleva a [RouteNames.mfaChallenge]. Solo en
+/// memoria y sin datos de la persona: lo escribe `AuthNotifier` y se baja al
+/// verificar, al cancelar y al cerrar sesión.
+final mfaChallengeProvider = StateProvider<bool>((ref) => false);

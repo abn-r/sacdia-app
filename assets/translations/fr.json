@@ -402,6 +402,21 @@
       "sign_out_failed": "Erreur lors de la déconnexion",
       "operation_cancelled": "Opération annulée"
     },
+    "mfa": {
+      "title": "Validation en deux étapes",
+      "description": "Saisissez le code à 6 chiffres affiché dans votre application d'authentification.",
+      "code_label": "Code",
+      "code_hint": "6 chiffres",
+      "verify": "Vérifier",
+      "lost_access": "Vous n'avez plus votre application d'authentification ? Demandez à un administrateur du panneau de désactiver la validation en deux étapes de votre compte.",
+      "use_another_account": "Utiliser un autre compte",
+      "errors": {
+        "invalid_code": "Code incorrect. Vérifiez qu'il s'agit du plus récent et réessayez.",
+        "too_many": "Trop de tentatives. Attendez une minute et réessayez.",
+        "session_expired": "Votre connexion a expiré. Reconnectez-vous.",
+        "generic": "Nous n'avons pas pu vérifier le code. Réessayez."
+      }
+    },
     "legal": {
       "consent_prefix": "J'ai lu et j'accepte les ",
       "terms_link": "Conditions générales",
@@ -664,6 +679,7 @@
     "auth_login_throttled": "Trop de tentatives. Patientez un instant puis réessayez.",
     "auth_supervised_login_disabled": "Votre tuteur a désactivé cet accès. Demandez-lui de le réactiver.",
     "auth_account_frozen": "Ce compte est en pause car il n'a pas de tuteur vérifié.",
+    "auth_account_disabled": "Ce compte est désactivé. Si vous pensez qu'il s'agit d'une erreur, contactez la direction de votre club.",
     "auth_supervised_access_revoked": "Votre tuteur a désactivé ou modifié votre accès.",
     "principal_scope_denied": "Cette action n'est pas disponible pour votre compte.",
     "user_birthday_change_requires_guardian": "Seul votre tuteur peut corriger votre date de naissance.",
@@ -718,7 +734,8 @@
     "class_counselor_primary_exists": "Cette classe a déjà un conseiller. Retirez-le ou changez-le avant d'en assigner un autre.",
     "class_counselor_assistant_exists": "Cette classe a déjà un sous-conseiller. Retirez-le ou changez-le avant d'en assigner un autre.",
     "class_counselor_guide_major_required": "Seules les personnes qui suivent ou ont suivi la classe Guide Majeur peuvent être conseillers.",
-    "class_evidence_max_files_reached": "Vous avez atteint le nombre maximal de fichiers pour cette exigence."
+    "class_evidence_max_files_reached": "Vous avez atteint le nombre maximal de fichiers pour cette exigence.",
+    "auth_mfa_locked": "Trop de codes incorrects. Par sécurité, attendez quelques minutes avant de réessayer."
   },
   "honors": {
     "errors": {
@@ -1446,7 +1463,14 @@
       "search_class": "Rechercher une classe...",
       "select_progressive_class": "Sélectionner une classe progressive",
       "loading_classes": "Chargement des classes...",
-      "error_loading_classes": "Erreur lors du chargement des classes : {error}"
+      "error_loading_classes": "Erreur lors du chargement des classes : {error}",
+      "outcome": {
+        "rejected": "La demande auprès de {club} n'a pas été acceptée. Choisissez un club pour refaire une demande.",
+        "rejected_generic": "La demande précédente n'a pas été acceptée. Choisissez un club pour refaire une demande.",
+        "expired": "La demande auprès de {club} a expiré sans réponse. Choisissez un club pour refaire une demande.",
+        "expired_generic": "La demande précédente a expiré sans réponse. Choisissez un club pour refaire une demande.",
+        "reason": "Motif : {reason}"
+      }
     },
     "errors": {
       "fetch_completion_status": "Erreur lors de la récupération du statut de complétion",

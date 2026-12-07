@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:sacdia_app/core/animations/motion_tokens.dart';
 import 'package:sacdia_app/core/consent/consent_error_messages.dart';
+import 'package:sacdia_app/core/errors/forbidden.dart';
 import 'package:sacdia_app/core/errors/user_error_message.dart';
 import 'package:sacdia_app/core/theme/sac_accent.dart';
 import 'package:sacdia_app/core/theme/sac_colors.dart';
@@ -131,6 +132,18 @@ class _MembersViewState extends ConsumerState<MembersView> {
     final pendingContinuations = continuationsAsync?.value?.items.length ?? 0;
     final clubCtxAsync = ref.watch(clubContextProvider);
     final membersAsync = ref.watch(membersNotifierProvider);
+    // 403 al listar miembros: el rol cambió en el servidor. Se pide una sola vez
+    // por fallo (transición a error) que la autorización se refresque para que
+    // pestañas y acciones se actualicen.
+    ref.listen(membersNotifierProvider, (previous, next) {
+      if (next is AsyncError && previous is! AsyncError) {
+        if (isForbiddenFailure(next.error as Object)) {
+          ref
+              .read(authNotifierProvider.notifier)
+              .refreshAuthorization(minInterval: Duration.zero);
+        }
+      }
+    });
     // "Registrar un menor": permiso `dependents:create` Y bandera del servidor.
     final registerSectionId =
         canRegisterMinor(ref.watch(authNotifierProvider).value)
@@ -327,12 +340,14 @@ class _MembersTab extends ConsumerWidget {
           child: ClipRect(
             child: membersAsync.when(
               loading: () => const MembersListSkeleton(),
-              error: (error, _) => SacErrorState(
-                title: 'members.view.load_error'.tr(),
-                message: userErrorMessage(error),
-                onRetry: () =>
-                    ref.read(membersNotifierProvider.notifier).refresh(),
-              ),
+              error: (error, _) => isForbiddenFailure(error)
+                  ? const ForbiddenView()
+                  : SacErrorState(
+                      title: 'members.view.load_error'.tr(),
+                      message: userErrorMessage(error),
+                      onRetry: () =>
+                          ref.read(membersNotifierProvider.notifier).refresh(),
+                    ),
               data: (_) => membersByClass.isEmpty
                   ? RefreshIndicator(
                       color: SacAccent.of(context).color,
@@ -564,12 +579,14 @@ class _JoinRequestsTabState extends ConsumerState<_JoinRequestsTab> {
           child: ClipRect(
             child: widget.membersAsync.when(
               loading: () => const Center(child: SacLoading()),
-              error: (error, _) => SacErrorState(
-                title: 'members.view.load_error'.tr(),
-                message: userErrorMessage(error),
-                onRetry: () =>
-                    ref.read(membersNotifierProvider.notifier).refresh(),
-              ),
+              error: (error, _) => isForbiddenFailure(error)
+                  ? const ForbiddenView()
+                  : SacErrorState(
+                      title: 'members.view.load_error'.tr(),
+                      message: userErrorMessage(error),
+                      onRetry: () =>
+                          ref.read(membersNotifierProvider.notifier).refresh(),
+                    ),
               data: (data) => widget.verifyOnly && data.requestsScopeDenied
                   ? SacEmptyState(
                       icon: HugeIcons.strokeRoundedLockKey,

@@ -39,6 +39,8 @@ import '../../domain/usecases/sign_out.dart';
 import '../../domain/usecases/sign_up.dart';
 import '../../domain/usecases/switch_context.dart';
 import '../../domain/usecases/update_password.dart';
+import '../../domain/usecases/verify_mfa.dart';
+import '../../domain/entities/mfa.dart';
 import '../../../../core/usecases/usecase.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/notifications/push_notification_provider.dart';
@@ -86,6 +88,11 @@ final getCurrentUserProvider = Provider<GetCurrentUser>((ref) {
 /// Provider para el caso de uso de iniciar sesión
 final signInProvider = Provider<SignIn>((ref) {
   return SignIn(ref.read(authRepositoryProvider));
+});
+
+/// Provider para el segundo paso del login (código de verificación).
+final verifyMfaProvider = Provider<VerifyMfa>((ref) {
+  return VerifyMfa(ref.read(authRepositoryProvider));
 });
 
 /// Clears biometric app-lock opt-in when the authenticated session ends.
@@ -596,6 +603,13 @@ class AuthNotifier extends AsyncNotifier<UserEntity?> {
           AppLogger.i('Sin caché, redirigiendo a login', tag: _tag);
           return null;
         }
+        // Sesión guardada que no pasó el segundo paso (la app se cerró en la
+        // pantalla del código): se vuelve a pedir, sin cerrar la sesión.
+        if (isMfaRequiredFailure(failure)) {
+          AppLogger.i('Sesión pendiente del código de verificación', tag: _tag);
+          ref.read(mfaChallengeProvider.notifier).state = true;
+          return null;
+        }
         AppLogger.e('Error al validar token: ${failure.message}', tag: _tag);
         return null;
       },
@@ -809,6 +823,11 @@ class AuthNotifier extends AsyncNotifier<UserEntity?> {
       state = AsyncValue.error(session.error!, StackTrace.current);
       return false;
     }
+    // Falta el código de verificación: el router abre su pantalla.
+    if (session.user == null) {
+      state = const AsyncValue.data(null);
+      return false;
+    }
     final user = session.user!;
 
     AppLogger.i('Login exitoso', tag: _tag);
@@ -829,6 +848,11 @@ class AuthNotifier extends AsyncNotifier<UserEntity?> {
   /// vacía) NO se deja una sesión a medias: se cierra la sesión recién creada
   /// (tokens y cachés locales) y se devuelve un mensaje traducido por código
   /// ([userErrorMessage]), nunca texto crudo.
+  ///
+  /// Con la verificación en dos pasos activa `/auth/me` responde
+  /// `GUARD_MFA_REQUIRED`: la sesión NO se cierra (sus tokens hacen falta para
+  /// enviar el código), se levanta [mfaChallengeProvider] y se devuelven
+  /// `user` y `error` nulos.
   Future<({UserEntity? user, String? error})> _confirmSessionAfterLogin(
     UserEntity loginUser,
   ) async {
@@ -837,6 +861,11 @@ class AuthNotifier extends AsyncNotifier<UserEntity?> {
     final user = me.fold<UserEntity?>((_) => null, (u) => u);
     if (failure == null && user != null) {
       return (user: await _restorePreferredSection(user), error: null);
+    }
+    if (isMfaRequiredFailure(failure)) {
+      AppLogger.i('Login pendiente del código de verificación', tag: _tag);
+      ref.read(mfaChallengeProvider.notifier).state = true;
+      return (user: null, error: null);
     }
 
     AppLogger.w(
@@ -855,6 +884,96 @@ class AuthNotifier extends AsyncNotifier<UserEntity?> {
         fallbackKey: 'auth.errors.session_load_failed',
       ),
     );
+  }
+
+  /// Envía el código de verificación en dos pasos y, si el servidor lo
+  /// acepta, termina el login como [signIn] (relee `/auth/me` con el token
+  /// completo). El código nunca se registra.
+  ///
+  /// Devuelve `null` si entró, o el mensaje traducido para mostrar bajo el
+  /// campo. Si la sesión restringida ya no sirve (vencida, o la verificación
+  /// se desactivó mientras tanto) se cierra y el login muestra el aviso.
+  Future<String?> verifyMfaCode(String code) async {
+    final result = await ref.read(verifyMfaProvider)(
+      VerifyMfaParams(code: code),
+    );
+    final failure = result.fold<Failure?>((f) => f, (_) => null);
+    if (failure != null) {
+      AppLogger.w(
+        'Código de verificación rechazado (${failure.errorCode ?? failure.code})',
+        tag: _tag,
+      );
+      if (failure.code == 401) {
+        await _endMfaChallenge();
+        state = AsyncValue.error(
+          'auth.mfa.errors.session_expired'.tr(),
+          StackTrace.current,
+        );
+        return null;
+      }
+      if (failure.code == 429 && failure.errorCode != kMfaLockedErrorCode) {
+        return 'auth.mfa.errors.too_many'.tr();
+      }
+      return userErrorMessage(failure, fallbackKey: 'auth.mfa.errors.generic');
+    }
+    final outcome = result.getOrElse(() => MfaVerifyResult.invalidCode);
+    if (outcome == MfaVerifyResult.invalidCode) {
+      return 'auth.mfa.errors.invalid_code'.tr();
+    }
+
+    final me = await ref.read(getCurrentUserProvider)(NoParams());
+    final user = me.fold<UserEntity?>((_) => null, (u) => u);
+    if (user == null) {
+      final meFailure = me.fold<Failure?>((f) => f, (_) => null);
+      AppLogger.w(
+        'Código aceptado pero /auth/me falló '
+        '(${meFailure?.errorCode ?? meFailure?.code ?? 'sin usuario'})',
+        tag: _tag,
+      );
+      await _endMfaChallenge();
+      state = AsyncValue.error(
+        userErrorMessage(
+          meFailure,
+          fallbackKey: 'auth.errors.session_load_failed',
+        ),
+        StackTrace.current,
+      );
+      return null;
+    }
+
+    final restored = await _restorePreferredSection(user);
+    AppLogger.i('Login exitoso (verificación en dos pasos)', tag: _tag);
+    ref.read(lastLoginIdentifierProvider.notifier).state = '';
+    ref
+        .read(sharedPreferencesProvider)
+        .setBool('user_manually_logged_out', false);
+    _cacheUser(restored);
+    _registerPush(restored);
+    ref.read(unreadNotificationsCountProvider.notifier).refresh();
+    // Primero el usuario y luego la bandera: así el router nunca ve «sin
+    // desafío y sin usuario» (mandaría al login un instante).
+    state = AsyncValue.data(restored);
+    ref.read(mfaChallengeProvider.notifier).state = false;
+    return null;
+  }
+
+  /// «Usar otra cuenta» desde la pantalla del código: cierra la sesión
+  /// restringida en el servidor y vuelve al login.
+  Future<void> cancelMfaChallenge() async {
+    AppLogger.i('Verificación en dos pasos cancelada', tag: _tag);
+    await _endMfaChallenge();
+    state = const AsyncValue.data(null);
+  }
+
+  /// Cierra la sesión restringida (servidor y tokens locales) y baja la
+  /// bandera. Mientras tanto el estado queda en carga para que el router no
+  /// muestre el login antes de tiempo.
+  Future<void> _endMfaChallenge() async {
+    state = const AsyncValue.loading();
+    ref.read(mfaChallengeProvider.notifier).state = false;
+    try {
+      await ref.read(signOutProvider)(NoParams());
+    } catch (_) {}
   }
 
   /// Quita un error que ya mostró otra pantalla (el registro), para que el
@@ -993,6 +1112,7 @@ class AuthNotifier extends AsyncNotifier<UserEntity?> {
       analyticsAnonymous: current.analyticsAnonymous,
       serverMode: current.serverMode,
       pendingClubMembership: current.pendingClubMembership,
+      lastClubMembershipOutcome: current.lastClubMembershipOutcome,
       authorizationStale: current.authorizationStale,
       onboardingMode: current.onboardingMode,
     );
@@ -1123,6 +1243,11 @@ class AuthNotifier extends AsyncNotifier<UserEntity?> {
     final session = await _confirmSessionAfterLogin(loginUser);
     if (session.error != null) {
       state = AsyncValue.error(session.error!, StackTrace.current);
+      return SocialSignInResult.failed;
+    }
+    // Falta el código de verificación: el router abre su pantalla.
+    if (session.user == null) {
+      state = const AsyncValue.data(null);
       return SocialSignInResult.failed;
     }
     final user = session.user!;
@@ -1610,9 +1735,13 @@ class AuthNotifier extends AsyncNotifier<UserEntity?> {
     // Fase 4: pasar de liberado a adulto (o de congelado a pendiente, o aceptar
     // los documentos) cambia el principal y el modo aunque los permisos no
     // cambien: sin esto el router no saldría de `/release`.
+    // R5-04: un rechazo o vencimiento reabre la selección de club en el
+    // servidor (`post_register_complete` vuelve a falso): el router debe
+    // llevar al paso 3.
     if (before.principal != after.principal ||
         before.serverMode != after.serverMode ||
-        before.onboardingMode != after.onboardingMode) {
+        before.onboardingMode != after.onboardingMode ||
+        before.postRegisterComplete != after.postRegisterComplete) {
       return true;
     }
     final a = before.authorization;

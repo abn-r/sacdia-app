@@ -49,6 +49,12 @@ class SacTextField extends StatefulWidget {
   /// sugerencias.
   final bool autocorrect;
 
+  /// Pistas de autocompletado del sistema (p. ej. `oneTimeCode` para que iOS
+  /// ofrezca el código de verificación o el gestor de contraseñas).
+  final Iterable<String>? autofillHints;
+
+  final bool autofocus;
+
   const SacTextField({
     super.key,
     this.controller,
@@ -79,6 +85,8 @@ class SacTextField extends StatefulWidget {
     this.margin,
     this.textCapitalization = TextCapitalization.none,
     this.autocorrect = true,
+    this.autofillHints,
+    this.autofocus = false,
   });
 
   @override
@@ -170,6 +178,8 @@ class _SacTextFieldState extends State<SacTextField> {
                 textCapitalization: widget.textCapitalization,
                 autocorrect: widget.autocorrect,
                 enableSuggestions: widget.autocorrect,
+                autofillHints: widget.autofillHints,
+                autofocus: widget.autofocus,
                 onTap: widget.onTap,
                 style: theme.textTheme.bodyMedium,
                 autovalidateMode: AutovalidateMode.disabled,

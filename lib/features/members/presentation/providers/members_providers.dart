@@ -352,6 +352,14 @@ class MembersNotifier extends AsyncNotifier<MembersData> {
       cancelToken: cancelToken,
     );
 
+    // La lista de miembros es obligatoria: si falla (403, red...) el fallo sale
+    // como AsyncError y la vista decide (acceso restringido o reintento). Nunca
+    // se convierte en «Sin miembros».
+    final members = membersResult.fold<List<ClubMember>>(
+      (failure) => throw failure,
+      (m) => m,
+    );
+
     final requestsResult = await ref.read(getJoinRequestsUseCaseProvider)(
       GetJoinRequestsParams(
         clubId: ctx.clubId,
@@ -361,7 +369,7 @@ class MembersNotifier extends AsyncNotifier<MembersData> {
     );
 
     return MembersData(
-      members: membersResult.fold((_) => [], (m) => m),
+      members: members,
       joinRequests: requestsResult.fold((_) => [], (r) => r),
       requestsScopeDenied: requestsResult.fold(
         (failure) => failure.errorCode == clubScopeRequiredCode,

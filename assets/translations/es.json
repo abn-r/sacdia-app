@@ -402,6 +402,21 @@
       "sign_out_failed": "Error al cerrar sesión",
       "operation_cancelled": "Operación cancelada"
     },
+    "mfa": {
+      "title": "Verificación en dos pasos",
+      "description": "Escribe el código de 6 dígitos que muestra tu app de autenticación.",
+      "code_label": "Código",
+      "code_hint": "6 dígitos",
+      "verify": "Verificar",
+      "lost_access": "¿No tienes tu app de autenticación? Pide a un administrador del panel que desactive la verificación en dos pasos de tu cuenta.",
+      "use_another_account": "Usar otra cuenta",
+      "errors": {
+        "invalid_code": "Código incorrecto. Revisa que sea el más reciente e inténtalo de nuevo.",
+        "too_many": "Demasiados intentos. Espera un minuto e inténtalo de nuevo.",
+        "session_expired": "Tu inicio de sesión venció. Vuelve a iniciar sesión.",
+        "generic": "No pudimos verificar el código. Inténtalo de nuevo."
+      }
+    },
     "legal": {
       "consent_prefix": "He leído y acepto los ",
       "terms_link": "Términos y Condiciones",
@@ -664,6 +679,7 @@
     "auth_login_throttled": "Demasiados intentos. Espera un momento e inténtalo de nuevo.",
     "auth_supervised_login_disabled": "Tu tutor desactivó este acceso. Pídele que lo vuelva a activar.",
     "auth_account_frozen": "Esta cuenta está en pausa porque no tiene un tutor verificado.",
+    "auth_account_disabled": "Esta cuenta está desactivada. Si crees que es un error, contacta a la directiva de tu club.",
     "auth_supervised_access_revoked": "Tu tutor desactivó o cambió tu acceso.",
     "principal_scope_denied": "Esta acción no está disponible para tu cuenta.",
     "user_birthday_change_requires_guardian": "Solo tu tutor puede corregir tu fecha de nacimiento.",
@@ -718,7 +734,8 @@
     "class_counselor_primary_exists": "Esta clase ya tiene un consejero. Quítalo o cámbialo antes de asignar a otra persona.",
     "class_counselor_assistant_exists": "Esta clase ya tiene un subconsejero. Quítalo o cámbialo antes de asignar a otra persona.",
     "class_counselor_guide_major_required": "Solo pueden ser consejeros quienes cursan o tienen la clase Guía Mayor.",
-    "class_evidence_max_files_reached": "Llegaste al máximo de archivos de este requisito."
+    "class_evidence_max_files_reached": "Llegaste al máximo de archivos de este requisito.",
+    "auth_mfa_locked": "Demasiados códigos incorrectos. Por seguridad, espera unos minutos antes de volver a intentarlo."
   },
   "honors": {
     "errors": {
@@ -1446,7 +1463,14 @@
       "search_class": "Buscar clase...",
       "select_progressive_class": "Seleccionar clase progresiva",
       "loading_classes": "Cargando clases...",
-      "error_loading_classes": "Error al cargar clases: {error}"
+      "error_loading_classes": "Error al cargar clases: {error}",
+      "outcome": {
+        "rejected": "La solicitud a {club} no fue aceptada. Elige un club para volver a solicitar.",
+        "rejected_generic": "La solicitud anterior no fue aceptada. Elige un club para volver a solicitar.",
+        "expired": "La solicitud a {club} venció sin respuesta. Elige un club para volver a solicitar.",
+        "expired_generic": "La solicitud anterior venció sin respuesta. Elige un club para volver a solicitar.",
+        "reason": "Motivo: {reason}"
+      }
     },
     "errors": {
       "fetch_completion_status": "Error al obtener estado de completitud",

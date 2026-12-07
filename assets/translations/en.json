@@ -402,6 +402,21 @@
       "sign_out_failed": "Sign out failed",
       "operation_cancelled": "Operation cancelled"
     },
+    "mfa": {
+      "title": "Two-step verification",
+      "description": "Enter the 6-digit code shown in your authenticator app.",
+      "code_label": "Code",
+      "code_hint": "6 digits",
+      "verify": "Verify",
+      "lost_access": "Don't have your authenticator app? Ask a panel administrator to turn off two-step verification for your account.",
+      "use_another_account": "Use another account",
+      "errors": {
+        "invalid_code": "Wrong code. Make sure it is the latest one and try again.",
+        "too_many": "Too many attempts. Wait a minute and try again.",
+        "session_expired": "Your sign-in expired. Sign in again.",
+        "generic": "We couldn't verify the code. Try again."
+      }
+    },
     "legal": {
       "consent_prefix": "I have read and accept the ",
       "terms_link": "Terms and Conditions",
@@ -664,6 +679,7 @@
     "auth_login_throttled": "Too many attempts. Wait a moment and try again.",
     "auth_supervised_login_disabled": "Your guardian turned this access off. Ask them to turn it back on.",
     "auth_account_frozen": "This account is paused because it has no verified guardian.",
+    "auth_account_disabled": "This account is disabled. If you think this is a mistake, contact your club leadership.",
     "auth_supervised_access_revoked": "Your guardian turned off or changed your access.",
     "principal_scope_denied": "This action is not available for your account.",
     "user_birthday_change_requires_guardian": "Only your guardian can correct your birthday.",
@@ -718,7 +734,8 @@
     "class_counselor_primary_exists": "This class already has a counselor. Remove or change them before assigning someone else.",
     "class_counselor_assistant_exists": "This class already has a sub-counselor. Remove or change them before assigning someone else.",
     "class_counselor_guide_major_required": "Only people taking or holding the Master Guide class can be counselors.",
-    "class_evidence_max_files_reached": "You reached the maximum number of files for this requirement."
+    "class_evidence_max_files_reached": "You reached the maximum number of files for this requirement.",
+    "auth_mfa_locked": "Too many wrong codes. For your security, wait a few minutes before trying again."
   },
   "honors": {
     "errors": {
@@ -1446,7 +1463,14 @@
       "search_class": "Search class...",
       "select_progressive_class": "Select progressive class",
       "loading_classes": "Loading classes...",
-      "error_loading_classes": "Error loading classes: {error}"
+      "error_loading_classes": "Error loading classes: {error}",
+      "outcome": {
+        "rejected": "The request to {club} was not accepted. Choose a club to apply again.",
+        "rejected_generic": "The previous request was not accepted. Choose a club to apply again.",
+        "expired": "The request to {club} expired without an answer. Choose a club to apply again.",
+        "expired_generic": "The previous request expired without an answer. Choose a club to apply again.",
+        "reason": "Reason: {reason}"
+      }
     },
     "errors": {
       "fetch_completion_status": "Error fetching completion status",

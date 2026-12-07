@@ -13,6 +13,7 @@ import '../../../../core/utils/app_logger.dart';
 import '../../../../providers/json_file_cache_provider.dart';
 import '../../../../providers/storage_provider.dart';
 import '../../../dashboard/presentation/providers/dashboard_providers.dart';
+import 'login_notice_provider.dart';
 import '../../../family/presentation/widgets/family_prompt_host.dart';
 import '../../../home_widgets/next_activity_widget_sync.dart';
 import '../../../post_registration/data/health_none_disk_cache.dart';
@@ -63,6 +64,8 @@ void clearUserStateOnLogout(Ref ref) {
   ref.read(pendingNavigationProvider.notifier).state = null;
   // Un enlace de vinculación sin canjear tampoco sobrevive a la sesión.
   ref.read(pairingLinkProvider.notifier).state = null;
+  // Un código de verificación pendiente es de la sesión que se cierra.
+  ref.read(mfaChallengeProvider.notifier).state = false;
   unawaited(
     ref.read(sharedPreferencesProvider).setBool(kActingDirtyPrefsKey, false),
   );

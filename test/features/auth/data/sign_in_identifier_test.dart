@@ -497,6 +497,11 @@ void main() {
         AuthFailure(message: 'RAW', code: 401),
         NetworkFailure(message: 'RAW'),
         ServerFailure(message: 'RAW', code: 500),
+        AuthFailure(
+          message: 'RAW',
+          code: 403,
+          errorCode: 'AUTH_ACCOUNT_DISABLED',
+        ),
       ]);
 
       expect(out[0], contains('incorrectos'));
@@ -508,6 +513,7 @@ void main() {
       expect(out[5], out[0]);
       expect(out[6], 'Error de conexión. Comprueba tu red.');
       expect(out[7], 'Error al iniciar sesión');
+      expect(out[8], contains('cuenta está desactivada'));
       for (final message in out) {
         expect(message, isNot(contains('RAW')));
         expect(message, isNot(contains('Exception')));
