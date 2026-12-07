@@ -505,8 +505,13 @@ final routerProvider = Provider<GoRouter>((ref) {
       // ruta (también por enlace profundo) vuelve a su inicio, con las pestañas.
       // El coordinador sin club solo ve el panel de coordinación y lo que éste
       // necesita: lo demás vuelve a su inicio.
-      final clubLessTarget = clubLessRouteRedirect(user, currentPath);
-      if (clubLessTarget != null) return clubLessTarget;
+      // Con el post-registro pendiente solo se llega aquí estando ya en
+      // `/post-registration` (la compuerta de arriba ganó): esa ruta no está en
+      // ninguna lista blanca sin club y rebotarla a home forma un bucle.
+      if (!needsPostRegistration) {
+        final clubLessTarget = clubLessRouteRedirect(user, currentPath);
+        if (clubLessTarget != null) return clubLessTarget;
+      }
 
       // Supervisor con territorio sin configurar: las funciones de supervisión
       // no existen para él; cualquier ruta bajo el hub vuelve al hub.
