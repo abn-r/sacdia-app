@@ -61,6 +61,12 @@ ScreenDefinition _capabilityScreen(String id, String capability) {
 }
 
 const List<String> _adminApp = ['admin', 'app'];
+
+/// `capabilityAccess("club_members.annual_continuations", ["club_members:approve"])`.
+const CapabilityGate _annualContinuationsGate = CapabilityGate(
+  permissions: ['club_members:approve'],
+  capability: 'club_members.annual_continuations',
+);
 const List<String> _appOnly = ['app'];
 
 /// App-surface screens. Dual-surface entries copy the TS family file.
@@ -74,12 +80,18 @@ final List<ScreenDefinition> kAppScreenCatalog = [
       _cap('update', 'activities:update'),
     ],
   ),
-  _view(
-    'annual_continuations',
+  // Union/division roles hold club_members:approve but the API answers 403:
+  // the server capability gates it, the permission stays as a second check.
+  const ScreenDefinition(
+    id: 'annual_continuations',
     surfaces: _adminApp,
-    permissions: ['club_members:approve'],
+    viewAny: _annualContinuationsGate,
     capabilities: [
-      _cap('enroll', 'club_members:approve'),
+      ScreenCapability(
+        id: 'enroll',
+        kind: 'button',
+        gate: _annualContinuationsGate,
+      ),
     ],
   ),
   _view(

@@ -100,9 +100,9 @@
     {
       "id": "annual_continuations",
       "surfaces": ["admin", "app"],
-      "viewAny": { "permissions": ["club_members:approve"] },
+      "viewAny": { "permissions": ["club_members:approve"], "capability": "club_members.annual_continuations" },
       "capabilities": [
-        { "id": "enroll", "kind": "button", "gate": { "permissions": ["club_members:approve"] } }
+        { "id": "enroll", "kind": "button", "gate": { "permissions": ["club_members:approve"], "capability": "club_members.annual_continuations" } }
       ]
     },
     {
