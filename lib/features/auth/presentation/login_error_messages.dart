@@ -8,6 +8,7 @@ const String kAuthLoginLockedCode = 'AUTH_LOGIN_LOCKED';
 const String kAuthSupervisedLoginDisabledCode =
     'AUTH_SUPERVISED_LOGIN_DISABLED';
 const String kAuthAccountFrozenCode = 'AUTH_ACCOUNT_FROZEN';
+const String kAuthAccountDisabledCode = 'AUTH_ACCOUNT_DISABLED';
 const String kAuthSupervisedAccessRevokedCode =
     'AUTH_SUPERVISED_ACCESS_REVOKED';
 
@@ -19,7 +20,8 @@ const String kAuthSupervisedAccessRevokedCode =
 ///   servidor los indicó (encabezado `Retry-After`).
 /// - 429 sin `code` (limitador genérico): "espera un momento", con los mismos
 ///   minutos si hay `Retry-After`.
-/// - 403 `AUTH_SUPERVISED_LOGIN_DISABLED` y `AUTH_ACCOUNT_FROZEN`: mensajes
+/// - 403 `AUTH_SUPERVISED_LOGIN_DISABLED`, `AUTH_ACCOUNT_FROZEN` y
+///   `AUTH_ACCOUNT_DISABLED` (desactivada por un administrador): mensajes
 ///   propios. El servidor solo los revela tras una contraseña correcta.
 /// - 401 (con o sin código): credenciales incorrectas, uniforme.
 /// - Sin red: mensaje de conexión. Cualquier otra cosa: error genérico.

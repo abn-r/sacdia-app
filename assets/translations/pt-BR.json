@@ -664,6 +664,7 @@
     "auth_login_throttled": "Muitas tentativas. Aguarde um momento e tente novamente.",
     "auth_supervised_login_disabled": "Seu responsável desativou este acesso. Peça para ele reativar.",
     "auth_account_frozen": "Esta conta está em pausa porque não tem um responsável verificado.",
+    "auth_account_disabled": "Esta conta está desativada. Se você acha que é um engano, entre em contato com a diretoria do seu clube.",
     "auth_supervised_access_revoked": "Seu responsável desativou ou alterou seu acesso.",
     "principal_scope_denied": "Esta ação não está disponível para sua conta.",
     "user_birthday_change_requires_guardian": "Somente seu responsável pode corrigir sua data de nascimento.",

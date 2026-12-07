@@ -664,6 +664,7 @@
     "auth_login_throttled": "Too many attempts. Wait a moment and try again.",
     "auth_supervised_login_disabled": "Your guardian turned this access off. Ask them to turn it back on.",
     "auth_account_frozen": "This account is paused because it has no verified guardian.",
+    "auth_account_disabled": "This account is disabled. If you think this is a mistake, contact your club leadership.",
     "auth_supervised_access_revoked": "Your guardian turned off or changed your access.",
     "principal_scope_denied": "This action is not available for your account.",
     "user_birthday_change_requires_guardian": "Only your guardian can correct your birthday.",

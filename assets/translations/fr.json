@@ -664,6 +664,7 @@
     "auth_login_throttled": "Trop de tentatives. Patientez un instant puis réessayez.",
     "auth_supervised_login_disabled": "Votre tuteur a désactivé cet accès. Demandez-lui de le réactiver.",
     "auth_account_frozen": "Ce compte est en pause car il n'a pas de tuteur vérifié.",
+    "auth_account_disabled": "Ce compte est désactivé. Si vous pensez qu'il s'agit d'une erreur, contactez la direction de votre club.",
     "auth_supervised_access_revoked": "Votre tuteur a désactivé ou modifié votre accès.",
     "principal_scope_denied": "Cette action n'est pas disponible pour votre compte.",
     "user_birthday_change_requires_guardian": "Seul votre tuteur peut corriger votre date de naissance.",
