@@ -131,6 +131,8 @@ import '../notifications/push_notification_provider.dart';
 import '../../features/auth/presentation/providers/welcome_carousel_provider.dart';
 import '../../features/auth/presentation/views/forgot_password_view.dart';
 import '../../features/auth/presentation/views/login_view.dart';
+import '../../features/auth/presentation/views/mfa_challenge_view.dart';
+import '../../features/auth/presentation/providers/login_notice_provider.dart';
 import '../../features/auth/presentation/views/register_view.dart';
 import '../../features/auth/presentation/views/splash_view.dart';
 import '../../features/teen/presentation/views/teen_pending_home_view.dart';
@@ -271,6 +273,8 @@ final routerProvider = Provider<GoRouter>((ref) {
         RouteNames.login,
         RouteNames.register,
         RouteNames.forgotPassword,
+        // Con sesión, el código ya no hace falta: va al inicio como el login.
+        RouteNames.mfaChallenge,
         // Fase 4: reclamar la cuenta con un código (sin credenciales aún).
         RouteNames.adultClaim,
       ];
@@ -284,6 +288,19 @@ final routerProvider = Provider<GoRouter>((ref) {
           return null;
         }
         return RouteNames.splash;
+      }
+
+      // Verificación en dos pasos: hay sesión restringida pero aún no hay
+      // usuario. Nada más se abre hasta verificar o cancelar; sin desafío la
+      // pantalla del código no tiene sentido y vuelve al login (o al inicio).
+      final mfaPending = !isLoggedIn && ref.read(mfaChallengeProvider);
+      if (mfaPending) {
+        return currentPath == RouteNames.mfaChallenge
+            ? null
+            : RouteNames.mfaChallenge;
+      }
+      if (currentPath == RouteNames.mfaChallenge && !isLoggedIn) {
+        return RouteNames.login;
       }
 
       // ── Bootstrap gate (authenticated users only) ──
@@ -567,6 +584,13 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: RouteNames.register,
         pageBuilder: (context, state) =>
             _sharedAxisBuild(context, state, const RegisterView()),
+      ),
+
+      // Código de verificación en dos pasos
+      GoRoute(
+        path: RouteNames.mfaChallenge,
+        pageBuilder: (context, state) =>
+            _sharedAxisBuild(context, state, const MfaChallengeView()),
       ),
 
       // Recuperar contraseña
@@ -2210,6 +2234,9 @@ final routerProvider = Provider<GoRouter>((ref) {
     router.refresh();
     deliverPendingNavigation();
   });
+
+  // Empieza o termina un desafío de verificación en dos pasos.
+  ref.listen<bool>(mfaChallengeProvider, (_, __) => router.refresh());
 
   // Cada cambio de ruta (p. ej. salir de splash tras el redirect) es otra
   // oportunidad de entregar el destino diferido.

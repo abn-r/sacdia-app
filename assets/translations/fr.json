@@ -402,6 +402,21 @@
       "sign_out_failed": "Erreur lors de la déconnexion",
       "operation_cancelled": "Opération annulée"
     },
+    "mfa": {
+      "title": "Validation en deux étapes",
+      "description": "Saisissez le code à 6 chiffres affiché dans votre application d'authentification.",
+      "code_label": "Code",
+      "code_hint": "6 chiffres",
+      "verify": "Vérifier",
+      "lost_access": "Vous n'avez plus votre application d'authentification ? Demandez à un administrateur du panneau de désactiver la validation en deux étapes de votre compte.",
+      "use_another_account": "Utiliser un autre compte",
+      "errors": {
+        "invalid_code": "Code incorrect. Vérifiez qu'il s'agit du plus récent et réessayez.",
+        "too_many": "Trop de tentatives. Attendez une minute et réessayez.",
+        "session_expired": "Votre connexion a expiré. Reconnectez-vous.",
+        "generic": "Nous n'avons pas pu vérifier le code. Réessayez."
+      }
+    },
     "legal": {
       "consent_prefix": "J'ai lu et j'accepte les ",
       "terms_link": "Conditions générales",
@@ -719,7 +734,8 @@
     "class_counselor_primary_exists": "Cette classe a déjà un conseiller. Retirez-le ou changez-le avant d'en assigner un autre.",
     "class_counselor_assistant_exists": "Cette classe a déjà un sous-conseiller. Retirez-le ou changez-le avant d'en assigner un autre.",
     "class_counselor_guide_major_required": "Seules les personnes qui suivent ou ont suivi la classe Guide Majeur peuvent être conseillers.",
-    "class_evidence_max_files_reached": "Vous avez atteint le nombre maximal de fichiers pour cette exigence."
+    "class_evidence_max_files_reached": "Vous avez atteint le nombre maximal de fichiers pour cette exigence.",
+    "auth_mfa_locked": "Trop de codes incorrects. Par sécurité, attendez quelques minutes avant de réessayer."
   },
   "honors": {
     "errors": {

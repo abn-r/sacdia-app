@@ -11,6 +11,7 @@ import 'package:sacdia_app/core/storage/secure_storage.dart';
 import 'package:sacdia_app/core/storage/image_cache_purge.dart';
 import 'package:sacdia_app/core/usecases/cancellation_token.dart';
 import 'package:sacdia_app/features/auth/domain/entities/delete_account_reauth.dart';
+import 'package:sacdia_app/features/auth/domain/entities/mfa.dart';
 import 'package:sacdia_app/features/auth/domain/entities/user_entity.dart';
 import 'package:sacdia_app/features/auth/domain/repositories/auth_repository.dart';
 import 'package:sacdia_app/features/auth/presentation/providers/auth_providers.dart';
@@ -108,6 +109,10 @@ class FakeAuthRepository implements AuthRepository {
 
   @override
   Future<Either<Failure, void>> switchContext(String assignmentId) =>
+      throw UnimplementedError();
+
+  @override
+  Future<Either<Failure, MfaVerifyResult>> verifyMfa(String code) =>
       throw UnimplementedError();
 
   @override

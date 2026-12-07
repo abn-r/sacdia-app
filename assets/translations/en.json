@@ -402,6 +402,21 @@
       "sign_out_failed": "Sign out failed",
       "operation_cancelled": "Operation cancelled"
     },
+    "mfa": {
+      "title": "Two-step verification",
+      "description": "Enter the 6-digit code shown in your authenticator app.",
+      "code_label": "Code",
+      "code_hint": "6 digits",
+      "verify": "Verify",
+      "lost_access": "Don't have your authenticator app? Ask a panel administrator to turn off two-step verification for your account.",
+      "use_another_account": "Use another account",
+      "errors": {
+        "invalid_code": "Wrong code. Make sure it is the latest one and try again.",
+        "too_many": "Too many attempts. Wait a minute and try again.",
+        "session_expired": "Your sign-in expired. Sign in again.",
+        "generic": "We couldn't verify the code. Try again."
+      }
+    },
     "legal": {
       "consent_prefix": "I have read and accept the ",
       "terms_link": "Terms and Conditions",
@@ -719,7 +734,8 @@
     "class_counselor_primary_exists": "This class already has a counselor. Remove or change them before assigning someone else.",
     "class_counselor_assistant_exists": "This class already has a sub-counselor. Remove or change them before assigning someone else.",
     "class_counselor_guide_major_required": "Only people taking or holding the Master Guide class can be counselors.",
-    "class_evidence_max_files_reached": "You reached the maximum number of files for this requirement."
+    "class_evidence_max_files_reached": "You reached the maximum number of files for this requirement.",
+    "auth_mfa_locked": "Too many wrong codes. For your security, wait a few minutes before trying again."
   },
   "honors": {
     "errors": {

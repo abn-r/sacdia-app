@@ -3,6 +3,7 @@ import '../../../../core/auth/social_credential.dart';
 import '../../../../core/errors/failures.dart';
 import '../entities/delete_account_reauth.dart';
 import '../entities/user_entity.dart';
+import '../entities/mfa.dart';
 
 /// Interfaz del repositorio de autenticación para la capa de dominio
 abstract class AuthRepository {
@@ -57,6 +58,10 @@ abstract class AuthRepository {
 
   /// Cambia el contexto activo de autorización del usuario.
   Future<Either<Failure, void>> switchContext(String assignmentId);
+
+  /// Envía el código de verificación en dos pasos. `Right(verified)` deja la
+  /// sesión completa; `Right(invalidCode)` si el código no es válido.
+  Future<Either<Failure, MfaVerifyResult>> verifyMfa(String code);
 
   /// Elimina permanentemente la cuenta del usuario autenticado.
   ///

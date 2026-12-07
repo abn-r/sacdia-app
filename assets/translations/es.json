@@ -402,6 +402,21 @@
       "sign_out_failed": "Error al cerrar sesión",
       "operation_cancelled": "Operación cancelada"
     },
+    "mfa": {
+      "title": "Verificación en dos pasos",
+      "description": "Escribe el código de 6 dígitos que muestra tu app de autenticación.",
+      "code_label": "Código",
+      "code_hint": "6 dígitos",
+      "verify": "Verificar",
+      "lost_access": "¿No tienes tu app de autenticación? Pide a un administrador del panel que desactive la verificación en dos pasos de tu cuenta.",
+      "use_another_account": "Usar otra cuenta",
+      "errors": {
+        "invalid_code": "Código incorrecto. Revisa que sea el más reciente e inténtalo de nuevo.",
+        "too_many": "Demasiados intentos. Espera un minuto e inténtalo de nuevo.",
+        "session_expired": "Tu inicio de sesión venció. Vuelve a iniciar sesión.",
+        "generic": "No pudimos verificar el código. Inténtalo de nuevo."
+      }
+    },
     "legal": {
       "consent_prefix": "He leído y acepto los ",
       "terms_link": "Términos y Condiciones",
@@ -719,7 +734,8 @@
     "class_counselor_primary_exists": "Esta clase ya tiene un consejero. Quítalo o cámbialo antes de asignar a otra persona.",
     "class_counselor_assistant_exists": "Esta clase ya tiene un subconsejero. Quítalo o cámbialo antes de asignar a otra persona.",
     "class_counselor_guide_major_required": "Solo pueden ser consejeros quienes cursan o tienen la clase Guía Mayor.",
-    "class_evidence_max_files_reached": "Llegaste al máximo de archivos de este requisito."
+    "class_evidence_max_files_reached": "Llegaste al máximo de archivos de este requisito.",
+    "auth_mfa_locked": "Demasiados códigos incorrectos. Por seguridad, espera unos minutos antes de volver a intentarlo."
   },
   "honors": {
     "errors": {

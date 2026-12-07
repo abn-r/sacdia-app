@@ -193,6 +193,10 @@ const Map<String, String> nonAutoDisposeAllowlist = {
           'memoria y nunca la contraseña; es de antes de la sesión, se vacía '
           'en cuanto un login termina bien y rellena el campo si el login '
           'falla',
+  'mfaChallengeProvider':
+      'bandera del login mientras espera el código de verificación en dos '
+          'pasos; es de antes de la sesión (no hay usuario cargado), sin datos '
+          'de la persona, y se baja al verificar, cancelar o cerrar sesión',
   'familyPromptSuppressedProvider':
       'bandera de un solo uso del tutor, la consume FamilyPromptHost; se '
           'reinicia en clearUserStateOnLogout',

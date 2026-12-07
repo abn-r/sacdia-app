@@ -8,6 +8,7 @@ import '../../domain/entities/delete_account_reauth.dart';
 import '../../domain/entities/user_entity.dart';
 import '../../domain/repositories/auth_repository.dart';
 import '../datasources/auth_remote_data_source.dart';
+import '../../domain/entities/mfa.dart';
 
 /// Implementación del repositorio de autenticación
 class AuthRepositoryImpl implements AuthRepository {
@@ -193,6 +194,26 @@ class AuthRepositoryImpl implements AuthRepository {
       return const Right(null);
     } on core_exceptions.AuthException catch (e) {
       return Left(AuthFailure(message: e.message, code: e.code));
+    } catch (e) {
+      return Left(ServerFailure(message: e.toString()));
+    }
+  }
+
+  @override
+  Future<Either<Failure, MfaVerifyResult>> verifyMfa(String code) async {
+    try {
+      return Right(await remoteDataSource.verifyMfa(code));
+    } on core_exceptions.ConnectionException catch (e) {
+      return Left(NetworkFailure(message: e.message, stackTrace: e.stackTrace));
+    } on core_exceptions.AuthException catch (e) {
+      return Left(AuthFailure(
+        message: e.message,
+        code: e.code,
+        errorCode: e.errorCode,
+        retryAfterSeconds: e.retryAfterSeconds,
+      ));
+    } on core_exceptions.ServerException catch (e) {
+      return Left(ServerFailure(message: e.message, code: e.code));
     } catch (e) {
       return Left(ServerFailure(message: e.toString()));
     }
