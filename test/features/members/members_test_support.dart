@@ -147,6 +147,9 @@ class FakeMembersRepository implements MembersRepository {
   List<JoinRequest> requests = [];
   List<ClubMember> members = [];
 
+  /// Si no es null, `getClubMembers` responde con este fallo.
+  Failure? membersFailure;
+
   Either<Failure, JoinRequest>? approveResult;
   Either<Failure, bool> assignRoleResult = const Right(true);
   Either<Failure, ConsentEvidenceReceipt> uploadResult = const Right(
@@ -243,8 +246,10 @@ class FakeMembersRepository implements MembersRepository {
     required int clubId,
     required int sectionId,
     RequestCancelToken? cancelToken,
-  }) async =>
-      Right(members);
+  }) async {
+    final failure = membersFailure;
+    return failure == null ? Right(members) : Left(failure);
+  }
 
   @override
   Future<Either<Failure, JoinRequest>> approveJoinRequest(
