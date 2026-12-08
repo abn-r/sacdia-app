@@ -15,6 +15,7 @@ const Set<String> kCapabilityKeys = {
   'camporee_supplies.deliver',
   'camporee_supplies.plan',
   'camporee_supplies.review_payment',
+  'camporees.manage_territory',
   'catalogs.edit',
   'catalogs.manage_protected',
   'certificates.review_imports',
