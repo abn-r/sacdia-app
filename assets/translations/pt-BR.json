@@ -1178,7 +1178,7 @@
       "join_meeting": "Entrar na reunião",
       "type_regular": "Regular",
       "type_special": "Especial",
-      "type_camporee": "Camporee",
+      "type_camporee": "Campori",
       "type_activity": "Atividade",
       "platform_virtual": "Virtual",
       "platform_hybrid": "Híbrido",
@@ -2562,13 +2562,13 @@
       "master_guides": "Guias Mestres"
     },
     "list": {
-      "title": "Camporees",
+      "title": "Camporis",
       "subtitle": "Acampamentos e eventos disponíveis para o seu clube.",
       "available_count": "{count} disponíveis",
       "empty": "Tudo calmo por aqui",
-      "empty_body": "{name}, enquanto tudo se prepara para você fazer parte do acampamento, continue se preparando para o encontro com Jesus no camporee celestial.",
-      "empty_body_anon": "Enquanto tudo se prepara para você fazer parte do acampamento, continue se preparando para o encontro com Jesus no camporee celestial.",
-      "error_loading": "Não conseguimos carregar os camporees",
+      "empty_body": "{name}, enquanto tudo se prepara para você fazer parte do acampamento, continue se preparando para o encontro com Jesus no campori celestial.",
+      "empty_body_anon": "Enquanto tudo se prepara para você fazer parte do acampamento, continue se preparando para o encontro com Jesus no campori celestial.",
+      "error_loading": "Não conseguimos carregar os camporis",
       "history": "Os que já passaram",
       "history_title": "Os que já passaram",
       "timing": {
@@ -2593,10 +2593,10 @@
         }
       },
       "history_empty": "Nenhum terminou ainda",
-      "history_empty_body": "Quando um camporee fechar, ele fica aqui com os participantes e as pontuações."
+      "history_empty_body": "Quando um campori fechar, ele fica aqui com os participantes e as pontuações."
     },
     "detail": {
-      "bar_title": "Camporee",
+      "bar_title": "Campori",
       "attachments_title": "Anexos",
       "attachment_pdf": "PDF",
       "attachment_image": "Imagem",
@@ -2638,7 +2638,7 @@
       "retry_members": "Tentar membros novamente",
       "retry_members_semantics": "Tentar carregar os membros inscritos novamente",
       "view_all_members": "Ver todos os membros ({count})",
-      "error_loading": "Erro ao carregar o camporee",
+      "error_loading": "Erro ao carregar o campori",
       "insurance_ok": "Seguro OK",
       "no_insurance": "Sem seguro",
       "banner_title": "Detalhe do Campori",
@@ -2682,7 +2682,7 @@
       "leaderboard_error": "Não foi possível carregar a classificação.",
       "leaderboard_unknown_club": "Clube",
       "leaderboard_section_fallback": "Seção #{id}",
-      "now_title": "Agora no camporee",
+      "now_title": "Agora no campori",
       "now_in_progress": "Em andamento",
       "now_next": "A seguir",
       "now_until": "Até {time}",
@@ -2712,7 +2712,7 @@
       "empty_hint": "Use o botão + para inscrever membros",
       "enroll_first": "Inscrever primeiro membro",
       "remove_title": "Remover membro",
-      "remove_confirm": "Deseja remover \"{name}\" do camporee?",
+      "remove_confirm": "Deseja remover \"{name}\" do campori?",
       "remove": "Remover",
       "member_removed": "Membro \"{name}\" removido",
       "remove_error": "Erro ao remover membro",
@@ -2726,18 +2726,18 @@
     },
     "register_member": {
       "title": "Inscrever membros",
-      "info_banner": "Selecione membros da sua seção. O tipo de camporee é definido na criação do evento; você não precisa informar IDs nem dados de seguro.",
+      "info_banner": "Selecione membros da sua seção. O tipo de campori é definido na criação do evento; você não precisa informar IDs nem dados de seguro.",
       "insurance_error_title": "Erro de seguro",
-      "insurance_error_body": "O membro não tem um seguro do tipo CAMPOREE ativo e válido. Verifique se o seguro existe, é do tipo CAMPOREE, está ativo e cobre as datas do camporee.",
+      "insurance_error_body": "O membro não tem um seguro do tipo CAMPOREE ativo e válido. Verifique se o seguro existe, é do tipo CAMPOREE, está ativo e cobre as datas do campori.",
       "user_id_label": "ID de usuário",
       "user_id_hint": "UUID do usuário (ex. xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx)",
       "user_id_required": "O ID de usuário é obrigatório",
       "user_id_invalid": "Digite um UUID válido",
-      "camporee_type_label": "Tipo de camporee",
+      "camporee_type_label": "Tipo de campori",
       "local_label": "Local",
-      "local_description": "Camporee organizado a nível de campo local",
+      "local_description": "Campori organizado a nível de campo local",
       "union_label": "União",
-      "union_description": "Camporee organizado a nível de união",
+      "union_description": "Campori organizado a nível de união",
       "club_name_label": "Nome do clube",
       "club_name_hint": "Nome do clube (obrigatório para união)",
       "insurance_id_label": "ID do seguro",
@@ -2781,7 +2781,7 @@
       "payment_type_check": "Cheque",
       "payment_type_card": "Cartão",
       "empty": "Nenhum pagamento registrado",
-      "empty_hint": "Este membro não tem pagamentos registrados para este camporee.",
+      "empty_hint": "Este membro não tem pagamentos registrados para este campori.",
       "form_title": "Registrar pagamento",
       "amount_label": "Valor *",
       "amount_required": "Digite o valor",
@@ -5096,8 +5096,8 @@
       "members": "Membros",
       "club": "Clube",
       "evidence_folder": "Pasta Anual de Evidências",
-      "camporees": "Camporees",
-      "camporee_judge": "Avaliar camporee",
+      "camporees": "Camporis",
+      "camporee_judge": "Avaliar campori",
       "finances": "Finanças",
       "units": "Unidades",
       "grouped_class": "Aula em Grupo",
@@ -5502,7 +5502,7 @@
       "default_title": "Requisitos"
     },
     "camporee_members": {
-      "default_name": "Camporee"
+      "default_name": "Campori"
     }
   },
   "home": {
@@ -5623,7 +5623,7 @@
       "section_label": "Seção: {name}",
       "nudge_class": "Conclua suas próximas lições de classe para melhorar sua pontuação.",
       "nudge_investiture": "Trabalhe nos requisitos da sua próxima investidura.",
-      "nudge_camporee": "Participe dos próximos camporees para ganhar pontos."
+      "nudge_camporee": "Participe dos próximos camporis para ganhar pontos."
     },
     "section_ranking": {
       "title": "Ranking da seção",
@@ -5691,7 +5691,7 @@
         "institutional_data_completeness": "É completado com 9 dados da seção: endereço, horário das reuniões, diretor, secretário, tesoureiro, telefone, e-mail, localização no mapa e meta de almas.",
         "activities_registered": "Conta as atividades registradas no ano em relação a uma meta anual (12 por padrão). Ao atingir a meta você tem o máximo.",
         "attendance_participation": "É a média de presença dos membros das unidades nos registros semanais do ano.",
-        "camporee_events": "São os pontos que sua seção obteve nos eventos com pontuação dos camporees locais e de união, sobre o máximo possível desses eventos.",
+        "camporee_events": "São os pontos que sua seção obteve nos eventos com pontuação dos camporis locais e de união, sobre o máximo possível desses eventos.",
         "class_investiture_progress": "É a proporção de membros ativos das unidades com a investidura aprovada neste ano.",
         "sacdia_operational_usage": "É a proporção de pessoas ativas da seção que usaram o SACDIA neste ano: registrando presença, avançando na classe, enviando relatórios ou criando atividades.",
         "generic": "Estes pontos são calculados automaticamente com as informações que sua seção registra no SACDIA durante o ano."
@@ -5716,7 +5716,7 @@
       "score": "Pontuação",
       "folder": "Pasta",
       "finance": "Finanças",
-      "camporee": "Camporees",
+      "camporee": "Camporis",
       "evidence": "Evidências",
       "no_award_yet": "Ainda sem categoria",
       "club_semantics": "Posição {position}, clube {club}, pontuação {score}",
@@ -5734,7 +5734,7 @@
       "network_error_title": "Sem conexão",
       "network_error_subtitle": "Não foi possível carregar seu ranking.",
       "no_members_title": "Ainda não há rankings",
-      "no_members_subtitle": "Os rankings são calculados automaticamente a cada 24 h. As aulas e camporees do ano já devem estar registrados.",
+      "no_members_subtitle": "Os rankings são calculados automaticamente a cada 24 h. As aulas e camporis do ano já devem estar registrados.",
       "unauthorized_title": "Acesso restrito",
       "unauthorized_subtitle": "Você não tem permissão para ver o ranking desta seção. Consulte seu diretor.",
       "retry": "Tentar novamente"
@@ -5742,7 +5742,7 @@
     "signals": {
       "class": "Classe",
       "investiture": "Investidura",
-      "camporee": "Camporees"
+      "camporee": "Camporis"
     },
     "breakdown": {
       "title": "Detalhes da pontuação",
@@ -5752,16 +5752,16 @@
       "weights_source": "Fonte: {source}",
       "class_section": "Classe",
       "investiture_section": "Investidura",
-      "camporee_section": "Camporees",
+      "camporee_section": "Camporis",
       "class_completed_sections": "{completed} de {required} seções concluídas",
       "class_folder_status": "Pasta: {status}",
       "investiture_status": "Status: {status}",
-      "camporee_participated": "Participou de camporee",
-      "camporee_not_participated": "Não participou de camporee",
-      "camporee_total": "{total} camporee(s) disponível(is)",
+      "camporee_participated": "Participou de campori",
+      "camporee_not_participated": "Não participou de campori",
+      "camporee_total": "{total} campori(s) disponível(is)",
       "weight_pct": "{pct}%",
       "overview_title": "Como é calculado",
-      "formula_hint": "A pontuação combina classe, investidura e camporees com os pesos configurados para o ano.",
+      "formula_hint": "A pontuação combina classe, investidura e camporis com os pesos configurados para o ano.",
       "score_pending_hint": "Ainda faltam dados para calcular a pontuação composta deste membro.",
       "rank_position": "Posição #{position}",
       "section_name": "Seção: {name}"
@@ -6091,8 +6091,8 @@
     },
     "errors": {
       "not_found": "Plano de insumos não encontrado",
-      "forbidden": "Você não pode operar insumos deste camporee",
-      "not_eligible": "Sua seção não está inscrita neste camporee",
+      "forbidden": "Você não pode operar insumos deste campori",
+      "not_eligible": "Sua seção não está inscrita neste campori",
       "day_locked": "Esse dia está congelado",
       "lines_required": "Adicione pelo menos uma linha",
       "not_draft": "O plano já não é um rascunho",
@@ -7619,10 +7619,10 @@
         "short": "Transferências"
       },
       "union_camporees": {
-        "title": "Camporee da união",
+        "title": "Campori da união",
         "description": "Inscrições, pagamentos, pedidos e insumos",
         "pending": "{} para aprovar",
-        "short": "Camporee"
+        "short": "Campori"
       },
       "operations": {
         "title": "Operação",
@@ -8041,11 +8041,11 @@
       "gold_or_better": "{} com Ouro ou mais"
     },
     "union_camporees": {
-      "title": "Camporee da união",
-      "error_title": "Não foi possível carregar os camporees",
+      "title": "Campori da união",
+      "error_title": "Não foi possível carregar os camporis",
       "error_message": "Verifique sua conexão e tente novamente.",
-      "empty_title": "Sem camporees da união",
-      "empty_body": "Quando sua união tiver um camporee ativo, você o verá aqui.",
+      "empty_title": "Sem camporis da união",
+      "empty_body": "Quando sua união tiver um campori ativo, você o verá aqui.",
       "approvals_row": "Inscrições e pagamentos",
       "approvals_description": "Clubes, membros e pagamentos fora do prazo",
       "pending_count": "{} para aprovar",
@@ -8063,12 +8063,12 @@
       "window_disabled_message": "Ative “Pedidos habilitados” para que os clubes possam pedir.",
       "window_closed_message": "Encerrados em {}.",
       "window_open_until": "Os clubes podem pedir até {}.",
-      "window_open_no_deadline": "Os clubes podem pedir até o fim do camporee.",
+      "window_open_no_deadline": "Os clubes podem pedir até o fim do campori.",
       "product_sizes_one": "À venda · 1 tamanho",
       "sizes_active": "{} tamanhos ativos · {}",
       "sizes_active_one": "1 tamanho ativo · {}",
       "offer_title": "Oferecer",
-      "offer_note": "Neste camporee",
+      "offer_note": "Neste campori",
       "orders_row": "Pedidos e insumos",
       "orders_disabled": "Pedidos desativados",
       "orders_closed": "Pedidos encerrados",
@@ -8114,8 +8114,8 @@
       "approved_payment_toast": "Pagamento aprovado",
       "rejected_payment_toast": "Pagamento rejeitado",
       "error_already_decided": "Outra pessoa já resolveu.",
-      "error_registration_closed": "A inscrição de clubes deste camporee está encerrada. Reabra pelo painel web para aprovar.",
-      "error_forbidden": "Você não tem permissão para fazer isso neste camporee.",
+      "error_registration_closed": "A inscrição de clubes deste campori está encerrada. Reabra pelo painel web para aprovar.",
+      "error_forbidden": "Você não tem permissão para fazer isso neste campori.",
       "orders_title": "Pedidos e insumos",
       "orders_error_title": "Não foi possível carregar a configuração",
       "tab_orders": "Pedidos",
@@ -8128,7 +8128,7 @@
       "no_date": "Sem data",
       "change_date": "Alterar data e hora",
       "remove_date": "Remover data",
-      "window_note": "Sem data de encerramento, os pedidos fecham ao terminar o camporee. Os horários são os deste telefone.",
+      "window_note": "Sem data de encerramento, os pedidos fecham ao terminar o campori. Os horários são os deste telefone.",
       "error_window_order": "A abertura deve ser anterior ao encerramento.",
       "products_title": "Produtos à venda",
       "products_note": "O catálogo de produtos e seus tamanhos é administrado no painel web.",
@@ -8145,7 +8145,7 @@
       "error_option_required": "Este produto precisa de pelo menos um tamanho ativo.",
       "cutoff_title": "Edição de planos",
       "cutoff": "Corte de edição",
-      "cutoff_timezone": "Hora local do camporee ({})",
+      "cutoff_timezone": "Hora local do campori ({})",
       "cutoff_note": "Depois dessa hora, um clube não pode mais alterar o que pediu para o dia seguinte.",
       "error_cutoff_invalid": "A hora de corte não é válida.",
       "slots_title": "Horários de entrega",
