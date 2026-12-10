@@ -13,6 +13,7 @@ PaymentOrder _order({
   PaymentOrderStatus status = PaymentOrderStatus.issued,
   List<PaymentOrderProof> proofs = const [],
   PaymentOrderPurpose purpose = PaymentOrderPurpose.insurance,
+  DateTime? expiresAt,
 }) =>
     PaymentOrder(
       orderId: 'o-44',
@@ -22,7 +23,7 @@ PaymentOrder _order({
       unitCostCentavos: 35000,
       totalCentavos: 70000,
       status: status,
-      expiresAt: DateTime(2027, 2, 21),
+      expiresAt: expiresAt ?? DateTime(2027, 2, 21),
       createdAt: DateTime(2027, 2, 7),
       lines: const [
         PaymentOrderLine(
@@ -166,6 +167,50 @@ void main() {
     expect(find.text('Volver a subir recibo'), findsOneWidget);
     expect(find.text('Recibo de pago'), findsOneWidget);
     expect(find.textContaining('Rechazado · 10 feb'), findsOneWidget);
+  });
+
+  testWidgets('rejected with a future deadline: says when to upload again',
+      (tester) async {
+    await _pump(
+      tester,
+      _order(status: PaymentOrderStatus.proofRejected),
+    );
+
+    expect(
+      find.text(
+        'El campo no pudo validar el pago. Vuelve a subir el recibo antes del 21 feb.',
+      ),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.byKey(const Key('payment-order-state-panel')));
+    await settle(tester);
+
+    expect(find.text('Antes del 21 feb'), findsOneWidget);
+    expect(find.text('Sube otro recibo'), findsNothing);
+  });
+
+  testWidgets('rejected with a past expiresAt (older backend): no date',
+      (tester) async {
+    await _pump(
+      tester,
+      _order(
+        status: PaymentOrderStatus.proofRejected,
+        expiresAt: DateTime(2020, 1, 15),
+      ),
+    );
+
+    expect(
+      find.text('El campo no pudo validar el pago. Sube otro recibo.'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('antes del'), findsNothing);
+
+    await tester.tap(find.byKey(const Key('payment-order-state-panel')));
+    await settle(tester);
+
+    expect(find.text('Sube otro recibo'), findsOneWidget);
+    expect(find.textContaining('15 ene'), findsNothing);
   });
 
   testWidgets('in review: nothing to do, no footer action', (tester) async {

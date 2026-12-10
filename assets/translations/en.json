@@ -2970,6 +2970,8 @@
       "description_hint": "Describe the movement",
       "description_required": "Enter the description",
       "date_label": "Date",
+      "month_move_notice": "This transaction will move from {from} to {to} {year}.",
+      "month_move_notice_years": "This transaction will move from {from} {fromYear} to {to} {toYear}.",
       "notes_label": "Notes (optional)",
       "notes_hint": "Additional observations...",
       "save_button": "Save changes",
@@ -5778,7 +5780,8 @@
         "one": "{} person",
         "other": "{} people"
       },
-      "expires": "expires {date}"
+      "expires": "expires {date}",
+      "reupload_before": "resend before {date}"
     },
     "purpose": {
       "insurance": "Insurance",
@@ -5928,6 +5931,10 @@
       "panel_proof_rejected": {
         "title": "Receipt rejected",
         "message": "The field couldn't validate the payment. Upload another receipt."
+      },
+      "panel_proof_rejected_deadline": {
+        "title": "Receipt rejected",
+        "message": "The field couldn't validate the payment. Upload the receipt again before {date}."
       },
       "panel_approved_insurance": {
         "title": "Payment approved",

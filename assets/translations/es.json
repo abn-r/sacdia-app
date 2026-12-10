@@ -2970,6 +2970,8 @@
       "description_hint": "Describe el movimiento",
       "description_required": "Ingresa el concepto",
       "date_label": "Fecha",
+      "month_move_notice": "Este movimiento pasará de {from} a {to} de {year}.",
+      "month_move_notice_years": "Este movimiento pasará de {from} de {fromYear} a {to} de {toYear}.",
       "notes_label": "Notas (opcional)",
       "notes_hint": "Observaciones adicionales...",
       "save_button": "Guardar cambios",
@@ -5778,7 +5780,8 @@
         "one": "{} persona",
         "other": "{} personas"
       },
-      "expires": "vence {date}"
+      "expires": "vence {date}",
+      "reupload_before": "reenviar antes del {date}"
     },
     "purpose": {
       "insurance": "Seguro",
@@ -5928,6 +5931,10 @@
       "panel_proof_rejected": {
         "title": "Recibo rechazado",
         "message": "El campo no pudo validar el pago. Sube otro recibo."
+      },
+      "panel_proof_rejected_deadline": {
+        "title": "Recibo rechazado",
+        "message": "El campo no pudo validar el pago. Vuelve a subir el recibo antes del {date}."
       },
       "panel_approved_insurance": {
         "title": "Pago aprobado",

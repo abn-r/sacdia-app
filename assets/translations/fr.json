@@ -2969,6 +2969,8 @@
       "description_hint": "Décrivez le mouvement",
       "description_required": "Saisissez le libellé",
       "date_label": "Date",
+      "month_move_notice": "Ce mouvement passera de {from} à {to} {year}.",
+      "month_move_notice_years": "Ce mouvement passera de {from} {fromYear} à {to} {toYear}.",
       "notes_label": "Notes (facultatif)",
       "notes_hint": "Observations supplémentaires...",
       "save_button": "Enregistrer les modifications",
@@ -5776,7 +5778,8 @@
         "one": "{} personne",
         "other": "{} personnes"
       },
-      "expires": "expire le {date}"
+      "expires": "expire le {date}",
+      "reupload_before": "renvoyer avant le {date}"
     },
     "purpose": {
       "insurance": "Assurance",
@@ -5926,6 +5929,10 @@
       "panel_proof_rejected": {
         "title": "Reçu rejeté",
         "message": "Le champ n'a pas pu valider le paiement. Envoie un autre reçu."
+      },
+      "panel_proof_rejected_deadline": {
+        "title": "Reçu rejeté",
+        "message": "Le champ n'a pas pu valider le paiement. Renvoie le reçu avant le {date}."
       },
       "panel_approved_insurance": {
         "title": "Paiement approuvé",

@@ -36,6 +36,17 @@ SacStateKindLabels orderStateKindLabels() => SacStateKindLabels(
 String _shortDate(BuildContext context, DateTime date) =>
     DateFormat.MMMd(context.locale.toString()).format(date.toLocal());
 
+/// Deadline to upload the receipt again on a rejected order, or null when
+/// there is nothing trustworthy to show. An older backend sets `expires_at`
+/// of a rejected order to issue date + 15 days, which can already be past:
+/// a past date is never shown as a deadline.
+DateTime? rejectedReuploadDeadline(PaymentOrder order, {DateTime? now}) {
+  if (order.status != PaymentOrderStatus.proofRejected) return null;
+  return order.expiresAt.isAfter(now ?? DateTime.now())
+      ? order.expiresAt
+      : null;
+}
+
 /// [yearLabel] is the ecclesiastical year the insurance covers, when known.
 OrderStatePresentation orderStatePresentation(
   BuildContext context,
@@ -49,6 +60,7 @@ OrderStatePresentation orderStatePresentation(
       proofDate != null && proofDate.millisecondsSinceEpoch > 0;
   final year = yearLabel != null && yearLabel.isNotEmpty ? yearLabel : null;
   final total = SacMoney.fromCentavos(order.totalCentavos);
+  final reuploadDeadline = rejectedReuploadDeadline(order);
 
   String outcomeDetail() => isInsurance
       ? (year == null
@@ -72,7 +84,12 @@ OrderStatePresentation orderStatePresentation(
           OrderStepId.review => step.kind == OrderStepKind.current
               ? tr('payment_orders.state.review_hint')
               : null,
-          OrderStepId.proofRejected => tr('payment_orders.state.rejected_hint'),
+          OrderStepId.proofRejected => reuploadDeadline == null
+              ? tr('payment_orders.state.rejected_hint')
+              : tr(
+                  'payment_orders.state.pay_before',
+                  namedArgs: {'date': _shortDate(context, reuploadDeadline)},
+                ),
           OrderStepId.outcome => outcomeDetail(),
           OrderStepId.expired => _shortDate(context, order.expiresAt),
           _ => null,
@@ -102,7 +119,12 @@ OrderStatePresentation orderStatePresentation(
     case PaymentOrderStatus.proofRejected:
       kind = SacStatusKind.rejected;
       icon = null;
-      key = 'proof_rejected';
+      key = reuploadDeadline == null
+          ? 'proof_rejected'
+          : 'proof_rejected_deadline';
+      if (reuploadDeadline != null) {
+        args = {'date': _shortDate(context, reuploadDeadline)};
+      }
     case PaymentOrderStatus.approved:
       kind = SacStatusKind.validated;
       icon = null;

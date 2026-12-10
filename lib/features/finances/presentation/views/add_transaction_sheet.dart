@@ -19,6 +19,7 @@ import '../../domain/entities/transaction.dart';
 import '../providers/finances_providers.dart';
 import '../widgets/transaction_category_picker.dart';
 import '../widgets/transaction_evidence_picker.dart';
+import '../widgets/transaction_month_move_notice.dart';
 import '../theme/finance_tokens.dart';
 import 'package:sacdia_app/core/widgets/sac_date_picker.dart';
 import 'package:sacdia_app/core/theme/app_theme.dart';
@@ -279,6 +280,12 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
                       selectedDate: _selectedDate,
                       onDateSelected: (d) => setState(() => _selectedDate = d),
                     ),
+                    // Editing only: a date in another month moves the movement.
+                    if (_isEditing)
+                      TransactionMonthMoveNotice(
+                        original: widget.existing!.date,
+                        selected: _selectedDate,
+                      ),
 
                     const SizedBox(height: 16),
 
@@ -370,6 +377,7 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
               year: selectedMonth.year,
               month: selectedMonth.month,
               existingId: _isEditing ? widget.existing!.id : null,
+              originalDate: widget.existing?.date,
             );
 
     if (!success || !mounted) return;
