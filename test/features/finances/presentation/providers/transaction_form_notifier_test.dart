@@ -1,4 +1,5 @@
 import 'package:dartz/dartz.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sacdia_app/core/errors/failures.dart';
 import 'package:sacdia_app/features/finances/domain/entities/finance_category.dart';
@@ -12,6 +13,7 @@ import 'package:sacdia_app/features/finances/presentation/providers/finances_pro
 import 'package:sacdia_app/features/members/presentation/providers/members_providers.dart';
 
 import '../../../../support/riverpod_test_support.dart';
+import '../../support/finance_use_case_fakes.dart';
 
 const _delay = Duration(milliseconds: 20);
 
@@ -71,6 +73,20 @@ class _SlowUpdate implements UpdateTransaction {
   Future<Either<Failure, FinanceTransaction>> call(
           UpdateTransactionParams params) =>
       _slow(_transaction, failure);
+}
+
+class _RecordingUpdate implements UpdateTransaction {
+  final calls = <UpdateTransactionParams>[];
+
+  @override
+  FinancesRepository get repository => throw UnimplementedError();
+
+  @override
+  Future<Either<Failure, FinanceTransaction>> call(
+      UpdateTransactionParams params) async {
+    calls.add(params);
+    return Right(_transaction);
+  }
 }
 
 class _SlowDelete implements DeleteTransaction {
@@ -192,5 +208,70 @@ void main() {
     expect(ok, isFalse);
     expect(
         container.read(transactionFormNotifierProvider).errorMessage, 'boom');
+  });
+
+  group('editing a movement date', () {
+    Future<bool> edit(
+      ProviderContainer container, {
+      required DateTime original,
+      required DateTime date,
+    }) =>
+        container.read(transactionFormNotifierProvider.notifier).save(
+              clubId: 7,
+              categoryId: 1,
+              amount: 50,
+              description: 'Cuota',
+              date: date,
+              year: 2026,
+              month: 11,
+              existingId: 4,
+              originalDate: original,
+            );
+
+    test('sends the date only when it changed', () async {
+      final update = _RecordingUpdate();
+      final container = createTestContainer(overrides: [
+        updateTransactionUseCaseProvider.overrideWithValue(update),
+      ]);
+
+      await edit(container,
+          original: DateTime(2026, 11, 3), date: DateTime(2026, 11, 3));
+      await edit(container,
+          original: DateTime(2026, 11, 3), date: DateTime(2026, 12, 2));
+
+      expect(update.calls[0].date, isNull);
+      expect(update.calls[1].date, DateTime(2026, 12, 2));
+    });
+
+    test('moving to another month refreshes origin and destination', () async {
+      final month = FakeMonthUseCase();
+      final container = createTestContainer(overrides: [
+        updateTransactionUseCaseProvider.overrideWithValue(_RecordingUpdate()),
+        getFinancesUseCaseProvider.overrideWithValue(month),
+      ]);
+      const origin = FinanceMonthKey(clubId: 7, year: 2026, month: 11);
+      const destination = FinanceMonthKey(clubId: 7, year: 2026, month: 12);
+      final subs = [
+        container.listen(financeMonthByKeyProvider(origin), (_, __) {}),
+        container.listen(financeMonthByKeyProvider(destination), (_, __) {}),
+      ];
+      addTearDown(() {
+        for (final sub in subs) {
+          sub.close();
+        }
+      });
+      await container.read(financeMonthByKeyProvider(origin).future);
+      await container.read(financeMonthByKeyProvider(destination).future);
+      expect(month.callsFor(11), 1);
+      expect(month.callsFor(12), 1);
+
+      await edit(container,
+          original: DateTime(2026, 11, 3), date: DateTime(2026, 12, 2));
+      await container.read(financeMonthByKeyProvider(origin).future);
+      await container.read(financeMonthByKeyProvider(destination).future);
+
+      expect(month.callsFor(11), 2);
+      expect(month.callsFor(12), 2);
+    });
   });
 }

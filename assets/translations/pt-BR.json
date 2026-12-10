@@ -2969,6 +2969,8 @@
       "description_hint": "Descreva o movimento",
       "description_required": "Informe a descrição",
       "date_label": "Data",
+      "month_move_notice": "Este movimento passará de {from} para {to} de {year}.",
+      "month_move_notice_years": "Este movimento passará de {from} de {fromYear} para {to} de {toYear}.",
       "notes_label": "Observações (opcional)",
       "notes_hint": "Observações adicionais...",
       "save_button": "Salvar alterações",

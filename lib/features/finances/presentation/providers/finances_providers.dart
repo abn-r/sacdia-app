@@ -665,6 +665,9 @@ class TransactionFormNotifier extends Notifier<TransactionFormState> {
     required int year,
     required int month,
     int? existingId, // non-null → update
+    // Saved date of the movement being edited. The date is only sent when it
+    // differs; a date in another month moves the movement to that month.
+    DateTime? originalDate,
   }) =>
       // Callers only `ref.read` this notifier: keep it alive until the request
       // settles (see keepAliveDuring).
@@ -679,12 +682,17 @@ class TransactionFormNotifier extends Notifier<TransactionFormState> {
         if (existingId != null) {
           // Update — backend only accepts amount, description, finance_category_id,
           // finance_date, post_closing_note. No notes field.
+          final dateChanged = originalDate != null &&
+              (originalDate.year != date.year ||
+                  originalDate.month != date.month ||
+                  originalDate.day != date.day);
           final result = await ref.read(updateTransactionUseCaseProvider)(
             UpdateTransactionParams(
               financeId: existingId,
               categoryId: categoryId,
               amount: amount,
               description: description,
+              date: dateChanged ? date : null,
             ),
           );
 
@@ -700,6 +708,8 @@ class TransactionFormNotifier extends Notifier<TransactionFormState> {
                 success: true,
                 savedTransaction: transaction,
               );
+              // Drops every cached month, so a movement that changed month
+              // refreshes both its origin and its destination.
               invalidateFinanceData(ref.invalidate);
               ref.invalidate(transactionDetailProvider(existingId));
               return true;

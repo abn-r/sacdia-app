@@ -2970,6 +2970,8 @@
       "description_hint": "Describe the movement",
       "description_required": "Enter the description",
       "date_label": "Date",
+      "month_move_notice": "This transaction will move from {from} to {to} {year}.",
+      "month_move_notice_years": "This transaction will move from {from} {fromYear} to {to} {toYear}.",
       "notes_label": "Notes (optional)",
       "notes_hint": "Additional observations...",
       "save_button": "Save changes",
