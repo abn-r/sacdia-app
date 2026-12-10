@@ -5780,7 +5780,8 @@
         "one": "{} person",
         "other": "{} people"
       },
-      "expires": "expires {date}"
+      "expires": "expires {date}",
+      "reupload_before": "resend before {date}"
     },
     "purpose": {
       "insurance": "Insurance",
@@ -5930,6 +5931,10 @@
       "panel_proof_rejected": {
         "title": "Receipt rejected",
         "message": "The field couldn't validate the payment. Upload another receipt."
+      },
+      "panel_proof_rejected_deadline": {
+        "title": "Receipt rejected",
+        "message": "The field couldn't validate the payment. Upload the receipt again before {date}."
       },
       "panel_approved_insurance": {
         "title": "Payment approved",

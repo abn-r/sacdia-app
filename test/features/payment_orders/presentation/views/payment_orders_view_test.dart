@@ -11,6 +11,7 @@ PaymentOrder _order(
   String folio,
   PaymentOrderStatus status, {
   int people = 1,
+  DateTime? expiresAt,
 }) =>
     PaymentOrder(
       orderId: folio,
@@ -20,7 +21,7 @@ PaymentOrder _order(
       unitCostCentavos: 35000,
       totalCentavos: 35000 * people,
       status: status,
-      expiresAt: DateTime(2027, 2, 21),
+      expiresAt: expiresAt ?? DateTime(2027, 2, 21),
       createdAt: DateTime(2027, 2, 1),
       lines: [
         for (var i = 0; i < people; i++)
@@ -51,7 +52,11 @@ void main() {
   testWidgets('groups orders: Por atender, En revisión and Cerradas',
       (tester) async {
     await _pump(tester, [
-      _order('ORD41', PaymentOrderStatus.proofRejected),
+      _order(
+        'ORD41',
+        PaymentOrderStatus.proofRejected,
+        expiresAt: DateTime(2020, 1, 15),
+      ),
       _order('ORD44', PaymentOrderStatus.issued, people: 2),
       _order('ORD39', PaymentOrderStatus.proofSubmitted),
       _order('ORD31', PaymentOrderStatus.approved, people: 5),
@@ -76,6 +81,24 @@ void main() {
     expect(find.text('En revisión'), findsWidgets);
     expect(find.text('Aprobada'), findsOneWidget);
     expect(find.text('Cancelada'), findsOneWidget);
+  });
+
+  testWidgets('rejected: shows the re-upload deadline only while it is ahead',
+      (tester) async {
+    await _pump(tester, [
+      _order('ORD41', PaymentOrderStatus.proofRejected),
+      _order(
+        'ORD42',
+        PaymentOrderStatus.proofRejected,
+        expiresAt: DateTime(2020, 1, 15),
+      ),
+    ]);
+
+    expect(
+      find.text('1 persona · \$350.00 · reenviar antes del 21 feb'),
+      findsOneWidget,
+    );
+    expect(find.text('1 persona · \$350.00'), findsOneWidget);
   });
 
   testWidgets('empty groups are not drawn', (tester) async {

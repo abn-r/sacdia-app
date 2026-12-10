@@ -19,6 +19,7 @@ import '../../../camporee_orders/presentation/providers/camporee_orders_provider
 import '../../domain/entities/payment_obligation.dart';
 import '../../domain/entities/payment_order.dart';
 import '../providers/payment_orders_providers.dart';
+import '../utils/order_state_presentation.dart';
 import '../widgets/payment_order_widgets.dart';
 import 'package:sacdia_app/core/theme/app_theme.dart';
 
@@ -337,6 +338,17 @@ class _OrderRow extends StatelessWidget {
           namedArgs: {
             'date': DateFormat.MMMd(context.locale.toString())
                 .format(order.expiresAt.toLocal()),
+          },
+        ),
+      );
+    }
+    final reuploadDeadline = rejectedReuploadDeadline(order);
+    if (reuploadDeadline != null) {
+      parts.add(
+        'payment_orders.list.reupload_before'.tr(
+          namedArgs: {
+            'date': DateFormat.MMMd(context.locale.toString())
+                .format(reuploadDeadline.toLocal()),
           },
         ),
       );

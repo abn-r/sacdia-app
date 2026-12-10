@@ -5780,7 +5780,8 @@
         "one": "{} persona",
         "other": "{} personas"
       },
-      "expires": "vence {date}"
+      "expires": "vence {date}",
+      "reupload_before": "reenviar antes del {date}"
     },
     "purpose": {
       "insurance": "Seguro",
@@ -5930,6 +5931,10 @@
       "panel_proof_rejected": {
         "title": "Recibo rechazado",
         "message": "El campo no pudo validar el pago. Sube otro recibo."
+      },
+      "panel_proof_rejected_deadline": {
+        "title": "Recibo rechazado",
+        "message": "El campo no pudo validar el pago. Vuelve a subir el recibo antes del {date}."
       },
       "panel_approved_insurance": {
         "title": "Pago aprobado",
