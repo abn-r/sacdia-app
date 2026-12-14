@@ -27,6 +27,7 @@ import 'device_push_route.dart';
 import 'enrollment_review_push_route.dart';
 import 'finances_reminder_push_route.dart';
 import 'insurance_reminder_push_route.dart';
+import 'section_reminder_route.dart';
 import 'family_push_route.dart';
 import 'push_banner_tokens.dart';
 import 'fcm_registrar.dart';
@@ -1181,14 +1182,15 @@ class PushNotificationService {
     // Recordatorio de finanzas: asunto del personal del club, igual que la
     // inscripción (no se abre actuando por un menor ni con cuenta limitada).
     if (isFinancesReminderPushType(data['type']?.toString())) {
-      final route = financesReminderRouteFor(
-        user,
-        acting: _ref.read(actingForSessionProvider).isActing,
+      unawaited(
+        _openSectionReminder(
+          routeFor: financesReminderRouteFor,
+          clubSectionId: _parseInt(data['club_section_id']),
+          // Si ya está en Finanzas no se reconstruye sola: se relee lo que
+          // muestra.
+          refresh: () => invalidateFinanceData(_ref.invalidate),
+        ),
       );
-      if (route == null) return;
-      // Si ya está en Finanzas no se reconstruye sola: se relee lo que muestra.
-      invalidateFinanceData(_ref.invalidate);
-      _pushRoute(route, skipIfCurrent: true);
       return;
     }
 
@@ -1196,14 +1198,15 @@ class PushNotificationService {
     // finanzas. El resumen del campo local (`insurance_deadline_summary`) no
     // tiene ruta y cae al comportamiento por defecto.
     if (isInsuranceDeadlineReminderPushType(data['type']?.toString())) {
-      final route = insuranceReminderRouteFor(
-        user,
-        acting: _ref.read(actingForSessionProvider).isActing,
+      unawaited(
+        _openSectionReminder(
+          routeFor: insuranceReminderRouteFor,
+          clubSectionId: _parseInt(data['club_section_id']),
+          // Si ya está en Seguros no se reconstruye sola: se relee lo que
+          // muestra.
+          refresh: () => _ref.invalidate(insuranceOverviewProvider),
+        ),
       );
-      if (route == null) return;
-      // Si ya está en Seguros no se reconstruye sola: se relee lo que muestra.
-      _ref.invalidate(insuranceOverviewProvider);
-      _pushRoute(route, skipIfCurrent: true);
       return;
     }
 
@@ -1415,6 +1418,40 @@ class PushNotificationService {
       return;
     }
     if (route != null) _pushRoute(route);
+  }
+
+  /// Abre el recordatorio de finanzas o seguros de [clubSectionId], cambiando
+  /// antes a esa sección si el usuario tiene asignación activa en ella. Sin
+  /// destino (cuenta limitada, actuando por un menor) no hace nada.
+  Future<void> _openSectionReminder({
+    required String? Function(UserEntity? user, {required bool acting})
+        routeFor,
+    required int? clubSectionId,
+    required void Function() refresh,
+  }) async {
+    final String? route;
+    try {
+      route = await resolveSectionReminderRoute(
+        readUser: () => _ref.read(authNotifierProvider).value,
+        acting: _ref.read(actingForSessionProvider).isActing,
+        routeFor: routeFor,
+        switchContext: (assignmentId) async {
+          final switched = await _ref
+              .read(authNotifierProvider.notifier)
+              .switchContext(assignmentId);
+          if (switched) _ref.invalidate(dashboardNotifierProvider);
+          return switched;
+        },
+        clubSectionId: clubSectionId,
+      );
+    } catch (e) {
+      AppLogger.w('No se pudo resolver el destino del recordatorio',
+          tag: _tag, error: e);
+      return;
+    }
+    if (route == null) return;
+    refresh();
+    _pushRoute(route, skipIfCurrent: true);
   }
 
   static int? _parseInt(dynamic v) {
