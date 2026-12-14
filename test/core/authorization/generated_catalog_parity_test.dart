@@ -21,6 +21,9 @@ const _nonPermissionTokens = <String>{
   'monthly_reports:reminder',
   // FCM / inbox source of the monthly finances reminder (finances_reminder_push_route.dart).
   'finances:reminder',
+  // FCM / inbox source of the insurance deadline reminders (insurance_reminder_push_route.dart).
+  'insurance:deadline_reminder',
+  'insurance:deadline_summary',
   // FCM family push types (family_push_route.dart).
   'family:security',
   'family:evidence_uploaded',
