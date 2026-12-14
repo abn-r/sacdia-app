@@ -1799,7 +1799,8 @@
     "history": {
       "ready_to_send": "Prêt à envoyer",
       "sent_on": "Remis le {date}",
-      "changes_requested": "Le champ local a demandé des modifications"
+      "changes_requested": "Le champ local a demandé des modifications",
+      "closed_undelivered": "Inscription non validée"
     },
     "pending_sections": {
       "one": "{} section à remplir",
@@ -1843,7 +1844,8 @@
       "approved_pending": "Le champ local l'approuve ou demande des modifications",
       "approved_done": "Approuvé par le champ local",
       "rejected_detail": "Le champ local a demandé des modifications",
-      "review_comment": "Commentaire du champ local"
+      "review_comment": "Commentaire du champ local",
+      "closed_undelivered_message": "Clos sans remise : l'inscription n'a pas été validée avant la clôture de l'année. Ce rapport n'a été ni généré ni remis."
     },
     "actions": {
       "review_data": "Relire ce que vous avez rempli",
@@ -5247,7 +5249,8 @@
       "draft": "Brouillon",
       "verified": "Vérifié",
       "cancelled": "Annulé",
-      "in_review": "En révision"
+      "in_review": "En révision",
+      "closed_undelivered": "Clos sans remise"
     }
   },
   "core": {

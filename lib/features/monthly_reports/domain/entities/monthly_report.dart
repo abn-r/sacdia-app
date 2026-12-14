@@ -23,7 +23,14 @@ String monthlyReportMonthName(int month) {
 }
 
 /// Estado del informe mensual
-enum MonthlyReportStatus { draft, generated, submitted, approved, rejected }
+enum MonthlyReportStatus {
+  draft,
+  generated,
+  submitted,
+  approved,
+  rejected,
+  closedUndelivered,
+}
 
 extension MonthlyReportStatusX on MonthlyReportStatus {
   String get label {
@@ -38,6 +45,8 @@ extension MonthlyReportStatusX on MonthlyReportStatus {
         return tr('domain.statuses.approved');
       case MonthlyReportStatus.rejected:
         return tr('domain.statuses.rejected');
+      case MonthlyReportStatus.closedUndelivered:
+        return tr('domain.statuses.closed_undelivered');
     }
   }
 }
@@ -307,6 +316,11 @@ class MonthlyReport extends Equatable {
   final DateTime? submittedAt;
   final DateTime? createdAt;
 
+  /// Día en que se entrega el informe: el último día del año en el mes de
+  /// cierre, el día de corte del mes siguiente en los demás. Nulo si el
+  /// servidor no lo manda.
+  final DateTime? dueDate;
+
   /// Comentario del campo local al rechazar. El servidor todavía no lo
   /// manda: queda vacío hasta que exista.
   final String? reviewComment;
@@ -331,6 +345,7 @@ class MonthlyReport extends Equatable {
     this.generatedAt,
     this.submittedAt,
     this.createdAt,
+    this.dueDate,
     this.reviewComment,
   });
 
@@ -353,6 +368,8 @@ class MonthlyReport extends Equatable {
         return MonthlyReportStatus.approved;
       case 'rejected':
         return MonthlyReportStatus.rejected;
+      case 'closed_undelivered':
+        return MonthlyReportStatus.closedUndelivered;
       default:
         return MonthlyReportStatus.draft;
     }
@@ -388,6 +405,7 @@ class MonthlyReport extends Equatable {
         generatedAt,
         submittedAt,
         createdAt,
+        dueDate,
         reviewComment,
       ];
 }
@@ -492,6 +510,8 @@ class VisibleMonthlyReport extends Equatable {
         return MonthlyReportStatus.approved;
       case 'rejected':
         return MonthlyReportStatus.rejected;
+      case 'closed_undelivered':
+        return MonthlyReportStatus.closedUndelivered;
       default:
         return MonthlyReportStatus.draft;
     }

@@ -70,6 +70,15 @@ SacStatusStyle monthlyReportStatusStyle(
         icon: HugeIcons.strokeRoundedAlertCircle,
         label: label,
       );
+    case MonthlyReportStatus.closedUndelivered:
+      return SacStatusStyle(
+        kind: SacStatusKind.rejected,
+        container: c.surfaceVariant,
+        onContainer: c.textSecondary,
+        solid: c.textTertiary,
+        icon: HugeIcons.strokeRoundedLockKey,
+        label: label,
+      );
   }
 }
 

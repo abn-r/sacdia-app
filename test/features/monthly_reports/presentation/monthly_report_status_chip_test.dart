@@ -42,10 +42,14 @@ void main() {
       isNot(styles[MonthlyReportStatus.approved]!.container),
     );
 
-    // Five statuses, five containers, five icons: color is never the only signal.
-    expect(styles.values.map((s) => s.container).toSet(), hasLength(5));
-    expect(styles.values.map((s) => s.icon).toSet(), hasLength(5));
-    expect(styles.values.map((s) => s.label).toSet(), hasLength(5));
+    // Six statuses, six containers, six icons: color is never the only signal.
+    expect(styles.values.map((s) => s.container).toSet(), hasLength(6));
+    expect(styles.values.map((s) => s.icon).toSet(), hasLength(6));
+    expect(styles.values.map((s) => s.label).toSet(), hasLength(6));
+    expect(
+      styles[MonthlyReportStatus.closedUndelivered]!.label,
+      'Cerrado sin entregar',
+    );
   });
 
   testWidgets('the chip shows the icon and the translated name',
@@ -60,6 +64,9 @@ void main() {
             MonthlyReportStatusChip(status: MonthlyReportStatus.submitted),
             MonthlyReportStatusChip(status: MonthlyReportStatus.approved),
             MonthlyReportStatusChip(status: MonthlyReportStatus.rejected),
+            MonthlyReportStatusChip(
+              status: MonthlyReportStatus.closedUndelivered,
+            ),
           ],
         ),
       ),
@@ -70,13 +77,14 @@ void main() {
     expect(find.text('En revisión'), findsOneWidget);
     expect(find.text('Aprobado'), findsOneWidget);
     expect(find.text('Rechazado'), findsOneWidget);
+    expect(find.text('Cerrado sin entregar'), findsOneWidget);
     // One icon per chip.
     expect(
       find.descendant(
         of: find.byType(MonthlyReportStatusChip),
         matching: find.byType(HugeIcon),
       ),
-      findsNWidgets(5),
+      findsNWidgets(6),
     );
   });
 }

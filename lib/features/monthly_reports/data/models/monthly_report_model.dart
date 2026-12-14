@@ -27,6 +27,20 @@ DateTime? _dateValue(dynamic value) {
   return DateTime.tryParse(value.toString());
 }
 
+/// Fecha de calendario (`YYYY-MM-DD`) sin zona: se muestra tal cual, para que
+/// un teléfono con otra hora nunca la corra al día siguiente.
+DateTime? _calendarDateValue(dynamic value) {
+  final match = RegExp(r'^(\d{4})-(\d{2})-(\d{2})').firstMatch(
+    value?.toString() ?? '',
+  );
+  if (match == null) return null;
+  return DateTime(
+    int.parse(match.group(1)!),
+    int.parse(match.group(2)!),
+    int.parse(match.group(3)!),
+  );
+}
+
 Map<String, dynamic> _mapValue(dynamic value) =>
     value is Map<String, dynamic> ? value : const <String, dynamic>{};
 
@@ -137,6 +151,7 @@ class MonthlyReportModel extends Equatable {
   final DateTime? generatedAt;
   final DateTime? submittedAt;
   final DateTime? createdAt;
+  final DateTime? dueDate;
   final String? reviewComment;
 
   const MonthlyReportModel({
@@ -159,6 +174,7 @@ class MonthlyReportModel extends Equatable {
     this.generatedAt,
     this.submittedAt,
     this.createdAt,
+    this.dueDate,
     this.reviewComment,
   });
 
@@ -200,6 +216,7 @@ class MonthlyReportModel extends Equatable {
       generatedAt: _dateValue(json['generated_at']),
       submittedAt: _dateValue(json['submitted_at']),
       createdAt: _dateValue(json['created_at']),
+      dueDate: _calendarDateValue(json['due_date']),
       reviewComment: _stringValue(json['review_comment']),
     );
   }
@@ -225,6 +242,7 @@ class MonthlyReportModel extends Equatable {
       generatedAt: generatedAt,
       submittedAt: submittedAt,
       createdAt: createdAt,
+      dueDate: dueDate,
       reviewComment: reviewComment,
     );
   }
@@ -250,6 +268,7 @@ class MonthlyReportModel extends Equatable {
         generatedAt,
         submittedAt,
         createdAt,
+        dueDate,
         reviewComment,
       ];
 }

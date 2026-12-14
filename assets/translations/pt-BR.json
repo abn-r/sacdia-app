@@ -1799,7 +1799,8 @@
     "history": {
       "ready_to_send": "Pronto para enviar",
       "sent_on": "Entregue em {date}",
-      "changes_requested": "O campo local pediu alterações"
+      "changes_requested": "O campo local pediu alterações",
+      "closed_undelivered": "Inscrição sem validar"
     },
     "pending_sections": {
       "one": "Falta {} seção",
@@ -1843,7 +1844,8 @@
       "approved_pending": "O campo local aprova ou pede alterações",
       "approved_done": "Aprovado pelo campo local",
       "rejected_detail": "O campo local pediu alterações",
-      "review_comment": "Comentário do campo local"
+      "review_comment": "Comentário do campo local",
+      "closed_undelivered_message": "Encerrado sem entrega: a inscrição não foi validada antes do fim do ano. Este relatório não foi gerado nem entregue."
     },
     "actions": {
       "review_data": "Revisar o que você preencheu",
@@ -5247,7 +5249,8 @@
       "draft": "Rascunho",
       "verified": "Verificado",
       "cancelled": "Cancelado",
-      "in_review": "Em revisão"
+      "in_review": "Em revisão",
+      "closed_undelivered": "Encerrado sem entrega"
     }
   },
   "core": {
