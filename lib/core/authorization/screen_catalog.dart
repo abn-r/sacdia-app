@@ -200,11 +200,6 @@ final List<ScreenDefinition> kAppScreenCatalog = [
     'insurance-by-section',
     surfaces: _adminApp,
     permissions: ['insurance:read'],
-    capabilities: [
-      _cap('create', 'insurance:create'),
-      _cap('delete', 'insurance:update'),
-      _cap('update', 'insurance:update'),
-    ],
   ),
   _view(
     'reports-list',

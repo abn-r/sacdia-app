@@ -210,11 +210,7 @@
       "id": "insurance-by-section",
       "surfaces": ["admin", "app"],
       "viewAny": { "permissions": ["insurance:read"] },
-      "capabilities": [
-        { "id": "create", "kind": "button", "gate": { "permissions": ["insurance:create"] } },
-        { "id": "delete", "kind": "button", "gate": { "permissions": ["insurance:update"] } },
-        { "id": "update", "kind": "button", "gate": { "permissions": ["insurance:update"] } }
-      ]
+      "capabilities": []
     },
     {
       "id": "reports-list",
