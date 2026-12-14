@@ -12,9 +12,11 @@ import '../../../../core/config/dashboard_drill_in.dart';
 import '../../../../core/notifications/enrollment_review_push_route.dart';
 import '../../../../core/notifications/finances_reminder_push_route.dart';
 import '../../../../core/notifications/insurance_reminder_push_route.dart';
+import '../../../../core/notifications/section_reminder_route.dart';
 import '../../../../core/theme/sac_colors.dart';
 import '../../../../core/utils/icon_helper.dart';
 import '../../../investiture_requests/presentation/utils/investiture_notification_routes.dart';
+import '../../../auth/domain/entities/user_entity.dart';
 import '../../../auth/domain/utils/authorization_utils.dart';
 import '../../../auth/presentation/providers/acting_providers.dart';
 import '../../../auth/presentation/providers/auth_providers.dart';
@@ -232,6 +234,37 @@ class NotificationCard extends ConsumerWidget {
     );
   }
 
+  /// Ruta del recordatorio de finanzas o seguros de la sección de la
+  /// notificación, cambiando antes a ella si el usuario tiene asignación activa
+  /// ahí (mismo criterio que la solicitud de ingreso).
+  Future<String?> _resolveSectionReminder(
+    WidgetRef ref,
+    BuildContext context, {
+    required String? Function(UserEntity? user, {required bool acting})
+        routeFor,
+  }) async {
+    // El contenedor se toma antes del `await`: el cambio de sección
+    // reconstruye la sesión y este widget podría desmontarse mientras tanto.
+    final container = ProviderScope.containerOf(context, listen: false);
+    await ref.read(authNotifierProvider.future);
+    return resolveSectionReminderRoute(
+      readUser: () => container.read(authNotifierProvider).value,
+      acting: container.read(actingDependentProvider) != null,
+      routeFor: routeFor,
+      switchContext: (assignmentId) async {
+        final switched = await container
+            .read(authNotifierProvider.notifier)
+            .switchContext(assignmentId);
+        if (switched) container.invalidate(dashboardNotifierProvider);
+        return switched;
+      },
+      clubSectionId: clubSectionIdOfInboxTarget(
+        targetType: notification.targetType,
+        targetId: notification.targetId,
+      ),
+    );
+  }
+
   Future<void> _handleTap(BuildContext context, WidgetRef ref) async {
     final deliveryId = notification.deliveryId;
 
@@ -288,9 +321,10 @@ class NotificationCard extends ConsumerWidget {
     // stack que el acceso rápido). Actuando por un menor o con cuenta limitada
     // no hay destino y queda el detalle informativo.
     if (isFinancesReminderSource(notification.source)) {
-      final route = financesReminderRouteFor(
-        await ref.read(authNotifierProvider.future),
-        acting: ref.read(actingDependentProvider) != null,
+      final route = await _resolveSectionReminder(
+        ref,
+        context,
+        routeFor: financesReminderRouteFor,
       );
       if (!context.mounted) return;
       if (route != null) {
@@ -304,9 +338,10 @@ class NotificationCard extends ConsumerWidget {
     // debajo. Actuando por un menor o con cuenta limitada queda el detalle. El
     // resumen del campo local no tiene destino y también queda en el detalle.
     if (isInsuranceDeadlineReminderSource(notification.source)) {
-      final route = insuranceReminderRouteFor(
-        await ref.read(authNotifierProvider.future),
-        acting: ref.read(actingDependentProvider) != null,
+      final route = await _resolveSectionReminder(
+        ref,
+        context,
+        routeFor: insuranceReminderRouteFor,
       );
       if (!context.mounted) return;
       if (route != null) {
