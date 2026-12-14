@@ -42,6 +42,8 @@ String? monthlyReportDetailLine(
               : null;
     case MonthlyReportStatus.rejected:
       status = 'monthly_reports.history.changes_requested'.tr();
+    case MonthlyReportStatus.closedUndelivered:
+      status = 'monthly_reports.history.closed_undelivered'.tr();
   }
 
   final club = showClub

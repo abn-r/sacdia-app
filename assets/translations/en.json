@@ -1799,7 +1799,8 @@
     "history": {
       "ready_to_send": "Ready to send",
       "sent_on": "Delivered {date}",
-      "changes_requested": "The local field asked for changes"
+      "changes_requested": "The local field asked for changes",
+      "closed_undelivered": "Enrollment not validated"
     },
     "pending_sections": {
       "one": "{} section left",
@@ -1843,7 +1844,8 @@
       "approved_pending": "The local field approves it or asks for changes",
       "approved_done": "Approved by the local field",
       "rejected_detail": "The local field asked for changes",
-      "review_comment": "Local field comment"
+      "review_comment": "Local field comment",
+      "closed_undelivered_message": "Closed, not delivered: the enrollment was not validated before the year closed. This report was never generated or delivered."
     },
     "actions": {
       "review_data": "Review what you filled in",
@@ -5249,7 +5251,8 @@
       "draft": "Draft",
       "verified": "Verified",
       "cancelled": "Cancelled",
-      "in_review": "In review"
+      "in_review": "In review",
+      "closed_undelivered": "Closed, not delivered"
     }
   },
   "core": {

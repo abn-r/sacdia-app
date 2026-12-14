@@ -14,6 +14,13 @@ String monthlyReportShortDate(BuildContext context, DateTime date) {
 DateTime monthlyReportGenerationDate(int month, int year, int dueDay) =>
     DateTime(year, month + 1, dueDay);
 
+/// Día en que se entrega el informe. Usa el `due_date` del servidor: en el
+/// mes de cierre del año es el último día del año, no el día de corte del mes
+/// siguiente. Sin `due_date` cae al cálculo por [dueDay].
+DateTime monthlyReportDueDate(MonthlyReport report, int dueDay) =>
+    report.dueDate ??
+    monthlyReportGenerationDate(report.month, report.year, dueDay);
+
 /// Nombre de una sección manual ("Actividad misionera").
 String monthlyReportSectionTitle(MonthlyReportManualSection section) =>
     tr('monthly_reports.sections.${section.name}');

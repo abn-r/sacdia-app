@@ -26,7 +26,7 @@ const _tag = 'MonthlyReportDetailView';
 
 /// La única acción fija de cada estado. El club nunca envía el informe: al
 /// cerrar el mes el sistema lo genera y lo entrega solo.
-enum _PrimaryAction { fill, viewPdf, fix }
+enum _PrimaryAction { fill, viewPdf, fix, none }
 
 _PrimaryAction _primaryActionOf(MonthlyReport report) =>
     switch (report.reportStatus) {
@@ -36,6 +36,7 @@ _PrimaryAction _primaryActionOf(MonthlyReport report) =>
       MonthlyReportStatus.approved =>
         _PrimaryAction.viewPdf,
       MonthlyReportStatus.rejected => _PrimaryAction.fix,
+      MonthlyReportStatus.closedUndelivered => _PrimaryAction.none,
     };
 
 class MonthlyReportDetailView extends ConsumerStatefulWidget {
@@ -204,6 +205,8 @@ class _ReportBody extends ConsumerWidget {
             child: MonthlyReportReviewQuote(comment: comment),
           ),
         MonthlyReportManualGroup(report: report, onOpen: onOpenSection),
+      ] else if (status == MonthlyReportStatus.closedUndelivered) ...[
+        // Nunca se generó: no hay cifras ni PDF que mostrar.
       ] else ...[
         MonthlyReportFiguresBox(report: report),
         MonthlyReportSectionGroups(report: report),
@@ -281,6 +284,8 @@ class _PrimaryActionBar extends ConsumerWidget {
         text = 'monthly_reports.actions.fix_and_resend'.tr();
         icon = HugeIcons.strokeRoundedNoteEdit;
         onPressed = onFill;
+      case _PrimaryAction.none:
+        return const SizedBox.shrink();
     }
 
     return MonthlyReportFrostBar(

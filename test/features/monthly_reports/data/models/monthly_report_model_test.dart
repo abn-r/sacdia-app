@@ -126,4 +126,46 @@ void main() {
     expect(report.reportStatus, MonthlyReportStatus.rejected);
     expect(report.reviewComment, 'Falta la actividad misionera.');
   });
+
+  test(
+      'reads due_date as a calendar day and leaves it null when the server omits it',
+      () {
+    final withDue = MonthlyReportModel.fromJson({
+      'monthly_report_id': 'report-1',
+      'club_enrollment_id': 'enrollment-1',
+      'month': 12,
+      'year': 2026,
+      'status': 'draft',
+      'due_at': '2027-01-01T06:00:00.000Z',
+      'due_date': '2026-12-31',
+    }).toEntity();
+    final without = MonthlyReportModel.fromJson({
+      'monthly_report_id': 'report-2',
+      'club_enrollment_id': 'enrollment-1',
+      'month': 11,
+      'year': 2026,
+      'status': 'draft',
+    }).toEntity();
+
+    expect(withDue.dueDate, DateTime(2026, 12, 31));
+    expect(without.dueDate, isNull);
+  });
+
+  test('maps closed_undelivered and falls back to draft on unknown states', () {
+    MonthlyReport reportWith(String status) => MonthlyReportModel.fromJson({
+          'monthly_report_id': 'report-1',
+          'club_enrollment_id': 'enrollment-1',
+          'month': 9,
+          'year': 2026,
+          'status': status,
+        }).toEntity();
+
+    expect(
+      reportWith('closed_undelivered').reportStatus,
+      MonthlyReportStatus.closedUndelivered,
+    );
+    expect(reportWith('closed_undelivered').canEditManualData, isFalse);
+    expect(reportWith('closed_undelivered').canDownloadPdf, isFalse);
+    expect(reportWith('something_new').reportStatus, MonthlyReportStatus.draft);
+  });
 }

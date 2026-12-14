@@ -249,4 +249,21 @@ void main() {
     expect(find.text('COMENTARIO DEL CAMPO LOCAL'), findsNothing);
     expect(find.text('Corregir y reenviar'), findsOneWidget);
   });
+
+  testWidgets('closed_undelivered shows its explanation and no action',
+      (tester) async {
+    await pumpDetail(tester, _report(status: 'closed_undelivered'));
+
+    expect(find.text('Cerrado sin entregar'), findsWidgets);
+    expect(find.textContaining('no se validó'), findsOneWidget);
+    expect(
+        find.byKey(const ValueKey('monthly-report-action-fill')), findsNothing);
+    expect(find.text('Ver PDF'), findsNothing);
+  });
+
+  testWidgets('an unknown status does not break the screen', (tester) async {
+    await pumpDetail(tester, _report(status: 'something_new'));
+
+    expect(find.byKey(const Key('monthly-report-state-panel')), findsOneWidget);
+  });
 }

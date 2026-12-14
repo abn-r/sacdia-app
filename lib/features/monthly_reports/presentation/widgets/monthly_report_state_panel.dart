@@ -44,7 +44,7 @@ class MonthlyReportStatePanel extends StatelessWidget {
     final style = monthlyReportStatusStyle(context, status);
     final generationDate = monthlyReportShortDate(
       context,
-      monthlyReportGenerationDate(report.month, report.year, dueDay),
+      monthlyReportDueDate(report, dueDay),
     );
 
     final (String title, String message) = switch (status) {
@@ -69,17 +69,24 @@ class MonthlyReportStatePanel extends StatelessWidget {
           style.label,
           'monthly_reports.state.rejected_message'.tr(),
         ),
+      MonthlyReportStatus.closedUndelivered => (
+          style.label,
+          'monthly_reports.state.closed_undelivered_message'.tr(),
+        ),
     };
+    final outsidePath = status == MonthlyReportStatus.closedUndelivered;
 
     return SacStatePanel(
       key: const Key('monthly-report-state-panel'),
       style: style,
       title: title,
       message: message,
-      stepLabel: 'monthly_reports.state.step'.tr(namedArgs: {
-        'step': '${monthlyReportStepIndex(status) + 1}',
-        'total': '${_path.length}',
-      }),
+      stepLabel: outsidePath
+          ? null
+          : 'monthly_reports.state.step'.tr(namedArgs: {
+              'step': '${monthlyReportStepIndex(status) + 1}',
+              'total': '${_path.length}',
+            }),
       semanticsHint: 'monthly_reports.state.panel_hint'.tr(),
       onTap: () => showSacStatesSheet(
         context,
@@ -106,6 +113,15 @@ List<SacStateStep> monthlyReportStateSteps(
   int dueDay,
 ) {
   final status = report.reportStatus;
+  if (status == MonthlyReportStatus.closedUndelivered) {
+    return [
+      SacStateStep(
+        kind: SacStateKind.rejected,
+        title: status.label,
+        detail: 'monthly_reports.state.closed_undelivered_message'.tr(),
+      ),
+    ];
+  }
   final currentIndex = monthlyReportStepIndex(status);
   final isRejected = status == MonthlyReportStatus.rejected;
 
@@ -113,7 +129,7 @@ List<SacStateStep> monthlyReportStateSteps(
       value == null ? null : monthlyReportShortDate(context, value);
   final generationDate = monthlyReportShortDate(
     context,
-    monthlyReportGenerationDate(report.month, report.year, dueDay),
+    monthlyReportDueDate(report, dueDay),
   );
 
   String? detailFor(MonthlyReportStatus step, SacStateKind kind) {
@@ -148,6 +164,7 @@ List<SacStateStep> monthlyReportStateSteps(
             ? 'monthly_reports.state.approved_done'.tr()
             : 'monthly_reports.state.approved_pending'.tr();
       case MonthlyReportStatus.rejected:
+      case MonthlyReportStatus.closedUndelivered:
         return null;
     }
   }
