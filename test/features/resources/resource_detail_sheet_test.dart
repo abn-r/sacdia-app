@@ -181,6 +181,16 @@ void main() {
       expect(find.text('resources.scope.local_field'), findsOneWidget);
     });
 
+    testWidgets('shows the division publisher label', (tester) async {
+      await _pumpSheet(
+        tester,
+        _resource(type: 'document', scopeLevel: 'division'),
+      );
+
+      expect(find.text('resources.detail.published_by'), findsOneWidget);
+      expect(find.text('resources.scope.division'), findsOneWidget);
+    });
+
     testWidgets('omits rows that have no data', (tester) async {
       await _pumpSheet(
         tester,
