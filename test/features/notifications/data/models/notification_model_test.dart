@@ -1,7 +1,17 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sacdia_app/features/notifications/domain/entities/notification_item.dart';
 import 'package:sacdia_app/features/notifications/data/models/notification_model.dart';
 
 void main() {
+  test('territory_role target_type maps to broadcast', () {
+    expect(NotificationTargetType.fromString('territory_role'),
+        NotificationTargetType.broadcast);
+    expect(NotificationTargetType.fromString('TERRITORY_ROLE'),
+        NotificationTargetType.broadcast);
+    expect(NotificationTargetType.fromString('nope'),
+        NotificationTargetType.unknown);
+  });
+
   test('preserves notification source for visual categorization', () {
     final model = NotificationModel.fromJson({
       'log_id': 7,

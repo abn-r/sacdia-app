@@ -5,6 +5,7 @@ import 'package:equatable/equatable.dart';
 /// Valores reales enviados por el backend (notification_logs.target_type):
 /// - 'user'          → [direct]       (notificación directa a un usuario)
 /// - 'all'           → [broadcast]    (a todos los usuarios)
+/// - 'territory_role' → [broadcast]   (a un rol en un territorio; se muestra como anuncio)
 /// - 'club_section'  → [club]         (a todos los miembros de una sección)
 /// - 'section_role'  → [sectionRole]  (a usuarios con un rol en una sección)
 /// - 'global_role'   → [globalRole]   (a usuarios con un rol global)
@@ -21,6 +22,7 @@ enum NotificationTargetType {
       case 'user':
         return NotificationTargetType.direct;
       case 'all':
+      case 'territory_role':
         return NotificationTargetType.broadcast;
       case 'club_section':
         return NotificationTargetType.club;

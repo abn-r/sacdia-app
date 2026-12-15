@@ -3810,6 +3810,7 @@
     "scope": {
       "system": "SACDIA",
       "union": "Union",
+      "division": "Division",
       "local_field": "Champ local"
     },
     "detail": {

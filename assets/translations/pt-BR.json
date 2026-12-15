@@ -3810,6 +3810,7 @@
     "scope": {
       "system": "SACDIA",
       "union": "União",
+      "division": "Divisão",
       "local_field": "Campo local"
     },
     "detail": {

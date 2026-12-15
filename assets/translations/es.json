@@ -3811,6 +3811,7 @@
     "scope": {
       "system": "SACDIA",
       "union": "Unión",
+      "division": "División",
       "local_field": "Campo local"
     },
     "detail": {

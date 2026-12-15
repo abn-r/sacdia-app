@@ -182,6 +182,7 @@ class _ResourceDetailSheetState extends ConsumerState<ResourceDetailSheet> {
     final publisher = switch (_resource.scopeLevel) {
       'system' => 'resources.scope.system'.tr(),
       'union' => 'resources.scope.union'.tr(),
+      'division' => 'resources.scope.division'.tr(),
       'local_field' => 'resources.scope.local_field'.tr(),
       _ => null,
     };
