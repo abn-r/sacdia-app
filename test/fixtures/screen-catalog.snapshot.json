@@ -249,7 +249,7 @@
     {
       "id": "supervision-folders",
       "surfaces": ["app"],
-      "viewAny": { "capability": "folders.evaluate" },
+      "viewAny": { "capability": "folders.view" },
       "capabilities": []
     },
     {

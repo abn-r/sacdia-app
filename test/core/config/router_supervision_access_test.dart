@@ -24,7 +24,7 @@ const _guardianFamily = FamilySummary(isGuardian: true, dependentsCount: 1);
 const _allSupervision = [
   _supervision,
   'club_enrollments.validate',
-  'folders.evaluate',
+  'folders.view',
   'requests.review_territory',
   'analytics.operations_dashboard',
   'clubs.view_territory',
@@ -309,7 +309,7 @@ void main() {
     const queueCaps = [
       _supervision,
       'club_enrollments.validate',
-      'folders.evaluate',
+      'folders.view',
       'analytics.operations_dashboard',
     ];
 
@@ -383,7 +383,7 @@ void main() {
           capabilities: const [
             _supervision,
             'club_enrollments.validate',
-            'folders.evaluate',
+            'folders.view',
             'requests.review_territory',
             'clubs.view_territory',
           ],

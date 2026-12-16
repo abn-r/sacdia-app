@@ -224,7 +224,7 @@ final List<ScreenDefinition> kAppScreenCatalog = [
   ),
   _capabilityScreen('supervision-clubs', 'clubs.view_territory'),
   _capabilityScreen('supervision-enrollments', 'club_enrollments.validate'),
-  _capabilityScreen('supervision-folders', 'folders.evaluate'),
+  _capabilityScreen('supervision-folders', 'folders.view'),
   _capabilityScreen('supervision-hub', 'supervision.app_view'),
   _capabilityScreen(
     'supervision-operations',

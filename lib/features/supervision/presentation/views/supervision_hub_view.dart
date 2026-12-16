@@ -298,7 +298,7 @@ enum _TerritoryView {
 
 List<_Queue> _queuesFor(UserEntity? user) => [
       if (hasCapability(user, 'club_enrollments.validate')) _Queue.enrollments,
-      if (hasCapability(user, 'folders.evaluate')) _Queue.folders,
+      if (hasCapability(user, 'folders.view')) _Queue.folders,
       if (hasCapability(user, 'requests.review_territory')) _Queue.requests,
       // Approvals and orders share one entry. It follows the gate of the
       // camporee list it opens, so the row never leads to «Acceso

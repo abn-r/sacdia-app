@@ -26,6 +26,7 @@ import '../../../coordinator/coordinator_test_harness.dart';
 import 'supervision_view_test_harness.dart';
 
 const kEvaluateCap = 'folders.evaluate';
+const kViewCap = 'folders.view';
 const kConfirmUnionCap = 'folders.confirm_union';
 
 typedef QueueResult = Either<Failure, SupervisionFolderQueuePage>;
