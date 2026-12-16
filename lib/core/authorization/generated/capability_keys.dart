@@ -38,6 +38,7 @@ const Set<String> kCapabilityKeys = {
   'field_payment_orders.review',
   'folders.confirm_union',
   'folders.evaluate',
+  'folders.view',
   'honors.review_instructor_proposals',
   'institutional_certificates.review',
   'investiture.assign_district_pastors',

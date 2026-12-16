@@ -28,7 +28,7 @@ const _appView = 'supervision.app_view';
 
 const _queueCaps = [
   'club_enrollments.validate',
-  'folders.evaluate',
+  'folders.view',
   'requests.review_territory',
   'union_camporees.approve_registrations',
 ];
@@ -244,7 +244,7 @@ void main() {
         (tester) async {
       await _pumpHub(
         tester,
-        user: _user(capabilities: const [_appView, 'folders.evaluate']),
+        user: _user(capabilities: const [_appView, 'folders.view']),
       );
 
       expect(find.textContaining('2  ·  en 1 de 1 cola'), findsOneWidget);
@@ -323,6 +323,23 @@ void main() {
       expect(find.byType(SacStatusBar), findsNothing);
     });
 
+    testWidgets(
+        'division sees the Carpetas row with folders.view alone, with no count',
+        (tester) async {
+      await _pumpHub(
+        tester,
+        user: _user(
+          capabilities: const [_appView, 'folders.view'],
+          territory: _divisionTerritory,
+        ),
+        counts: (_) =>
+            const SupervisionPendingCounts(territoryLevel: 'division'),
+      );
+
+      expect(find.text('Carpetas anuales'), findsOneWidget);
+      expect(find.byType(SupervisionCountPill), findsNothing);
+    });
+
     testWidgets('division actor has no union camporee row', (tester) async {
       await _pumpHub(
         tester,
@@ -330,7 +347,7 @@ void main() {
           capabilities: const [
             _appView,
             'club_enrollments.validate',
-            'folders.evaluate',
+            'folders.view',
             'requests.review_territory',
             ..._territoryCaps,
           ],

@@ -30,6 +30,8 @@ import 'supervision_view_test_harness.dart';
 
 const _evaluator = [kSupervisionAppView, kEvaluateCap];
 const _union = [kSupervisionAppView, kConfirmUnionCap];
+// Division: reads the folders, never evaluates (folders.view only).
+const _readOnly = [kSupervisionAppView, kViewCap];
 const _both = [kSupervisionAppView, kEvaluateCap, kConfirmUnionCap];
 
 const _submitted = SupervisionSectionStatus.submitted;
@@ -408,6 +410,20 @@ void main() {
 
       expect(_footerButtons(tester), isEmpty);
     });
+
+    for (final status in [_submitted, _preapproved, _validated, _rejected]) {
+      testWidgets(
+          'read-only (folders.view only): ${status.name} offers nothing',
+          (tester) async {
+        await _pumpSection(
+          tester,
+          section: _section(status: status, earnedPoints: 70),
+          capabilities: _readOnly,
+        );
+
+        expect(_footerButtons(tester), isEmpty);
+      });
+    }
 
     testWidgets(
         'preapproved + both capabilities but no '

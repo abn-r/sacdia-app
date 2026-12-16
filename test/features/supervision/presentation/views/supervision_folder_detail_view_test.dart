@@ -29,6 +29,7 @@ import 'supervision_view_test_harness.dart';
 
 const _evaluator = [kSupervisionAppView, kEvaluateCap];
 const _union = [kSupervisionAppView, kConfirmUnionCap];
+const _readOnly = [kSupervisionAppView, kViewCap];
 
 const _submitted = SupervisionSectionStatus.submitted;
 const _preapproved = SupervisionSectionStatus.preapprovedLf;
@@ -490,6 +491,14 @@ void main() {
 
     testWidgets('is hidden without folders.evaluate', (tester) async {
       await pumpWith(tester, capabilities: _union);
+
+      expect(_button('Cerrar carpeta'), findsNothing);
+    });
+
+    testWidgets('is hidden for a read-only viewer (folders.view only)', (
+      tester,
+    ) async {
+      await pumpWith(tester, capabilities: _readOnly);
 
       expect(_button('Cerrar carpeta'), findsNothing);
     });

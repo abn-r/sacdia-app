@@ -12,6 +12,7 @@ const Set<String> kPermissionKeys = {
   'annual_folder_templates:read',
   'annual_folder_templates:update',
   'annual_folders:evaluate',
+  'annual_folders:read',
   'annual_folders:submit',
   'attendance:approve_late',
   'attendance:manage',
@@ -237,6 +238,7 @@ abstract final class Permissions {
   static const String annualFolderTemplatesUpdate =
       'annual_folder_templates:update';
   static const String annualFoldersEvaluate = 'annual_folders:evaluate';
+  static const String annualFoldersRead = 'annual_folders:read';
   static const String annualFoldersSubmit = 'annual_folders:submit';
   static const String attendanceApproveLate = 'attendance:approve_late';
   static const String attendanceManage = 'attendance:manage';
