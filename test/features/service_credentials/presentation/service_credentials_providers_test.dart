@@ -177,8 +177,7 @@ void main() {
   });
 
   group('review actions', () {
-    test('approve invalidates queue, count and detail',
-        () async {
+    test('approve invalidates queue, count and detail', () async {
       final container = container0();
       await container.read(reviewPendingCountProvider.future);
       await container.read(reviewDetailProvider('c1').future);

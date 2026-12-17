@@ -130,8 +130,7 @@ void main() {
       expect(page.counts.pending, 0);
     });
 
-    test('detail current_year is parsed; null, missing or invalid is null',
-        () {
+    test('detail current_year is parsed; null, missing or invalid is null', () {
       ReviewDetail detail(Map<String, dynamic> extra) =>
           reviewDetailFromData({'credential_id': 'c1', ...extra});
       final d = detail({

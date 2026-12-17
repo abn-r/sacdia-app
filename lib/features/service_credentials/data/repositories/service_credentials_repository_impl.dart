@@ -80,8 +80,7 @@ class ServiceCredentialsRepositoryImpl implements ServiceCredentialsRepository {
       _guard(() => remoteDataSource.getReviewDetail(id));
 
   @override
-  Future<Either<Failure, Unit>> approve(String id) =>
-      _guard(() async {
+  Future<Either<Failure, Unit>> approve(String id) => _guard(() async {
         await remoteDataSource.approve(id);
         return unit;
       });
