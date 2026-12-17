@@ -130,6 +130,36 @@ void main() {
       expect(page.counts.pending, 0);
     });
 
+    test('detail current_year is parsed; null, missing or invalid is null', () {
+      ReviewDetail detail(Map<String, dynamic> extra) =>
+          reviewDetailFromData({'credential_id': 'c1', ...extra});
+      final d = detail({
+        'current_year': {'name': '2026', 'ends_on': '2026-12-31'},
+      });
+      expect(d.currentYear?.name, '2026');
+      expect(d.currentYear?.endsOn, DateTime(2026, 12, 31));
+      expect(detail({'current_year': null}).currentYear, isNull);
+      expect(detail({}).currentYear, isNull);
+      expect(
+        detail({
+          'current_year': {'name': '2026', 'ends_on': 'nope'},
+        }).currentYear,
+        isNull,
+      );
+    });
+
+    test('list items do not parse a year', () {
+      final page = reviewPageFromBody({
+        'data': [
+          {
+            'credential_id': 'a',
+            'course_year': {'name': '2026', 'ends_on': '2026-12-31'},
+          },
+        ],
+      });
+      expect(page.items.single.id, 'a');
+    });
+
     test('reviewDetailFromData reads the signed file', () {
       final d = reviewDetailFromData({
         'credential_id': 'c1',

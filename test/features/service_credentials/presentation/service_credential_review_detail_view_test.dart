@@ -130,36 +130,35 @@ void main() {
         findsOneWidget);
   });
 
-  testWidgets('approve without expiry confirms, calls the API and goes back',
+  testWidgets('approve states the expiry, has no picker and sends nothing',
       (tester) async {
     await open(tester);
     await tester.tap(find.widgetWithText(SacButton, 'Aprobar'));
     await tester.pumpAndSettle();
     expect(find.text('Aprobar constancia'), findsOneWidget);
-    expect(find.text('Sin fecha, la constancia no vence.'), findsOneWidget);
+    expect(
+      find.text('Vencerá el 31 dic 2026, al cerrar el año eclesiástico 2026.'),
+      findsOneWidget,
+    );
+    expect(find.text('Seleccionar fecha'), findsNothing);
 
     await tester.tap(sheetButton('Aprobar'));
     await tester.pumpAndSettle();
 
     expect(repo.calls, contains('approve:c1'));
-    expect(repo.lastExpiresAt, isNull);
     expect(find.text('Constancia aprobada.'), findsOneWidget);
     expect(find.text('home'), findsOneWidget);
   });
 
-  testWidgets('approve with an expiry date sends it', (tester) async {
+  testWidgets('without an ecclesiastical year in force approve is disabled',
+      (tester) async {
+    repo.detailResult = Right(reviewDetail(withoutCurrentYear: true));
     await open(tester);
     await tester.tap(find.widgetWithText(SacButton, 'Aprobar'));
     await tester.pumpAndSettle();
-
-    await tester.tap(find.text('Seleccionar fecha'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Aceptar'));
-    await tester.pumpAndSettle();
-
-    await tester.tap(sheetButton('Aprobar'));
-    await tester.pumpAndSettle();
-    expect(repo.lastExpiresAt, isNotNull);
+    expect(find.text('No hay año eclesiástico vigente.'), findsOneWidget);
+    expect(tester.widget<SacButton>(sheetButton('Aprobar')).onPressed, isNull);
+    expect(repo.calls, isNot(contains('approve:c1')));
   });
 
   testWidgets('reject needs a reason of at least 5 characters', (tester) async {

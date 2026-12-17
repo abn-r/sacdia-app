@@ -4,26 +4,26 @@ import 'package:hugeicons/hugeicons.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/sac_colors.dart';
+import '../../../../core/utils/icon_helper.dart';
 import '../../../../core/utils/review_reason.dart';
 import '../../../../core/widgets/sac_button.dart';
-import '../../../../core/widgets/sac_date_picker.dart';
 import '../../../../core/widgets/sac_sheet.dart';
 import '../../../../core/widgets/sac_text_field.dart';
-import '../../../activities/presentation/widgets/activity_form_widgets.dart';
+import '../../domain/entities/service_credential_review.dart';
+import '../utils/service_credential_labels.dart';
 
 /// Server bounds of the rejection reason (`POST .../reject`).
 /// A reason is valid once trimmed text has 5 to 500 characters.
 bool isValidRejectionReason(String raw) => isValidReviewReason(raw);
 
-/// Decision to approve. [expiresAt] is optional: no date = the credential does
-/// not expire.
-typedef ApproveChoice = ({DateTime? expiresAt});
-
-Future<ApproveChoice?> showApproveCredentialSheet(
+/// Asks the reviewer to confirm the approval. The validity is not chosen: the
+/// server sets it to the end of the ecclesiastical year of the course
+/// ([currentYear], the year in force). Returns `true` when approved, `null` when dismissed.
+Future<bool?> showApproveCredentialSheet(
   BuildContext context, {
-  DateTime Function() clock = DateTime.now,
+  required EcclesiasticalYearInForce? currentYear,
 }) =>
-    _show<ApproveChoice>(context, _ApproveSheet(clock: clock));
+    _show<bool>(context, _ApproveSheet(currentYear: currentYear));
 
 /// Asks for the rejection reason (required, 5 to 500 characters). Returns the
 /// trimmed reason, or `null` when dismissed.
@@ -78,33 +78,15 @@ class _SheetFrame extends StatelessWidget {
   }
 }
 
-class _ApproveSheet extends StatefulWidget {
-  const _ApproveSheet({required this.clock});
+class _ApproveSheet extends StatelessWidget {
+  const _ApproveSheet({required this.currentYear});
 
-  final DateTime Function() clock;
-
-  @override
-  State<_ApproveSheet> createState() => _ApproveSheetState();
-}
-
-class _ApproveSheetState extends State<_ApproveSheet> {
-  DateTime? _expiresAt;
-
-  Future<void> _pick() async {
-    final today = widget.clock();
-    final first = DateTime(today.year, today.month, today.day);
-    final picked = await showSacDatePicker(
-      context: context,
-      initialDate: _expiresAt ?? first,
-      firstDate: first,
-      lastDate: DateTime(today.year + 30),
-    );
-    if (picked != null && mounted) setState(() => _expiresAt = picked);
-  }
+  final EcclesiasticalYearInForce? currentYear;
 
   @override
   Widget build(BuildContext context) {
     final c = context.sac;
+    final year = currentYear;
     return _SheetFrame(
       title: 'service_credentials.review.approve_title'.tr(),
       child: Column(
@@ -119,31 +101,81 @@ class _ApproveSheetState extends State<_ApproveSheet> {
             ),
           ),
           const SizedBox(height: 16),
-          ActivityDatePickerField(
-            label: 'service_credentials.review.expiry_label'.tr(),
-            value: _expiresAt,
-            enabled: true,
-            onTap: _pick,
-            onClear: _expiresAt == null
-                ? null
-                : () => setState(() => _expiresAt = null),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            'service_credentials.review.expiry_helper'.tr(),
-            style: TextStyle(
-              fontSize: SacFontSize.bodySmall,
-              color: c.textTertiary,
-            ),
-          ),
+          _ValidityNote(currentYear: year),
           const SizedBox(height: 20),
           SacButton.primary(
+            key: const ValueKey('approve-confirm'),
             text: 'service_credentials.review.approve'.tr(),
             icon: HugeIcons.strokeRoundedCheckmarkCircle02,
-            onPressed: () => Navigator.of(context)
-                .pop<ApproveChoice>((expiresAt: _expiresAt)),
+            onPressed:
+                year == null ? null : () => Navigator.of(context).pop(true),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// One sentence about when the approved credential will expire.
+class _ValidityNote extends StatelessWidget {
+  const _ValidityNote({required this.currentYear});
+
+  final EcclesiasticalYearInForce? currentYear;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.sac;
+    final year = currentYear;
+
+    final String text;
+    final Color background;
+    final Color foreground;
+    final HugeIconData icon;
+    if (year == null) {
+      text = 'service_credentials.review.validity_no_year'.tr();
+      background = c.errorContainer;
+      foreground = c.onErrorContainer;
+      icon = HugeIcons.strokeRoundedAlert02;
+    } else {
+      text = 'service_credentials.review.validity_until'.tr(
+        namedArgs: {
+          'date': serviceCredentialDate(context, year.endsOn),
+          'year': year.name,
+        },
+      );
+      background = c.surfaceVariant;
+      foreground = c.text;
+      icon = HugeIcons.strokeRoundedCalendar03;
+    }
+
+    return Semantics(
+      liveRegion: true,
+      child: Container(
+        key: const ValueKey('approve-validity'),
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: background,
+          borderRadius: BorderRadius.circular(AppTheme.radiusSM),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            ExcludeSemantics(
+              child: HugeIcon(icon: icon, color: foreground, size: 20),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                text,
+                style: TextStyle(
+                  fontSize: SacFontSize.bodyMedium,
+                  color: foreground,
+                  height: 1.35,
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

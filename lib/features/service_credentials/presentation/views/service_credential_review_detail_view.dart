@@ -33,19 +33,26 @@ import '../widgets/service_credentials_skeleton.dart';
 
 /// Detail of one credential under review: the file first (image inline, PDF in
 /// the app viewer), then who, which club and when, and, while pending, the
-/// decision fixed at the bottom: Rechazar or Aprobar (optional expiry; the
-/// rejection needs a reason).
+/// decision fixed at the bottom: Rechazar or Aprobar (the expiry is the end of
+/// the course's ecclesiastical year; the rejection needs a reason).
 class ServiceCredentialReviewDetailView extends ConsumerWidget {
   const ServiceCredentialReviewDetailView({super.key, required this.id});
 
   final String id;
 
-  Future<void> _approve(BuildContext context, WidgetRef ref) async {
-    final choice = await showApproveCredentialSheet(context);
-    if (choice == null) return;
+  Future<void> _approve(
+    BuildContext context,
+    WidgetRef ref,
+    EcclesiasticalYearInForce? currentYear,
+  ) async {
+    final approved = await showApproveCredentialSheet(
+      context,
+      currentYear: currentYear,
+    );
+    if (approved != true) return;
     final failure = await ref
         .read(serviceCredentialReviewActionsProvider.notifier)
-        .approve(id, expiresAt: choice.expiresAt);
+        .approve(id);
     if (!context.mounted) return;
     _finish(context, failure, 'service_credentials.review.approved_done'.tr());
   }
@@ -109,7 +116,9 @@ class ServiceCredentialReviewDetailView extends ConsumerWidget {
                       key: const ValueKey('review-approve'),
                       text: 'service_credentials.review.approve'.tr(),
                       isLoading: busy,
-                      onPressed: busy ? null : () => _approve(context, ref),
+                      onPressed: busy
+                          ? null
+                          : () => _approve(context, ref, detail.currentYear),
                     ),
                   ),
                 ],
