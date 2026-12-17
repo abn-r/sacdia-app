@@ -177,7 +177,7 @@ void main() {
   });
 
   group('review actions', () {
-    test('approve passes the expiry and invalidates queue, count and detail',
+    test('approve invalidates queue, count and detail',
         () async {
       final container = container0();
       await container.read(reviewPendingCountProvider.future);
@@ -186,9 +186,8 @@ void main() {
 
       final failure = await container
           .read(serviceCredentialReviewActionsProvider.notifier)
-          .approve('c1', expiresAt: DateTime(2027, 1, 9));
+          .approve('c1');
       expect(failure, isNull);
-      expect(repo.lastExpiresAt, DateTime(2027, 1, 9));
 
       await container.read(reviewPendingCountProvider.future);
       await container.read(reviewDetailProvider('c1').future);

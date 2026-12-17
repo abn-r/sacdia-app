@@ -350,16 +350,14 @@ void main() {
     expect(detail.isPdf, isTrue);
   });
 
-  test('approve sends the optional expiry, reject sends the reason', () async {
+  test('approve sends no body date, reject sends the reason', () async {
     final ds = build(api: (_) => (status: 201, body: {'status': 'success'}));
     await ds.approve('c1');
-    await ds.approve('c1', expiresAt: DateTime(2027, 1, 9));
     await ds.reject('c1', reason: 'Documento ilegible');
     expect(log[0].uri.path, '/service-credentials/review/c1/approve');
-    expect(log[0].data, <String, dynamic>{});
-    expect(log[1].data, {'expires_at': '2027-01-09'});
-    expect(log[2].uri.path, '/service-credentials/review/c1/reject');
-    expect(log[2].data, {'reason': 'Documento ilegible'});
+    expect(log[0].data, isNull);
+    expect(log[1].uri.path, '/service-credentials/review/c1/reject');
+    expect(log[1].data, {'reason': 'Documento ilegible'});
   });
 
   test('a 409 keeps SERVICE_CREDENTIAL_NOT_PENDING for the UI', () async {

@@ -25,6 +25,20 @@ class ReviewPerson extends Equatable {
   List<Object?> get props => [userId, name, photoUrl];
 }
 
+/// Año eclesiástico vigente hoy. Al aprobar, la constancia vence al cerrar
+/// ese año ([endsOn]).
+class EcclesiasticalYearInForce extends Equatable {
+  const EcclesiasticalYearInForce({required this.name, required this.endsOn});
+
+  final String name;
+
+  /// Último día del año (fecha de calendario, sin zona horaria).
+  final DateTime endsOn;
+
+  @override
+  List<Object?> get props => [name, endsOn];
+}
+
 /// Fila de la cola de revisión.
 class ReviewItem extends Equatable {
   const ReviewItem({
@@ -106,6 +120,7 @@ class ReviewDetail extends Equatable {
     this.mimeType,
     this.decisionReason,
     this.expiresAt,
+    this.currentYear,
   });
 
   final ReviewItem item;
@@ -116,11 +131,14 @@ class ReviewDetail extends Equatable {
   final String? decisionReason;
   final DateTime? expiresAt;
 
+  /// `null` (o ausente) cuando no hay año eclesiástico vigente.
+  final EcclesiasticalYearInForce? currentYear;
+
   bool get isPdf => (mimeType ?? '').toLowerCase() == 'application/pdf';
   bool get isImage => (mimeType ?? '').toLowerCase().startsWith('image/');
   bool get hasFile => (fileUrl ?? '').isNotEmpty;
 
   @override
   List<Object?> get props =>
-      [item, fileUrl, mimeType, decisionReason, expiresAt];
+      [item, fileUrl, mimeType, decisionReason, expiresAt, currentYear];
 }

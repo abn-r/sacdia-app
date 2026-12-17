@@ -85,6 +85,18 @@ class ServiceCredentialTicket {
   }
 }
 
+EcclesiasticalYearInForce? _yearInForce(Object? raw) {
+  final json = _map(raw);
+  if (json == null) return null;
+  final name = _text(json['name']);
+  final endsOn = _date(json['ends_on']);
+  if (name == null || endsOn == null) return null;
+  return EcclesiasticalYearInForce(
+    name: name,
+    endsOn: DateTime(endsOn.year, endsOn.month, endsOn.day),
+  );
+}
+
 ReviewItem reviewItemFromJson(Map<String, dynamic> json) {
   final user = _map(json['user']) ?? const <String, dynamic>{};
   return ReviewItem(
@@ -135,4 +147,5 @@ ReviewDetail reviewDetailFromData(Map<String, dynamic> data) => ReviewDetail(
       mimeType: _text(data['mime_type']),
       decisionReason: _text(data['decision_reason']),
       expiresAt: _date(data['expires_at']),
+      currentYear: _yearInForce(data['current_year']),
     );

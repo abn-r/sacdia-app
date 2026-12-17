@@ -30,7 +30,7 @@ abstract class ServiceCredentialsRepository {
 
   Future<Either<Failure, ReviewDetail>> getReviewDetail(String id);
 
-  Future<Either<Failure, Unit>> approve(String id, {DateTime? expiresAt});
+  Future<Either<Failure, Unit>> approve(String id);
 
   Future<Either<Failure, Unit>> reject(String id, {required String reason});
 }

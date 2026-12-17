@@ -41,7 +41,7 @@ abstract class ServiceCredentialsRemoteDataSource {
 
   Future<ReviewDetail> getReviewDetail(String id);
 
-  Future<void> approve(String id, {DateTime? expiresAt});
+  Future<void> approve(String id);
 
   Future<void> reject(String id, {required String reason});
 }
@@ -232,12 +232,10 @@ class ServiceCredentialsRemoteDataSourceImpl
       );
 
   @override
-  Future<void> approve(String id, {DateTime? expiresAt}) => _call(
+  Future<void> approve(String id) => _call(
         'approve',
-        () => _dio.post(
-          '$_reviewPath/$id/approve',
-          data: {if (expiresAt != null) 'expires_at': formatApiDate(expiresAt)},
-        ),
+        // The validity is set by the server (end of the ecclesiastical year).
+        () => _dio.post('$_reviewPath/$id/approve'),
         (_) {},
       );
 

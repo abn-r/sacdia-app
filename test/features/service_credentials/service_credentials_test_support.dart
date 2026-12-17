@@ -47,6 +47,9 @@ ServiceCredential credential({
       createdAt: createdAt ?? DateTime(2026, 4, 1),
     );
 
+final defaultCurrentYear =
+    EcclesiasticalYearInForce(name: '2026', endsOn: DateTime(2026, 12, 31));
+
 ReviewItem reviewItem({
   String id = 'c1',
   String name = 'Laura Méndez',
@@ -87,6 +90,8 @@ ReviewDetail reviewDetail({
   String? mimeType = 'application/pdf',
   String? reason,
   DateTime? expiresAt,
+  EcclesiasticalYearInForce? currentYear,
+  bool withoutCurrentYear = false,
 }) =>
     ReviewDetail(
       item: item ?? reviewItem(),
@@ -94,6 +99,8 @@ ReviewDetail reviewDetail({
       mimeType: mimeType,
       decisionReason: reason,
       expiresAt: expiresAt,
+      currentYear:
+          withoutCurrentYear ? null : (currentYear ?? defaultCurrentYear),
     );
 
 ConsentEvidenceLocalFile localFile({
@@ -142,7 +149,6 @@ class FakeServiceCredentialsRepository implements ServiceCredentialsRepository {
       <({ReviewStatusFilter status, String search, int page})>[];
   ConsentEvidenceLocalFile? lastFile;
   ServiceCredentialDraft? lastDraft;
-  DateTime? lastExpiresAt;
   String? lastReason;
 
   @override
@@ -194,10 +200,8 @@ class FakeServiceCredentialsRepository implements ServiceCredentialsRepository {
   }
 
   @override
-  Future<Either<Failure, Unit>> approve(String id,
-      {DateTime? expiresAt}) async {
+  Future<Either<Failure, Unit>> approve(String id) async {
     calls.add('approve:$id');
-    lastExpiresAt = expiresAt;
     return approveResult;
   }
 

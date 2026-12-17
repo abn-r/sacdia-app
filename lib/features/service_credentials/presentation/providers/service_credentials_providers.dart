@@ -290,8 +290,8 @@ class ServiceCredentialReviewActionsNotifier extends Notifier<bool> {
   bool build() => false;
 
   /// `null` si salió bien; el [Failure] si no.
-  Future<Failure?> approve(String id, {DateTime? expiresAt}) =>
-      _run(id, (repo) => repo.approve(id, expiresAt: expiresAt));
+  Future<Failure?> approve(String id) =>
+      _run(id, (repo) => repo.approve(id));
 
   Future<Failure?> reject(String id, {required String reason}) =>
       _run(id, (repo) => repo.reject(id, reason: reason));
