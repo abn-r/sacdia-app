@@ -1047,6 +1047,10 @@ class PushNotificationService {
     RegExp(r'^/transfer/[A-Za-z0-9-]+$'),
     // /units/member-of-month/<clubId>/<sectionId>
     RegExp(r'^/units/member-of-month/\d+/\d+$'),
+    // /certificate-import/<uuid>/status
+    RegExp(
+      r'^/certificate-import/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}/status$',
+    ),
     // /notifications (already static, included for completeness via parametric path)
   ];
 
