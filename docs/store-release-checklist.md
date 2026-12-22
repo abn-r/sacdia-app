@@ -2,15 +2,22 @@
 
 Estado: **BLOQUEADO** — sin cuentas de Apple Developer ni Play Console.
 Se desbloquea cuando el MVP sea aprobado y se asigne el recurso.
-Última revisión: 2026-08-12.
+Última revisión: 2026-12-22.
 
 ## Bloqueado por cuenta de Apple Developer (~99 USD/año)
 
 - [ ] Crear cuenta / obtener membresía Apple Developer
 - [ ] Registrar App ID `com.sacdia.app` con capability **Push Notifications**
-      (el entitlement `aps-environment` ya está en el repo — PR #146)
+      y **Sign in with Apple** (`Runner.entitlements`, de Release y Profile, ya
+      declara ambos)
+- [ ] Restaurar en `ios/Runner/Runner.debug.entitlements` los dos permisos que un
+      Apple ID gratuito no puede firmar: `aps-environment` = `development` y
+      `com.apple.developer.applesignin` = `[Default]`
+- [ ] Revisar que `DEVELOPMENT_TEAM` en el proyecto de Xcode sea el Team ID de la
+      cuenta de pago
 - [ ] Generar certificados y provisioning profiles de distribución
-- [ ] Subir APNs Auth Key a Firebase (para que FCM entregue push en iOS)
+- [ ] Subir APNs Auth Key (`.p8`) a Firebase `sacdia-dev`, en desarrollo y en
+      producción (para que FCM entregue push en iOS)
 - [ ] App Store Connect: crear app, ficha, screenshots, App Privacy
       (usar `docs/store-data-safety.md` como fuente)
 - [ ] TestFlight: build de prueba + verificar push de producción
