@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/errors/user_error_message.dart';
 import '../../../../core/utils/app_logger.dart';
 import '../../../../providers/dio_provider.dart';
 import '../../../auth/presentation/providers/auth_providers.dart';
@@ -30,11 +31,12 @@ final dashboardPendingRepositoryProvider =
 /// tarjeta de «Pendientes» está en pantalla (modo gestión). Depende de
 /// `userId` + `activeAssignmentId` igual que `dashboardNotifierProvider`, así
 /// que un cambio de sección o de perfil lo recalcula, y no pide nada mientras
-/// la asignación activa es desconocida. El pull-to-refresh del inicio lo
-/// invalida.
+/// la asignación activa es desconocida. El pull-to-refresh del inicio y
+/// la tarjeta, cada vez que el inicio reaparece, lo invalidan.
 ///
-/// Es auxiliar: si el endpoint falla (404, red, 5xx) devuelve `null`, se
-/// registra en el logger y la tarjeta simplemente no se muestra.
+/// Es auxiliar: si el endpoint falla (404, 5xx) devuelve `null`, se registra en
+/// el logger y la tarjeta no se muestra. Sin conexión sí lanza el fallo: la
+/// tarjeta lo dice, porque callar parecería que no hay pendientes.
 final dashboardPendingProvider =
     FutureProvider.autoDispose<DashboardPending?>((ref) async {
   final (userId, activeAssignmentId) = await ref.watch(
@@ -57,6 +59,7 @@ final dashboardPendingProvider =
         'Pendientes del inicio no disponibles: ${failure.message}',
         tag: 'DashboardPending',
       );
+      if (isConnectivityError(failure)) throw failure;
       return null;
     },
     (pending) => pending,

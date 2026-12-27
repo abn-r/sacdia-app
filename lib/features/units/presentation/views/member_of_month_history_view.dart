@@ -191,15 +191,6 @@ class _MonthEntry extends StatelessWidget {
           padding: const EdgeInsets.only(bottom: 8),
           child: Row(
             children: [
-              Container(
-                width: 4,
-                height: 18,
-                decoration: BoxDecoration(
-                  color: AppColors.gold,
-                  borderRadius: BorderRadius.circular(AppTheme.radiusHairline),
-                ),
-              ),
-              const SizedBox(width: 8),
               Text(
                 '${memberOfMonth.monthName} ${memberOfMonth.year}',
                 style: Theme.of(context).textTheme.titleSmall?.copyWith(
@@ -282,7 +273,7 @@ class _WinnerCard extends StatelessWidget {
                     const SizedBox(width: 4),
                     Text(
                       'units.member_of_month.points'
-                          .tr(namedArgs: {'points': '${member.totalPoints}'}),
+                          .plural(member.totalPoints, name: 'points'),
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
                             color: c.textSecondary,
                             fontWeight: FontWeight.w500,

@@ -22,6 +22,19 @@ void main() {
     );
   }
 
+  test('each class lists its members in alphabetical order', () {
+    final grouped = groupMembersByClass(
+      [
+        for (final name in ['zoe', 'Ángel', 'bruno'])
+          member(userId: name, currentClass: 'Amigo', currentClassId: 2),
+      ],
+      noClassLabel: 'Sin clase',
+      guideMajorsLabel: 'Guías Mayores',
+    );
+
+    expect(grouped['Amigo']!.map((m) => m.name), ['Ángel', 'bruno', 'zoe']);
+  });
+
   test('groups members by ascending class ID and keeps no class last', () {
     final grouped = groupMembersByClass(
       [
@@ -103,11 +116,11 @@ void main() {
     );
     expect(
       grouped['Guías Mayores']!.map((member) => member.userId),
-      orderedEquals(['secretario', 'consejero']),
+      orderedEquals(['consejero', 'secretario']),
     );
     expect(
       grouped['Sin clase']!.map((member) => member.userId),
-      orderedEquals(['sin-clase', 'miembro-gm']),
+      orderedEquals(['miembro-gm', 'sin-clase']),
     );
     expect(
       grouped['Amigo']!.map((member) => member.userId),

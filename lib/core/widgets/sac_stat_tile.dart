@@ -9,6 +9,7 @@ import 'package:sacdia_app/core/theme/sac_colors.dart';
 import 'package:sacdia_app/core/utils/icon_helper.dart';
 import 'package:sacdia_app/core/widgets/sac_card.dart';
 import 'package:sacdia_app/core/theme/app_theme.dart';
+import 'package:sacdia_app/core/utils/number_locale.dart';
 
 /// Visual tone of a [SacStatTile]. It tints the icon (and the value for
 /// [error]); it never replaces the label, so meaning is not color-only.
@@ -93,7 +94,7 @@ class SacStatTile extends StatelessWidget {
     final scale = math.pow(10, decimals).toInt();
     final counterValue = (value! * scale).round();
     final valueColor = tone == SacStatTone.error ? c.error : c.text;
-    final locale = Localizations.maybeLocaleOf(context)?.toString();
+    final locale = numberLocaleOf(context);
 
     return SacCard(
       padding: _padding,

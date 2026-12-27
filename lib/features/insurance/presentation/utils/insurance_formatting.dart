@@ -27,7 +27,7 @@ String? insurancePlace(String? section, String? club) {
 String insuranceRoleLine(InsurancePerson person) {
   final label = person.roleLabel;
   if (person.isStaff) {
-    final role = RoleUtils.translate(label);
+    final role = RoleUtils.translate(label, gender: person.gender);
     final suffix = tr('insurance.person.staff_suffix');
     return role.isEmpty ? suffix : '$role · $suffix';
   }

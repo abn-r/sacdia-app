@@ -19,6 +19,10 @@ class Order extends Equatable {
   final MaterialStatus status;
   final int clubSectionId;
   final String createdBy;
+
+  /// Name of who made the order. The board of the section sees every order of
+  /// it, so the ones made by someone else say whose they are.
+  final String? requesterName;
   final String? approvedBy;
   final String? validatedBy;
   final String? deliveredBy;
@@ -53,6 +57,7 @@ class Order extends Equatable {
     required this.status,
     required this.clubSectionId,
     required this.createdBy,
+    this.requesterName,
     this.approvedBy,
     this.validatedBy,
     this.deliveredBy,
@@ -83,6 +88,7 @@ class Order extends Equatable {
         status: status,
         clubSectionId: clubSectionId,
         createdBy: createdBy,
+        requesterName: requesterName,
         approvedBy: approvedBy,
         validatedBy: validatedBy,
         deliveredBy: deliveredBy,
@@ -109,6 +115,11 @@ class Order extends Equatable {
   /// Key used in routes and endpoints: the folio once it exists, else the id.
   String get routeKey => folioReferencia ?? id;
 
+  /// Whether [userId] made the order: only then can they pay or cancel it.
+  /// Unknown counts as theirs; the server has the last word.
+  bool isMadeBy(String? userId) =>
+      userId == null || createdBy.isEmpty || createdBy == userId;
+
   bool get isApproved => status == MaterialStatus.aprobada;
   bool get isPaid => status == MaterialStatus.pagada;
   bool get isDelivered => status == MaterialStatus.entregada;
@@ -123,6 +134,7 @@ class Order extends Equatable {
         status,
         clubSectionId,
         createdBy,
+        requesterName,
         subtotalCentavos,
         envioCentavos,
         totalCentavos,

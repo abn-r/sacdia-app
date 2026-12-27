@@ -29,13 +29,14 @@ class EnrollmentBoardSummary extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.sac;
-    final director = members.where((m) => isDirectorRole(m.clubRole));
+    final director = members.where((m) => m.roleNames.any(isDirectorRole));
     final deputies = members
-        .where((m) => isDeputyDirectorRole(m.clubRole))
+        .where((m) => m.roleNames.any(isDeputyDirectorRole))
         .take(_maxDeputies);
-    final secretary = members.where((m) => isSecretaryRole(m.clubRole));
-    final treasurer = members.where((m) => isTreasurerRole(m.clubRole));
-    final combined = members.where((m) => isSecretaryTreasurerRole(m.clubRole));
+    final secretary = members.where((m) => m.roleNames.any(isSecretaryRole));
+    final treasurer = members.where((m) => m.roleNames.any(isTreasurerRole));
+    final combined =
+        members.where((m) => m.roleNames.any(isSecretaryTreasurerRole));
     final useCombined =
         combined.isNotEmpty && secretary.isEmpty && treasurer.isEmpty;
 

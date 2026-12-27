@@ -55,7 +55,7 @@ class SacDialog extends StatelessWidget {
   ///
   /// [confirmIsDestructive] paints the confirm action red (delete, leave).
   /// [confirmIsSuccess] paints it green for positive actions (send, approve);
-  /// the default coral confirm reads as destructive for those. Destructive
+  /// the default confirm uses the accent of the app. Destructive
   /// wins if both are set.
   static Future<bool?> show(
     BuildContext context, {
@@ -89,13 +89,13 @@ class SacDialog extends StatelessWidget {
                 ? AppColors.error
                 : confirmIsSuccess
                     ? AppColors.success
-                    : AppColors.coral700),
+                    : SacAccent.of(context).color),
         iconBackgroundColor: iconBackgroundColor ??
             (confirmIsDestructive
                 ? AppColors.errorLight
                 : confirmIsSuccess
                     ? AppColors.success.withValues(alpha: 0.12)
-                    : AppColors.coral50),
+                    : SacAccent.of(context).light),
         actions: [
           SacDialogAction(
             label: cancelLabel ?? tr('core.dialog.cancel'),
@@ -168,6 +168,7 @@ class SacDialog extends StatelessWidget {
                       children: [
                         if (icon != null) ...[
                           Container(
+                            alignment: Alignment.center,
                             width: 56,
                             height: 56,
                             decoration: BoxDecoration(
@@ -236,7 +237,9 @@ class SacDialog extends StatelessWidget {
                               style: TextStyle(
                                 fontSize: SacFontSize.bodyMedium,
                                 fontWeight: FontWeight.w700,
-                                color: iconColor ?? SacAccent.of(context).color,
+                                color: iconColor == AppColors.success
+                                    ? context.sac.onSuccessContainer
+                                    : iconColor ?? SacAccent.of(context).color,
                                 height: 1.3,
                               ),
                             ),
@@ -413,7 +416,8 @@ class _ActionButton extends StatelessWidget {
           fullWidth: true,
           fontSize: SacFontSize.titleSmall,
           borderRadius: 15,
-          backgroundColor: AppColors.coral700,
+          backgroundColor: SacAccent.of(context).color,
+          textColor: SacAccent.of(context).onColor,
           labelMaxLines: 2,
           isLoading: action.isLoading,
           onPressed: action.onPressed,

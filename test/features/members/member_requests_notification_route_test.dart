@@ -26,6 +26,14 @@ void main() {
       );
     });
 
+    test('matches a form uploaded for someone who is already a member', () {
+      expect(isMembershipRequestSource('family:consent_form_uploaded'), isTrue);
+      expect(isMembershipRequestPushType('consent_form_uploaded'), isTrue);
+      expect(isMembershipRequestSource('requests:transfer_created'), isTrue);
+      expect(isMembershipRequestPushType('transfer_request_created'), isTrue);
+      expect(isMembershipRequestSource('requests:transfer_approved'), isFalse);
+    });
+
     test('ignores other sources', () {
       expect(isMembershipRequestSource('monthly_reports:reminder'), isFalse);
       expect(isMembershipRequestSource('family:consent_verified'), isFalse);

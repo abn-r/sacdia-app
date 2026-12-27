@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:sacdia_app/core/animations/motion_tokens.dart';
 import 'package:sacdia_app/core/config/route_names.dart';
+import 'package:sacdia_app/core/config/route_reach.dart';
 import 'package:sacdia_app/core/theme/app_colors.dart';
 import 'package:sacdia_app/core/theme/sac_accent.dart';
 import 'package:sacdia_app/core/theme/sac_colors.dart';
@@ -67,15 +68,18 @@ class ProfileCertificationsSection extends ConsumerWidget {
                     ),
                     textAlign: TextAlign.center,
                   ),
-                  const SizedBox(height: 16),
-                  ProfileQuietAddChip(
-                    semanticLabel:
-                        'profile.certifications_section.browse_certifications'
-                            .tr(),
-                    onTap: () {
-                      context.push(RouteNames.homeCertifications);
-                    },
-                  ),
+                  if (ref.watch(canReachRouteProvider(
+                      RouteNames.homeCertifications))) ...[
+                    const SizedBox(height: 16),
+                    ProfileQuietAddChip(
+                      semanticLabel:
+                          'profile.certifications_section.browse_certifications'
+                              .tr(),
+                      onTap: () {
+                        context.push(RouteNames.homeCertifications);
+                      },
+                    ),
+                  ],
                 ],
               ),
             );

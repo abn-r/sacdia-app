@@ -15,6 +15,8 @@ class CamporeeJudgeAssignmentModel extends Equatable {
   final String? clubName;
   final String? sectionName;
   final bool canSubmitScore;
+  final DateTime? scoringOpensAt;
+  final bool hasOfficialScore;
 
   const CamporeeJudgeAssignmentModel({
     required this.assignmentId,
@@ -28,6 +30,8 @@ class CamporeeJudgeAssignmentModel extends Equatable {
     this.clubName,
     this.sectionName,
     required this.canSubmitScore,
+    this.scoringOpensAt,
+    this.hasOfficialScore = false,
   });
 
   factory CamporeeJudgeAssignmentModel.fromJson(Map<String, dynamic> json) {
@@ -44,6 +48,10 @@ class CamporeeJudgeAssignmentModel extends Equatable {
       clubName: safeStringOrNull(json['club_name']),
       sectionName: safeStringOrNull(json['section_name']),
       canSubmitScore: safeBool(json['can_submit_score'], role == 'primary'),
+      scoringOpensAt: DateTime.tryParse(
+        safeString(json['scoring_opens_at']),
+      ),
+      hasOfficialScore: safeBool(json['has_official_score'], false),
     );
   }
 
@@ -60,6 +68,8 @@ class CamporeeJudgeAssignmentModel extends Equatable {
       clubName: clubName,
       sectionName: sectionName,
       canSubmitScore: canSubmitScore,
+      scoringOpensAt: scoringOpensAt,
+      hasOfficialScore: hasOfficialScore,
     );
   }
 
@@ -76,5 +86,7 @@ class CamporeeJudgeAssignmentModel extends Equatable {
         clubName,
         sectionName,
         canSubmitScore,
+        scoringOpensAt,
+        hasOfficialScore,
       ];
 }

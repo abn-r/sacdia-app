@@ -65,8 +65,14 @@ class OrderGroups {
       cancelled.isEmpty;
 }
 
-/// Splits [orders] into the groups of the list, newest first in each.
-OrderGroups groupOrders(List<Order> orders) {
+/// Splits [orders] into the groups of the list, newest first in each. An order
+/// someone else made waits on who made it, unless the user pays every order of
+/// the section ([paysSection]).
+OrderGroups groupOrders(
+  List<Order> orders, {
+  String? userId,
+  bool paysSection = false,
+}) {
   final sorted = [...orders]
     ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
   final attention = <Order>[];
@@ -83,8 +89,9 @@ OrderGroups groupOrders(List<Order> orders) {
       case MaterialStatus.pagada:
         inProgress.add(order);
       case MaterialStatus.aprobada:
-        (orderAttention(order) == OrderAttention.none ? inProgress : attention)
-            .add(order);
+        final needsUser = (paysSection || order.isMadeBy(userId)) &&
+            orderAttention(order) != OrderAttention.none;
+        (needsUser ? attention : inProgress).add(order);
     }
   }
   return OrderGroups(
@@ -108,22 +115,33 @@ class OrderRowStyle {
   final String label;
 }
 
-OrderRowStyle orderRowStyle(BuildContext context, Order order) {
+/// [canPay]: the user pays this order, so the row can ask them to act.
+OrderRowStyle orderRowStyle(
+  BuildContext context,
+  Order order, {
+  bool canPay = true,
+}) {
   final c = context.sac;
   switch (orderAttention(order)) {
     case OrderAttention.pay:
       return OrderRowStyle(
         icon: HugeIcons.strokeRoundedMoney01,
         color: c.onWarningContainer,
-        label: 'materials.history.action_pay'.tr(
-          namedArgs: {'total': SacMoney.fromCentavos(order.totalCentavos)},
-        ),
+        label: canPay
+            ? 'materials.history.action_pay'.tr(
+                namedArgs: {
+                  'total': SacMoney.fromCentavos(order.totalCentavos),
+                },
+              )
+            : 'materials.state.step_approved'.tr(),
       );
     case OrderAttention.uploadAnother:
       return OrderRowStyle(
         icon: HugeIcons.strokeRoundedAlertCircle,
         color: c.onErrorContainer,
-        label: 'materials.order.upload_another'.tr(),
+        label: canPay
+            ? 'materials.order.upload_another'.tr()
+            : 'materials.state.receipt_rejected'.tr(),
       );
     case OrderAttention.none:
       break;
@@ -207,13 +225,18 @@ const int orderStepCount = 4;
 String _shortDate(BuildContext context, DateTime date) =>
     DateFormat.MMMd(context.locale.toString()).format(date.toLocal());
 
-/// [receipts] are the order's receipts (loaded apart from the order).
+/// [receipts] are the order's receipts (loaded apart from the order). When the
+/// user does not pay the order ([canPay]) the texts say who has to act instead
+/// of asking them.
 OrderStatePresentation orderStatePresentation(
   BuildContext context,
   Order order, {
   List<Receipt>? receipts,
+  bool canPay = true,
 }) {
   final c = context.sac;
+  final requester =
+      order.requesterName ?? 'materials.order.requester_unknown'.tr();
   final list = receipts ?? order.receipts;
   final latest = latestReceipt(list);
   final attention = orderAttention(order, receipts: list);
@@ -248,7 +271,10 @@ OrderStatePresentation orderStatePresentation(
           ? 'materials.state.hint_review_done'.tr()
           : null,
       MaterialStatus.aprobada => kind == SacStateKind.current
-          ? 'materials.state.hint_approved_current'.tr()
+          ? (canPay
+                  ? 'materials.state.hint_approved_current'
+                  : 'materials.state.hint_approved_current_other')
+              .tr()
           : null,
       MaterialStatus.pagada => kind == SacStateKind.pending
           ? 'materials.state.hint_paid_next'.tr()
@@ -325,8 +351,11 @@ OrderStatePresentation orderStatePresentation(
               label: 'materials.state.step_approved'.tr(),
             ),
             title: 'materials.state.step_approved'.tr(),
-            message: 'materials.state.approved_message'
-                .tr(namedArgs: {'total': total}),
+            message: canPay
+                ? 'materials.state.approved_message'
+                    .tr(namedArgs: {'total': total})
+                : 'materials.state.approved_message_other'
+                    .tr(namedArgs: {'name': requester, 'total': total}),
             stepLabel: stepLabel(),
             steps: steps,
           );
@@ -339,7 +368,10 @@ OrderStatePresentation orderStatePresentation(
               label: 'materials.state.receipt_rejected'.tr(),
             ),
             title: 'materials.state.receipt_rejected'.tr(),
-            message: 'materials.state.receipt_rejected_message'.tr(),
+            message: canPay
+                ? 'materials.state.receipt_rejected_message'.tr()
+                : 'materials.state.receipt_rejected_message_other'
+                    .tr(namedArgs: {'name': requester}),
             stepLabel: stepLabel(),
             steps: steps,
             rejectedReason: reason == null || reason.isEmpty ? null : reason,

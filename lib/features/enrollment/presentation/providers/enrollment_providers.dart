@@ -61,8 +61,8 @@ final currentEnrollmentProvider = FutureProvider<Enrollment?>((ref) async {
     cancelToken: cancelToken,
   );
 
-  // 404 and 5xx are already absorbed in the datasource (returns null).
-  // Anything else (403 for roles that cannot read it, network) is an error,
+  // Only a 404 is absorbed in the datasource (returns null). Anything else
+  // (403 for roles that cannot read it, 5xx, network) is an error,
   // not "no enrollment": null makes the dashboard claim the club has not
   // enrolled this year. Callers that only need the id treat errors as null.
   return result.fold(

@@ -102,7 +102,7 @@ class _InvestitureDateSheetBodyState extends State<InvestitureDateSheetBody> {
               SacSheetHeader(
                 title: widget.title,
                 subtitle: 'investiture_requests.section.sheet.people'
-                    .tr(namedArgs: {'count': '${widget.peopleCount}'}),
+                    .plural(widget.peopleCount, name: 'count'),
                 showClose: true,
               ),
               const Divider(height: 1),

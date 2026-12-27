@@ -3,10 +3,14 @@ import 'package:sacdia_app/core/widgets/status_progress/status_progress.dart';
 import 'package:sacdia_app/features/insurance/domain/entities/insurance_overview.dart';
 import 'package:sacdia_app/features/insurance/presentation/utils/insurance_formatting.dart';
 
+import '../../../../support/l10n_test_support.dart';
+
 InsurancePerson _p(InsurancePersonStatus status) =>
     InsurancePerson(userId: 'u', name: 'N', status: status);
 
 void main() {
+  setUpAll(loadSpanishTranslations);
+
   group('status to the shared kinds', () {
     test('maps each person status onto the status-progress grammar', () {
       expect(insuranceStatusKind(InsurancePersonStatus.covered),
@@ -20,6 +24,20 @@ void main() {
       expect(insuranceStatusKind(InsurancePersonStatus.uninsured),
           SacStatusKind.pending);
     });
+  });
+
+  test('a staff role agrees with the gender of the person', () {
+    String line(String? gender) => insuranceRoleLine(InsurancePerson(
+          userId: 'u',
+          name: 'N',
+          status: InsurancePersonStatus.covered,
+          roleLabel: 'counselor',
+          gender: gender,
+          isStaff: true,
+        ));
+    expect(line('Femenino'), startsWith('Consejera'));
+    expect(line('Masculino'), startsWith('Consejero'));
+    expect(line(null), startsWith('Consejero'));
   });
 
   group('filters', () {

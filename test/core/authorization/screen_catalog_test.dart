@@ -73,6 +73,18 @@ void main() {
       expect(canViewScreen(subject, 'app-members'), isTrue);
     });
 
+    test('opens members to an instructor (club_roles:read), not to a member',
+        () {
+      final instructor = subjectFromUser(
+        _user(permissions: ['club_roles:read', 'users:read', 'health:read']),
+      );
+      final member = subjectFromUser(
+        _user(permissions: ['users:read', 'health:read']),
+      );
+      expect(canViewScreen(instructor, 'app-members'), isTrue);
+      expect(canViewScreen(member, 'app-members'), isFalse);
+    });
+
     test('unknown screen is deny', () {
       final subject =
           subjectFromUser(_user(permissions: ['users:read_detail']));

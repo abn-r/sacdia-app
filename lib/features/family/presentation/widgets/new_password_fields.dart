@@ -7,7 +7,7 @@ import '../../../../core/utils/validators.dart';
 import '../../../../core/widgets/sac_text_field.dart';
 
 /// Contraseña + confirmación con la política de contraseñas del registro
-/// (mínimo 8, mayúscula, minúscula y número) y su pista siempre visible.
+/// (mínimo 12, mayúscula, minúscula, número y símbolo) y su pista siempre visible.
 ///
 /// La usan el asistente de acceso propio y los diálogos de reactivar y
 /// restablecer contraseña. Valida dentro de un [Form] del llamador: la

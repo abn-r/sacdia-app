@@ -37,9 +37,13 @@ class CamporeeEventRubricSheet extends Equatable {
   final List<CamporeeRubric> rubrics;
   final double minPoints;
 
+  /// Cuándo se abre el puntaje; `null` si ya está abierto.
+  final DateTime? scoringOpensAt;
+
   const CamporeeEventRubricSheet({
     required this.rubrics,
     this.minPoints = 0,
+    this.scoringOpensAt,
   });
 
   /// Misma regla que el backend: si el mínimo es mayor que cero y la suma
@@ -50,5 +54,5 @@ class CamporeeEventRubricSheet extends Equatable {
   }
 
   @override
-  List<Object?> get props => [rubrics, minPoints];
+  List<Object?> get props => [rubrics, minPoints, scoringOpensAt];
 }

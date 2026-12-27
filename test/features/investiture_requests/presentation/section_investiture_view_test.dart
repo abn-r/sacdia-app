@@ -40,6 +40,7 @@ PresentationCandidate _candidate(
   num progress = 92,
   String className = 'Amigo',
   int? missing,
+  LastRejection? lastRejection,
 }) =>
     PresentationCandidate(
       enrollmentId: enrollmentId,
@@ -52,6 +53,7 @@ PresentationCandidate _candidate(
       blockedCode: blockedCode,
       pendingPersonId: pendingPersonId,
       missingRequirementsCount: missing,
+      lastRejection: lastRejection,
     );
 
 const _samuel = InvestitureActor(userId: 'pa', name: 'Samuel Ibarra');
@@ -333,6 +335,32 @@ void main() {
           findsOneWidget);
     });
 
+    testWidgets('a rejected person shows why and is not preselected',
+        (tester) async {
+      final repo = FakeInvestitureRequestsRepository()
+        ..context = _context(candidates: [
+          _candidate(11, 'Ana Pérez'),
+          _candidate(
+            12,
+            'Beto Gómez',
+            lastRejection: LastRejection(
+              reason: 'Falta la entrevista',
+              rejectedAt: DateTime(2026, 12, 12),
+            ),
+          ),
+        ]);
+      await pumpBoard(tester, repo);
+
+      expect(
+        find.textContaining('Rechazada el 12 dic: Falta la entrevista'),
+        findsOneWidget,
+      );
+      expect(find.text('Enviar a autorización (1)'), findsOneWidget);
+
+      await _tapText(tester, 'Beto Gómez');
+      expect(find.text('Enviar a autorización (2)'), findsOneWidget);
+    });
+
     testWidgets('a person can be taken off the selection, and all at once',
         (tester) async {
       final repo = FakeInvestitureRequestsRepository()..context = _context();
@@ -391,11 +419,15 @@ void main() {
         await pumpBoard(tester, repo);
 
         expect(
-            find.text('Las revisará el pastor del distrito.'), findsOneWidget);
+            find.text(
+                'Tu distrito no tiene pastor asignado: las revisará el Campo.'),
+            findsOneWidget);
         expect(find.textContaining('Ptr.'), findsNothing);
 
         await _tapText(tester, 'Enviar a autorización (2)');
-        expect(find.textContaining('Las revisará el pastor del distrito.'),
+        expect(
+            find.textContaining(
+                'Tu distrito no tiene pastor asignado: las revisará el Campo.'),
             findsWidgets);
       });
     });

@@ -42,7 +42,7 @@ final faqItemsProvider = FutureProvider<List<FaqItem>>((ref) async {
   final repo = ref.read(supportRepositoryProvider);
   final either = await repo.loadFaq();
   return either.fold(
-    (failure) => throw Exception(failure.message),
+    (failure) => throw failure,
     (items) => items,
   );
 });

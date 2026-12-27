@@ -247,7 +247,7 @@ final financeMonthByKeyProvider = FutureProvider.autoDispose
       cancelToken: cancelToken,
     );
     return result.fold(
-      (failure) => throw Exception(failure.message),
+      (failure) => throw failure,
       (month) => month,
     );
   });
@@ -270,7 +270,7 @@ final financeSummaryByKeyProvider = FutureProvider.autoDispose
       cancelToken: cancelToken,
     );
     return result.fold(
-      (failure) => throw Exception(failure.message),
+      (failure) => throw failure,
       (summary) => summary,
     );
   });
@@ -293,7 +293,7 @@ final financeByCategoryByKeyProvider = FutureProvider.autoDispose
       cancelToken: cancelToken,
     );
     return result.fold(
-      (failure) => throw Exception(failure.message),
+      (failure) => throw failure,
       (breakdown) => breakdown,
     );
   });
@@ -357,7 +357,7 @@ final financeSeriesByKeyProvider = FutureProvider.autoDispose
       cancelToken: cancelToken,
     );
     return result.fold(
-      (failure) => throw Exception(failure.message),
+      (failure) => throw failure,
       (series) => series,
     );
   });
@@ -581,7 +581,7 @@ final financeCategoriesProvider =
 
   final result = await useCase(cancelToken: cancelToken);
   return result.fold(
-    (failure) => throw Exception(failure.message),
+    (failure) => throw failure,
     (cats) => cats,
   );
 });
@@ -843,7 +843,7 @@ final transactionDetailProvider =
     cancelToken: cancelToken,
   );
   return result.fold(
-    (failure) => throw Exception(failure.message),
+    (failure) => throw failure,
     (t) => t,
   );
 });

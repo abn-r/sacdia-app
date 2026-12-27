@@ -127,7 +127,9 @@ class ContactTile extends StatelessWidget {
         child: SizedBox(
           width: 36,
           height: 36,
-          child: HugeIcon(icon: icon, color: fg, size: 16),
+          child: Center(
+            child: HugeIcon(icon: icon, color: fg, size: 16),
+          ),
         ),
       ),
     );

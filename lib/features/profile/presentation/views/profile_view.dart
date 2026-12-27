@@ -11,6 +11,7 @@ import 'package:sacdia_app/core/animations/staggered_list_animation.dart';
 import 'package:go_router/go_router.dart';
 import 'package:sacdia_app/core/config/route_access.dart';
 import 'package:sacdia_app/core/config/route_names.dart';
+import 'package:sacdia_app/core/config/route_reach.dart';
 import 'package:sacdia_app/core/theme/app_colors.dart';
 import 'package:sacdia_app/core/theme/sac_accent.dart';
 import 'package:sacdia_app/core/theme/sac_colors.dart';
@@ -21,6 +22,7 @@ import 'package:sacdia_app/core/widgets/sac_button.dart';
 import 'package:sacdia_app/features/classes/presentation/providers/classes_providers.dart';
 import 'package:sacdia_app/features/honors/presentation/providers/honors_providers.dart';
 
+import '../../../auth/presentation/providers/acting_providers.dart';
 import '../../../auth/presentation/providers/auth_providers.dart';
 import '../../../family/presentation/widgets/family_profile_entry.dart';
 import '../../../service_credentials/presentation/widgets/service_credentials_entries.dart';
@@ -44,6 +46,7 @@ import 'settings_view.dart';
 import 'package:sacdia_app/core/animations/page_transitions.dart';
 import 'package:sacdia_app/core/theme/app_theme.dart';
 import '../../../../core/utils/extensions.dart' show AsyncValueExtensions;
+import 'package:sacdia_app/core/widgets/sac_error_state.dart';
 
 // ─── Main screen ─────────────────────────────────────────────────────────────
 
@@ -80,15 +83,7 @@ class ProfileView extends ConsumerWidget {
           skipLoadingOnReload: cachedProfile != null,
           data: (profile) {
             if (profile == null) {
-              return Center(
-                child: Text(
-                  'profile.view.load_profile_error'.tr(),
-                  style: TextStyle(
-                    fontSize: SacFontSize.titleMedium,
-                    color: c.textSecondary,
-                  ),
-                ),
-              );
+              return const _ProfileLoadError();
             }
 
             final authUser = ref.watch(
@@ -112,6 +107,7 @@ class ProfileView extends ConsumerWidget {
               resolvedClubType: resolvedClubType,
               showCertifications: showCertifications,
               access: access,
+              acting: ref.watch(actingDependentProvider) != null,
               hPad: hPad,
               onSettings: () => Navigator.push(
                 context,
@@ -148,47 +144,7 @@ class ProfileView extends ConsumerWidget {
             // background reloads (skipLoadingOnReload).
             return const SizedBox.shrink();
           },
-          error: (error, stack) => Center(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const HugeIcon(
-                    icon: HugeIcons.strokeRoundedAlert02,
-                    size: 56,
-                    color: AppColors.error,
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    'profile.view.load_error'.tr(),
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w600,
-                          color: c.text,
-                        ),
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    userErrorMessage(error),
-                    style: TextStyle(
-                      fontSize: SacFontSize.titleSmall,
-                      color: c.textSecondary,
-                    ),
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 24),
-                  SacButton.primary(
-                    text: 'common.retry'.tr(),
-                    icon: HugeIcons.strokeRoundedRefresh,
-                    onPressed: () {
-                      ref.read(profileNotifierProvider.notifier).refresh();
-                    },
-                  ),
-                ],
-              ),
-            ),
-          ),
+          error: (error, stack) => _ProfileLoadError(error: error),
         ),
       ),
     );
@@ -196,6 +152,38 @@ class ProfileView extends ConsumerWidget {
 }
 
 // ─── Private Widgets ────────────────────────────────────────────────────────
+
+/// The profile could not be read. Retrying never needs a restart, and Settings
+/// (with sign out) stays within reach.
+class _ProfileLoadError extends ConsumerWidget {
+  const _ProfileLoadError({this.error});
+
+  final Object? error;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => Column(
+        children: [
+          Expanded(
+            child: SacErrorState(
+              title: 'profile.view.load_error'.tr(),
+              message: error == null ? null : userErrorMessage(error),
+              onRetry: () => ref.invalidate(profileNotifierProvider),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 16),
+            child: SacButton.text(
+              text: 'nav.settings'.tr(),
+              icon: HugeIcons.strokeRoundedSettings01,
+              onPressed: () => Navigator.push(
+                context,
+                SacSharedAxisRoute(builder: (_) => const SettingsView()),
+              ),
+            ),
+          ),
+        ],
+      );
+}
 
 /// Scrollable body shared between the data and (cached) loading states.
 /// Extracted to avoid code duplication and keep [_ProfileViewState.build]
@@ -216,6 +204,9 @@ class _ProfileScrollBody extends StatelessWidget {
   /// Qué puede leer y escribir esta sesión (el teléfono vinculado, menos).
   final RouteAccess access;
 
+  /// Un tutor está viendo el perfil de un menor.
+  final bool acting;
+
   final double hPad;
   final Future<void> Function() onRefresh;
   final VoidCallback onRefreshClasses;
@@ -230,6 +221,7 @@ class _ProfileScrollBody extends StatelessWidget {
     required this.resolvedClubType,
     required this.showCertifications,
     required this.access,
+    required this.acting,
     required this.hPad,
     required this.onRefresh,
     required this.onRefreshClasses,
@@ -481,46 +473,63 @@ class _ProfileScrollBody extends StatelessWidget {
 
             const SizedBox(height: 20),
 
-            // ── 7. Logros ─────────────────────────────────────────
-            Padding(
-              padding: EdgeInsets.symmetric(horizontal: hPad),
-              child: _SectionLabel(
-                  label: 'profile.view.section_achievements'.tr()),
-            ),
-            const SizedBox(height: 8),
-            Padding(
-              padding: EdgeInsets.symmetric(horizontal: hPad),
-              child: const AchievementProfileSummary(),
-            ),
+            // ── 7. Logros: el tutor no los alcanza al ver a un menor ────
+            if (!acting) ...[
+              Padding(
+                padding: EdgeInsets.symmetric(horizontal: hPad),
+                child: _SectionLabel(
+                    label: 'profile.view.section_achievements'.tr()),
+              ),
+              const SizedBox(height: 8),
+              Padding(
+                padding: EdgeInsets.symmetric(horizontal: hPad),
+                child: const AchievementProfileSummary(),
+              ),
+            ],
 
             // ── 7b. Constancias de servicio: mías y por revisar (con la
             // capacidad) — ocultas al actuar por un menor. Trae su propio
             // espacio superior (20) ─────────────────────────────────────────
             ServiceCredentialsProfileEntry(horizontalPadding: hPad),
 
-            const SizedBox(height: 20),
-
-            // ── 8. Carga por certificado ─────────────────────────
-            Padding(
-              padding: EdgeInsets.symmetric(horizontal: hPad),
-              child: Container(
-                decoration: BoxDecoration(
-                  color: c.surface,
-                  borderRadius: BorderRadius.circular(AppTheme.radiusMD),
-                  border: Border.all(color: c.border, width: 1),
-                ),
-                child: SettingTile(
-                  icon: HugeIcons.strokeRoundedFileUpload,
-                  title: 'profile.view.certificate_import_title'.tr(),
-                  subtitle: 'profile.view.certificate_import_subtitle'.tr(),
-                  iconColor: AppColors.secondary,
-                  onTap: () => context.push(RouteNames.certificateImportUpload),
-                ),
-              ),
-            ),
+            // ── 8. Carga por certificado (trae su espacio superior) ─
+            _CertificateImportEntry(horizontalPadding: hPad),
 
             const SizedBox(height: 32),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Hidden for an account without a club: the import screen sends it back home.
+class _CertificateImportEntry extends ConsumerWidget {
+  const _CertificateImportEntry({required this.horizontalPadding});
+
+  final double horizontalPadding;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (!ref.watch(canReachRouteProvider(RouteNames.certificateImportUpload))) {
+      return const SizedBox.shrink();
+    }
+    final c = context.sac;
+
+    return Padding(
+      padding: EdgeInsets.fromLTRB(horizontalPadding, 20, horizontalPadding, 0),
+      child: Container(
+        decoration: BoxDecoration(
+          color: c.surface,
+          borderRadius: BorderRadius.circular(AppTheme.radiusMD),
+          border: Border.all(color: c.border, width: 1),
+        ),
+        child: SettingTile(
+          icon: HugeIcons.strokeRoundedFileUpload,
+          title: 'profile.view.certificate_import_title'.tr(),
+          subtitle: 'profile.view.certificate_import_subtitle'.tr(),
+          iconColor: AppColors.secondary,
+          onTap: () => context.push(RouteNames.certificateImportUpload),
         ),
       ),
     );

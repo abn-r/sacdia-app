@@ -281,9 +281,8 @@ class _IssueOrderForm extends ConsumerWidget {
                   children: [
                     Expanded(
                       child: Text(
-                        'payment_orders.issue.total_label'.tr(
-                          namedArgs: {'count': selectedCount.toString()},
-                        ),
+                        'payment_orders.issue.total_label'
+                            .plural(selectedCount, name: 'count'),
                         style: TextStyle(
                           fontSize: SacFontSize.bodyMedium,
                           color: c.textSecondary,

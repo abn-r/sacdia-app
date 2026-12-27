@@ -23,7 +23,6 @@ const _overview = SupervisionClubOverview(
   attendanceAverage: 90,
   activeMembers: 3,
   investedThisYear: 1,
-  pendingRequests: 0,
   upcomingEvents: [],
 );
 const _leadership = SupervisionClubLeadership(

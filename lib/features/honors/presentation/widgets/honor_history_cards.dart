@@ -635,8 +635,9 @@ class _RequirementHistoryItem extends StatelessWidget {
           if (requirement.evidences.isNotEmpty) ...[
             const SizedBox(height: 12),
             Text(
-              'honors.detail.requirement_evidence_count'.tr(
-                namedArgs: {'count': '${requirement.evidences.length}'},
+              'honors.detail.requirement_evidence_count'.plural(
+                requirement.evidences.length,
+                name: 'count',
               ),
               style: TextStyle(
                 color: context.sac.textSecondary,

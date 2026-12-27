@@ -83,10 +83,16 @@ void main() {
 
   testWidgets('draft: state panel, what you fill in and what fills itself',
       (tester) async {
-    final report = _report(status: 'draft', month: 11, manual: _twoMissing);
+    // A year whose cut-off day has not come yet.
+    final report = _report(
+      status: 'draft',
+      month: 11,
+      year: 2099,
+      manual: _twoMissing,
+    );
     await pumpDetail(tester, report);
 
-    expect(find.text('Noviembre 2026'), findsOneWidget);
+    expect(find.text('Noviembre 2099'), findsOneWidget);
     // Panel with only the current state, the generation day and the step.
     expect(find.byKey(const Key('monthly-report-state-panel')), findsOneWidget);
     expect(find.text('Borrador'), findsOneWidget);
@@ -120,7 +126,7 @@ void main() {
       (tester) async {
     await pumpDetail(
       tester,
-      _report(status: 'draft', month: 11, manual: _twoMissing),
+      _report(status: 'draft', month: 11, year: 2099, manual: _twoMissing),
     );
 
     await tester.tap(find.byKey(const Key('monthly-report-state-panel')));
@@ -138,6 +144,18 @@ void main() {
     }
     // Future states are described, the current one is not "done".
     expect(find.text('Se genera solo el 5 dic'), findsOneWidget);
+  });
+
+  testWidgets('an overdue draft does not promise a date that already passed',
+      (tester) async {
+    await pumpDetail(
+      tester,
+      _report(status: 'draft', month: 11, year: 2020, manual: _twoMissing),
+    );
+
+    expect(find.textContaining('Venció el 5 dic'), findsOneWidget);
+    expect(find.textContaining('Se genera solo el'), findsNothing);
+    expect(find.text('Llenar lo que falta'), findsOneWidget);
   });
 
   testWidgets('"Llenar lo que falta" opens the first pending section',

@@ -85,7 +85,7 @@ final paymentOrdersListProvider = FutureProvider.autoDispose
     camporeeId: filter.camporeeId,
   );
   return result.fold(
-    (failure) => throw Exception(failure.message),
+    (failure) => throw failure,
     (orders) => orders,
   );
 });
@@ -105,7 +105,7 @@ final camporeeHeldBeneficiariesProvider = FutureProvider.autoDispose
         unionCamporeeId: isUnion ? key.camporeeId : null,
       );
   return result.fold(
-    (failure) => throw Exception(failure.message),
+    (failure) => throw failure,
     beneficiariesHeldByOrders,
   );
 });
@@ -119,7 +119,7 @@ final paymentOrderDetailProvider = FutureProvider.autoDispose
   ref.onDispose(cancelToken.cancel);
   final result = await repository.getOrder(orderId);
   return result.fold(
-    (failure) => throw Exception(failure.message),
+    (failure) => throw failure,
     (order) => order,
   );
 });

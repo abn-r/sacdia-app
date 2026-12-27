@@ -1,3 +1,7 @@
+import 'dart:async';
+
+import 'package:sacdia_app/features/camporees/presentation/providers/camporees_providers.dart';
+import 'package:sacdia_app/features/camporees/presentation/widgets/camporee_judge_entry_card.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -26,6 +30,7 @@ import 'package:sacdia_app/features/supervision/domain/entities/supervision_pend
 import 'package:sacdia_app/features/supervision/presentation/providers/supervision_providers.dart';
 import 'package:sacdia_app/features/supervision/presentation/widgets/supervision_count_pill.dart';
 import 'package:sacdia_app/features/supervision/presentation/widgets/supervision_summary_box.dart';
+import 'package:sacdia_app/features/notifications/presentation/providers/unread_notifications_count_provider.dart';
 
 /// Widest the hub lists grow on a tablet.
 const double _kMaxContentWidth = 640;
@@ -70,11 +75,14 @@ class _SupervisionHubViewState extends ConsumerState<SupervisionHubView>
     // The queues move while the app is away: never show yesterday's count.
     if (state == AppLifecycleState.resumed && mounted) {
       ref.invalidate(supervisionPendingCountsProvider);
+      ref.invalidate(camporeeJudgeAssignmentsProvider);
     }
   }
 
   Future<void> _refreshCounts() async {
+    unawaited(ref.read(unreadNotificationsCountProvider.notifier).refresh());
     ref.invalidate(supervisionPendingCountsProvider);
+    ref.invalidate(camporeeJudgeAssignmentsProvider);
     try {
       await ref.read(supervisionPendingCountsProvider.future);
     } catch (_) {
@@ -109,11 +117,19 @@ class _SupervisionHubViewState extends ConsumerState<SupervisionHubView>
     final views = unconfigured ? const <_TerritoryView>[] : _viewsFor(user);
 
     final header = isHome
-        ? ClubLessHomeHeader(
-            sectionTitle: 'router.nav.supervision'.tr(),
-            // The server's territory name when it sends one; older servers
-            // only send ids, and the level is what the app can say then.
-            contextLabel: _territoryName(user) ?? _levelLabel(level),
+        ? Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              ClubLessHomeHeader(
+                sectionTitle: 'router.nav.supervision'.tr(),
+                // The server's territory name when it sends one; older servers
+                // only send ids, and the level is what the app can say then.
+                contextLabel: _territoryName(user) ?? _levelLabel(level),
+              ),
+              const CamporeeJudgeEntryCard(
+                padding: EdgeInsets.fromLTRB(20, 8, 20, 0),
+              ),
+            ],
           )
         : null;
 
@@ -139,9 +155,12 @@ class _SupervisionHubViewState extends ConsumerState<SupervisionHubView>
     } else if (queues.isEmpty && views.isEmpty) {
       body = _HubScroll(
         header: header,
-        onRefresh: () => ref
-            .read(authNotifierProvider.notifier)
-            .refreshAuthorization(minInterval: Duration.zero),
+        onRefresh: () {
+          ref.invalidate(camporeeJudgeAssignmentsProvider);
+          return ref
+              .read(authNotifierProvider.notifier)
+              .refreshAuthorization(minInterval: Duration.zero);
+        },
         fill: true,
         child: SacEmptyState(
           icon: HugeIcons.strokeRoundedAnalytics01,
@@ -152,7 +171,9 @@ class _SupervisionHubViewState extends ConsumerState<SupervisionHubView>
     } else {
       body = _HubScroll(
         header: header,
-        onRefresh: queues.isEmpty ? () async {} : _refreshCounts,
+        onRefresh: queues.isEmpty
+            ? () async => ref.invalidate(camporeeJudgeAssignmentsProvider)
+            : _refreshCounts,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -470,7 +491,11 @@ class _QueuesSection extends ConsumerWidget {
         tone: count == 0 ? SacTone.muted : SacTone.accent,
       ),
       title: queue.title,
-      onTap: () => context.push(queue.route),
+      // What was decided inside must show on the way back.
+      onTap: () async {
+        await context.push(queue.route);
+        if (context.mounted) onRetry();
+      },
       subtitleWidget: _QueueStatus(
         loading: loading,
         count: count,

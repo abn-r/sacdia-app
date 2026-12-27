@@ -311,8 +311,9 @@ class _HonorRequirementGroupViewState
     final req = widget.requirement;
     final white85 = Colors.white.withValues(alpha: 0.85);
     final longText = req.text.length > 120;
-    final duration =
-        SacMotion.reduceMotionOf(context) ? Duration.zero : SacMotion.standard;
+    final duration = SacMotion.reduceMotionOf(context)
+        ? SacMotion.reducedSize
+        : SacMotion.standard;
 
     return Container(
       key: const ValueKey('requirement-group-header'),

@@ -3,8 +3,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:sacdia_app/core/utils/review_reason.dart';
+import 'package:sacdia_app/core/utils/role_utils.dart';
 import 'package:sacdia_app/core/widgets/sac_member_avatar.dart';
 import 'package:sacdia_app/core/widgets/sac_move_box.dart';
+import 'package:sacdia_app/core/widgets/sac_notice.dart';
 import 'package:sacdia_app/core/widgets/sac_sheet.dart';
 import 'package:sacdia_app/core/widgets/sac_snack_bar.dart';
 import 'package:sacdia_app/core/widgets/sac_tone.dart';
@@ -31,43 +33,37 @@ String? requestClubLabel(String? club, String? section) {
   return '$clubName ($sectionName)';
 }
 
-/// What is being asked, in one sentence: where the member moves, or which
-/// role in which club.
+/// What is being asked, in one sentence: where the member moves.
 String requestSummaryLine(SupervisionRequest request) {
   final unknown = 'supervision.requests.unknown_club'.tr();
-  switch (request.kind) {
-    case SupervisionRequestKind.transfer:
-      return 'supervision.requests.transfer_summary'.tr(args: [
-        requestClubLabel(request.fromClubName, request.fromSectionLabel) ??
-            unknown,
-        requestClubLabel(request.toClubName, request.toSectionLabel) ?? unknown,
-      ]);
-    case SupervisionRequestKind.assignment:
-      return 'supervision.requests.assignment_summary'.tr(args: [
-        request.roleName ?? 'supervision.requests.unknown_role'.tr(),
-        requestClubLabel(request.clubName, request.sectionLabel) ?? unknown,
-      ]);
-  }
+  return 'supervision.requests.transfer_summary'.tr(args: [
+    requestClubLabel(request.fromClubName, request.fromSectionLabel) ?? unknown,
+    requestClubLabel(request.toClubName, request.toSectionLabel) ?? unknown,
+  ]);
 }
 
-/// Opens a request: the move (or the role) it asks for and, for an actor
-/// holding `requests.review_territory` on a pending one, the review.
-Future<void> showSupervisionRequestSheet(
+/// Opens a request: the move it asks for and, for an actor
+/// holding `requests.review_territory` on a pending one, the review. The
+/// director of the destination section reviews it too: that caller passes
+/// [canReview]. Returns true when it was decided here.
+Future<bool?> showSupervisionRequestSheet(
   BuildContext context,
-  SupervisionRequest request,
-) {
-  return showSacSheet<void>(
+  SupervisionRequest request, {
+  bool? canReview,
+}) {
+  return showSacSheet<bool>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
-    builder: (_) => _RequestSheet(request: request),
+    builder: (_) => _RequestSheet(request: request, canReview: canReview),
   );
 }
 
 class _RequestSheet extends ConsumerStatefulWidget {
-  const _RequestSheet({required this.request});
+  const _RequestSheet({required this.request, this.canReview});
 
   final SupervisionRequest request;
+  final bool? canReview;
 
   @override
   ConsumerState<_RequestSheet> createState() => _RequestSheetState();
@@ -79,16 +75,19 @@ class _RequestSheetState extends ConsumerState<_RequestSheet> {
 
   SupervisionRequest get _request => widget.request;
 
-  bool get _isTransfer => _request.kind == SupervisionRequestKind.transfer;
-
   Future<void> _review({required bool approve}) async {
     final action = approve ? 'approve' : 'reject';
-    final kind = _isTransfer ? 'transfer' : 'assignment';
     final comment = await showSupervisionDecisionSheet(
       context: context,
-      title: 'supervision.requests.${action}_${kind}_title'.tr(),
+      title: (approve
+              ? 'supervision.requests.approve_transfer_title'
+              : 'supervision.requests.reject_transfer_title')
+          .tr(),
       message: requestSummaryLine(_request),
-      fieldLabel: 'supervision.requests.comment_label'.tr(),
+      fieldLabel: (approve
+              ? 'supervision.requests.comment_label'
+              : 'supervision.requests.comment_label_required')
+          .tr(),
       fieldHint: approve
           ? 'supervision.requests.comment_hint_approve'.tr()
           : 'supervision.requests.comment_hint_reject'.tr(),
@@ -113,7 +112,7 @@ class _RequestSheetState extends ConsumerState<_RequestSheet> {
         'supervision.requests.${approve ? 'approved' : 'rejected'}_toast'.tr(),
         isSuccess: true,
       );
-      Navigator.of(context).pop();
+      Navigator.of(context).pop(true);
       return;
     }
     final code = result.errorCode ?? '';
@@ -129,23 +128,19 @@ class _RequestSheetState extends ConsumerState<_RequestSheet> {
     }
     setState(() {
       _busy = false;
-      _error = code == 'REQUEST_ROLE_SLOT_LIMIT_REACHED'
-          ? 'supervision.requests.error_slot_limit'.tr()
-          : supervisionErrorMessage(result.errorMessage);
+      _error = supervisionErrorMessage(result.errorMessage);
     });
   }
 
   @override
   Widget build(BuildContext context) {
     final user = ref.watch(authNotifierProvider.select((v) => v.value));
-    final canReview = hasCapability(user, 'requests.review_territory') &&
+    final canReview = (widget.canReview ??
+            hasCapability(user, 'requests.review_territory')) &&
         _request.status == SupervisionRequestStatus.pending;
     final sent = _request.createdAt;
     final subtitle = [
-      (_isTransfer
-              ? 'supervision.requests.sheet_transfer'
-              : 'supervision.requests.sheet_assignment')
-          .tr(),
+      'supervision.requests.sheet_transfer'.tr(),
       if (sent != null) supervisionDayMonth(context, sent.toLocal()),
     ].join(' · ');
 
@@ -172,10 +167,8 @@ class _RequestSheetState extends ConsumerState<_RequestSheet> {
           if (canReview)
             SupervisionSheetFooter(
               child: SupervisionStackedActions(
-                primaryLabel: (_isTransfer
-                        ? 'supervision.requests.approve_transfer_title'
-                        : 'supervision.requests.approve_assignment_title')
-                    .tr(),
+                primaryLabel:
+                    'supervision.requests.approve_transfer_title'.tr(),
                 primaryIcon: HugeIcons.strokeRoundedTick02,
                 onPrimary: () => _review(approve: true),
                 secondaryLabel: 'coordinator.actions.reject'.tr(),
@@ -207,17 +200,7 @@ class _RequestFacts extends StatelessWidget {
     SacValueRow? optional(String key, String? value) =>
         value == null || value.trim().isEmpty ? null : row(key, value);
 
-    final isTransfer = request.kind == SupervisionRequestKind.transfer;
     final reason = request.reason?.trim() ?? '';
-
-    final assignmentRows = <SacValueRow?>[
-      optional('role', request.roleName),
-      optional(
-          'club', requestClubLabel(request.clubName, request.sectionLabel)),
-      optional('requested_by', request.requestedByName),
-      if (request.createdAt != null)
-        row('created_at', date(request.createdAt!)),
-    ].whereType<SacValueRow>().toList();
 
     final reviewRows = <SacValueRow?>[
       optional('reviewed_by', request.reviewerName),
@@ -232,40 +215,43 @@ class _RequestFacts extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (isTransfer) ...[
-          SacGroupedSection(
-            label: 'supervision.requests.move_title'.tr(),
-            action: const SizedBox.shrink(),
-            dividerIndent: 0,
-            children: [
-              SacMoveBox(
-                connector: 'supervision.requests.move_to'.tr(),
-                fromLeading:
-                    ClubTypeTile(clubTypeName: request.fromSectionLabel),
-                fromTitle: request.fromClubName,
-                fromSubtitle: request.fromSectionLabel,
-                toLeading: ClubTypeTile(clubTypeName: request.toSectionLabel),
-                toTitle: toTitle.isEmpty
-                    ? 'supervision.requests.unknown_club'.tr()
-                    : toTitle,
-                toSubtitle: request.toSectionLabel,
-              ),
-            ],
-          ),
-          if (reason.isNotEmpty)
-            SupervisionQuote(
-              label: 'supervision.requests.reason_of'.tr(args: [firstName]),
-              text: reason,
-              icon: HugeIcons.strokeRoundedBubbleChat,
-              tone: SacTone.muted,
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+        SacGroupedSection(
+          label: 'supervision.requests.move_title'.tr(),
+          action: const SizedBox.shrink(),
+          dividerIndent: 0,
+          children: [
+            SacMoveBox(
+              connector: 'supervision.requests.move_to'.tr(),
+              fromLeading: ClubTypeTile(clubTypeName: request.fromSectionLabel),
+              fromTitle: request.fromClubName,
+              fromSubtitle: request.fromSectionLabel,
+              toLeading: ClubTypeTile(clubTypeName: request.toSectionLabel),
+              toTitle: toTitle.isEmpty
+                  ? 'supervision.requests.unknown_club'.tr()
+                  : toTitle,
+              toSubtitle: request.toSectionLabel,
             ),
-        ] else if (assignmentRows.isNotEmpty)
-          SacGroupedSection(
-            label: 'supervision.requests.request_title'.tr(),
-            dividerIndent: 16,
-            action: const SizedBox.shrink(),
-            children: assignmentRows,
+          ],
+        ),
+        if (request.status == SupervisionRequestStatus.pending &&
+            request.fromRoles.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+            child: SacNotice(
+              tone: SacNoticeTone.warning,
+              text: 'supervision.requests.from_roles_notice'.tr(namedArgs: {
+                'name': firstName,
+                'roles': RoleUtils.translateList(request.fromRoles),
+              }),
+            ),
+          ),
+        if (reason.isNotEmpty)
+          SupervisionQuote(
+            label: 'supervision.requests.reason_of'.tr(args: [firstName]),
+            text: reason,
+            icon: HugeIcons.strokeRoundedBubbleChat,
+            tone: SacTone.muted,
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
           ),
         if (reviewRows.isNotEmpty)
           SacGroupedSection(

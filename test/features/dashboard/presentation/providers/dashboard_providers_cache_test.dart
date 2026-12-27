@@ -697,4 +697,42 @@ void main() {
       expect(useCase.calls, 2);
     });
   });
+
+  group('refresh', () {
+    test('a failed pull to refresh keeps the summary and returns the failure',
+        () async {
+      const failure = ServerFailure(message: 'offline');
+      final useCase = _ControlledGetDashboardSummary();
+      final container = await _buildDashboardContainer(
+        authNotifier: _FakeAuthNotifier(
+          _buildUser(userId: 'user-1', activeAssignmentId: 'assign-a'),
+        ),
+        useCase: useCase,
+        initialPrefs: const {},
+      );
+      final seen = <AsyncValue<DashboardSummary?>>[];
+      final first = container.read(dashboardNotifierProvider.future);
+      await useCase.firstCallStarted.future;
+      useCase.completeAll(
+        Right(_summary(userName: 'Ana', clubName: 'First')),
+      );
+      await first;
+      container.listen(
+        dashboardNotifierProvider,
+        (_, next) => seen.add(next),
+      );
+
+      final refresh =
+          container.read(dashboardNotifierProvider.notifier).refresh();
+      await Future<void>.delayed(Duration.zero);
+      useCase.completeAll(const Left(failure));
+
+      expect(await refresh, failure);
+      expect(
+        container.read(dashboardNotifierProvider).value?.clubName,
+        'First',
+      );
+      expect(seen, isEmpty, reason: 'the home never blanks out');
+    });
+  });
 }

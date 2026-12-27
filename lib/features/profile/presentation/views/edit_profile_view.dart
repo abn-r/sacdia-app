@@ -223,6 +223,8 @@ class _EditProfileViewState extends ConsumerState<EditProfileView> {
           : (initialDate.isAfter(maxDate) ? maxDate : initialDate),
       firstDate: minDate,
       lastDate: maxDate,
+      initialDatePickerMode:
+          profile.birthDate == null ? DatePickerMode.year : DatePickerMode.day,
       helpText: tr('profile.edit.birthdate_picker_help'),
       cancelText: tr('profile.edit.date_picker_cancel'),
       confirmText: tr('profile.edit.date_picker_confirm'),
@@ -242,6 +244,9 @@ class _EditProfileViewState extends ConsumerState<EditProfileView> {
       initialDate: initialDate.isBefore(firstDate) ? firstDate : initialDate,
       firstDate: firstDate,
       lastDate: now,
+      initialDatePickerMode: _profile?.baptismDate == null
+          ? DatePickerMode.year
+          : DatePickerMode.day,
       helpText: tr('profile.edit.baptism_date_picker_help'),
       cancelText: tr('profile.edit.date_picker_cancel'),
       confirmText: tr('profile.edit.date_picker_confirm'),

@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:easy_localization/easy_localization.dart';
 
 import '../../../../core/constants/api_endpoints.dart';
+import '../../../../core/errors/business_error.dart';
 import '../../../../core/errors/exceptions.dart';
 import '../../../../core/utils/app_logger.dart';
 import '../../domain/entities/dashboard_pending.dart';
@@ -53,10 +54,7 @@ class DashboardPendingRemoteDataSourceImpl
       );
     } on DioException catch (e) {
       AppLogger.w('Error en getPending', tag: _tag, error: e);
-      throw ServerException(
-        message: e.message ?? tr('common.error_network'),
-        code: e.response?.statusCode,
-      );
+      throw businessErrorFrom(e);
     }
   }
 }

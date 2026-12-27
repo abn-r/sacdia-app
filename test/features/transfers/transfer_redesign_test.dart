@@ -58,6 +58,9 @@ class _NoProfile extends ProfileNotifier {
 
 class _Repo implements TransferRepository {
   List<TransferRequest> requests = const [];
+
+  /// What the detail endpoint answers when it differs from the list.
+  List<TransferRequest> details = const [];
   List<TransferClubOption> clubs = const [];
   final creates = <({int from, int to, String? reason})>[];
 
@@ -86,7 +89,8 @@ class _Repo implements TransferRepository {
     String requestId, {
     RequestCancelToken? cancelToken,
   }) async =>
-      Right(requests.firstWhere((r) => r.id == requestId));
+      Right((details.isEmpty ? requests : details)
+          .firstWhere((r) => r.id == requestId));
 
   @override
   Future<Either<Failure, List<TransferClubOption>>> getDestinationClubs({
@@ -220,8 +224,6 @@ void main() {
         filterDestinationClubs(clubs, query: 'palmas').single.clubId,
         3,
       );
-      expect(clubInitials('Estrella del Mar'), 'EM');
-      expect(clubInitials('Vega'), 'VE');
     });
   });
 
@@ -281,6 +283,27 @@ void main() {
       expect(find.text('Solicitud de cambio de club'), findsOneWidget);
       expect(
           find.textContaining('Puedes solicitar a otro club.'), findsOneWidget);
+    });
+
+    testWidgets('shows the decision taken after the list was loaded',
+        (tester) async {
+      final stale = TransferRequest(
+        id: _rejected.id,
+        toSectionId: 20,
+        toClubName: 'Diamantes',
+        status: TransferStatus.pending,
+      );
+      final repo = _Repo()
+        ..requests = [stale]
+        ..details = [_rejected];
+      await _pump(
+        tester,
+        repo,
+        TransferRequestDetailView(requestId: _rejected.id),
+      );
+
+      expect(find.text('Rechazada'), findsOneWidget);
+      expect(find.text('En revisión'), findsNothing);
     });
   });
 

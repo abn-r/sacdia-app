@@ -100,7 +100,7 @@ final evidenceFolderProvider = FutureProvider.autoDispose
       if (failure is NotFoundFailure) {
         throw NotFoundException(message: failure.message, code: failure.code);
       }
-      throw Exception(failure.message);
+      throw failure;
     },
     // folder puede ser null (carpeta no existe) — es un Right válido.
     (folder) => folder,

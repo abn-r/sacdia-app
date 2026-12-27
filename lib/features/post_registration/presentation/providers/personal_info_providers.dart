@@ -747,30 +747,9 @@ class SavePersonalInfoNotifier extends AsyncNotifier<void> {
     }
     ref.invalidate(personalInfoSnapshotProvider);
 
-    final selectedAllergies = ref.read(selectedAllergiesProvider);
-    if (selectedAllergies.isNotEmpty) {
-      // Post-registration flow: no severity UI yet — default to leve
-      final allergyEntries = selectedAllergies
-          .map((id) => AllergyEntry(id: id, severity: AllergySeverity.leve))
-          .toList();
-      await dataSource.saveUserAllergies(userId, allergyEntries);
-    }
-
-    final selectedDiseases = ref.read(selectedDiseasesProvider);
-    if (selectedDiseases.isNotEmpty) {
-      // Post-registration flow: no since_year UI yet — omit the field
-      final diseaseEntries =
-          selectedDiseases.map((id) => DiseaseEntry(id: id)).toList();
-      await dataSource.saveUserDiseases(userId, diseaseEntries);
-    }
-
-    final selectedMedicines = ref.read(selectedMedicinesProvider);
-    if (selectedMedicines.isNotEmpty) {
-      // Post-registration flow: no dose UI yet — omit the field
-      final medicineEntries =
-          selectedMedicines.map((id) => MedicineEntry(id: id)).toList();
-      await dataSource.saveUserMedicines(userId, medicineEntries);
-    }
+    // Alergias, enfermedades y medicamentos ya los guardó cada pantalla con su
+    // severidad, año, dosis y texto de «Otra». Volver a enviarlos desde aquí
+    // solo con el id borraría esos datos.
 
     await dataSource.completeStep2(userId);
     AppLogger.i('Paso 2 completado', tag: tag);

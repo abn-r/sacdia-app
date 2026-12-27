@@ -46,11 +46,14 @@ class MonthlyReportStatePanel extends StatelessWidget {
       context,
       monthlyReportDueDate(report, dueDay),
     );
+    final overdue = monthlyReportIsOverdue(report, dueDay);
 
     final (String title, String message) = switch (status) {
       MonthlyReportStatus.draft => (
           style.label,
-          'monthly_reports.state.draft_message'
+          (overdue
+                  ? 'monthly_reports.state.draft_overdue_message'
+                  : 'monthly_reports.state.draft_message')
               .tr(namedArgs: {'date': generationDate}),
         ),
       MonthlyReportStatus.generated => (
@@ -131,6 +134,7 @@ List<SacStateStep> monthlyReportStateSteps(
     context,
     monthlyReportDueDate(report, dueDay),
   );
+  final overdue = monthlyReportIsOverdue(report, dueDay);
 
   String? detailFor(MonthlyReportStatus step, SacStateKind kind) {
     final reached = kind != SacStateKind.pending;
@@ -141,7 +145,9 @@ List<SacStateStep> monthlyReportStateSteps(
             : 'monthly_reports.state.draft_current'.tr();
       case MonthlyReportStatus.generated:
         if (!reached) {
-          return 'monthly_reports.state.generated_pending'
+          return (overdue
+                  ? 'monthly_reports.state.generated_overdue'
+                  : 'monthly_reports.state.generated_pending')
               .tr(namedArgs: {'date': generationDate});
         }
         final generated = date(report.generatedAt);

@@ -198,7 +198,7 @@ class _CertificateProofViewerState
     final source = _source;
     if (source == null || !source.startsWith('https://')) return const [];
     return [
-      PopupMenuButton<void>(
+      PopupMenuButton<bool>(
         tooltip: 'certificate_import.viewer.more'.tr(),
         icon: const HugeIcon(
           icon: HugeIcons.strokeRoundedMoreVertical,
@@ -206,7 +206,9 @@ class _CertificateProofViewerState
         ),
         onSelected: (_) => _openExternal(),
         itemBuilder: (_) => [
-          PopupMenuItem<void>(
+          // A null value reads as «cancelled» and onSelected never runs.
+          PopupMenuItem<bool>(
+            value: true,
             child: Text('certificate_import.viewer.open_external'.tr()),
           ),
         ],

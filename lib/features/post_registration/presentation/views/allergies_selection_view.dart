@@ -3,9 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:sacdia_app/core/widgets/sac_pressable.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hugeicons/hugeicons.dart';
-import 'package:sacdia_app/core/animations/motion_tokens.dart';
-import 'package:sacdia_app/core/animations/sac_state_swap.dart';
 import 'package:sacdia_app/core/widgets/sac_dialog.dart';
+import 'package:sacdia_app/core/theme/sac_accent.dart';
+import 'package:sacdia_app/core/widgets/sac_filter_chip.dart';
 import 'package:sacdia_app/core/widgets/sac_button.dart';
 import 'package:sacdia_app/core/widgets/sac_loading.dart';
 import 'package:sacdia_app/core/widgets/fixed_input_icon_slot.dart';
@@ -19,8 +19,11 @@ import '../../../profile/presentation/widgets/medico/medico_tokens.dart';
 import '../../../profile/presentation/widgets/medico/medico_section_card.dart';
 import '../../../profile/presentation/widgets/medico/medical_chip.dart';
 import '../utils/health_selection_state.dart';
+import '../widgets/other_health_entry.dart';
 import 'package:sacdia_app/core/errors/user_error_message.dart';
 import 'package:sacdia_app/core/theme/app_theme.dart';
+import 'package:sacdia_app/core/utils/search_text.dart';
+import '../widgets/health_entry_card.dart';
 
 /// Redesigned view for managing user allergies.
 /// - AppBar: back only, no refresh, no Save
@@ -64,6 +67,12 @@ class _AllergiesSelectionViewState
   // ── GlobalKey for scroll-to ─────────────────────────────────────────────
   final Map<int, GlobalKey> _tileKeys = {};
 
+  // ── «Otra» / «Otro»: entrada que la persona escribe ──────────────────────
+  static const _i18nBase = 'post_registration.health.allergies';
+  final OtherHealthDraft _other = OtherHealthDraft();
+  int? _otherId;
+  final GlobalKey _registeredKey = GlobalKey();
+
   @override
   void initState() {
     super.initState();
@@ -75,6 +84,7 @@ class _AllergiesSelectionViewState
   @override
   void dispose() {
     _searchController.dispose();
+    _other.dispose();
     super.dispose();
   }
 
@@ -84,6 +94,14 @@ class _AllergiesSelectionViewState
     if (_serverSeeded) return;
     _serverSeeded = true;
     _serverIds = items.map((a) => a.id).toSet();
+    String? otherText;
+    for (final a in items) {
+      if (a.otherText != null) {
+        _otherId = a.id;
+        otherText = a.otherText;
+      }
+    }
+    _other.seed(otherText);
     for (final a in items) {
       _serverSeverityMap[a.id] = a.severity;
     }
@@ -165,6 +183,7 @@ class _AllergiesSelectionViewState
       if (confirmed != true) return;
       setState(() {
         _selectedIds.clear();
+        _other.reset();
         _pendingSeverityMap.clear();
         _expandedAvailableId = null;
         _noneExplicit = true;
@@ -180,7 +199,7 @@ class _AllergiesSelectionViewState
             .tr(),
         content:
             'post_registration.health.allergies.no_allergies_destructive_content'
-                .tr(namedArgs: {'count': '$count'}),
+                .plural(count, name: 'count'),
         confirmLabel: 'common.confirm'.tr(),
         confirmIsDestructive: true,
       );
@@ -209,6 +228,7 @@ class _AllergiesSelectionViewState
     setState(() {
       if (_selectedIds.contains(id)) {
         _selectedIds.remove(id);
+        if (id == _otherId) _other.reset();
         _pendingSeverityMap.remove(id);
         if (_expandedAvailableId == id) _expandedAvailableId = null;
       } else {
@@ -234,9 +254,59 @@ class _AllergiesSelectionViewState
     }
   }
 
+  /// Toque en «Otra»: la elige, o suma lo buscado a lo que ya estaba escrito.
+  void _handleOtherTap(int id, {required bool addsQuery}) {
+    final registered = _serverIds.contains(id);
+    if (_noneExplicit || (!registered && !_selectedIds.contains(id))) {
+      if (!_noneExplicit && addsQuery) _other.add(_searchQuery);
+      _handleAvailableTap(id);
+      return;
+    }
+    if (!registered && !addsQuery) {
+      _handleAvailableTap(id);
+      return;
+    }
+
+    setState(() {
+      if (addsQuery) _other.add(_searchQuery);
+      if (registered) {
+        if (addsQuery) _modifiedRegistered[id] = _registeredSeverityFor(id);
+        _expandedRegisteredId = id;
+        _searchController.clear();
+        _searchQuery = '';
+      } else {
+        _expandedAvailableId = id;
+      }
+    });
+    if (registered) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final target = _registeredKey.currentContext;
+        if (target != null) SacTopBar.revealBelowBar(target);
+      });
+    }
+  }
+
+  /// Falso (y abre el campo) si «Otra» está elegida pero sin escribir.
+  bool _otherIsWritten() {
+    final id = _otherId;
+    if (id == null || _noneExplicit || !_other.isEmpty) return true;
+    final registered = _serverIds.contains(id);
+    if (!registered && !_selectedIds.contains(id)) return true;
+    setState(() {
+      if (registered) {
+        _expandedRegisteredId = id;
+      } else {
+        _expandedAvailableId = id;
+      }
+    });
+    _other.showMissing();
+    return false;
+  }
+
   void _removeAvailable(int id) {
     setState(() {
       _selectedIds.remove(id);
+      if (id == _otherId) _other.reset();
       _pendingSeverityMap.remove(id);
       if (_expandedAvailableId == id) _expandedAvailableId = null;
     });
@@ -295,15 +365,16 @@ class _AllergiesSelectionViewState
                   listenOnly: true,
                   child: ListTile(
                     enableFeedback: false,
-                    leading: const HugeIcon(
+                    leading: HugeIcon(
                       icon: HugeIcons.strokeRoundedDelete02,
                       size: 22,
-                      color: MedicoTokens.coral600,
+                      color: Theme.of(context).colorScheme.error,
                     ),
                     title: Text(
                       'post_registration.health.allergies.remove_selection'
                           .tr(),
-                      style: const TextStyle(color: MedicoTokens.coral600),
+                      style:
+                          TextStyle(color: Theme.of(context).colorScheme.error),
                     ),
                     onTap: () async {
                       Navigator.of(ctx).pop();
@@ -338,6 +409,7 @@ class _AllergiesSelectionViewState
         await ref.read(userAllergiesProvider.notifier).deleteAllergy(allergyId);
         setState(() {
           _serverIds.remove(allergyId);
+          if (allergyId == _otherId) _other.clear();
           _serverSeverityMap.remove(allergyId);
           _modifiedRegistered.remove(allergyId);
           if (_expandedRegisteredId == allergyId) _expandedRegisteredId = null;
@@ -374,6 +446,7 @@ class _AllergiesSelectionViewState
 
   Future<void> _save(BuildContext context) async {
     if (_isSaving || !_hasPendingChanges) return;
+    if (!_otherIsWritten()) return;
 
     setState(() {
       _isSaving = true;
@@ -393,6 +466,7 @@ class _AllergiesSelectionViewState
           entries.add(AllergyEntry(
             id: id,
             severity: _registeredSeverityFor(id),
+            otherText: id == _otherId ? _other.text : null,
           ));
         }
         // Add new selections
@@ -400,6 +474,7 @@ class _AllergiesSelectionViewState
           entries.add(AllergyEntry(
             id: id,
             severity: _severityFor(id),
+            otherText: id == _otherId ? _other.text : null,
           ));
         }
       }
@@ -496,10 +571,10 @@ class _AllergiesSelectionViewState
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    const HugeIcon(
+                    HugeIcon(
                       icon: HugeIcons.strokeRoundedAlert02,
                       size: 48,
-                      color: MedicoTokens.coral600,
+                      color: Theme.of(context).colorScheme.error,
                     ),
                     const SizedBox(height: 16),
                     Text(
@@ -513,8 +588,6 @@ class _AllergiesSelectionViewState
                       icon: HugeIcons.strokeRoundedRefresh,
                       variant: SacButtonVariant.primary,
                       fullWidth: false,
-                      backgroundColor: MedicoTokens.coral500,
-                      textColor: Colors.white,
                       onPressed: () => ref.refresh(allergiesCatalogProvider),
                     ),
                   ],
@@ -528,18 +601,24 @@ class _AllergiesSelectionViewState
               }
 
               // Available = catalog minus server-registered
-              final available = catalog
-                  .where((a) => !_serverIds.contains(a.id))
-                  .where((a) =>
-                      _searchQuery.isEmpty ||
-                      a.name.toLowerCase().contains(_searchQuery.toLowerCase()))
+              final matches = catalog
+                  .where((item) => !item.isOther)
+                  .where((item) => !_serverIds.contains(item.id))
+                  .where((item) => matchesSearch(item.name, _searchQuery))
                   .toList();
+              // «Otra» siempre al final y visible: es la salida cuando la
+              // búsqueda no encuentra nada.
+              final others = catalog.where((item) => item.isOther);
+              if (others.isNotEmpty) _otherId = others.first.id;
+              final available = [...matches, ...others];
+              final otherAddsQuery =
+                  matches.isEmpty && _other.lacks(_searchQuery);
 
               return Column(
                 children: [
                   Expanded(
                     child: RefreshIndicator(
-                      color: MedicoTokens.coral500,
+                      color: SacAccent.of(context).color,
                       onRefresh: _onRefresh,
                       child: CustomScrollView(
                         physics: const AlwaysScrollableScrollPhysics(),
@@ -585,6 +664,19 @@ class _AllergiesSelectionViewState
                                       title: _registeredTitle(
                                           context, _serverIds.length),
                                       child: _RegisteredChipsSection(
+                                        key: _registeredKey,
+                                        otherId: _otherId,
+                                        otherField: OtherHealthField(
+                                          i18nBase: _i18nBase,
+                                          draft: _other,
+                                          onChanged: () => setState(() {
+                                            final id = _otherId;
+                                            if (id != null) {
+                                              _modifiedRegistered[id] =
+                                                  _registeredSeverityFor(id);
+                                            }
+                                          }),
+                                        ),
                                         serverItems: serverItems,
                                         expandedId: _expandedRegisteredId,
                                         modifiedMap: _modifiedRegistered,
@@ -677,8 +769,8 @@ class _AllergiesSelectionViewState
                                       focusedBorder: OutlineInputBorder(
                                         borderRadius: BorderRadius.circular(
                                             AppTheme.radiusSM),
-                                        borderSide: const BorderSide(
-                                            color: MedicoTokens.coral500,
+                                        borderSide: BorderSide(
+                                            color: SacAccent.of(context).color,
                                             width: 1.5),
                                       ),
                                       enabledBorder: OutlineInputBorder(
@@ -761,27 +853,51 @@ class _AllergiesSelectionViewState
                                       _selectedIds.contains(item.id);
                                   final isExpanded =
                                       _expandedAvailableId == item.id;
-                                  final severity = _severityFor(item.id);
-                                  final tone = _toneForSeverity(severity);
-                                  final toneData = m.toneFor(tone);
+
+                                  final String title;
+                                  if (!item.isOther) {
+                                    title = item.name;
+                                  } else if (otherAddsQuery) {
+                                    title = '$_i18nBase.other_add'.tr(
+                                        namedArgs: {
+                                          'text': _searchQuery.trim()
+                                        });
+                                  } else if (isSelected && !_other.isEmpty) {
+                                    title = _other.text;
+                                  } else {
+                                    title = '$_i18nBase.other_label'.tr();
+                                  }
 
                                   _tileKeys[item.id] ??= GlobalKey();
 
-                                  return _AvailableTile(
-                                    key: ValueKey(item.id),
-                                    tileKey: _tileKeys[item.id]!,
-                                    name: item.name,
+                                  return HealthEntryCard(
+                                    key: _tileKeys[item.id],
+                                    name: title,
+                                    subtitle: item.isOther && !isSelected
+                                        ? '$_i18nBase.other_helper'.tr()
+                                        : null,
                                     isSelected: isSelected,
                                     isExpanded: isExpanded,
-                                    tone: tone,
-                                    toneData: toneData,
-                                    selectedSeverity: severity,
-                                    onTap: () => _handleAvailableTap(item.id),
-                                    onSeverityChanged: (sev) {
-                                      setState(() {
-                                        _pendingSeverityMap[item.id] = sev;
-                                      });
-                                    },
+                                    onTap: () => item.isOther
+                                        ? _handleOtherTap(item.id,
+                                            addsQuery: otherAddsQuery)
+                                        : _handleAvailableTap(item.id),
+                                    editor: [
+                                      if (item.isOther)
+                                        OtherHealthField(
+                                          i18nBase: _i18nBase,
+                                          draft: _other,
+                                          onChanged: () => setState(() {}),
+                                        ),
+                                      _SeverityPicker(
+                                        selected: _severityFor(item.id),
+                                        toneFor: _toneForSeverity,
+                                        onChanged: (sev) => setState(() =>
+                                            _pendingSeverityMap[item.id] = sev),
+                                      ),
+                                    ],
+                                    removeLabel:
+                                        '$_i18nBase.remove_selection'.tr(),
                                     onRemove: () => _removeAvailable(item.id),
                                   );
                                 },
@@ -827,6 +943,8 @@ class _AllergiesSelectionViewState
 
 class _RegisteredChipsSection extends StatelessWidget {
   final List<AllergyModel> serverItems;
+  final int? otherId;
+  final Widget otherField;
   final int? expandedId;
   final Map<int, AllergySeverity> modifiedMap;
   final Map<int, AllergySeverity> serverSeverityMap;
@@ -838,6 +956,9 @@ class _RegisteredChipsSection extends StatelessWidget {
   final AllergySeverity Function(int) registeredSeverityFor;
 
   const _RegisteredChipsSection({
+    super.key,
+    required this.otherId,
+    required this.otherField,
     required this.serverItems,
     required this.expandedId,
     required this.modifiedMap,
@@ -889,16 +1010,24 @@ class _RegisteredChipsSection extends StatelessWidget {
         ),
         if (expanded != null) ...[
           const SizedBox(height: 8),
-          _CompactSeverityEditor(
+          if (expanded.id == otherId) ...[
+            otherField,
+            const SizedBox(height: 12),
+          ],
+          _SeverityPicker(
             selected: registeredSeverityFor(expanded.id),
+            toneFor: toneForSeverity,
             onChanged: (s) => onSeverityChange(expanded.id, s),
           ),
           const SizedBox(height: 4),
-          SacButton.text(
-            text: 'post_registration.health.allergies.delete_dialog_title'.tr(),
-            icon: HugeIcons.strokeRoundedDelete02,
-            color: MedicoTokens.coral600,
-            onPressed: () => onRemove(expanded.id, expanded.name),
+          Center(
+            child: SacButton.text(
+              text:
+                  'post_registration.health.allergies.delete_dialog_title'.tr(),
+              icon: HugeIcons.strokeRoundedDelete02,
+              color: Theme.of(context).colorScheme.error,
+              onPressed: () => onRemove(expanded.id, expanded.name),
+            ),
           ),
         ],
       ],
@@ -907,183 +1036,53 @@ class _RegisteredChipsSection extends StatelessWidget {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Available tile (idle + expanded inline editor)
+// Severity picker
 // ─────────────────────────────────────────────────────────────────────────────
 
-class _AvailableTile extends StatelessWidget {
-  final Key tileKey;
-  final String name;
-  final bool isSelected;
-  final bool isExpanded;
-  final SeverityTone tone;
-  final ChipTone toneData;
-  final AllergySeverity selectedSeverity;
-  final VoidCallback onTap;
-  final ValueChanged<AllergySeverity> onSeverityChanged;
-  final VoidCallback onRemove;
-
-  const _AvailableTile({
-    super.key,
-    required this.tileKey,
-    required this.name,
-    required this.isSelected,
-    required this.isExpanded,
-    required this.tone,
-    required this.toneData,
-    required this.selectedSeverity,
-    required this.onTap,
-    required this.onSeverityChanged,
-    required this.onRemove,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final m = MedicoTokens.of(context);
-    return Container(
-      key: tileKey,
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 1),
-      decoration: BoxDecoration(
-        color: isSelected ? toneData.bg : m.paper,
-        borderRadius: BorderRadius.circular(AppTheme.radiusSM),
-        border: Border(
-          left: isSelected
-              ? BorderSide(color: toneData.dot, width: 3)
-              : BorderSide.none,
-        ),
-      ),
-      child: AnimatedSize(
-        duration: SacMotion.reduceMotionOf(context)
-            ? Duration.zero
-            : SacMotion.standard,
-        curve: SacMotion.easeInOut,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            SacInkWell(
-              onTap: onTap,
-              borderRadius: BorderRadius.circular(AppTheme.radiusSM),
-              child: Padding(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        name,
-                        style: TextStyle(
-                          fontSize: SacFontSize.titleMedium,
-                          fontWeight:
-                              isSelected ? FontWeight.w600 : FontWeight.w500,
-                          color: m.textPrimary,
-                        ),
-                      ),
-                    ),
-                    SacStateSwap(
-                      duration: SacMotion.press,
-                      child: isSelected
-                          ? HugeIcon(
-                              key: const ValueKey('med-tick-on'),
-                              icon: HugeIcons.strokeRoundedTick02,
-                              size: 20,
-                              color: toneData.dot,
-                            )
-                          : const SizedBox(
-                              key: ValueKey('med-tick-off'),
-                              width: 20,
-                              height: 20,
-                            ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            if (isExpanded)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _CompactSeverityEditor(
-                      selected: selectedSeverity,
-                      onChanged: onSeverityChanged,
-                    ),
-                    const SizedBox(height: 8),
-                    SacButton.text(
-                      text:
-                          'post_registration.health.allergies.remove_selection'
-                              .tr(),
-                      color: m.iconMuted,
-                      onPressed: onRemove,
-                    ),
-                  ],
-                ),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Compact severity editor (SegmentedButton)
-// ─────────────────────────────────────────────────────────────────────────────
-
-class _CompactSeverityEditor extends StatelessWidget {
+class _SeverityPicker extends StatelessWidget {
   final AllergySeverity selected;
+  final SeverityTone Function(AllergySeverity) toneFor;
   final ValueChanged<AllergySeverity> onChanged;
 
-  const _CompactSeverityEditor({
+  const _SeverityPicker({
     required this.selected,
+    required this.toneFor,
     required this.onChanged,
   });
 
   @override
   Widget build(BuildContext context) {
     final m = MedicoTokens.of(context);
-    return SegmentedButton<AllergySeverity>(
-      segments: [
-        ButtonSegment(
-          value: AllergySeverity.leve,
-          label: Text(
-            'profile.medical_info.severity.leve'.tr(),
-            style: const TextStyle(fontSize: SacFontSize.bodySmall),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'post_registration.allergies.severity_label'.tr(),
+          style: TextStyle(
+            fontSize: SacFontSize.bodyMedium,
+            fontWeight: FontWeight.w600,
+            color: m.textPrimary,
           ),
         ),
-        ButtonSegment(
-          value: AllergySeverity.media,
-          label: Text(
-            'profile.medical_info.severity.media'.tr(),
-            style: const TextStyle(fontSize: SacFontSize.bodySmall),
-          ),
-        ),
-        ButtonSegment(
-          value: AllergySeverity.alta,
-          label: Text(
-            'profile.medical_info.severity.alta'.tr(),
-            style: const TextStyle(fontSize: SacFontSize.bodySmall),
-          ),
+        Wrap(
+          spacing: 8,
+          children: [
+            for (final severity in AllergySeverity.values)
+              SacFilterChip(
+                label: severity.i18nKey.tr(),
+                selected: severity == selected,
+                variant: SacFilterChipVariant.quiet,
+                accentBackground: severity == selected
+                    ? m.toneFor(toneFor(severity)).bg
+                    : null,
+                accentForeground: severity == selected
+                    ? m.toneFor(toneFor(severity)).fg
+                    : null,
+                onTap: () => onChanged(severity),
+              ),
+          ],
         ),
       ],
-      selected: {selected},
-      onSelectionChanged: (s) {
-        if (s.isNotEmpty) onChanged(s.first);
-      },
-      style: ButtonStyle(
-        visualDensity: VisualDensity.compact,
-        backgroundColor: WidgetStateProperty.resolveWith((states) {
-          if (states.contains(WidgetState.selected)) {
-            return MedicoTokens.coral500;
-          }
-          return m.paper;
-        }),
-        foregroundColor: WidgetStateProperty.resolveWith((states) {
-          if (states.contains(WidgetState.selected)) {
-            return Colors.white;
-          }
-          return m.iconMuted;
-        }),
-      ),
     );
   }
 }
@@ -1231,8 +1230,7 @@ class _StickyFooter extends StatelessWidget {
 
   String _counterText() {
     if (pendingCount == 0) {
-      return 'common.no_pending_changes'
-          .tr(namedArgs: {'count': '$registeredCount'});
+      return 'common.no_pending_changes'.plural(registeredCount, name: 'count');
     }
     if (pendingCount == 1) {
       return 'common.pending_changes_one'
@@ -1276,8 +1274,6 @@ class _StickyFooter extends StatelessWidget {
             variant: SacButtonVariant.primary,
             fullWidth: false,
             isLoading: isSaving,
-            backgroundColor: MedicoTokens.coral500,
-            textColor: Colors.white,
             onPressed: canSave && !isSaving ? onSave : null,
           ),
         ],

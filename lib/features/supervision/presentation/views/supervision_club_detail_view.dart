@@ -8,7 +8,6 @@ import 'package:sacdia_app/core/theme/sac_colors.dart';
 import 'package:sacdia_app/core/widgets/sac_error_state.dart';
 import 'package:sacdia_app/core/widgets/sac_list_row.dart';
 import 'package:sacdia_app/core/widgets/sac_skeleton.dart';
-import 'package:sacdia_app/core/widgets/sac_tone.dart';
 import 'package:sacdia_app/core/widgets/sac_top_bar.dart';
 import 'package:sacdia_app/core/widgets/sac_value_row.dart';
 import 'package:sacdia_app/core/widgets/status_progress/sac_grouped_section.dart';
@@ -248,8 +247,7 @@ class _InactivePanel extends StatelessWidget {
   }
 }
 
-/// Members, invested, attendance and the pending role requests. The pending
-/// ones read in the warning tone when there are any.
+/// Members, invested and attendance.
 class _Figures extends StatelessWidget {
   const _Figures({required this.overview});
 
@@ -274,11 +272,6 @@ class _Figures extends StatelessWidget {
             value: supervisionPercent(attendance),
             label: 'supervision.clubs.attendance'.tr(),
           ),
-        SupervisionFigure(
-          value: supervisionCount(context, overview.pendingRequests),
-          label: 'supervision.clubs.pending_roles'.tr(),
-          tone: overview.pendingRequests > 0 ? SacTone.warning : null,
-        ),
       ],
     );
   }

@@ -32,6 +32,7 @@ Map<String, String> _load(String locale) {
 
 /// Códigos de error nuevos de Phase 2 (2a) que la app debe traducir (FP-68).
 const _phase2ErrorCodes = [
+  'USER_BIRTHDAY_REQUIRED',
   'GUARDIANSHIP_NOT_FOUND',
   'GUARDIANSHIP_DEPENDENT_AGE_OUT_OF_RANGE',
   'GUARDIANSHIP_GUARDIAN_NOT_ADULT',

@@ -4,6 +4,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sacdia_app/core/utils/club_monogram.dart';
 import 'package:sacdia_app/core/theme/app_theme.dart';
 import 'package:sacdia_app/core/widgets/sac_tone.dart';
 import 'package:sacdia_app/features/supervision/domain/entities/supervision_annual_progress.dart';
@@ -24,11 +25,11 @@ Widget _host(Widget child, {double textScale = 1}) => MaterialApp(
 void main() {
   group('monogram and initials', () {
     test('monogram: first two letters of the first word, uppercase', () {
-      expect(supervisionMonogramLetters('Pléyades'), 'PL');
-      expect(supervisionMonogramLetters('Estrella del Mar'), 'ES');
-      expect(supervisionMonogramLetters('  orión '), 'OR');
-      expect(supervisionMonogramLetters('A'), 'A');
-      expect(supervisionMonogramLetters(''), '·');
+      expect(clubMonogram('Pléyades'), 'PL');
+      expect(clubMonogram('Estrella del Mar'), 'ES');
+      expect(clubMonogram('  orión '), 'OR');
+      expect(clubMonogram('A'), 'A');
+      expect(clubMonogram(''), '·');
     });
 
     test('initials: first letter of the first two words', () {

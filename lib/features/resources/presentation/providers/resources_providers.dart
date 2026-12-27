@@ -77,7 +77,7 @@ final resourceCategoriesProvider =
   final result =
       await getCategories(const NoParams(), cancelToken: cancelToken);
   return result.fold(
-    (failure) => throw Exception(failure.message),
+    (failure) => throw failure,
     (categories) => categories,
   );
 });
@@ -105,7 +105,7 @@ final resourcesProvider =
   );
 
   return result.fold(
-    (failure) => throw Exception(failure.message),
+    (failure) => throw failure,
     (paginated) => paginated,
   );
 });
@@ -359,7 +359,7 @@ final resourceFacetProvider = FutureProvider.autoDispose
   );
 
   return result.fold(
-    (failure) => throw Exception(failure.message),
+    (failure) => throw failure,
     (paginated) {
       final counts = <int, int>{};
       final names = <int, String>{};

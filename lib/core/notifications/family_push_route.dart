@@ -11,6 +11,9 @@ enum FamilyPushKind {
   /// Se subió una ficha o evidencia de un menor.
   evidenceUploaded,
 
+  /// El club devolvió la ficha de un menor: el tutor debe subir otra.
+  consentReturned,
+
   /// El menor cumplió la edad de acceso propio (13): el tutor puede darle uno.
   ageNudge,
 
@@ -46,6 +49,8 @@ const Map<String, FamilyPushKind> _kindByType = {
   'dependent_security': FamilyPushKind.security,
   'family:evidence_uploaded': FamilyPushKind.evidenceUploaded,
   'dependent_evidence_uploaded': FamilyPushKind.evidenceUploaded,
+  'family:consent_returned': FamilyPushKind.consentReturned,
+  'dependent_consent_returned': FamilyPushKind.consentReturned,
   'family:age_nudge': FamilyPushKind.ageNudge,
   'dependent_age_milestone': FamilyPushKind.ageNudge,
   'family:teen_reminder': FamilyPushKind.teenReminder,

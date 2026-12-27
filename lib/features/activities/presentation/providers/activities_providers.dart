@@ -200,7 +200,7 @@ final attendanceRosterProvider = FutureProvider.autoDispose
             activityId,
           );
   return result.fold(
-    (failure) => throw Exception(failure.message),
+    (failure) => throw failure,
     (members) => members,
   );
 });
@@ -519,7 +519,7 @@ final clubSectionsForActivityProvider =
     cancelToken: cancelToken,
   );
   return result.fold(
-    (failure) => throw Exception(failure.message),
+    (failure) => throw failure,
     (sections) => sections,
   );
 });
@@ -529,7 +529,7 @@ final activitySeriesProvider = FutureProvider.autoDispose
   final repository = ref.read(activitiesRepositoryProvider);
   final result = await repository.getActivitySeries(seriesId);
   return result.fold(
-    (failure) => throw Exception(failure.message),
+    (failure) => throw failure,
     (series) => series,
   );
 });

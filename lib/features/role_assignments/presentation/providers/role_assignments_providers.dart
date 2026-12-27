@@ -35,7 +35,7 @@ final roleAssignmentsProvider =
   final repo = ref.read(roleAssignmentsRepositoryProvider);
   final result = await repo.getAssignments(cancelToken: cancelToken);
   return result.fold(
-    (failure) => throw Exception(failure.message),
+    (failure) => throw failure,
     (assignments) => assignments,
   );
 });

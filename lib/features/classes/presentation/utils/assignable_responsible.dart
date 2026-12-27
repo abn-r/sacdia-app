@@ -7,6 +7,6 @@ import 'package:sacdia_app/features/members/domain/entities/club_member.dart';
 bool isAssignableResponsible(ClubMember member) {
   if (!member.classCounselorEligible) return false;
 
-  final role = canonicalClubRoleName(member.clubRole);
-  return role == ClubRoleNames.counselor || role == ClubRoleNames.secretary;
+  return member.roleNames.map(canonicalClubRoleName).any((role) =>
+      role == ClubRoleNames.counselor || role == ClubRoleNames.secretary);
 }

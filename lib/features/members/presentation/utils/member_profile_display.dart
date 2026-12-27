@@ -45,3 +45,12 @@ Uri? memberPhoneDialUri(String rawPhone) {
 
   return Uri(scheme: 'tel', path: phone);
 }
+
+/// El servidor guarda el género como `M` / `F`; un valor desconocido se
+/// muestra tal cual.
+String formatMemberGenderDisplay(String gender) =>
+    switch (gender.trim().toUpperCase()) {
+      'M' => 'profile.edit.gender_male'.tr(),
+      'F' => 'profile.edit.gender_female'.tr(),
+      _ => gender,
+    };

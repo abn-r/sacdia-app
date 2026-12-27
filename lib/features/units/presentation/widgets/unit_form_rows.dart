@@ -294,7 +294,7 @@ class UnitFormShowMoreRow extends StatelessWidget {
         constraints: const BoxConstraints(minHeight: 48),
         child: Center(
           child: Text(
-            'units.form.show_remaining'.tr(namedArgs: {'count': '$remaining'}),
+            'units.form.show_remaining'.plural(remaining, name: 'count'),
             style: TextStyle(
               fontSize: SacFontSize.bodyMedium,
               fontWeight: FontWeight.w600,

@@ -41,8 +41,10 @@ class Validators {
   static const int newPasswordMinLength = 12;
   static const int newPasswordMaxLength = 128;
 
-  /// Caracteres especiales que el backend acepta en una contraseña nueva.
-  static const String newPasswordSpecialChars = r'@$!%*?&';
+  /// Símbolo de una contraseña nueva: cualquier carácter que no sea letra,
+  /// número ni espacio (también el guion que usan las sugeridas por iOS).
+  static final RegExp newPasswordSymbol =
+      RegExp(r'[^\p{L}\p{M}\p{N}\s]', unicode: true);
 
   /// Valida la contraseña del LOGIN: solo que no esté vacía. Las cuentas
   /// creadas antes de la política de 12 caracteres siguen pudiendo entrar,
@@ -60,8 +62,7 @@ class Validators {
   /// nunca mande una contraseña que el servidor rechace:
   ///   - 12 a 128 caracteres
   ///   - al menos una mayúscula, una minúscula y un dígito
-  ///   - al menos un carácter especial de `@$!%*?&`
-  ///   - el primer carácter es una letra, un dígito o uno de `@$!%*?&`
+  ///   - al menos un símbolo ([newPasswordSymbol])
   static String? validatePassword(String? value) {
     if (value == null || value.isEmpty) {
       return tr('core.validators.password_required');
@@ -87,12 +88,8 @@ class Validators {
       return tr('core.validators.password_number');
     }
 
-    if (!RegExp(r'[@$!%*?&]').hasMatch(value)) {
+    if (!newPasswordSymbol.hasMatch(value)) {
       return tr('core.validators.password_special');
-    }
-
-    if (!RegExp(r'^[A-Za-z0-9@$!%*?&]').hasMatch(value)) {
-      return tr('core.validators.password_first_char');
     }
 
     return null;
@@ -142,7 +139,8 @@ class Validators {
   /// Valida un campo requerido
   static String? validateRequired(String? value, String fieldName) {
     if (value == null || value.isEmpty) {
-      return '${fieldName.substring(0, 1).toUpperCase()}${fieldName.substring(1)} es requerido';
+      return tr('core.validators.field_required',
+          namedArgs: {'field': fieldName});
     }
 
     return null;

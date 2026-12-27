@@ -64,6 +64,7 @@ abstract final class InsuranceOverviewModel {
       name: json['name']?.toString() ?? '',
       picture: _text(json['picture']),
       roleLabel: _text(json['role_label']),
+      gender: _text(json['gender']),
       isStaff: json['is_staff'] == true,
       status: InsurancePersonStatus.fromApi(json['status']?.toString()),
       coverage: coverage == null ? null : _coverage(coverage),

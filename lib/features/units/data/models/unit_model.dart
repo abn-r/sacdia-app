@@ -80,6 +80,18 @@ class UnitModel extends Unit {
         .cast<UnitMember>()
         .toList();
 
+    // Personas, no filas de `unit_members`: capitán y secretaria cuentan aunque
+    // no estén en la lista; los consejeros nunca (igual que `scoring_members`).
+    final people = <String>{
+      for (final m in members) m.id,
+      json['captain_id']?.toString() ?? '',
+      json['secretary_id']?.toString() ?? '',
+    }.difference({
+      '',
+      json['advisor_id']?.toString() ?? '',
+      json['substitute_advisor_id']?.toString() ?? '',
+    });
+
     // Planilla de puntos (backend nuevo). Ausente = null -> fallback.
     final rawScoring = json['scoring_members'];
     final scoringMembers = rawScoring is List
@@ -95,7 +107,7 @@ class UnitModel extends Unit {
       id: _parseInt(json['unit_id']) ?? 0,
       name: json['name']?.toString() ?? 'Sin nombre',
       type: typeName,
-      memberCount: members.length,
+      memberCount: people.length,
       leaderName: captainName,
       clubTypeId:
           _parseInt(json['club_type_id'] ?? clubTypeData?['club_type_id']),

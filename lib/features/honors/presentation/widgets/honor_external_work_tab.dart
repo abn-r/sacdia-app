@@ -460,6 +460,7 @@ class _EvidenceThumbnail extends StatelessWidget {
                 top: 4,
                 right: 4,
                 child: Container(
+                  alignment: Alignment.center,
                   width: 18,
                   height: 18,
                   decoration: BoxDecoration(

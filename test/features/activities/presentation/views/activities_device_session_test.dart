@@ -414,7 +414,11 @@ void main() {
   group('ActivityDetailView on an account (control)', () {
     testWidgets('the same permissions open every staff action', (tester) async {
       final repo = _SpyRepo();
-      final activity = _activity(platform: 1, attendees: const ['a']);
+      final activity = _activity(
+        platform: 1,
+        attendees: const ['a'],
+        date: DateTime.now(),
+      );
       await pumpScreen(
         tester,
         ActivityDetailView(activityId: activity.id),
@@ -431,6 +435,23 @@ void main() {
       expect(find.text('ASISTENCIA'), findsOneWidget);
       expect(find.text('Confirmar asistencia'), findsOneWidget);
       expect(repo.calls, contains('getMyRsvp'));
+    });
+
+    testWidgets('a virtual activity confirms nobody before its day',
+        (tester) async {
+      final activity = _activity(platform: 1, attendees: const []);
+      await pumpScreen(
+        tester,
+        ActivityDetailView(activityId: activity.id),
+        user: _staffAccount(),
+        overrides: [
+          activityDetailProvider.overrideWith((ref, id) async => activity),
+          activitiesRepositoryProvider.overrideWithValue(_SpyRepo()),
+        ],
+      );
+
+      expect(find.text('ASISTENCIA'), findsOneWidget);
+      expect(find.text('Confirmar asistencia'), findsNothing);
     });
 
     testWidgets('staff gets the attendance footer on an in-person activity',

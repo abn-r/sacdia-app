@@ -243,8 +243,7 @@ class _PendingCard extends StatelessWidget {
 
   const _PendingCard({
     this.showButton = false,
-    this.subtitle =
-        'El club aún no ha completado la inscripción para este año.',
+    required this.subtitle,
     this.onTap,
   });
 

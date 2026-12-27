@@ -83,6 +83,19 @@ void main() {
   });
 
   group('ErrorInterceptor.onError (badResponse)', () {
+    // Los data sources caen a «Sin conexión» cuando `DioException.message` es
+    // null: con respuesta del servidor el motivo tiene que viajar en él.
+    for (final status in [403, 422, 409, 500]) {
+      test('should expose the server reason on the DioException for $status',
+          () async {
+        final err = await _failure(
+          _dioWith(status, {'code': 'X', 'message': 'No tienes permiso'}),
+        );
+
+        expect(err.message, 'No tienes permiso');
+      });
+    }
+
     test(
         'should keep the response and use the first message when the '
         'message is a list (VALIDATION_FAILED)', () async {

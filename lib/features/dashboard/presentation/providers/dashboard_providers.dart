@@ -6,8 +6,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/auth/acting_for_session.dart';
 import '../../../../core/constants/app_constants.dart';
+import '../../../../core/errors/failures.dart';
 import '../../../../core/storage/local_storage.dart';
 import '../../../../core/usecases/usecase.dart';
+import '../../../../core/utils/extensions.dart';
 import '../../../../providers/dio_provider.dart';
 import '../../../../providers/storage_provider.dart';
 import '../../../auth/presentation/providers/auth_providers.dart';
@@ -344,9 +346,14 @@ class DashboardNotifier extends AsyncNotifier<DashboardSummary?> {
     );
   }
 
-  /// Recargar los datos del dashboard
-  Future<void> refresh() async {
-    state = const AsyncValue.loading();
+  /// Recargar los datos del dashboard.
+  ///
+  /// Si ya había un resumen en pantalla se queda visible mientras recarga y
+  /// también si la recarga falla: en ese caso devuelve el fallo para que la
+  /// vista avise. Sin resumen previo, el fallo queda en el estado.
+  Future<Failure?> refresh() async {
+    final previous = state.currentValue;
+    if (previous == null) state = const AsyncValue.loading();
 
     final cancelToken = CancelToken();
     ref.onDispose(() => cancelToken.cancel());
@@ -358,7 +365,7 @@ class DashboardNotifier extends AsyncNotifier<DashboardSummary?> {
     );
     if (userId == null || activeAssignmentId == null) {
       state = const AsyncValue.data(null);
-      return;
+      return null;
     }
 
     final storage = ref.read(localStorageProvider);
@@ -372,13 +379,16 @@ class DashboardNotifier extends AsyncNotifier<DashboardSummary?> {
       cancelToken: cancelToken,
     );
 
-    final summary = result.fold((_) => null, (dashboard) => dashboard);
+    final (failure, summary) = result.fold(
+      (failure) => (failure, null),
+      (dashboard) => (null, dashboard),
+    );
     if (summary == null) {
-      state = result.fold(
-        (failure) => AsyncValue.error(failure.message, StackTrace.current),
-        (_) => const AsyncValue.data(null),
-      );
-      return;
+      if (failure != null && previous != null) return failure;
+      state = failure == null
+          ? const AsyncValue.data(null)
+          : AsyncValue.error(failure, StackTrace.current);
+      return failure;
     }
 
     await _saveCachedDashboardSummary(
@@ -388,6 +398,7 @@ class DashboardNotifier extends AsyncNotifier<DashboardSummary?> {
     );
     _publishWidget(summary);
     state = AsyncValue.data(summary);
+    return null;
   }
 }
 

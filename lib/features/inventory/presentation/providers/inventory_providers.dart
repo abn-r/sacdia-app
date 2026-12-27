@@ -20,6 +20,7 @@ import '../../domain/usecases/get_inventory_item.dart';
 import '../../domain/usecases/get_inventory_items.dart';
 import '../../domain/usecases/update_inventory_item.dart';
 import '../../domain/usecases/upload_inventory_evidence.dart';
+import 'package:sacdia_app/core/utils/search_text.dart';
 
 // ── Infrastructure ──────────────────────────────────────────────────────────────
 
@@ -223,10 +224,8 @@ class InventoryFilters {
     var result = items.where((item) {
       // Búsqueda por nombre/descripción
       if (searchQuery.isNotEmpty) {
-        final query = searchQuery.toLowerCase();
-        final nameMatch = item.name.toLowerCase().contains(query);
-        final descMatch =
-            item.description?.toLowerCase().contains(query) ?? false;
+        final nameMatch = matchesSearch(item.name, searchQuery);
+        final descMatch = matchesSearch(item.description, searchQuery);
         if (!nameMatch && !descMatch) return false;
       }
       // Filtro por categoría

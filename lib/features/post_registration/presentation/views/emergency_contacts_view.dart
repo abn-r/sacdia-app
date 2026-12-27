@@ -162,7 +162,8 @@ class EmergencyContactsView extends ConsumerWidget {
                   // Información sobre límite
                   Container(
                     width: double.infinity,
-                    padding: const EdgeInsets.all(16),
+                    padding: SacTopBar.paddingBelowBar(
+                        context, const EdgeInsets.all(16)),
                     color: contacts.length >= 5
                         ? context.sac.warningContainer
                         : SacAccent.of(context).light,
@@ -202,8 +203,7 @@ class EmergencyContactsView extends ConsumerWidget {
                   // Lista de contactos
                   Expanded(
                     child: ListView.builder(
-                      padding: SacTopBar.paddingBelowBar(
-                          context, const EdgeInsets.all(16)),
+                      padding: const EdgeInsets.all(16),
                       itemCount: contacts.length,
                       itemBuilder: (context, index) {
                         final contact = contacts[index];

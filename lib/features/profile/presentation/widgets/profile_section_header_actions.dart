@@ -6,6 +6,7 @@ import 'package:hugeicons/hugeicons.dart';
 import 'package:sacdia_app/core/animations/page_transitions.dart';
 import 'package:sacdia_app/core/config/route_access.dart';
 import 'package:sacdia_app/core/config/route_names.dart';
+import 'package:sacdia_app/core/config/route_reach.dart';
 import 'package:sacdia_app/core/theme/sac_colors.dart';
 import 'package:sacdia_app/core/widgets/sac_pressable.dart';
 import 'package:sacdia_app/features/certifications/presentation/providers/certifications_providers.dart';
@@ -39,7 +40,10 @@ class ProfileClassesHeaderActions extends ConsumerWidget {
       },
       onRefresh: onRefresh,
       // Inscribirse en una clase escribe: el teléfono vinculado no puede.
-      showAdd: !isEmpty && ref.watch(routeAccessProvider).canEnrollClass,
+      // Sin club no se llega a las clases.
+      showAdd: !isEmpty &&
+          ref.watch(routeAccessProvider).canEnrollClass &&
+          ref.watch(canReachRouteProvider(RouteNames.homeClasses)),
     );
   }
 }
@@ -67,7 +71,8 @@ class ProfileCertificationsHeaderActions extends ConsumerWidget {
           'profile.certifications_section.browse_certifications'.tr(),
       onAdd: () => context.push(RouteNames.homeCertifications),
       onRefresh: onRefresh,
-      showAdd: !isEmpty,
+      showAdd: !isEmpty &&
+          ref.watch(canReachRouteProvider(RouteNames.homeCertifications)),
     );
   }
 }
@@ -90,7 +95,8 @@ class ProfileHonorsHeaderActions extends ConsumerWidget {
       addSemanticLabel: 'profile.honors_section.add_honor'.tr(),
       onAdd: () => context.push(RouteNames.homeHonors),
       onRefresh: onRefresh,
-      showAdd: !isEmpty,
+      showAdd:
+          !isEmpty && ref.watch(canReachRouteProvider(RouteNames.homeHonors)),
     );
   }
 }

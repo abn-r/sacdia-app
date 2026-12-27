@@ -10,7 +10,6 @@ import 'package:intl/intl.dart';
 import 'package:sacdia_app/core/errors/forbidden.dart';
 import 'package:sacdia_app/core/widgets/sac_error_state.dart';
 import 'package:sacdia_app/core/widgets/sac_skeleton.dart';
-import 'package:sacdia_app/core/widgets/sac_tone.dart';
 import 'package:sacdia_app/core/widgets/status_progress/sac_state_panel.dart';
 import 'package:sacdia_app/features/supervision/domain/entities/supervision_club.dart';
 import 'package:sacdia_app/features/supervision/presentation/views/supervision_club_detail_view.dart';
@@ -294,7 +293,6 @@ void main() {
             overview: clubOverview(
               activeMembers: 40,
               invested: 6,
-              pending: 2,
               attendance: 87.5,
             ),
           ),
@@ -306,34 +304,11 @@ void main() {
       expect(find.text('40'), findsOneWidget);
       expect(find.text('Investidos este año'), findsOneWidget);
       expect(find.text('6'), findsOneWidget);
-      expect(find.text('Cargos por aprobar'), findsOneWidget);
-      expect(find.text('2'), findsOneWidget);
+      expect(find.text('Cargos por aprobar'), findsNothing);
       expect(find.text('Asistencia promedio'), findsOneWidget);
-      expect(find.text('87%'), findsOneWidget);
+      expect(find.text('88%'), findsOneWidget);
       expect(find.textContaining('No se pudieron cargar las cifras'),
           findsNothing);
-    });
-
-    Future<SacTone?> pendingTone(WidgetTester tester, int pending) async {
-      await _pump(
-        tester,
-        repo: _repoWith(clubSummary(overview: clubOverview(pending: pending))),
-      );
-      return tester
-          .widget<SupervisionFiguresCard>(find.byType(SupervisionFiguresCard))
-          .figures
-          .singleWhere((f) => f.label == 'Cargos por aprobar')
-          .tone;
-    }
-
-    testWidgets('pending role requests read warning when there are any', (
-      tester,
-    ) async {
-      expect(await pendingTone(tester, 2), SacTone.warning);
-    });
-
-    testWidgets('no pending role requests keep the plain tone', (tester) async {
-      expect(await pendingTone(tester, 0), isNull);
     });
 
     testWidgets('null attendance hides only that figure', (tester) async {
@@ -566,7 +541,6 @@ void main() {
         overview: clubOverview(
           activeMembers: 1234567,
           invested: 1234567,
-          pending: 1234567,
           events: [
             SupervisionClubEvent(
               id: 1,

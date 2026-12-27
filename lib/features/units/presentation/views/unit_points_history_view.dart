@@ -209,9 +209,7 @@ class _WeekCard extends StatelessWidget {
                   ),
                   const SizedBox(width: 12),
                   Text(
-                    'units.list.points'.tr(
-                      namedArgs: {'points': '${record.points}'},
-                    ),
+                    'units.list.points'.plural(record.points, name: 'points'),
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                           color: record.points > 0 ? accent : c.textTertiary,
                           fontWeight: FontWeight.w700,

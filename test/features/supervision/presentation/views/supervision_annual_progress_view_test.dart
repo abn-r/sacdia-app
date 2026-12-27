@@ -520,7 +520,7 @@ void main() {
       // No current medal: the points stand alone.
       expect(find.text('Club Sin Medalla'), findsOneWidget);
       expect(find.text('12.5 pts'), findsOneWidget);
-      expect(find.text('2%'), findsOneWidget);
+      expect(find.text('3%'), findsOneWidget);
     });
 
     testWidgets('the tier name is bold and the row has the medal of its tier', (

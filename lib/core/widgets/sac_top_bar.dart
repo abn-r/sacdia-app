@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
@@ -105,9 +106,12 @@ class SacTopBar extends StatelessWidget implements PreferredSizeWidget {
   }) {
     final viewport = Scrollable.maybeOf(target)?.position.viewportDimension;
     final inset = frostedInset(target) + 12;
-    final alignment = (viewport == null || viewport <= 0)
-        ? 0.0
-        : (inset / viewport).clamp(0.0, 0.5);
+    // `alignment` reparte el espacio que sobra del viewport, no el viewport
+    // entero: sin restar el alto del destino, uno alto queda bajo la barra.
+    final box = target.findRenderObject();
+    final free = (viewport ?? 0) -
+        (box is RenderBox && box.hasSize ? box.size.height : 0);
+    final alignment = free <= inset ? 0.0 : inset / free;
     return Scrollable.ensureVisible(
       target,
       alignment: alignment,
@@ -184,8 +188,8 @@ class SacTopBar extends StatelessWidget implements PreferredSizeWidget {
 
 /// Desenfoque progresivo detrás de una [SacTopBar] con [SacTopBar.frosted].
 ///
-/// El blur es máximo arriba y se disuelve hacia abajo, [fadeExtension] px
-/// por debajo de la barra. El título queda nítido porque la barra no pinta fondo.
+/// El blur es máximo arriba y se disuelve hacia abajo, [fadeBelow] px por
+/// debajo de la barra. El título queda nítido porque la barra no pinta fondo.
 class SacFrostedVeil extends StatelessWidget {
   const SacFrostedVeil({super.key, required this.child, this.tint});
 
@@ -194,8 +198,14 @@ class SacFrostedVeil extends StatelessWidget {
   /// Color del velo. Su alfa es la opacidad máxima, arriba del todo.
   final Color? tint;
 
-  /// Cuánto sigue el blur por debajo de la barra, en px lógicos.
+  /// Cuánto sigue el blur por debajo de la barra, como máximo, en px lógicos.
   static const double fadeExtension = 44;
+
+  /// El blur baja de forma lineal desde arriba. Con una barra más corta (sin
+  /// status bar: la franja «Viendo como», o Android) los mismos 44 px dejarían
+  /// borroso el primer contenido, así que la cola encoge con la barra.
+  static double fadeBelow(double barHeight) =>
+      math.min(fadeExtension, barHeight * 0.38);
 
   @override
   Widget build(BuildContext context) {
@@ -214,7 +224,7 @@ class SacFrostedVeil extends StatelessWidget {
           top: 0,
           left: 0,
           right: 0,
-          height: top + fadeExtension,
+          height: top + fadeBelow(top),
           child: IgnorePointer(
             child: Haze(
               edge: HazeEdge.top,

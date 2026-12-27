@@ -346,8 +346,10 @@ class _SacButtonState extends State<SacButton> {
       case SacButtonVariant.primary:
         return accent.onColor;
       case SacButtonVariant.destructive:
-      case SacButtonVariant.success:
         return Colors.white;
+      case SacButtonVariant.success:
+        // White on this green is 2.3:1; ink is the pair for the solid fill.
+        return context.sac.onSuccess;
       case SacButtonVariant.secondary:
         return accent.dark;
       case SacButtonVariant.outline:

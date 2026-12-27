@@ -1,3 +1,4 @@
+import 'package:easy_localization/easy_localization.dart';
 import 'dart:io';
 
 import 'package:dartz/dartz.dart';
@@ -34,7 +35,7 @@ class UploadRequirementEvidence
     if (mimeType == null || !_allowedMimeTypes.contains(mimeType)) {
       return Left(
         ValidationFailure(
-          message: 'Tipo de archivo no permitido. Usa JPG, PNG, WebP o PDF.',
+          message: tr('errors.file_type_invalid'),
         ),
       );
     }

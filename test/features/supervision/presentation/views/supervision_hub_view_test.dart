@@ -51,8 +51,7 @@ const _counts = SupervisionPendingCounts(
   clubEnrollments: 3,
   annualFolders: 2,
   unionCamporeeRegistrations: 4,
-  transfers: 1,
-  roleAssignments: 2,
+  transfers: 3,
 );
 
 const _grant = AuthorizationGrant(
@@ -184,7 +183,7 @@ Future<_Harness> _pumpHub(
 
 const _enrollTitle = 'Inscripciones de club';
 const _foldersTitle = 'Carpetas anuales';
-const _requestsTitle = 'Traslados y asignaciones';
+const _requestsTitle = 'Traslados';
 const _camporeeTitle = 'Camporee de unión';
 const _opsTitle = 'Operación';
 const _clubsTitle = 'Clubes';
@@ -217,7 +216,6 @@ void main() {
 
       expect(find.text('3 por validar'), findsOneWidget);
       expect(find.text('2 por evaluar'), findsOneWidget);
-      // requests = transfers (1) + role assignments (2).
       expect(find.text('3 por revisar'), findsOneWidget);
       expect(find.text('4 por aprobar'), findsOneWidget);
       // Territory rows show their description.
@@ -229,7 +227,7 @@ void main() {
         'per queue', (tester) async {
       await _pumpHub(tester);
 
-      // 3 + 2 + (1 + 2) + 4
+      // 3 + 2 + 3 + 4
       expect(find.textContaining('12  ·  en 4 de 4 colas'), findsOneWidget);
       expect(find.text('3 DE 4'), findsNothing);
       expect(find.text('4 DE 4'), findsOneWidget);
@@ -276,7 +274,6 @@ void main() {
           clubEnrollments: 3,
           annualFolders: 0,
           transfers: 0,
-          roleAssignments: 0,
           unionCamporeeRegistrations: 0,
         ),
       );
@@ -295,7 +292,6 @@ void main() {
           clubEnrollments: 0,
           annualFolders: 0,
           transfers: 0,
-          roleAssignments: 0,
           unionCamporeeRegistrations: 0,
         ),
       );
@@ -434,7 +430,6 @@ void main() {
           annualFolders: 1,
           unionCamporeeRegistrations: 0,
           transfers: 0,
-          roleAssignments: 0,
         ),
       );
 
@@ -450,8 +445,7 @@ void main() {
 
       expect(
           find.text('Valida las inscripciones de los clubes'), findsOneWidget);
-      expect(
-          find.text('Revisa traslados y cargos entre clubes'), findsOneWidget);
+      expect(find.text('Revisa los traslados entre clubes'), findsOneWidget);
       expect(find.textContaining('por validar'), findsNothing);
       expect(find.text('Al día'), findsNothing);
     });

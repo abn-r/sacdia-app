@@ -35,7 +35,7 @@ import '../widgets/class_club_lists.dart';
 import 'class_detail_with_progress_view.dart';
 import '../../../../core/utils/extensions.dart' show AsyncValueExtensions;
 
-/// «Inscribir clase anterior»: con club activo y una sesión que pueda escribir
+/// «Inscribirme a una clase»: con club activo y una sesión que pueda escribir
 /// clases (el teléfono vinculado no tiene `classes:write`).
 bool _canEnrollPrevious(WidgetRef ref) {
   final hasActiveClub = ref
@@ -62,7 +62,7 @@ void _openEnrollSheet(BuildContext context) {
 /// Vista de lista de clases — tab principal del bottom nav.
 ///
 /// Layout (top → bottom):
-///   1. Barra «Mis clases» con ⋯ «Inscribir clase anterior» (solo con club
+///   1. Barra «Mis clases» con ⋯ «Inscribirme a una clase» (solo con club
 ///      activo)
 ///   2. «CLASE ACTUAL»: una tarjeta con logo, nombre, estado y avance
 ///   3. Una lista agrupada por tipo de club con las clases del usuario
@@ -84,7 +84,7 @@ class ClassesListView extends ConsumerWidget {
       appBar: SacTopBar(
         title: 'classes.list.title'.tr(),
         frosted: true,
-        automaticallyImplyLeading: false,
+        // Back only when it was opened on top of the profile, not as a tab.
         actions: [
           if (canEnroll)
             _OverflowMenu(onEnroll: () => _openEnrollSheet(context)),
@@ -105,7 +105,7 @@ class _OverflowMenu extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.sac;
-    return PopupMenuButton<void>(
+    return PopupMenuButton<bool>(
       tooltip: 'nav.more_options'.tr(),
       icon: HugeIcon(
         icon: HugeIcons.strokeRoundedMoreHorizontal,
@@ -114,7 +114,9 @@ class _OverflowMenu extends StatelessWidget {
       ),
       onSelected: (_) => onEnroll(),
       itemBuilder: (_) => [
-        PopupMenuItem<void>(
+        // A null value reads as «cancelled» and onSelected never runs.
+        PopupMenuItem<bool>(
+          value: true,
           height: 48,
           child: Row(
             children: [
@@ -428,7 +430,7 @@ class _EmptyHeader extends StatelessWidget {
           if (hasActiveClub) ...[
             const SizedBox(height: 24),
             SacButton.primary(
-              text: 'classes.list.enroll_cta'.tr(),
+              text: 'classes.list.enroll_tooltip'.tr(),
               icon: HugeIcons.strokeRoundedAdd01,
               onPressed: onEnroll,
             ),

@@ -5,6 +5,7 @@ library;
 
 import 'dart:async';
 
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sacdia_app/core/config/route_names.dart';
@@ -19,6 +20,9 @@ import 'package:sacdia_app/features/coordinator/presentation/providers/coordinat
 import 'package:sacdia_app/features/coordinator/presentation/providers/coordinator_reports_providers.dart';
 import 'package:sacdia_app/features/coordinator/presentation/views/coordinator_hub_view.dart';
 import 'package:sacdia_app/features/coordinator/presentation/views/sla_dashboard_view.dart';
+import 'package:sacdia_app/features/honors/domain/entities/user_honor.dart';
+import 'package:sacdia_app/features/honors/presentation/providers/honors_providers.dart';
+import 'package:sacdia_app/features/profile/presentation/providers/profile_providers.dart';
 
 import '../../features/coordinator/coordinator_test_harness.dart';
 import '../../support/riverpod_test_support.dart';
@@ -56,6 +60,12 @@ class _FakeAuthNotifier extends AuthNotifier {
 class _ReadyBootstrap extends AppBootstrapNotifier {
   @override
   Future<AppBootstrapState> build() async => const AppBootstrapReady();
+}
+
+/// Never resolves: the profile screen stays in its skeleton, without network.
+class _PendingProfile extends ProfileNotifier {
+  @override
+  Future<Never> build() => Completer<Never>().future;
 }
 
 void main() {
@@ -111,5 +121,59 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(SLADashboardView), findsNothing);
     expect(find.byType(CoordinatorHubView), findsOneWidget);
+  });
+
+  testWidgets('opening the profile tab asks again for an honor under review',
+      (tester) async {
+    useTallSurface(tester);
+    var reads = 0;
+    final container = createTestContainer(
+      overrides: [
+        authNotifierProvider.overrideWith(_FakeAuthNotifier.new),
+        appBootstrapProvider.overrideWith(_ReadyBootstrap.new),
+        coordinatorScopeProvider.overrideWith((ref) async => _scope),
+        slaDashboardProvider.overrideWith((ref) async => _sla),
+        pendingEvidenceOverride((type, page) async => singlePage(const [])),
+        coordinatorClubsRawProvider.overrideWith((ref) async => const []),
+        reportComplianceProvider.overrideWith(
+          (ref, query) async => throw StateError('reports not under test'),
+        ),
+        userHonorsProvider.overrideWith((ref) async {
+          reads++;
+          return [
+            UserHonor(
+              id: 1,
+              honorId: 7,
+              userId: 'u1',
+              validationStatus: 'pending_review',
+              date: DateTime(2026, 6, 11),
+            ),
+          ];
+        }),
+        profileNotifierProvider.overrideWith(_PendingProfile.new),
+      ],
+    );
+    final router = container.read(routerProvider);
+    addTearDown(router.dispose);
+    await container.read(authNotifierProvider.future);
+    await container.read(appBootstrapProvider.future);
+    container.listen(userHonorsProvider, (_, __) {});
+    await container.read(userHonorsProvider.future);
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: localized((context) => localizedRouterApp(context, router)),
+      ),
+    );
+    router.go(RouteNames.homeDashboard);
+    await tester.pumpAndSettle();
+    expect(reads, 1);
+
+    await tester.tap(find.text('router.nav.profile'.tr()));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(reads, 2);
   });
 }

@@ -68,7 +68,7 @@ final camporeesProvider =
   );
 
   return result.fold(
-    (failure) => throw Exception(failure.message),
+    (failure) => throw failure,
     (camporees) => filterCamporeesForClubType(camporees, clubTypeId),
   );
 });
@@ -109,7 +109,7 @@ final camporeeDetailProvider =
       await repository.getCamporeeDetail(camporeeId, cancelToken: cancelToken);
 
   return result.fold(
-    (failure) => throw Exception(failure.message),
+    (failure) => throw failure,
     (camporee) => camporee,
   );
 });
@@ -141,7 +141,7 @@ final camporeeEventsProvider = FutureProvider.autoDispose
   );
 
   return result.fold(
-    (failure) => throw Exception(failure.message),
+    (failure) => throw failure,
     (events) => events,
   );
 });
@@ -168,7 +168,7 @@ final _camporeeMembersPaginatedProvider = FutureProvider.autoDispose
   );
 
   return result.fold(
-    (failure) => throw Exception(failure.message),
+    (failure) => throw failure,
     (paginated) => paginated,
   );
 });
@@ -229,7 +229,7 @@ final camporeeRegisteredUserIdsProvider = FutureProvider.autoDispose
       );
 
       final paginated = result.fold(
-        (failure) => throw Exception(failure.message),
+        (failure) => throw failure,
         (value) => value,
       );
 
@@ -678,7 +678,7 @@ final camporeeMemberPaymentsProvider = FutureProvider.autoDispose
     cancelToken: cancelToken,
   );
   return result.fold(
-    (failure) => throw Exception(failure.message),
+    (failure) => throw failure,
     (payments) => payments,
   );
 });
@@ -692,7 +692,7 @@ final camporeeAllPaymentsProvider = FutureProvider.autoDispose
   final result =
       await repo.getCamporeePayments(camporeeId, cancelToken: cancelToken);
   return result.fold(
-    (failure) => throw Exception(failure.message),
+    (failure) => throw failure,
     (payments) => payments,
   );
 });
@@ -706,7 +706,7 @@ final camporeeEnrolledClubsProvider = FutureProvider.autoDispose
   final result =
       await repo.getEnrolledClubs(camporeeId, cancelToken: cancelToken);
   return result.fold(
-    (failure) => throw Exception(failure.message),
+    (failure) => throw failure,
     (clubs) => clubs,
   );
 });
@@ -865,7 +865,7 @@ final camporeeJudgeAssignmentsProvider =
   );
 
   return result.fold(
-    (failure) => throw Exception(failure.message),
+    (failure) => throw failure,
     (assignments) => assignments,
   );
 });
@@ -887,7 +887,7 @@ final camporeeLeaderboardProvider = FutureProvider.autoDispose
   );
 
   return result.fold(
-    (failure) => throw Exception(failure.message),
+    (failure) => throw failure,
     (leaderboard) => leaderboard,
   );
 });
@@ -905,7 +905,7 @@ final camporeeScoreBreakdownProvider = FutureProvider.autoDispose
   );
 
   return result.fold(
-    (failure) => throw Exception(failure.message),
+    (failure) => throw failure,
     (breakdown) => breakdown,
   );
 });
@@ -923,7 +923,7 @@ final camporeeEventAttachmentsProvider = FutureProvider.autoDispose
   );
 
   return result.fold(
-    (failure) => throw Exception(failure.message),
+    (failure) => throw failure,
     (attachments) => attachments,
   );
 });
@@ -940,7 +940,7 @@ final camporeeEventRubricsProvider = FutureProvider.autoDispose
   );
 
   return result.fold(
-    (failure) => throw Exception(failure.message),
+    (failure) => throw failure,
     (sheet) => sheet,
   );
 });
@@ -959,7 +959,7 @@ final camporeeOfficialScoreProvider = FutureProvider.autoDispose
   );
 
   return result.fold(
-    (failure) => throw Exception(failure.message),
+    (failure) => throw failure,
     (score) => score,
   );
 });
@@ -1040,6 +1040,8 @@ class CamporeeScoreSubmissionNotifier
       },
       (_) {
         state = state.copyWith(isLoading: false, success: true);
+        // The form gives way to the official score, which is read only.
+        ref.invalidate(camporeeOfficialScoreProvider(arg));
         ref.invalidate(camporeeJudgeAssignmentsProvider);
         return true;
       },

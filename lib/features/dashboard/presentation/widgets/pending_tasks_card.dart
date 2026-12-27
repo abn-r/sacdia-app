@@ -13,9 +13,13 @@ import 'package:sacdia_app/core/widgets/sac_badge.dart';
 import 'package:sacdia_app/core/widgets/sac_card.dart';
 import 'package:sacdia_app/core/widgets/sac_pressable.dart';
 
+import '../../../monthly_reports/presentation/utils/monthly_report_period.dart';
 import '../../../enrollment/presentation/widgets/enrollment_status_card.dart';
 import '../../domain/entities/dashboard_pending.dart';
 import '../providers/dashboard_pending_provider.dart';
+import 'package:sacdia_app/core/errors/user_error_message.dart';
+import 'package:sacdia_app/core/widgets/sac_button.dart';
+import 'package:sacdia_app/core/widgets/sac_notice.dart';
 
 /// Ruta de la app que atiende cada tipo de pendiente.
 String pendingRouteFor(PendingItemType type) => switch (type) {
@@ -32,26 +36,55 @@ String pendingRouteFor(PendingItemType type) => switch (type) {
 ///
 /// Lee [dashboardPendingProvider] y suma, al principio, la inscripción anual
 /// del club cuando le toca a este usuario ([annualEnrollmentTaskProvider]).
-/// Es auxiliar: mientras carga por primera vez, si el endpoint falla y no hay
-/// inscripción pendiente, o si no hay nada que atender, no pinta nada (ni
-/// espacio ni error). Cuando se muestra reserva [bottomSpacing] debajo.
-class PendingTasksCard extends ConsumerWidget {
+/// Es auxiliar: mientras carga por primera vez, si el servidor falla y no hay
+/// inscripción pendiente, o si no hay nada que atender, no pinta nada. Sin
+/// conexión sí avisa ([PendingTasksOffline]). Cuando se muestra reserva [bottomSpacing] debajo.
+///
+/// Se vuelve a pedir cada vez que el inicio reaparece (al volver de la pantalla
+/// donde se atendió algo o de otra pestaña): si no, seguiría contando lo que ya
+/// se resolvió. [TickerMode] se apaga con el inicio tapado; una hoja no lo tapa.
+class PendingTasksCard extends ConsumerStatefulWidget {
   const PendingTasksCard({super.key, this.bottomSpacing = 16});
 
   final double bottomSpacing;
 
+  @override
+  ConsumerState<PendingTasksCard> createState() => _PendingTasksCardState();
+}
+
+class _PendingTasksCardState extends ConsumerState<PendingTasksCard> {
   static const _empty = DashboardPending(total: 0, urgent: 0, items: []);
 
+  bool? _wasVisible;
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final visible = TickerMode.valuesOf(context).enabled;
+    final reappeared = _wasVisible == false && visible;
+    _wasVisible = visible;
+    if (!reappeared) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) ref.invalidate(dashboardPendingProvider);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bottomSpacing = widget.bottomSpacing;
     final access = ref.watch(routeAccessProvider);
     // Cada fila lleva a una pantalla de gestión. El teléfono vinculado no abre
     // ninguna: no se pide `GET /dashboard/pending` y, si abriera alguna, solo
     // quedan las filas con destino permitido.
     final canOpenAny =
         PendingItemType.values.any((t) => access.canOpen(pendingRouteFor(t)));
-    final fetched =
-        canOpenAny ? ref.watch(dashboardPendingProvider).value : null;
+    final request = canOpenAny ? ref.watch(dashboardPendingProvider) : null;
+    final fetched = request?.value;
+    // Sin red la tarjeta no puede callar: parecería que no hay pendientes.
+    final offline = fetched == null &&
+        request != null &&
+        !request.isLoading &&
+        isConnectivityError(request.error);
     final pending = fetched == null
         ? _empty
         : _withOpenableItems(
@@ -77,6 +110,14 @@ class PendingTasksCard extends ConsumerWidget {
           onTap: () => openAnnualEnrollmentForm(context, ref, enrollmentTask),
         ),
     ];
+    if (offline && localRows.isEmpty) {
+      return Padding(
+        padding: EdgeInsets.only(bottom: bottomSpacing),
+        child: PendingTasksOffline(
+          onRetry: () => ref.invalidate(dashboardPendingProvider),
+        ),
+      );
+    }
     if (pending.isEmpty && localRows.isEmpty) return const SizedBox.shrink();
 
     return Padding(
@@ -89,6 +130,27 @@ class PendingTasksCard extends ConsumerWidget {
           }),
     );
   }
+}
+
+/// «Pendientes» sin conexión: lo dice y deja reintentar.
+class PendingTasksOffline extends StatelessWidget {
+  const PendingTasksOffline({super.key, required this.onRetry});
+
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) => Row(
+        children: [
+          Expanded(
+            child: SacNotice(
+              text: 'dashboard.pending.offline'.tr(),
+              icon: HugeIcons.strokeRoundedWifiDisconnected01,
+            ),
+          ),
+          const SizedBox(width: 8),
+          SacButton.text(text: 'common.retry'.tr(), onPressed: onRetry),
+        ],
+      );
 }
 
 /// [pending] solo con las filas que cumplen [isOpenable]. Intacto si todas.
@@ -251,7 +313,7 @@ class _PendingTasksPanelState extends State<PendingTasksPanel> {
             ),
           ),
           AnimatedSize(
-            duration: reduceMotion ? Duration.zero : SacMotion.standard,
+            duration: reduceMotion ? SacMotion.reducedSize : SacMotion.standard,
             curve: SacMotion.easeOut,
             alignment: Alignment.topCenter,
             child: _expanded
@@ -346,6 +408,7 @@ class _PendingRow extends StatelessWidget {
     if (item.type == PendingItemType.freeInsurance) {
       return 'dashboard.pending.free_insurance_count'.plural(item.count);
     }
+    if (item.type == PendingItemType.monthlyReport) return _reportSubtitle;
     if (item.type != PendingItemType.evidenceFolder) return null;
     final parts = [
       if ((item.rejectedCount ?? 0) > 0)
@@ -356,25 +419,31 @@ class _PendingRow extends StatelessWidget {
     return parts.isEmpty ? null : parts.join(' · ');
   }
 
-  /// Insurance rows say it all in the subtitle: a count badge would repeat
-  /// it.
+  /// «Noviembre · Venció hace 21 días»: which report and how late it is.
+  String? get _reportSubtitle {
+    final month = item.periodMonth;
+    final days = item.daysLeft;
+    final parts = [
+      if (month != null)
+        toBeginningOfSentenceCase(
+          DateFormat('LLLL', Intl.getCurrentLocale())
+              .format(DateTime(item.periodYear ?? 2000, month)),
+        ),
+      if (days != null) monthlyReportDueLabel(days),
+    ];
+    return parts.isEmpty ? null : parts.join(' · ');
+  }
+
+  /// Insurance and report rows say it all in the subtitle: a badge would
+  /// repeat it (and cut the title short).
   bool get _hasBadge =>
       item.type != PendingItemType.uninsuredMembers &&
-      item.type != PendingItemType.freeInsurance;
-
-  String get _badgeText {
-    final days = item.daysLeft;
-    if (item.type == PendingItemType.monthlyReport && days != null) {
-      if (days == 0) return tr('dashboard.pending.due_today');
-      if (days > 0) return 'dashboard.pending.due_in_days'.plural(days);
-      return 'dashboard.pending.overdue_days'.plural(-days);
-    }
-    return '${item.count}';
-  }
+      item.type != PendingItemType.freeInsurance &&
+      item.type != PendingItemType.monthlyReport;
 
   @override
   Widget build(BuildContext context) {
-    final badgeText = _hasBadge ? _badgeText : null;
+    final badgeText = _hasBadge ? '${item.count}' : null;
     final badge = badgeText == null
         ? null
         : switch (item.severity) {
@@ -486,7 +555,7 @@ class _PendingRowLayout extends StatelessWidget {
                             fontSize: SacFontSize.bodySmall,
                             color: c.textSecondary,
                           ),
-                          maxLines: 1,
+                          maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                         ),
                     ],

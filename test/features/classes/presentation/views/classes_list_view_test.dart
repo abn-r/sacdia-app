@@ -14,6 +14,7 @@ import 'package:sacdia_app/features/classes/domain/entities/progressive_class.da
 import 'package:sacdia_app/features/classes/presentation/catalog/class_catalog.dart';
 import 'package:sacdia_app/features/classes/presentation/catalog/class_catalog_providers.dart';
 import 'package:sacdia_app/features/classes/presentation/providers/classes_providers.dart';
+import 'package:sacdia_app/features/classes/presentation/sheets/enroll_previous_class_sheet.dart';
 import 'package:sacdia_app/features/classes/presentation/views/classes_list_view.dart';
 import '../../../../support/l10n_test_support.dart';
 import '../../../../support/riverpod_test_support.dart';
@@ -250,13 +251,19 @@ void main() {
     expect(find.text('CERTIFICATION 7'), findsOneWidget);
   });
 
-  testWidgets('the ⋯ menu offers "Inscribir clase anterior"', (tester) async {
+  testWidgets('the ⋯ menu offers "Inscribirme a una clase"', (tester) async {
     await _pump(tester, asScreen: true);
 
     expect(find.text('Mis clases'), findsOneWidget);
     await tester.tap(find.byTooltip('Más opciones'));
     await tester.pumpAndSettle();
-    expect(find.text('Inscribir clase anterior'), findsOneWidget);
+    expect(find.text('Inscribirme a una clase'), findsOneWidget);
+
+    await tester.tap(find.text('Inscribirme a una clase'));
+    // The sheet keeps a spinner while the catalog loads: do not settle.
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byType(EnrollPreviousClassSheet), findsOneWidget);
   });
 
   testWidgets('without classes it keeps the empty state and Explorar',

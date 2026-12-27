@@ -274,7 +274,7 @@ void main() {
       expect(location(app.router), RouteNames.homeActivities);
       // La lista de los adultos abre en el día de hoy; la vista cronológica
       // trae lo que sigue.
-      await tester.tap(find.bySemanticsLabel('Cambiar vista'));
+      await tester.tap(find.bySemanticsLabel('Ver la lista del año'));
       await _settle(tester);
       expect(find.text('Campamento'), findsOneWidget);
 

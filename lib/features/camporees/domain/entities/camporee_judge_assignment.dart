@@ -14,6 +14,12 @@ class CamporeeJudgeAssignment extends Equatable {
   final String? sectionName;
   final bool canSubmitScore;
 
+  /// Cuándo se abre el puntaje; `null` si ya está abierto.
+  final DateTime? scoringOpensAt;
+
+  /// La sección ya tiene puntaje oficial en este evento.
+  final bool hasOfficialScore;
+
   const CamporeeJudgeAssignment({
     required this.assignmentId,
     required this.eventId,
@@ -26,6 +32,8 @@ class CamporeeJudgeAssignment extends Equatable {
     this.clubName,
     this.sectionName,
     required this.canSubmitScore,
+    this.scoringOpensAt,
+    this.hasOfficialScore = false,
   });
 
   bool get isPrimary => judgeRole == 'primary';
@@ -55,5 +63,7 @@ class CamporeeJudgeAssignment extends Equatable {
         clubName,
         sectionName,
         canSubmitScore,
+        scoringOpensAt,
+        hasOfficialScore,
       ];
 }

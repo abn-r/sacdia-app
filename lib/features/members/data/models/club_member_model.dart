@@ -14,6 +14,7 @@ class ClubMemberModel extends ClubMember {
     super.gender,
     super.clubRole,
     super.clubRoleAssignmentId,
+    super.clubRoles,
     super.currentClass,
     super.currentClassId,
     super.guideMajorClassName,
@@ -95,6 +96,7 @@ class ClubMemberModel extends ClubMember {
       clubRoleAssignmentId: json['assignment_id']?.toString() ??
           json['club_role_assignment_id']?.toString() ??
           json['id']?.toString(),
+      clubRoles: _clubRoles(json['club_roles']),
       currentClass: currentClassName,
       guideMajorClassName: guideMajorClassName,
       currentClassId: currentClassIdRaw is int
@@ -142,6 +144,19 @@ class ClubMemberModel extends ClubMember {
       'class_counselor_eligible': classCounselorEligible,
       'is_enrolled': isEnrolled,
     };
+  }
+
+  static List<ClubRoleHeld> _clubRoles(Object? raw) {
+    if (raw is! List) return const [];
+    return [
+      for (final item in raw.whereType<Map>())
+        if ('${item['assignment_id'] ?? ''}'.isNotEmpty &&
+            '${item['role_name'] ?? ''}'.isNotEmpty)
+          ClubRoleHeld(
+            assignmentId: item['assignment_id'].toString(),
+            roleName: item['role_name'].toString(),
+          ),
+    ];
   }
 
   static bool _looksLikeGuideMajor(String? className) {

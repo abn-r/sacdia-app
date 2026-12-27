@@ -1,3 +1,4 @@
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -22,32 +23,21 @@ class MasterHonorModalEvent {
 
   bool get isPlural => masterHonorNames.length > 1;
 
-  String get title => switch (transition) {
-        MasterHonorChangeTransition.awarded when isPlural =>
-          '¡Nuevas maestrías para tu banda!',
-        MasterHonorChangeTransition.awarded => '¡Nueva maestría para tu banda!',
-        MasterHonorChangeTransition.recovered when isPlural =>
-          'Maestrías nuevamente vigentes',
-        MasterHonorChangeTransition.recovered => 'Maestría nuevamente vigente',
-        MasterHonorChangeTransition.notCurrent when isPlural =>
-          'Maestrías para revisar',
-        MasterHonorChangeTransition.notCurrent =>
-          'Esta maestría necesita revisión',
+  String get _copyKey => switch (transition) {
+        MasterHonorChangeTransition.awarded => 'awarded',
+        MasterHonorChangeTransition.recovered => 'recovered',
+        MasterHonorChangeTransition.notCurrent => 'not_current',
       };
 
-  String get body => switch (transition) {
-        MasterHonorChangeTransition.awarded when isPlural => 'Tu banda suma:',
-        MasterHonorChangeTransition.awarded =>
-          'Tu banda suma la maestría ${masterHonorNames.first}.',
-        MasterHonorChangeTransition.recovered when isPlural =>
-          'Estas maestrías vuelven a contar en tu camino:',
-        MasterHonorChangeTransition.recovered =>
-          'La maestría ${masterHonorNames.first} vuelve a contar en tu camino.',
-        MasterHonorChangeTransition.notCurrent when isPlural =>
-          'Estas maestrías necesitan ajustes para volver a estar vigentes.',
-        MasterHonorChangeTransition.notCurrent =>
-          'La maestría ${masterHonorNames.first} necesita ajustes para volver a estar vigente.',
-      };
+  String get title => tr(
+      'master_honors.change.${_copyKey}_title_${isPlural ? 'other' : 'one'}');
+
+  String get body => isPlural
+      ? tr('master_honors.change.${_copyKey}_body_other')
+      : tr(
+          'master_honors.change.${_copyKey}_body_one',
+          namedArgs: {'name': masterHonorNames.first},
+        );
 }
 
 @immutable

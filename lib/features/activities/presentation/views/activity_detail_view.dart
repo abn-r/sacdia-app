@@ -201,7 +201,7 @@ class _ActivityDetailViewState extends ConsumerState<ActivityDetailView> {
     }
     if (diff < 30) {
       return 'activities.detail.relative_weeks'
-          .tr(namedArgs: {'count': (diff / 7).floor().toString()});
+          .plural(diff ~/ 7, name: 'count');
     }
     return DateFormat.yMMMd(context.locale.toString()).format(date.toLocal());
   }
@@ -338,7 +338,9 @@ class _ActivityDetailViewState extends ConsumerState<ActivityDetailView> {
           emptyMessage:
               isVirtual ? 'activities.widgets.rsvp_none_confirmed'.tr() : null,
         ),
-        if (isVirtual && canManage)
+        if (isVirtual &&
+            canManage &&
+            activity.attendanceOpensAfter(DateTime.now()) == null)
           ActivityDetailRow(
             icon: HugeIcons.strokeRoundedUserCheck01,
             title: 'activities.widgets.rsvp_confirm_title'.tr(),

@@ -16,6 +16,7 @@ import 'package:sacdia_app/core/utils/date_formatter.dart';
 import 'package:sacdia_app/core/utils/icon_helper.dart';
 import 'package:sacdia_app/core/utils/responsive.dart';
 import 'package:sacdia_app/core/widgets/sac_button.dart';
+import 'package:sacdia_app/core/widgets/sac_member_avatar.dart';
 import 'package:sacdia_app/core/widgets/sac_card.dart';
 import 'package:sacdia_app/core/widgets/sac_loading.dart';
 import 'package:sacdia_app/core/widgets/sac_top_bar.dart';
@@ -1297,48 +1298,6 @@ class _PanelDivider extends StatelessWidget {
   }
 }
 
-class _MemberAvatar extends StatelessWidget {
-  final CamporeeMember member;
-  final double size;
-
-  const _MemberAvatar({required this.member, this.size = 44});
-
-  @override
-  Widget build(BuildContext context) {
-    final imageUrl = member.userImageUrl;
-
-    return ClipOval(
-      child: Container(
-        width: size,
-        height: size,
-        color: SacAccent.of(context).color.withValues(alpha: 0.10),
-        child: imageUrl != null && imageUrl.isNotEmpty
-            ? Image.network(
-                imageUrl,
-                fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => const _AvatarFallback(),
-              )
-            : const _AvatarFallback(),
-      ),
-    );
-  }
-}
-
-class _AvatarFallback extends StatelessWidget {
-  const _AvatarFallback();
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: HugeIcon(
-        icon: HugeIcons.strokeRoundedUser,
-        size: 20,
-        color: SacAccent.of(context).color,
-      ),
-    );
-  }
-}
-
 class _SectionHeader extends StatelessWidget {
   final String label;
 
@@ -1561,7 +1520,9 @@ class _WhenWhereGroup extends StatelessWidget {
         label: 'camporees.detail.cost'.tr(),
         value: cost == null || cost == 0
             ? 'camporees.common.free'.tr()
-            : SacMoney.format(cost),
+            : 'camporees.common.per_member'.tr(
+                namedArgs: {'cost': SacMoney.format(cost)},
+              ),
         emphasis: true,
         valueColor: cost == null || cost == 0 ? c.onSuccessContainer : null,
       ),
@@ -1994,7 +1955,11 @@ class _MembersGroup extends StatelessWidget {
           return _withDividers([
             for (final member in members.take(_preview))
               _GroupRow(
-                leading: _MemberAvatar(member: member, size: 36),
+                leading: SacMemberAvatar(
+                  imageUrl: member.userImageUrl,
+                  name: member.userName ?? '',
+                  size: 36,
+                ),
                 title: member.userName ?? member.userId,
                 subtitle: member.clubName,
                 trailing: member.insuranceVerified

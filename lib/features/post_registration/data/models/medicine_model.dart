@@ -6,6 +6,12 @@ class MedicineModel extends Equatable {
   final String name;
   final bool isSelected;
 
+  /// Entrada del catálogo cuyo texto escribe la persona («Otra» / «Otro»).
+  final bool isOther;
+
+  /// Texto que escribió la persona; solo en su entrada «Otra» / «Otro».
+  final String? otherText;
+
   /// Dosis del medicamento (ej. "500mg cada 8 hs"). Nullable — sin default.
   final String? dose;
 
@@ -13,6 +19,8 @@ class MedicineModel extends Equatable {
     required this.id,
     required this.name,
     this.isSelected = false,
+    this.isOther = false,
+    this.otherText,
     this.dose,
   });
 
@@ -26,6 +34,8 @@ class MedicineModel extends Equatable {
       id: rawId is int ? rawId : (int.tryParse(rawId?.toString() ?? '') ?? 0),
       name: (json['name'] as String?) ?? '',
       isSelected: json['is_selected'] as bool? ?? false,
+      isOther: json['is_other'] as bool? ?? false,
+      otherText: json['other_text'] as String?,
       dose: json['dose'] as String?,
     );
   }
@@ -36,6 +46,8 @@ class MedicineModel extends Equatable {
       'id': id,
       'name': name,
       'is_selected': isSelected,
+      if (isOther) 'is_other': true,
+      if (otherText != null) 'other_text': otherText,
       if (dose != null) 'dose': dose,
     };
   }
@@ -45,6 +57,8 @@ class MedicineModel extends Equatable {
     int? id,
     String? name,
     bool? isSelected,
+    bool? isOther,
+    String? otherText,
     String? dose,
     bool clearDose = false,
   }) {
@@ -52,10 +66,12 @@ class MedicineModel extends Equatable {
       id: id ?? this.id,
       name: name ?? this.name,
       isSelected: isSelected ?? this.isSelected,
+      isOther: isOther ?? this.isOther,
+      otherText: otherText ?? this.otherText,
       dose: clearDose ? null : (dose ?? this.dose),
     );
   }
 
   @override
-  List<Object?> get props => [id, name, isSelected, dose];
+  List<Object?> get props => [id, name, isSelected, isOther, otherText, dose];
 }

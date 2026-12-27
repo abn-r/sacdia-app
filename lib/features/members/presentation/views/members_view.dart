@@ -13,9 +13,14 @@ import 'package:sacdia_app/core/theme/sac_accent.dart';
 import 'package:sacdia_app/core/theme/sac_colors.dart';
 import 'package:sacdia_app/core/utils/responsive.dart';
 import 'package:sacdia_app/core/utils/review_reason.dart';
+import 'package:sacdia_app/features/supervision/domain/entities/supervision_request.dart';
+import 'package:sacdia_app/features/supervision/presentation/providers/supervision_requests_providers.dart';
 import 'package:sacdia_app/features/supervision/presentation/widgets/supervision_decision_sheet.dart';
+import 'package:sacdia_app/features/supervision/presentation/widgets/supervision_request_sheet.dart';
 import 'package:sacdia_app/core/widgets/sac_button.dart';
+import 'package:sacdia_app/core/widgets/sac_list_row.dart';
 import 'package:sacdia_app/core/widgets/sac_loading.dart';
+import 'package:sacdia_app/core/widgets/sac_member_avatar.dart';
 import 'package:sacdia_app/core/widgets/fixed_input_icon_slot.dart';
 import 'package:sacdia_app/core/widgets/sac_top_bar.dart';
 import 'package:sacdia_app/core/widgets/sac_empty_state.dart';
@@ -27,6 +32,7 @@ import 'package:sacdia_app/features/auth/presentation/providers/auth_providers.d
 import '../../domain/entities/club_member.dart';
 import '../../domain/entities/join_request.dart';
 import '../providers/members_providers.dart';
+import '../providers/section_transfer_requests_provider.dart';
 import '../utils/join_request_groups.dart';
 import '../utils/join_request_labels.dart';
 import '../widgets/declared_age_confirm_dialog.dart';
@@ -111,7 +117,8 @@ class _MembersViewState extends ConsumerState<MembersView> {
   Widget build(BuildContext context) {
     final c = context.sac;
     final hPad = Responsive.horizontalPadding(context);
-    final pendingCount = ref.watch(pendingRequestsCountProvider);
+    final pendingCount = ref.watch(pendingRequestsCountProvider) +
+        ref.watch(sectionTransferRequestsProvider).length;
     final isDirector = _canManageClubRoles(ref);
     final access = _requestsAccess(ref);
     final canApproveRequests = access == JoinRequestsAccess.approve;
@@ -203,6 +210,7 @@ class _MembersViewState extends ConsumerState<MembersView> {
                         if (onContinuations) {
                           ref.invalidate(annualContinuationsNotifierProvider);
                         } else {
+                          ref.invalidate(supervisionRequestsProvider);
                           ref.read(membersNotifierProvider.notifier).refresh();
                         }
                       },
@@ -560,6 +568,7 @@ class _JoinRequestsTabState extends ConsumerState<_JoinRequestsTab> {
   Widget build(BuildContext context) {
     final filteredRequests = ref.watch(filteredJoinRequestsProvider);
     final filters = ref.watch(joinRequestFiltersProvider);
+    final transfers = _visibleTransfers(filters);
     final hPad = Responsive.horizontalPadding(context);
     final c = context.sac;
 
@@ -604,7 +613,7 @@ class _JoinRequestsTabState extends ConsumerState<_JoinRequestsTab> {
                       title: 'members.view.verify_scope_title'.tr(),
                       body: 'members.view.verify_scope_subtitle'.tr(),
                     )
-                  : filteredRequests.isEmpty
+                  : filteredRequests.isEmpty && transfers.isEmpty
                       ? SacEmptyState(
                           icon: widget.verifyOnly
                               ? HugeIcons.strokeRoundedFileVerified
@@ -618,13 +627,23 @@ class _JoinRequestsTabState extends ConsumerState<_JoinRequestsTab> {
                         )
                       : RefreshIndicator(
                           color: SacAccent.of(context).color,
-                          onRefresh: () => ref
-                              .read(membersNotifierProvider.notifier)
-                              .refresh(),
+                          onRefresh: () {
+                            ref.invalidate(supervisionRequestsProvider);
+                            return ref
+                                .read(membersNotifierProvider.notifier)
+                                .refresh();
+                          },
                           child: ListView(
                             physics: const AlwaysScrollableScrollPhysics(),
                             padding: EdgeInsets.fromLTRB(hPad, 4, hPad, 24),
-                            children: _buildGroups(context, filteredRequests),
+                            children: [
+                              if (transfers.isNotEmpty)
+                                _buildTransfers(context, transfers),
+                              if (transfers.isNotEmpty &&
+                                  filteredRequests.isNotEmpty)
+                                const SizedBox(height: 20),
+                              ..._buildGroups(context, filteredRequests),
+                            ],
                           ),
                         ),
             ),
@@ -632,6 +651,58 @@ class _JoinRequestsTabState extends ConsumerState<_JoinRequestsTab> {
         ),
       ],
     );
+  }
+
+  /// Pending transfers into this section, under the same filters.
+  List<SupervisionRequest> _visibleTransfers(JoinRequestFilters filters) {
+    final transfers = ref.watch(sectionTransferRequestsProvider);
+    final status = filters.statusFilter;
+    if (status != null && status != JoinRequestStatus.pending) return const [];
+    final query = filters.searchQuery.trim().toLowerCase();
+    if (query.isEmpty) return transfers;
+    return [
+      for (final transfer in transfers)
+        if (transfer.personName.toLowerCase().contains(query)) transfer,
+    ];
+  }
+
+  Widget _buildTransfers(
+    BuildContext context,
+    List<SupervisionRequest> transfers,
+  ) {
+    return JoinRequestGroupSection(
+      title: 'members.requests.group_transfers'.tr(),
+      count: transfers.length,
+      dotColor: SacAccent.of(context).color,
+      children: [
+        for (final transfer in transfers)
+          SacListRow(
+            key: ValueKey(transfer.id),
+            leading: SacMemberAvatar(name: transfer.personName, size: 40),
+            title: transfer.personName,
+            subtitle: 'members.requests.transfer_from'.tr(namedArgs: {
+              'club': transfer.fromClubName ??
+                  'supervision.requests.unknown_club'.tr(),
+            }),
+            onTap: () => _openTransfer(context, transfer),
+          ),
+      ],
+    );
+  }
+
+  Future<void> _openTransfer(
+    BuildContext context,
+    SupervisionRequest transfer,
+  ) async {
+    final decided = await showSupervisionRequestSheet(
+      context,
+      transfer,
+      canReview: true,
+    );
+    // An approved transfer adds a member to the list.
+    if (decided == true && mounted) {
+      await ref.read(membersNotifierProvider.notifier).refresh();
+    }
   }
 
   /// Requests grouped by the next step; empty groups are hidden.
@@ -716,13 +787,19 @@ class _JoinRequestsTabState extends ConsumerState<_JoinRequestsTab> {
               ? _approveRequest(context, request)
               : _openConsentVerification(context, request)
           : null,
-      onReject: canAct ? () => _rejectRequest(context, request) : null,
+      onReject: _rejectAction(context, request),
     );
   }
 
+  /// Aprobar o rechazar no aplica a quien ya es miembro: solo falta su ficha.
+  VoidCallback? _rejectAction(BuildContext context, JoinRequest request) =>
+      _canAct(request) && !request.consentOnly
+          ? () => _rejectRequest(context, request)
+          : null;
+
   bool _canAct(JoinRequest request) =>
       widget.canApprove &&
-      request.status == JoinRequestStatus.pending &&
+      (request.consentOnly || request.status == JoinRequestStatus.pending) &&
       !_processingIds.contains(request.assignmentId);
 
   void _openRequestDetail(
@@ -742,7 +819,7 @@ class _JoinRequestsTabState extends ConsumerState<_JoinRequestsTab> {
         onReview: canAct && group != JoinRequestGroup.ready
             ? () => _openConsentVerification(context, request)
             : null,
-        onReject: canAct ? () => _rejectRequest(context, request) : null,
+        onReject: _rejectAction(context, request),
       ),
     );
   }

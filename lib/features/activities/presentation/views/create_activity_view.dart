@@ -130,7 +130,8 @@ class _CreateActivityViewState extends ConsumerState<CreateActivityView> {
 
   DateTime _yearEnd() {
     final year = ref.read(currentEcclesiasticalYearProvider).value;
-    final end = year?.endDate.toLocal();
+    // Civil date sent as UTC midnight: converting it would lose Dec 31.
+    final end = year?.endDate;
     if (end == null) {
       final now = DateTime.now();
       return DateTime(now.year, 12, 31);
@@ -462,11 +463,12 @@ class _CreateActivityViewState extends ConsumerState<CreateActivityView> {
     SacSnackBar.show(
         context,
         _repeat
-            ? 'activities.series.created'.tr(namedArgs: {'count': '$count'})
+            ? 'activities.series.created'.plural(count, name: 'count')
             : 'activities.create.success'.tr(),
         isSuccess: true);
 
-    Navigator.of(context).pop(true);
+    // The calendar opens on the day of the new activity.
+    Navigator.of(context).pop(_activityDate);
   }
 
   void _showError(String message) {
@@ -641,7 +643,7 @@ class _CreateActivityViewState extends ConsumerState<CreateActivityView> {
                     ),
                     AnimatedSize(
                       duration: SacMotion.reduceMotionOf(context)
-                          ? Duration.zero
+                          ? SacMotion.reducedSize
                           : SacMotion.standard,
                       curve: SacMotion.easeInOut,
                       child: _isJoint
@@ -741,7 +743,7 @@ class _CreateActivityViewState extends ConsumerState<CreateActivityView> {
                   // es «Repetir hasta».
                   AnimatedSize(
                     duration: SacMotion.reduceMotionOf(context)
-                        ? Duration.zero
+                        ? SacMotion.reducedSize
                         : SacMotion.standard,
                     curve: SacMotion.easeInOut,
                     alignment: Alignment.topCenter,
@@ -844,7 +846,7 @@ class _CreateActivityViewState extends ConsumerState<CreateActivityView> {
                   // Virtual-only fields (animated in/out)
                   AnimatedSize(
                     duration: SacMotion.reduceMotionOf(context)
-                        ? Duration.zero
+                        ? SacMotion.reducedSize
                         : SacMotion.standard,
                     curve: SacMotion.easeInOut,
                     child: _selectedPlatform == 1
@@ -881,9 +883,8 @@ class _CreateActivityViewState extends ConsumerState<CreateActivityView> {
                   // ── Botón de guardar ──────────────────────────────────────
                   SacButton.primary(
                     text: _repeat
-                        ? 'activities.series.create_many'.tr(
-                            namedArgs: {'count': '${_preview?.count ?? 0}'},
-                          )
+                        ? 'activities.series.create_many'
+                            .plural(_preview?.count ?? 0, name: 'count')
                         : 'activities.create.save_button'.tr(),
                     icon: HugeIcons.strokeRoundedCalendarAdd01,
                     isLoading: isLoading,

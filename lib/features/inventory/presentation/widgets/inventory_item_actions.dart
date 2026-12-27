@@ -35,7 +35,8 @@ Future<InventoryItemAction?> showInventoryItemActionsSheet(
     isScrollControlled: true,
     useSafeArea: true,
     backgroundColor: Colors.transparent,
-    builder: (_) => _SheetFrame(
+    // The sheet lives in the root navigator: close it with its own context.
+    builder: (sheetContext) => _SheetFrame(
       title: item.name,
       subtitle: item.category.name,
       children: [
@@ -43,26 +44,27 @@ Future<InventoryItemAction?> showInventoryItemActionsSheet(
           _SheetOption(
             icon: HugeIcons.strokeRoundedView,
             label: 'inventory.actions.view'.tr(),
-            onTap: () => Navigator.pop(context, InventoryItemAction.view),
+            onTap: () => Navigator.pop(sheetContext, InventoryItemAction.view),
           ),
         if (canManage) ...[
           _SheetOption(
             icon: HugeIcons.strokeRoundedEdit02,
             label: 'common.edit'.tr(),
-            onTap: () => Navigator.pop(context, InventoryItemAction.edit),
+            onTap: () => Navigator.pop(sheetContext, InventoryItemAction.edit),
           ),
           _SheetOption(
             icon: HugeIcons.strokeRoundedRefresh,
             label: 'inventory.actions.change_condition'.tr(),
-            onTap: () =>
-                Navigator.pop(context, InventoryItemAction.changeCondition),
+            onTap: () => Navigator.pop(
+                sheetContext, InventoryItemAction.changeCondition),
           ),
           // Destructive option last, apart and red.
           _SheetOption(
             icon: HugeIcons.strokeRoundedDelete02,
             label: 'common.delete'.tr(),
             destructive: true,
-            onTap: () => Navigator.pop(context, InventoryItemAction.delete),
+            onTap: () =>
+                Navigator.pop(sheetContext, InventoryItemAction.delete),
           ),
         ],
       ],
@@ -80,7 +82,8 @@ Future<ItemCondition?> showInventoryConditionSheet(
     isScrollControlled: true,
     useSafeArea: true,
     backgroundColor: Colors.transparent,
-    builder: (_) => _SheetFrame(
+    // The sheet lives in the root navigator: close it with its own context.
+    builder: (sheetContext) => _SheetFrame(
       title: 'inventory.actions.condition_title'.tr(),
       children: [
         for (final condition in ItemCondition.values)
@@ -89,7 +92,7 @@ Future<ItemCondition?> showInventoryConditionSheet(
             icon: condition.icon,
             label: condition.label,
             selected: condition == current,
-            onTap: () => Navigator.pop(context, condition),
+            onTap: () => Navigator.pop(sheetContext, condition),
           ),
       ],
     ),

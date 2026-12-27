@@ -1,3 +1,4 @@
+import 'package:easy_localization/easy_localization.dart';
 import 'package:dartz/dartz.dart';
 
 import '../../../../core/auth/social_credential.dart';
@@ -26,7 +27,7 @@ class AuthRepositoryImpl implements AuthRepository {
   @override
   Future<Either<Failure, UserEntity?>> getCurrentUser() async {
     if (!await networkInfo.isConnected) {
-      return const Left(NetworkFailure(message: 'Sin conexión a internet'));
+      return Left(NetworkFailure(message: tr('errors.no_internet')));
     }
 
     try {

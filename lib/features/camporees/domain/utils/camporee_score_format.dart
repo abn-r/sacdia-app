@@ -10,3 +10,11 @@ String formatCamporeeScoreNumber(num value) {
   }
   return text;
 }
+
+/// Fecha y hora local del teléfono: `19/02/2027 09:30`.
+String formatCamporeeScoreDateTime(DateTime value) {
+  final local = value.toLocal();
+  String two(int number) => number.toString().padLeft(2, '0');
+  return '${two(local.day)}/${two(local.month)}/${local.year} '
+      '${two(local.hour)}:${two(local.minute)}';
+}

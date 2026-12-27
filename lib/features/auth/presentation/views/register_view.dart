@@ -249,6 +249,8 @@ class _RegisterViewState extends ConsumerState<RegisterView> {
               initialDate: initialDate,
               firstDate: firstDate,
               lastDate: lastDate,
+              initialDatePickerMode:
+                  _birthday == null ? DatePickerMode.year : DatePickerMode.day,
             );
     final picked = await picker(
       context,
@@ -499,6 +501,7 @@ class _RegisterViewState extends ConsumerState<RegisterView> {
                             // Email
                             SacTextField(
                               controller: _emailController,
+                              autofillHints: const [AutofillHints.email],
                               label: 'auth.email_label'.tr(),
                               hint: 'auth.email_hint'.tr(),
                               keyboardType: TextInputType.emailAddress,
@@ -511,8 +514,9 @@ class _RegisterViewState extends ConsumerState<RegisterView> {
                             // Password
                             SacTextField(
                               controller: _passwordController,
+                              autofillHints: const [AutofillHints.newPassword],
                               label: 'auth.password_label'.tr(),
-                              hint: 'auth.password_hint'.tr(),
+                              helperText: 'auth.password_hint'.tr(),
                               obscureText: true,
                               prefixIcon: HugeIcons.strokeRoundedLockKey,
                               validator: Validators.validatePassword,
@@ -530,6 +534,7 @@ class _RegisterViewState extends ConsumerState<RegisterView> {
                             // Confirm password
                             SacTextField(
                               controller: _confirmPasswordController,
+                              autofillHints: const [AutofillHints.newPassword],
                               label: 'auth.confirm_password_label'.tr(),
                               hint: 'auth.confirm_password_hint'.tr(),
                               obscureText: true,
@@ -768,12 +773,16 @@ class _PasswordStrengthIndicator extends StatelessWidget {
 
   int get _strength {
     if (password.isEmpty) return 0;
-    int score = 0;
-    if (password.length >= 6) score++;
-    if (password.contains(RegExp(r'[A-Z]'))) score++;
-    if (password.contains(RegExp(r'[0-9]'))) score++;
-    if (password.contains(RegExp(r'[!@#$%^&*(),.?":{}|<>]'))) score++;
-    return score;
+    final rulesMet = [
+      password.length >= Validators.newPasswordMinLength,
+      password.contains(RegExp(r'[A-Z]')) &&
+          password.contains(RegExp(r'[a-z]')),
+      password.contains(RegExp(r'[0-9]')),
+      password.contains(Validators.newPasswordSymbol),
+    ].where((met) => met).length;
+    // Nunca «Buena» mientras el formulario todavía rechaza la contraseña.
+    if (rulesMet < 4) return rulesMet < 3 ? 1 : 2;
+    return password.length >= 16 ? 4 : 3;
   }
 
   String get _label {
@@ -810,18 +819,12 @@ class _PasswordStrengthIndicator extends StatelessWidget {
   }
 
   Color _labelColor(BuildContext context) {
-    switch (_strength) {
-      case 1:
-        return AppColors.error;
-      case 2:
-        return AppColors.accent;
-      case 3:
-        return AppColors.accent;
-      case 4:
-        return AppColors.secondary;
-      default:
-        return context.sac.textTertiary;
-    }
+    return switch (_strength) {
+      1 => context.sac.onErrorContainer,
+      2 || 3 => context.sac.onWarningContainer,
+      4 => context.sac.onSuccessContainer,
+      _ => context.sac.textTertiary,
+    };
   }
 
   @override

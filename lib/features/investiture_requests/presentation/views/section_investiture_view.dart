@@ -45,7 +45,7 @@ enum _MenuAction { history, yearbook, changeDate }
 
 /// Tablero de la directiva de la sección: quién está listo para enviarse a
 /// autorización, quién espera y quién aún no cumple. Los listos vienen
-/// elegidos; un solo botón los envía.
+/// elegidos (salvo los ya rechazados); un solo botón los envía.
 class SectionInvestitureView extends ConsumerWidget {
   const SectionInvestitureView({super.key});
 
@@ -147,8 +147,12 @@ class _BoardScaffold extends ConsumerStatefulWidget {
 }
 
 class _BoardScaffoldState extends ConsumerState<_BoardScaffold> {
-  /// Los listos vienen elegidos: aquí se guardan quienes la directiva quitó.
-  final Set<int> _deselected = {};
+  /// Lo que la directiva cambió a mano. Los listos vienen elegidos, salvo
+  /// quien ya fue rechazado: volver a presentarlo es una decisión.
+  final Map<int, bool> _choices = {};
+
+  bool _isSelected(PresentationCandidate candidate) =>
+      _choices[candidate.enrollmentId] ?? candidate.lastRejection == null;
 
   SectionYearQuery get _query => widget.query;
 
@@ -409,9 +413,7 @@ class _BoardScaffoldState extends ConsumerState<_BoardScaffold> {
     required bool busy,
   }) {
     final c = context.sac;
-    final selected = board.ready
-        .where((p) => !_deselected.contains(p.enrollmentId))
-        .toList(growable: false);
+    final selected = board.ready.where(_isSelected).toList(growable: false);
     final showFooter = board.ready.isNotEmpty;
     final pastor = pastorLabel(ctx.authorizers);
     final subtitle = [
@@ -477,7 +479,7 @@ class _BoardScaffoldState extends ConsumerState<_BoardScaffold> {
                     ctx: ctx, board: board, closedReason: closed),
                 if (nobodyReady && board.notYet.isNotEmpty)
                   Padding(
-                    padding: const EdgeInsets.only(top: 24),
+                    padding: const EdgeInsets.fromLTRB(20, 24, 20, 0),
                     child: SacEmptyState.inline(
                       title: tr('$_i18n.nobody_ready_title'),
                       body: tr('$_i18n.nobody_ready_body'),
@@ -533,9 +535,7 @@ class _BoardScaffoldState extends ConsumerState<_BoardScaffold> {
 
   Widget _readyGroup(
       BuildContext context, SectionBoard board, bool canPresent) {
-    final allSelected = board.ready.every(
-      (p) => !_deselected.contains(p.enrollmentId),
-    );
+    final allSelected = board.ready.every(_isSelected);
     return SacGroupedSection(
       key: const ValueKey('board-group-ready'),
       label: tr('$_i18n.ready_title'),
@@ -545,10 +545,8 @@ class _BoardScaffoldState extends ConsumerState<_BoardScaffold> {
               label:
                   tr(allSelected ? '$_i18n.select_none' : '$_i18n.select_all'),
               onTap: () => setState(() {
-                if (allSelected) {
-                  _deselected.addAll(board.ready.map((p) => p.enrollmentId));
-                } else {
-                  _deselected.clear();
+                for (final candidate in board.ready) {
+                  _choices[candidate.enrollmentId] = !allSelected;
                 }
               }),
             )
@@ -558,12 +556,10 @@ class _BoardScaffoldState extends ConsumerState<_BoardScaffold> {
           _ReadyRow(
             candidate: candidate,
             selectable: canPresent,
-            selected: !_deselected.contains(candidate.enrollmentId),
-            onToggle: () => setState(() {
-              if (!_deselected.remove(candidate.enrollmentId)) {
-                _deselected.add(candidate.enrollmentId);
-              }
-            }),
+            selected: _isSelected(candidate),
+            onToggle: () => setState(
+              () => _choices[candidate.enrollmentId] = !_isSelected(candidate),
+            ),
           ),
       ],
     );
@@ -714,10 +710,25 @@ class _ReadyRow extends StatelessWidget {
   final bool selected;
   final VoidCallback onToggle;
 
+  String? _rejection(BuildContext context) {
+    final rejection = candidate.lastRejection;
+    if (rejection == null) return null;
+    final at = rejection.rejectedAt;
+    final title = at == null
+        ? tr('$_i18n.rejected_before')
+        : tr(
+            '$_i18n.rejected_on',
+            namedArgs: {'date': formatInvestitureDayMonth(context, at)},
+          );
+    final reason = rejection.reason?.trim() ?? '';
+    return reason.isEmpty ? title : '$title: $reason';
+  }
+
   @override
   Widget build(BuildContext context) {
     final name = _nameOf(candidate.userName);
     final progress = candidate.overallProgress.clamp(0, 100).round();
+    final rejection = _rejection(context);
     return InvestitureRow(
       leading: Row(
         mainAxisSize: MainAxisSize.min,
@@ -731,12 +742,25 @@ class _ReadyRow extends StatelessWidget {
       ),
       title: name,
       detail: candidate.className,
+      extra: rejection == null
+          ? null
+          : Text(
+              rejection,
+              style: TextStyle(
+                fontSize: SacFontSize.bodySmall,
+                height: 1.35,
+                color: context.sac.text,
+              ),
+            ),
       trailing: SacBadge.success(
         label: tr('$_i18n.progress_pct', namedArgs: {'value': '$progress'}),
       ),
       selected: selectable ? selected : null,
       semanticLabel: selectable
-          ? tr('$_i18n.select_person', namedArgs: {'name': name})
+          ? [
+              tr('$_i18n.select_person', namedArgs: {'name': name}),
+              if (rejection != null) rejection,
+            ].join('. ')
           : null,
       onTap: selectable ? onToggle : null,
     );
@@ -766,6 +790,7 @@ class _WaitingRow extends StatelessWidget {
           person.className!,
         date,
       ].join(' · '),
+      detailMaxLines: 2,
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [

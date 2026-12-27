@@ -1,4 +1,3 @@
-import 'package:easy_localization/easy_localization.dart';
 import 'package:sacdia_app/core/widgets/sac_progress_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:sacdia_app/core/widgets/sac_pressable.dart';
@@ -59,9 +58,13 @@ class HonorCard extends StatelessWidget {
         categoryName: honor.categoryName ?? userHonor?.honorCategoryName,
       );
 
-  /// Whether the progress section should be shown.
+  /// Whether the progress section should be shown. A validated honor is done,
+  /// and one worked outside the app never ticks requirements: «0/7» would
+  /// contradict its status.
   bool get _showProgress =>
       _isEnrolled &&
+      !_isCompleted &&
+      userHonor!.completionMode != HonorCompletionMode.external &&
       progressPercentage != null &&
       completedCount != null &&
       totalRequirements != null;
@@ -114,9 +117,7 @@ class HonorCard extends StatelessWidget {
                                 if (_isEnrolled && _displayStatus != null) ...[
                                   const SizedBox(height: 3),
                                   Text(
-                                    _isCompleted
-                                        ? 'honors.card.completed_label'.tr()
-                                        : userHonor!.statusLabel,
+                                    userHonor!.statusLabel,
                                     style: TextStyle(
                                       fontSize: SacFontSize.bodySmall,
                                       color: _categoryPaintColor,
@@ -213,6 +214,7 @@ class HonorCard extends StatelessWidget {
             right: 0,
             bottom: 0,
             child: Container(
+              alignment: Alignment.center,
               width: 18,
               height: 18,
               decoration: BoxDecoration(
@@ -236,6 +238,7 @@ class HonorCard extends StatelessWidget {
     if (_isCompleted) {
       // Gold star badge
       return Container(
+        alignment: Alignment.center,
         width: 28,
         height: 28,
         decoration: const BoxDecoration(

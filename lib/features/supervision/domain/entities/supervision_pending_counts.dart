@@ -9,7 +9,6 @@ class SupervisionPendingCounts extends Equatable {
   final int? annualFolders;
   final int? unionCamporeeRegistrations;
   final int? transfers;
-  final int? roleAssignments;
 
   const SupervisionPendingCounts({
     required this.territoryLevel,
@@ -17,22 +16,18 @@ class SupervisionPendingCounts extends Equatable {
     this.annualFolders,
     this.unionCamporeeRegistrations,
     this.transfers,
-    this.roleAssignments,
   });
 
-  /// transfers + roleAssignments; null only when both are null.
-  int? get requests {
-    if (transfers == null && roleAssignments == null) return null;
-    return (transfers ?? 0) + (roleAssignments ?? 0);
-  }
+  /// Requests that wait in the hub: transfers only. Role requests are hidden
+  /// because no client creates them.
+  int? get requests => transfers;
 
   /// Sum of the non-null counts (0 when all are null).
   int get total =>
       (clubEnrollments ?? 0) +
       (annualFolders ?? 0) +
       (unionCamporeeRegistrations ?? 0) +
-      (transfers ?? 0) +
-      (roleAssignments ?? 0);
+      (transfers ?? 0);
 
   @override
   List<Object?> get props => [
@@ -41,6 +36,5 @@ class SupervisionPendingCounts extends Equatable {
         annualFolders,
         unionCamporeeRegistrations,
         transfers,
-        roleAssignments,
       ];
 }

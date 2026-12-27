@@ -50,7 +50,7 @@ final clubInfoProvider =
   final result = await useCase(GetClubInfoParams(clubId: clubId),
       cancelToken: cancelToken);
   return result.fold(
-    (failure) => throw Exception(failure.message),
+    (failure) => throw failure,
     (club) => club,
   );
 });
@@ -102,7 +102,7 @@ final currentClubSectionProvider =
   );
 
   return result.fold(
-    (failure) => throw Exception(failure.message),
+    (failure) => throw failure,
     (section) => section,
   );
 });

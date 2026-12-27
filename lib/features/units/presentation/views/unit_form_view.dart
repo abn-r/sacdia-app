@@ -37,7 +37,7 @@ final _unitFormDetailProvider =
       );
 
   return result.fold(
-    (failure) => throw Exception(failure.message),
+    (failure) => throw failure,
     (unit) => unit,
   );
 });
@@ -53,7 +53,7 @@ final _unitFormMembersProvider =
         );
 
     return result.fold(
-      (failure) => throw Exception(failure.message),
+      (failure) => throw failure,
       (members) => members,
     );
   },
@@ -163,7 +163,12 @@ class _UnitFormViewState extends ConsumerState<UnitFormView> {
   Future<void> _pickRole(_UnitRole role, List<ClubMember> allMembers) async {
     final picked = await showUnitMemberPickerSheet(
       context: context,
-      members: allMembers,
+      members: unitRoleCandidates(
+        allMembers,
+        leadsAsAdvisor:
+            role == _UnitRole.advisor || role == _UnitRole.substituteAdvisor,
+        currentUserId: _roles[role]?.userId,
+      ),
       title: _pickerTitle(role),
       currentUserId: _roles[role]?.userId,
       excludeIds: _idsOfOtherRoles(role),

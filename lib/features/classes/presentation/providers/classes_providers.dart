@@ -118,7 +118,7 @@ final userClassesProvider =
         cancelToken: cancelToken,
       );
       return result.fold(
-        (failure) => throw Exception(failure.message),
+        (failure) => throw failure,
         (classes) => classes,
       );
     },
@@ -148,7 +148,7 @@ final classesByClubTypeProvider = FutureProvider.autoDispose
         cancelToken: cancelToken,
       );
       return result.fold(
-        (failure) => throw Exception(failure.message),
+        (failure) => throw failure,
         (classes) => classes,
       );
     },
@@ -180,7 +180,7 @@ final allClassesProvider =
       final repository = ref.read(classesRepositoryProvider);
       final result = await repository.getClasses(cancelToken: cancelToken);
       return result.fold(
-        (failure) => throw Exception(failure.message),
+        (failure) => throw failure,
         (classes) => classes,
       );
     },
@@ -197,7 +197,7 @@ final classDetailProvider = FutureProvider.autoDispose
       cancelToken: cancelToken);
 
   return result.fold(
-    (failure) => throw Exception(failure.message),
+    (failure) => throw failure,
     (progressiveClass) => progressiveClass,
   );
 });
@@ -212,7 +212,7 @@ final classModulesProvider = FutureProvider.autoDispose
       cancelToken: cancelToken);
 
   return result.fold(
-    (failure) => throw Exception(failure.message),
+    (failure) => throw failure,
     (modules) => modules,
   );
 });
@@ -234,7 +234,7 @@ final classHonorsProvider = FutureProvider.autoDispose
   );
 
   return result.fold(
-    (failure) => throw Exception(failure.message),
+    (failure) => throw failure,
     (honors) => honors,
   );
 });
@@ -289,7 +289,7 @@ final classWithProgressProvider = FutureProvider.autoDispose
   );
 
   return result.fold(
-    (failure) => throw Exception(failure.message),
+    (failure) => throw failure,
     (classWithProgress) => classWithProgress,
   );
 });
@@ -323,7 +323,7 @@ final classProgressScopeProvider = FutureProvider.autoDispose
   );
 
   return result.fold(
-    (failure) => throw Exception(failure.message),
+    (failure) => throw failure,
     (scope) => scope,
   );
 });
@@ -361,7 +361,7 @@ final classMembersProgressProvider = FutureProvider.autoDispose
   );
 
   return result.fold(
-    (failure) => throw Exception(failure.message),
+    (failure) => throw failure,
     (membersProgress) => membersProgress,
   );
 });
@@ -437,7 +437,7 @@ final classCounselorAssignmentsProvider = FutureProvider.autoDispose
   );
 
   return result.fold(
-    (failure) => throw Exception(failure.message),
+    (failure) => throw failure,
     (assignments) => assignments,
   );
 });

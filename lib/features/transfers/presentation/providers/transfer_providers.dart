@@ -35,7 +35,7 @@ final myTransferRequestsProvider =
   final repo = ref.read(transferRepositoryProvider);
   final result = await repo.getMyTransferRequests(cancelToken: cancelToken);
   return result.fold(
-    (failure) => throw Exception(failure.message),
+    (failure) => throw failure,
     (requests) => requests,
   );
 });
@@ -45,18 +45,8 @@ final myTransferRequestsProvider =
 final transferRequestDetailProvider =
     FutureProvider.autoDispose.family<TransferRequest, String>(
   (ref, requestId) async {
-    // Cache-first: if the list is already loaded, reuse the matching item
-    // instead of making a redundant network call. The list endpoint returns
-    // all fields that TransferRequestDetailView needs (toSectionName,
-    // toClubName, reason, reviewerComment, createdAt, status).
-    final cached = ref
-        .read(myTransferRequestsProvider)
-        .value
-        ?.where((t) => t.id == requestId)
-        .firstOrNull;
-    if (cached != null) return cached;
-
-    // Fallback: list not loaded yet or item not found (e.g. deep-link entry).
+    // Always asks the server: the director may have decided after the list
+    // was loaded, and this screen exists to show that answer.
     final cancelToken = CancelToken();
     ref.onDispose(() => cancelToken.cancel());
     final repo = ref.read(transferRepositoryProvider);
@@ -65,8 +55,18 @@ final transferRequestDetailProvider =
       cancelToken: cancelToken,
     );
     return result.fold(
-      (failure) => throw Exception(failure.message),
-      (request) => request,
+      (failure) => throw failure,
+      (request) {
+        final listed = ref
+            .read(myTransferRequestsProvider)
+            .value
+            ?.where((t) => t.id == requestId)
+            .firstOrNull;
+        if (listed != null && listed.status != request.status) {
+          ref.invalidate(myTransferRequestsProvider);
+        }
+        return request;
+      },
     );
   },
 );
@@ -156,7 +156,7 @@ final destinationClubsProvider = FutureProvider.autoDispose
         cancelToken: cancelToken,
       );
   return result.fold(
-    (failure) => throw Exception(failure.message),
+    (failure) => throw failure,
     (clubs) => clubs,
   );
 });

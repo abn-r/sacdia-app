@@ -1,18 +1,48 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:dartz/dartz.dart' hide State;
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sacdia_app/core/errors/failures.dart';
+import 'package:sacdia_app/core/providers/riverpod_aliases.dart';
 import 'package:sacdia_app/core/theme/app_theme.dart';
 import 'package:sacdia_app/core/widgets/sac_button.dart';
 import 'package:sacdia_app/core/widgets/sac_pressable.dart';
 import 'package:sacdia_app/features/camporees/domain/entities/camporee_official_score.dart';
 import 'package:sacdia_app/features/camporees/domain/entities/camporee_rubric.dart';
+import 'package:sacdia_app/features/camporees/domain/entities/camporee_score_submission.dart';
+import 'package:sacdia_app/features/camporees/domain/repositories/camporees_repository.dart';
 import 'package:sacdia_app/features/camporees/presentation/providers/camporees_providers.dart';
 import 'package:sacdia_app/features/camporees/presentation/views/judge_score_entry_view.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../../../support/riverpod_test_support.dart';
+
+/// Keeps the official score once it is sent, like the server.
+class _ScoringRepository extends Fake implements CamporeesRepository {
+  CamporeeOfficialScore? saved;
+
+  @override
+  Future<Either<Failure, void>> submitCamporeeEventScore(
+    int eventId,
+    int clubSectionId, {
+    required CamporeeScoreSubmission submission,
+  }) async {
+    saved = CamporeeOfficialScore(
+      resultId: 'result-1',
+      scoreStatus: 'scored',
+      isNoShow: false,
+      totalAwarded: submission.items.first.awardedPoints,
+      totalMax: 100,
+      rawAwarded: submission.items.first.awardedPoints,
+      minimumAdjustment: 0,
+      evaluatorName: 'Ana López',
+      items: const [],
+    );
+    return const Right(null);
+  }
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -90,6 +120,27 @@ void main() {
     expect(hint.bottom, lessThanOrEqualTo(button.top));
   });
 
+  testWidgets('antes de que empiece el evento solo se leen los criterios',
+      (tester) async {
+    await _pumpScoreEntry(tester, scoringOpensAt: DateTime(2099, 2, 19, 9, 30));
+
+    expect(
+      find.textContaining('comience: 19/02/2099 09:30'),
+      findsOneWidget,
+    );
+    expect(find.text('Uniformidad'), findsOneWidget);
+    expect(find.text('Máximo: 100 puntos'), findsOneWidget);
+    expect(find.byType(TextField), findsNothing);
+    expect(find.text('Enviar puntaje oficial'), findsNothing);
+  });
+
+  testWidgets('una hora de apertura ya pasada deja calificar', (tester) async {
+    await _pumpScoreEntry(tester, scoringOpensAt: DateTime(2020));
+
+    expect(find.byType(TextField), findsNWidgets(2));
+    expect(find.text('Enviar puntaje oficial'), findsOneWidget);
+  });
+
   testWidgets('un puntaje existente muestra el detalle y no permite reenviar',
       (tester) async {
     await _pumpScoreEntry(
@@ -129,22 +180,57 @@ void main() {
     expect(find.text('Enviar puntaje oficial'), findsNothing);
     expect(find.byType(TextField), findsNothing);
   });
+
+  testWidgets('al enviar pasa al puntaje oficial y no deja reenviar',
+      (tester) async {
+    final repository = _ScoringRepository();
+    await _pumpScoreEntry(
+      tester,
+      overrides: [
+        camporeesRepositoryProvider.overrideWithValue(repository),
+        camporeeOfficialScoreProvider.overrideWith(
+          (ref, params) async => repository.saved,
+        ),
+      ],
+    );
+
+    await tester.enterText(find.byType(TextField).first, '45');
+    await tester.pump();
+    await tester.tap(find.text('Enviar puntaje oficial'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.text('Enviar'));
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+
+    expect(find.text('Puntaje oficial'), findsOneWidget);
+    expect(find.text('Ana López'), findsOneWidget);
+    expect(find.text('Enviar puntaje oficial'), findsNothing);
+    expect(find.byType(TextField), findsNothing);
+    await tester.pump(const Duration(seconds: 10));
+  });
 }
 
 Future<void> _pumpScoreEntry(
   WidgetTester tester, {
   double minPoints = 0,
+  DateTime? scoringOpensAt,
   CamporeeOfficialScore? officialScore,
+  List<Override> overrides = const [],
 }) async {
   await tester.pumpWidget(
     testProviderScope(
       overrides: [
-        camporeeOfficialScoreProvider.overrideWith(
-          (ref, params) async => officialScore,
-        ),
+        if (overrides.isEmpty)
+          camporeeOfficialScoreProvider.overrideWith(
+            (ref, params) async => officialScore,
+          ),
+        ...overrides,
         camporeeEventRubricsProvider.overrideWith(
           (ref, eventId) async => CamporeeEventRubricSheet(
             minPoints: minPoints,
+            scoringOpensAt: scoringOpensAt,
             rubrics: const [
               CamporeeRubric(
                 rubricId: 1,

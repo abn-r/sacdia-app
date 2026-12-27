@@ -32,9 +32,12 @@
     "optional": "(opcional)",
     "saving": "Guardando…",
     "save_error_retry": "Error al guardar. Intenta de nuevo.",
-    "pending_changes_one": "{registered} reg · 1 pendiente",
-    "pending_changes_other": "{registered} reg · {pending} pendientes",
-    "no_pending_changes": "{count} registrados",
+    "pending_changes_one": "1 cambio por guardar",
+    "pending_changes_other": "{pending} cambios por guardar",
+    "no_pending_changes": {
+      "one": "{count} registrado",
+      "other": "{count} registrados"
+    },
     "months": {
       "january": "Enero",
       "february": "Febrero",
@@ -55,6 +58,14 @@
       "title": "No pudimos cargar esta información",
       "forbidden_title": "Acceso restringido",
       "forbidden_message": "Tu cuenta no tiene permiso para ver esta sección. Si crees que es un error, contacta a tu administrador."
+    },
+    "edit_quantity": "Escribir cantidad",
+    "quantity_range": "Escribe un número de {min} a {max}",
+    "unsaved": {
+      "title": "Tienes cambios sin guardar",
+      "body": "Si sales ahora, se pierden.",
+      "leave": "Salir sin guardar",
+      "stay": "Seguir editando"
     }
   },
   "welcome_carousel": {
@@ -111,7 +122,7 @@
     "s4_c08_d": "Reuniones, salidas y actividades del club.",
     "s4_c09_t": "Inventario",
     "s4_c09_d": "Uniformes, banderas y equipo bajo control.",
-    "s4_c10_t": "Ranking",
+    "s4_c10_t": "Progreso anual",
     "s4_c10_d": "Cómo van las unidades y el club en el año.",
     "s4_c11_t": "Seguros",
     "s4_c11_d": "La cobertura de cada miembro, al día.",
@@ -165,7 +176,7 @@
     "honors": "Especialidades",
     "profile": "Perfil",
     "settings": "Ajustes",
-    "ranking": "Ranking",
+    "ranking": "Progreso anual",
     "my_unit": "Mi Unidad",
     "members": "Miembros",
     "club": "Club",
@@ -288,7 +299,7 @@
       "rule_length": "Al menos {count} caracteres",
       "rule_letters": "Una mayúscula y una minúscula",
       "rule_number": "Un número",
-      "rule_special": "Un carácter especial ({chars})",
+      "rule_special": "Un símbolo, como - ! ? @",
       "rule_met": "Cumplida",
       "rule_unmet": "Pendiente"
     },
@@ -367,8 +378,8 @@
     "forgot_password_unavailable": "La recuperación de contraseña no está disponible en este momento. Intenta más tarde o contacta a tu club.",
     "forgot_password_title": "Recuperar contraseña",
     "forgot_password_description": "Ingresa tu correo electrónico y te enviaremos un enlace para restablecer tu contraseña.",
-    "forgot_password_success_title": "Enlace enviado",
-    "forgot_password_success_body": "Revisa tu bandeja de entrada en {email}",
+    "forgot_password_success_title": "Revisa tu correo",
+    "forgot_password_success_body": "Si hay una cuenta con {email}, te llegará un enlace. Revisa también la carpeta de spam.",
     "back_to_login": "Volver al inicio de sesión",
     "forgot_password_button": "Enviar enlace",
     "register_success": "Cuenta creada.",
@@ -666,6 +677,7 @@
     "mr_declared_age_confirmation_required": "Confirma la edad declarada antes de aprobar esta solicitud.",
     "guard_permission_denied": "No tienes permiso para realizar esta acción.",
     "authorization_stale": "Tus permisos aún no se han podido verificar con el servidor. Conéctate a internet y vuelve a intentarlo.",
+    "activity_attendance_not_open": "La asistencia se registra a partir del día de la actividad.",
     "file_required": "Selecciona un archivo.",
     "file_type_invalid": "Tipo de archivo no permitido. Usa JPG, PNG, WebP o PDF.",
     "file_too_large": "El archivo supera el máximo de 10 MB.",
@@ -703,6 +715,16 @@
     "mr_approve_permission_required": "No tienes permiso para aprobar solicitudes. Solo puedes verificar el consentimiento.",
     "register_email_unavailable": "No pudimos crear la cuenta con este correo. Si ya tienes una cuenta, inicia sesión o recupera tu contraseña.",
     "auth_post_registration_not_started": "Tu cuenta aún no tiene iniciado el registro inicial. Cierra sesión y vuelve a ingresar; si el problema continúa, contacta a soporte.",
+    "post_reg_photo_required": "Falta la foto de perfil. Súbela para continuar.",
+    "post_reg_personal_info_incomplete": "Faltan datos personales: género, fecha de nacimiento o bautismo.",
+    "post_reg_emergency_contact_required": "Agrega al menos un contacto de emergencia para continuar.",
+    "post_reg_club_not_found": "Ese club ya no está disponible. Elige otro.",
+    "post_reg_club_location_mismatch": "El club no pertenece a la ubicación elegida. Vuelve a elegir país, unión, campo local y club.",
+    "post_reg_class_not_eligible": "No hay una clase para esta edad en el tipo de club elegido. Elige otro tipo de club.",
+    "post_reg_age_above_club_type": "La edad supera la de este tipo de club. Elige el que corresponde a la edad o la sección de Guías Mayores.",
+    "post_reg_no_active_year": "Aún no hay un año eclesiástico activo. Avisa a tu campo local.",
+    "class_already_enrolled": "Ya hay una inscripción activa en esta clase para este año.",
+    "club_role_member_requires_guide_major_section": "Un Guía Mayor solo puede ser miembro de una sección de Guías Mayores.",
     "post_reg_not_initiated": "Tu cuenta aún no tiene iniciado el registro inicial. Cierra sesión y vuelve a ingresar; si el problema continúa, contacta a soporte.",
     "validation_honor_requirements_incomplete": "Aún faltan requisitos por completar.",
     "validation_honor_missing_evidence": "Falta adjuntar evidencia en algún requisito.",
@@ -735,7 +757,9 @@
     "class_counselor_assistant_exists": "Esta clase ya tiene un subconsejero. Quítalo o cámbialo antes de asignar a otra persona.",
     "class_counselor_guide_major_required": "Solo pueden ser consejeros quienes cursan o tienen la clase Guía Mayor.",
     "class_evidence_max_files_reached": "Llegaste al máximo de archivos de este requisito.",
-    "auth_mfa_locked": "Demasiados códigos incorrectos. Por seguridad, espera unos minutos antes de volver a intentarlo."
+    "auth_mfa_locked": "Demasiados códigos incorrectos. Por seguridad, espera unos minutos antes de volver a intentarlo.",
+    "user_birthday_required": "Falta la fecha de nacimiento de esta persona. Complétala en su perfil para darle un cargo.",
+    "user_health_other_text_required": "Escribe cuál es la alergia o el medicamento"
   },
   "honors": {
     "errors": {
@@ -764,6 +788,8 @@
       "search_hint": "Buscar especialidad...",
       "all_category": "Todas",
       "empty": "No hay especialidades en esta categoría",
+      "no_results": "Sin resultados para \"{query}\"",
+      "empty_all": "No hay especialidades disponibles",
       "error_load": "Error al cargar especialidades",
       "retry": "Reintentar",
       "scope_all": "Todo",
@@ -873,8 +899,9 @@
       "external_description": "Descarga el formato, complétalo y sube el archivo final con evidencias generales.",
       "confirm_title": "Confirmar modo de trabajo",
       "confirm_message": "Confirma que quieres guardar este modo de trabajo para la especialidad.",
-      "confirm_in_app_message": "Vas a completar la especialidad dentro de la app. Se guardará este modo y se enviará la elección al sistema.",
-      "confirm_external_message": "Vas a completar la especialidad fuera de la app. Se guardará este modo y se enviará la elección al sistema.",
+      "confirm_in_app_message": "Vas a completar la especialidad dentro de la app, requisito por requisito.",
+      "confirm_external_message": "Vas a completar la especialidad fuera de la app y subirás aquí el formato y las evidencias.",
+      "change_note": "Para cambiarlo después tendrás que abandonar la especialidad y volver a inscribirte.",
       "tab_how": "Cómo trabajarla",
       "choose_title": "¿Cómo quieres completarla?",
       "continue_in_app": "Continuar dentro de la app",
@@ -921,7 +948,10 @@
       "response_required": "Escribe una respuesta para completar este inciso",
       "requires_demo": "Requiere demostración",
       "requirement_evidence_button": "Agregar evidencia del requisito",
-      "requirement_evidence_count": "{count} evidencia(s) del requisito",
+      "requirement_evidence_count": {
+        "one": "{count} evidencia del requisito",
+        "other": "{count} evidencias del requisito"
+      },
       "requirement_evidence_uploading": "Subiendo evidencia...",
       "requirement_evidence_success": "Evidencia del requisito subida",
       "requirement_evidence_error": "No se pudo subir la evidencia del requisito",
@@ -1080,9 +1110,6 @@
       "stats_error": "No se pudieron cargar las estadísticas",
       "honor_fallback": "Especialidad"
     },
-    "card": {
-      "completed_label": "Completada ✓"
-    },
     "category_chip": {},
     "choice_group": {
       "complete_n_of_m": "Completa {min} de {total}",
@@ -1142,7 +1169,6 @@
       "fetch_club_sections": "Error al obtener secciones del club"
     },
     "list": {
-      "toggle_view": "Cambiar vista",
       "title": "Actividades",
       "add": "Agregar",
       "today_label": "Hoy",
@@ -1158,7 +1184,11 @@
       "no_club": "Verás aquí las actividades de tu club cuando te acepten.",
       "pending_title": "Tu solicitud está en revisión",
       "pending_body": "Pediste unirte a {club} ({type}). Verás aquí sus actividades cuando te acepten.",
-      "pending_body_no_type": "Pediste unirte a {club}. Verás aquí sus actividades cuando te acepten."
+      "pending_body_no_type": "Pediste unirte a {club}. Verás aquí sus actividades cuando te acepten.",
+      "show_calendar": "Ver el calendario",
+      "show_list": "Ver la lista del año",
+      "acting_title": "Calendario no disponible aquí",
+      "acting_body": "Mientras ves el perfil de un menor no se muestra el calendario de su club."
     },
     "detail": {
       "delete_title": "Eliminar actividad",
@@ -1174,7 +1204,10 @@
       "relative_today": "hoy",
       "relative_yesterday": "ayer",
       "relative_days": "hace {count} días",
-      "relative_weeks": "hace {count} semanas",
+      "relative_weeks": {
+        "one": "hace {count} semana",
+        "other": "hace {count} semanas"
+      },
       "join_meeting": "Unirse a la reunión",
       "type_regular": "Regular",
       "type_special": "Especial",
@@ -1348,11 +1381,20 @@
       "every_days": "Repetir cada (días)",
       "until_label": "Repetir hasta",
       "preview_loading": "Calculando fechas…",
-      "preview_title": "{count} sesiones",
+      "preview_title": {
+        "one": "{count} sesión",
+        "other": "{count} sesiones"
+      },
       "preview_more": "+{count} más",
       "date_required": "Indica la fecha de la primera sesión.",
-      "created": "Se crearon {count} actividades.",
-      "create_many": "Crear {count} actividades",
+      "created": {
+        "one": "Se creó {count} actividad.",
+        "other": "Se crearon {count} actividades."
+      },
+      "create_many": {
+        "one": "Crear {count} actividad",
+        "other": "Crear {count} actividades"
+      },
       "badge": "Serie",
       "view": "Ver serie",
       "view_body": "Muestra todas las sesiones de esta serie.",
@@ -1381,6 +1423,7 @@
       "registered": "Registrados",
       "of_total": " de {total}",
       "missing": "faltan {count}",
+      "opens_on": "La asistencia se registra a partir del {date}, el día de la actividad.",
       "empty_title": "Aún no hay nadie registrado",
       "empty_body": "Escanea un QR o marca a mano para empezar.",
       "scan_qr": "Escanear QR",
@@ -1547,7 +1590,19 @@
         "optional": "Opcional",
         "allergies_empty": "Alergias",
         "diseases_empty": "Enfermedades",
-        "medicines_empty": "Medicamentos"
+        "medicines_empty": "Medicamentos",
+        "allergies_count": {
+          "one": "{count} alergia",
+          "other": "{count} alergias"
+        },
+        "diseases_count": {
+          "one": "{count} enfermedad",
+          "other": "{count} enfermedades"
+        },
+        "medicines_count": {
+          "one": "{count} medicamento",
+          "other": "{count} medicamentos"
+        }
       },
       "validation": {
         "complete_required": "Completa los campos requeridos para continuar"
@@ -1636,12 +1691,14 @@
         "no_diseases_toggle_helper": "Activa para indicar que no padeces ninguna enfermedad",
         "no_diseases_confirm_title": "¿Descartar selección?",
         "no_diseases_confirm_content": "Se descartarán los cambios pendientes.",
-        "no_diseases_destructive_content": "Esto eliminará tus {count} enfermedades guardadas. ¿Deseas continuar?",
+        "no_diseases_destructive_content": {
+          "one": "Esto eliminará la enfermedad que guardaste. ¿Deseas continuar?",
+          "other": "Esto eliminará tus {count} enfermedades guardadas. ¿Deseas continuar?"
+        },
         "none_active_caption": "Desactiva esta opción para agregar enfermedades",
         "empty_registered": "Aún no registraste enfermedades",
         "edit_chip_a11y": "Editar enfermedad",
         "remove_selection": "Quitar",
-        "year_suffix": "año",
         "delete_dialog_title": "Eliminar Enfermedad",
         "delete_dialog_content": "¿Estás seguro de que deseas eliminar \"{name}\"?",
         "delete_success": "Enfermedad eliminada",
@@ -1663,7 +1720,10 @@
         "no_medicines_toggle_helper": "Activa para indicar que no tomas ningún medicamento",
         "no_medicines_confirm_title": "¿Descartar selección?",
         "no_medicines_confirm_content": "Se descartarán los cambios pendientes.",
-        "no_medicines_destructive_content": "Esto eliminará tus {count} medicamentos guardados. ¿Deseas continuar?",
+        "no_medicines_destructive_content": {
+          "one": "Esto eliminará el medicamento que guardaste. ¿Deseas continuar?",
+          "other": "Esto eliminará tus {count} medicamentos guardados. ¿Deseas continuar?"
+        },
         "none_active_caption": "Desactiva esta opción para agregar medicamentos",
         "empty_registered": "Aún no registraste medicamentos",
         "edit_chip_a11y": "Editar medicamento",
@@ -1673,7 +1733,13 @@
         "delete_success": "Medicamento eliminado",
         "delete_error": "Error al eliminar: {error}",
         "save_success": "Medicamentos guardados",
-        "load_error": "Error: {error}"
+        "load_error": "Error: {error}",
+        "other_label": "Otro medicamento",
+        "other_helper": "Escríbelo si no está en la lista",
+        "other_field": "¿Cuál medicamento?",
+        "other_hint": "ej. jarabe de hedera",
+        "other_required": "Escribe cuál es el medicamento",
+        "other_add": "Agregar «{text}»"
       },
       "allergies": {
         "title": "Alergias",
@@ -1689,7 +1755,10 @@
         "no_allergies_toggle_helper": "Activa para indicar que no tienes ninguna alergia",
         "no_allergies_confirm_title": "¿Descartar selección?",
         "no_allergies_confirm_content": "Se descartarán los cambios pendientes.",
-        "no_allergies_destructive_content": "Esto eliminará tus {count} alergias guardadas. ¿Deseas continuar?",
+        "no_allergies_destructive_content": {
+          "one": "Esto eliminará la alergia que guardaste. ¿Deseas continuar?",
+          "other": "Esto eliminará tus {count} alergias guardadas. ¿Deseas continuar?"
+        },
         "none_active_caption": "Desactiva esta opción para agregar alergias",
         "empty_registered": "Aún no registraste alergias",
         "edit_chip_a11y": "Editar alergia",
@@ -1699,7 +1768,13 @@
         "delete_success": "Alergia eliminada",
         "delete_error": "Error al eliminar: {error}",
         "save_success": "Alergias guardadas",
-        "load_error": "Error: {error}"
+        "load_error": "Error: {error}",
+        "other_label": "Otra alergia",
+        "other_helper": "Escríbela si no está en la lista",
+        "other_field": "¿Cuál alergia?",
+        "other_hint": "ej. níspero, kiwi dorado",
+        "other_required": "Escribe cuál es la alergia",
+        "other_add": "Agregar «{text}»"
       }
     },
     "allergies": {
@@ -1823,6 +1898,7 @@
     },
     "state": {
       "draft_message": "Se genera solo el {date} con lo que tengas.",
+      "draft_overdue_message": "Venció el {date}. Se entregará solo muy pronto, con lo que tengas.",
       "generated_title": "Generado",
       "generated_message": "Se entrega solo al campo local.",
       "submitted_message": "El campo local lo revisa; te avisamos cuando lo apruebe.",
@@ -1838,6 +1914,7 @@
       "draft_done": "Llenaste los datos del mes",
       "draft_current": "Estás llenando los datos del mes",
       "generated_pending": "Se genera solo el {date}",
+      "generated_overdue": "El corte fue el {date}: se generará solo muy pronto",
       "generated_on": "{date} · se armó el PDF",
       "submitted_pending": "Se entrega solo al cerrar el mes",
       "submitted_on": "Entregado el {date} al campo local",
@@ -1955,10 +2032,19 @@
       "delete_confirm": "¿Estás seguro de que quieres eliminar \"{name}\"? Esta acción no se puede deshacer.",
       "member_of_month": "Miembro del Mes",
       "mom_history_subtitle": "Revisa quiénes recibieron el reconocimiento en la sección.",
-      "points_with_tie": "{points} pts (empate)",
-      "points": "{points} pts",
-      "members_count": "{count} miembros",
-      "leader_label": "Líder: {name}",
+      "points_with_tie": {
+        "one": "{points} pt (empate)",
+        "other": "{points} pts (empate)"
+      },
+      "points": {
+        "one": "{points} pt",
+        "other": "{points} pts"
+      },
+      "members_count": {
+        "one": "{count} miembro",
+        "other": "{count} miembros"
+      },
+      "leader_label": "Capitán: {name}",
       "manage_unit": "Gestionar unidad {name}",
       "action_sheet_title": "Gestionar unidad",
       "edit_action_title": "Editar datos",
@@ -1971,7 +2057,8 @@
       "delete_sheet_cancel": "Conservar unidad",
       "empty_title": "No hay unidades",
       "empty_subtitle": "Contacta al director de tu club\npara que te asigne una unidad.",
-      "empty_subtitle_can_create": "Crea la primera unidad de tu club.",
+      "empty_subtitle_section": "Tu sección todavía no tiene unidades.",
+      "empty_subtitle_can_create": "Crea la primera unidad de esta sección.",
       "empty_action": "Crear unidad"
     },
     "detail": {
@@ -1981,7 +2068,7 @@
       "save_error": "No se pudieron guardar los puntos de la semana.",
       "save_success": "Puntos de la semana guardados correctamente",
       "members_count": "{count} miembros",
-      "leader_label": "Lider: {name}",
+      "leader_label": "Capitán: {name}",
       "saved_today_banner": "La planilla semanal ya fue guardada",
       "points_total": "{total} / {max} pts",
       "category_points": "{points}/{max}",
@@ -2001,14 +2088,19 @@
       "boolean_category_hint": "Todo o nada",
       "bulk_action_button": "A todos",
       "min_button": "Mín.",
-      "bulk_done_button": "Listo"
+      "bulk_done_button": "Listo",
+      "points_minus": "Quitar un punto",
+      "points_plus": "Agregar un punto"
     },
     "member_of_month": {
       "history_title": "Miembro del Mes — Historial",
       "empty": "No hay datos de miembro del mes aún.",
       "no_more_records": "No hay más registros",
       "tie_badge": "Empate",
-      "points": "{points} puntos"
+      "points": {
+        "one": "{points} punto",
+        "other": "{points} puntos"
+      }
     },
     "form": {
       "club_context_error": "No se pudo obtener el contexto del club.",
@@ -2036,7 +2128,10 @@
       "pick_member": "Elegir miembro",
       "optional": "Opcional",
       "add_members": "Agregar miembros",
-      "show_remaining": "Ver los {count} restantes",
+      "show_remaining": {
+        "one": "Ver el que falta",
+        "other": "Ver los {count} restantes"
+      },
       "remove_member": "Quitar a {name}",
       "captain_required": "Elige un capitán para la unidad",
       "secretary_required": "Elige un secretario para la unidad",
@@ -2060,7 +2155,7 @@
       "error_title": "No pudimos cargar tu panel de coordinación",
       "error_message": "Revisa tu conexión e inténtalo de nuevo.",
       "empty_title": "Aún no tienes secciones asignadas",
-      "empty_body": "Cuando te asignen clubes para coordinar, aparecerán aquí. Si crees que falta alguno, contacta a tu administrador.",
+      "empty_body": "Cuando te asignen clubes para coordinar, aparecerán aquí. Si diriges un campo, una unión o una división, tu trabajo está en el panel web.",
       "section_error": "No pudimos cargar esta sección.",
       "scope": {
         "clubs_one": "{count} club",
@@ -2247,7 +2342,8 @@
         "submitted": "Entregado",
         "pending": "Pendiente",
         "overdue": "Vencido",
-        "not_due": "En curso"
+        "not_due": "En curso",
+        "not_expected": "Sin informe por entregar"
       },
       "errors": {
         "fetch_compliance": "No se pudo cargar el cumplimiento de informes",
@@ -2348,12 +2444,11 @@
     "list": {
       "empty": "No tienes clases asignadas",
       "title": "Mis clases",
-      "enroll_tooltip": "Inscribir clase anterior",
+      "enroll_tooltip": "Inscribirme a una clase",
       "error_loading": "Error al cargar clases",
       "certifications_chip_title": "Certificaciones",
       "certifications_chip_subtitle": "Todas las certificaciones",
       "section_current": "Clase actual",
-      "enroll_cta": "Inscribirme a otra clase",
       "catalog_chip_title": "Clases por club",
       "catalog_chip_subtitle": "Todos los clubes y edades",
       "section_explore": "Explorar",
@@ -2361,8 +2456,17 @@
       "current_a11y": "{name}. {status}. {percent} por ciento"
     },
     "enroll_sheet": {
-      "title": "Inscribir clase anterior",
-      "subtitle": "Selecciona una clase que ya completaste"
+      "year_unknown": "No pudimos determinar el año eclesiástico actual",
+      "year_label": "Año eclesiástico:",
+      "load_error": "No pudimos cargar las clases",
+      "empty": "No hay clases disponibles en el catálogo",
+      "pick": "Selecciona una clase",
+      "submit": "Inscribirme",
+      "sign_in": "Inicia sesión para inscribirte a una clase",
+      "already_enrolled": "Ya estás inscrito en esta clase",
+      "success": "Te inscribiste a «{name}»",
+      "title": "Inscribirme a una clase",
+      "subtitle": "Primero aparecen las clases de tu club"
     },
     "teaching_scope": {
       "context_error_title": "No pudimos resolver tu sección",
@@ -2561,15 +2665,17 @@
       "free": "Gratuito",
       "adventurers": "Aventureros",
       "pathfinders": "Conquistadores",
-      "master_guides": "Guías Mayores"
+      "master_guides": "Guías Mayores",
+      "per_member_unit": "por miembro",
+      "per_member": "{cost} por miembro"
     },
     "list": {
       "title": "Camporees",
-      "subtitle": "Campamentos y eventos disponibles para tu club.",
+      "subtitle": "Camporees y eventos disponibles para tu club.",
       "available_count": "{count} disponibles",
       "empty": "Todo tranquilo por aquí",
-      "empty_body": "{name}, mientras se prepara todo para que puedas ser parte del campamento, sigue preparándote para el encuentro con Jesús en el camporee celestial.",
-      "empty_body_anon": "Mientras se prepara todo para que puedas ser parte del campamento, sigue preparándote para el encuentro con Jesús en el camporee celestial.",
+      "empty_body": "{name}, mientras se prepara todo para que puedas ser parte del camporee, sigue preparándote para el encuentro con Jesús en el camporee celestial.",
+      "empty_body_anon": "Mientras se prepara todo para que puedas ser parte del camporee, sigue preparándote para el encuentro con Jesús en el camporee celestial.",
       "error_loading": "No pudimos cargar los camporees",
       "history": "Los que ya pasaron",
       "history_title": "Los que ya pasaron",
@@ -2644,14 +2750,14 @@
       "error_loading": "Error al cargar el camporee",
       "insurance_ok": "Seguro OK",
       "no_insurance": "Sin seguro",
-      "banner_title": "Detalle del Camporí",
+      "banner_title": "Detalle del Camporee",
       "location_title": "UBICACIÓN",
       "open_in_maps": "Abrir en mapas",
       "open_location_title": "Abrir ubicación",
       "map_open_error": "No se pudo abrir la aplicación de mapas",
       "address_copied": "Dirección copiada",
       "location_no_coordinates": "Sin coordenadas registradas",
-      "events_title": "Eventos del Camporí",
+      "events_title": "Eventos del Camporee",
       "events_subtitle": "Solo competencias y actividades con puntuación oficial.",
       "no_events_yet": "Aún no hay eventos registrados.",
       "no_scored_events": "Aún no hay eventos con puntuación.",
@@ -2668,7 +2774,7 @@
       "event_points": "{points} pts",
       "agenda_pending": "Agenda pendiente",
       "agenda_title": "Agenda",
-      "agenda_subtitle": "Programa completo del camporí, día por día y por hora.",
+      "agenda_subtitle": "Programa completo del camporee, día por día y por hora.",
       "agenda_empty": "Aún no hay actividades en la agenda.",
       "schedule_block": "Bloque de agenda",
       "view_schedules": "Ver horarios",
@@ -2751,16 +2857,34 @@
       "select_members_button": "Seleccionar miembros",
       "modify_selection_button": "Modificar selección",
       "selection_title": "Miembros seleccionados",
-      "selection_count": "{count} seleccionados",
-      "selection_loading": "{count} miembros seleccionados",
+      "selection_count": {
+        "one": "{count} seleccionado",
+        "other": "{count} seleccionados"
+      },
+      "selection_loading": {
+        "one": "{count} miembro seleccionado",
+        "other": "{count} miembros seleccionados"
+      },
       "selected_empty_title": "Aún no seleccionaste miembros",
       "selected_empty_subtitle": "Abre la lista del club para elegir uno o varios asistentes.",
-      "selected_more": "+ {count} miembros más",
-      "register_button_count": "Registrar {count} miembros",
-      "success_many": "{count} miembros registrados exitosamente",
+      "selected_more": {
+        "one": "+ {count} miembro más",
+        "other": "+ {count} miembros más"
+      },
+      "register_button_count": {
+        "one": "Registrar {count} miembro",
+        "other": "Registrar {count} miembros"
+      },
+      "success_many": {
+        "one": "{count} miembro registrado exitosamente",
+        "other": "{count} miembros registrados exitosamente"
+      },
       "partial_success": "{success} registrados; {failed} no se pudieron registrar.",
       "already_selected": "Los miembros seleccionados ya estaban inscritos.",
-      "already_registered_hint": "{count} miembros ya aparecen inscritos o en validación.",
+      "already_registered_hint": {
+        "one": "{count} miembro ya aparece inscrito o en validación.",
+        "other": "{count} miembros ya aparecen inscritos o en validación."
+      },
       "picker_title": "Seleccionar miembros",
       "picker_subtitle": "Elige asistentes del club activo. Los ya inscritos aparecen marcados.",
       "search_hint": "Buscar por nombre...",
@@ -2820,6 +2944,12 @@
       },
       "score_row_semantics": "Cargar puntaje de {club} en {event}",
       "score_row_action": "Cargar",
+      "opens_at": "Se abre el {date}",
+      "opens_at_notice": "El puntaje se abre cuando el evento comience: {date}. Mientras tanto puedes revisar los criterios.",
+      "official_row_action": "Ver puntaje",
+      "official_row_semantics": "Ver puntaje de {club} en {event}",
+      "rubric_row_action": "Ver criterios",
+      "rubric_row_semantics": "Ver criterios de {club} en {event}",
       "no_primary_assignments": "No tienes evaluaciones como juez principal.",
       "no_primary_assignments_hint": "Los jueces ayudantes pueden apoyar la evaluación, pero sólo el juez principal envía el puntaje oficial.",
       "assignments_error": "No se pudieron cargar tus asignaciones.",
@@ -2844,7 +2974,10 @@
       "score_saved": "Puntaje oficial enviado.",
       "score_save_failed": "No se pudo enviar el puntaje.",
       "no_rubrics": "Este evento no tiene rúbricas activas.",
-      "rubrics_error": "No se pudieron cargar las rúbricas."
+      "rubrics_error": "No se pudieron cargar las rúbricas.",
+      "confirm_title": "¿Enviar el puntaje oficial?",
+      "confirm_body": "Vas a registrar {total} de {maxTotal} puntos. El club lo verá como su resultado oficial.",
+      "confirm_action": "Enviar"
     },
     "section_registration": {
       "semantics": "Estado de inscripción de la sección",
@@ -2859,10 +2992,10 @@
       "retry_semantics": "Reintentar consulta de inscripción",
       "retry": "Reintentar",
       "sheet_title": "Confirmar inscripción",
-      "sheet_description": "Revisa los datos antes de inscribir tu sección en este Camporí.",
+      "sheet_description": "Revisa los datos antes de inscribir tu sección en este Camporee.",
       "club": "Club",
       "section": "Sección",
-      "camporee": "Camporí",
+      "camporee": "Camporee",
       "cost": "Costo",
       "director_confirmation": "Registrarás esta inscripción como director.",
       "confirm": "Confirmar inscripción",
@@ -2902,7 +3035,7 @@
         },
         "open": {
           "title": "Tu sección puede inscribirse",
-          "description": "Confirma los datos para registrar la sección en este Camporí."
+          "description": "Confirma los datos para registrar la sección en este Camporee."
         },
         "late_open": {
           "title": "Inscripción tardía disponible",
@@ -2917,7 +3050,7 @@
           "description": "No pudimos determinar el estado de inscripción en este momento."
         }
       },
-      "start_date": "Inicio del Camporí"
+      "start_date": "Inicio del Camporee"
     }
   },
   "finances": {
@@ -2965,6 +3098,8 @@
       "amount_hint": "0",
       "amount_required": "Ingresa el monto",
       "amount_invalid": "Monto inválido",
+      "amount_helper": "Pesos enteros, sin centavos.",
+      "amount_whole_only": "Escribe el monto en pesos enteros, sin centavos.",
       "category_label": "Categoría",
       "category_hint": "Selecciona una categoría",
       "category_required": "Selecciona una categoría",
@@ -3176,11 +3311,20 @@
       "assigned_role": "Cargo asignado: {role}",
       "assign_error": "Error al asignar el cargo. Intenta de nuevo.",
       "title": "Asignar cargo",
+      "current_roles_title": "Cargos en esta sección",
+      "remove_action": "Quitar",
+      "remove_semantics": "Quitar el cargo {role}",
+      "remove_title": "¿Quitar el cargo {role}?",
+      "remove_message": "{name} dejará de tener este cargo. Si es lo único que tiene en la sección, ya no aparecerá en la lista de miembros.",
+      "remove_confirm": "Quitar cargo",
+      "removed_role": "Cargo quitado: {role}",
+      "remove_error": "No se pudo quitar el cargo. Intenta de nuevo.",
       "current_role": "Cargo actual: {role}",
       "save_button": "Guardar cargo",
       "blocked_guide_major_required": "Requiere cursar o estar investido como Guía Mayor",
       "blocked_member_in_guide_major_section": "Un Guía Mayor no puede ser miembro en esta sección",
-      "consent_not_verified": "No se puede asignar un cargo a este menor: el consentimiento de su tutor aún no está verificado."
+      "consent_not_verified": "No se puede asignar un cargo a este menor: el consentimiento de su tutor aún no está verificado.",
+      "blocked_birthday_required": "Falta su fecha de nacimiento. Complétala en su perfil para darle un cargo."
     },
     "filter_bar": {
       "search_hint": "Buscar por nombre...",
@@ -3197,6 +3341,8 @@
       }
     },
     "requests": {
+      "group_transfers": "Cambios de club",
+      "transfer_from": "Viene de {club}",
       "group_ready": "Listas para aprobar",
       "group_review": "Revisa la ficha del tutor",
       "group_waiting": "Esperando al tutor",
@@ -3223,7 +3369,12 @@
       "guardian_primary": "Tutor principal",
       "guardian": "Tutor",
       "custody": "Custodia del club",
-      "view_profile": "Ver perfil"
+      "view_profile": "Ver perfil",
+      "status_no_form": "Falta la ficha",
+      "add_form": "Subir ficha",
+      "member_form_uploaded": "Ya es miembro · ficha por revisar",
+      "member_no_form": "Ya es miembro · falta la ficha",
+      "member_consent_only": "Ya es miembro · falta verificar la ficha de su tutor"
     },
     "join_request": {
       "reject": "Rechazar",
@@ -3262,8 +3413,11 @@
       "blocked": "No elegible",
       "submit_button": "Inscribir para {period}",
       "submit_button_no_period": "Inscribir seleccionados",
-      "success": "{count} inscrito(s)",
-      "success_partial": "{enrolled} inscrito(s). {blocked} bloqueado(s). {failed} con error.",
+      "success": {
+        "one": "{count} inscrito",
+        "other": "{count} inscritos"
+      },
+      "success_partial": "Inscritos: {enrolled}. Bloqueados: {blocked}. Con error: {failed}.",
       "empty_title": "Nadie pendiente de inscripción",
       "empty_subtitle": "Todos los miembros de esta sección ya están inscritos este año.",
       "blocked_reasons": {
@@ -3342,7 +3496,15 @@
       "kind_rejected": "Bloqueado",
       "kind_pending": "Pendiente",
       "panel_missing_msg_verify_only": "Cuando la suban podrás revisarla y verificarla aquí.",
-      "evidence_row_title": "Ficha de consentimiento"
+      "evidence_row_title": "Ficha de consentimiento",
+      "return_action": "Devolver ficha",
+      "return_title": "¿Devolver la ficha?",
+      "return_message": "El tutor de {name} recibirá tu motivo y tendrá que subir otra ficha.",
+      "return_reason_label": "Motivo (obligatorio)",
+      "return_reason_hint": "Ej. No se ve la firma del tutor",
+      "return_confirm": "Devolver ficha",
+      "returned_toast": "Ficha devuelta. Avisamos al tutor.",
+      "verified_member_toast": "Consentimiento de {name} verificado."
     },
     "create_minor": {
       "entry": "Registrar un menor",
@@ -3484,7 +3646,8 @@
         "chip_missing": "Sin constancia",
         "notice_missing": "Aún no tiene constancia de consejería aprobada",
         "reason_missing": "Falta constancia de consejería"
-      }
+      },
+      "birthday_missing": "Falta su fecha de nacimiento"
     }
   },
   "certifications": {
@@ -3903,7 +4066,7 @@
       "select_date": "Seleccionar fecha",
       "categories_error": "No se pudieron cargar las categorías",
       "evidence_hint": "Agrega de 1 a 3 fotos claras del artículo.",
-      "evidence_count": "{count}/3 evidencias",
+      "evidence_count": "{count}/3 fotos",
       "evidence_required": "Agrega al menos una foto del artículo",
       "evidence_limit": "Puedes adjuntar máximo 3 fotos",
       "evidence_pick_error": "No se pudo seleccionar la foto",
@@ -3961,6 +4124,7 @@
       "get_members": "Error al obtener los seguros del club"
     },
     "status": {
+      "expired": "Vencido",
       "covered": "Asegurado",
       "in_order": "En orden",
       "in_review": "En revisión",
@@ -4324,6 +4488,14 @@
     }
   },
   "notifications": {
+    "foreground": {
+      "fallback_title": "Nueva notificación",
+      "now": "Ahora · {source}",
+      "view": "Ver",
+      "open_semantic": "Ver notificación: {title}",
+      "achievement_title": "Nuevo logro en tu camino",
+      "achievement_view": "Ver logro"
+    },
     "errors": {
       "no_permission": "No tienes permiso para ver las notificaciones",
       "get_history": "Error al obtener historial de notificaciones",
@@ -4349,9 +4521,21 @@
       "detail_sent_by": "Enviada por",
       "detail_accept": "Aceptar",
       "detail_open_reports": "Ir a Reportes",
-      "recognized_count": "{count} reconocidos",
-      "recognized_in": "{count} reconocidos en {section}",
-      "recognized_points": "{points} puntos",
+      "detail_open_transfer": "Ver mi cambio de club",
+      "detail_open_honors": "Ver mis especialidades",
+      "detail_open_family": "Ir a Mi familia",
+      "recognized_count": {
+        "one": "{count} reconocido",
+        "other": "{count} reconocidos"
+      },
+      "recognized_in": {
+        "one": "{count} reconocido en {section}",
+        "other": "{count} reconocidos en {section}"
+      },
+      "recognized_points": {
+        "one": "{points} punto",
+        "other": "{points} puntos"
+      },
       "type_direct": "Directa",
       "type_broadcast": "Broadcast",
       "type_club": "Club",
@@ -4383,10 +4567,16 @@
       "team": "Equipo",
       "field": "Campo",
       "notice": "Aviso"
+    },
+    "permission": {
+      "title": "Entérate a tiempo",
+      "body": "Te avisaremos cuando aprueben tus especialidades, cuando haya actividades nuevas o cuando tu club necesite algo de ti. Tu teléfono te pedirá permiso.",
+      "continue": "Continuar"
     }
   },
   "achievements": {
     "errors": {
+      "load_mine": "No pudimos cargar tus logros",
       "fetch_achievements": "Error al obtener el catálogo de logros",
       "fetch_user_achievements": "Error al obtener los logros del usuario",
       "fetch_categories": "Error al obtener las categorías de logros"
@@ -4409,7 +4599,10 @@
       "detail_progress": "Progreso",
       "detail_collection": "Colección",
       "detail_streak": "Racha",
-      "detail_points": "{points} puntos",
+      "detail_points": {
+        "one": "{points} punto",
+        "other": "{points} puntos"
+      },
       "detail_locked": "Bloqueado",
       "detail_locked_requires": "Primero obtén «{name}».",
       "detail_locked_generic": "Primero obtén otro logro.",
@@ -4805,8 +4998,8 @@
       "action_manage": "Administrar",
       "blood_type": "Tipo de sangre",
       "blood_type_unset": "Sin tipo de sangre registrado",
-      "blood_type_select_title": "Selecciona tu tipo de sangre",
-      "blood_type_select_subtitle": "Esta información aparece en tu credencial digital y es útil ante una emergencia.",
+      "blood_type_select_title": "Selecciona el tipo de sangre",
+      "blood_type_select_subtitle": "Esta información aparece en la credencial digital y es útil ante una emergencia.",
       "blood_type_updated": "Tipo de sangre actualizado a {value}",
       "blood_type_update_failed": "No se pudo actualizar el tipo de sangre",
       "severity": {
@@ -4876,7 +5069,8 @@
       "empty": {
         "add_contact_cta": "Agregar el primero",
         "no_blood": "Sin tipo de sangre registrado · toca para completar"
-      }
+      },
+      "blood_type_unknown": "No lo sé, dejarlo para después"
     },
     "settings": {
       "change_password_dialog_title": "Cambiar contraseña",
@@ -5053,13 +5247,13 @@
       "get_summary": "Error al obtener el resumen del dashboard",
       "get_pending": "Error al obtener los pendientes del dashboard"
     },
-    "load_null_error": "No se pudo cargar el dashboard",
+    "load_null_error": "No pudimos cargar tu inicio",
     "guardian_no_club": {
       "title": "Tu cuenta está lista",
       "subtitle": "Estás como tutor, sin un club propio. Desde Mi familia puedes ver y gestionar a tus dependientes y actuar en su nombre.",
       "family_action": "Ir a Mi familia"
     },
-    "load_error": "Error al cargar el dashboard",
+    "load_error": "No pudimos cargar tu inicio",
     "pending_state": {
       "title": "Solicitud enviada",
       "body": "Tu solicitud para unirte al club fue enviada. El director del club la revisará pronto. Mientras tanto, puedes registrar tu formación personal desde tu perfil.",
@@ -5102,6 +5296,7 @@
       "evidence_folder": "Carpeta Anual de Evidencias",
       "camporees": "Camporees",
       "camporee_judge": "Evaluar camporee",
+      "camporee_judge_subtitle": "Califica a las secciones que te asignaron",
       "finances": "Finanzas",
       "units": "Unidades",
       "grouped_class": "Clase Agrupada",
@@ -5111,8 +5306,8 @@
       "resources": "Recursos",
       "reports": "Reportes",
       "club_rankings": "Progreso anual",
-      "my_ranking": "Mi ranking",
-      "section_ranking": "Ranking de sección",
+      "my_ranking": "Mi progreso anual",
+      "section_ranking": "Progreso de la sección",
       "materials": "Pedidos",
       "authorizations": "Autorizaciones",
       "group_club": "Club",
@@ -5212,7 +5407,8 @@
       "free_insurance_count": {
         "one": "{} seguro por pasar",
         "other": "{} seguros por pasar"
-      }
+      },
+      "offline": "No pudimos revisar tus pendientes."
     }
   },
   "domain": {
@@ -5258,6 +5454,7 @@
   },
   "core": {
     "validators": {
+      "field_required": "Completa el {field}",
       "email_required": "El email es requerido",
       "email_invalid": "Por favor, ingresa un email válido",
       "password_required": "La contraseña es requerida",
@@ -5266,8 +5463,7 @@
       "password_uppercase": "La contraseña debe incluir al menos una letra mayúscula",
       "password_lowercase": "La contraseña debe incluir al menos una letra minúscula",
       "password_number": "La contraseña debe incluir al menos un número",
-      "password_special": "La contraseña debe incluir al menos un carácter especial (@ $ ! % * ? &)",
-      "password_first_char": "La contraseña debe empezar con una letra, un número o un carácter especial (@ $ ! % * ? &)",
+      "password_special": "La contraseña debe incluir al menos un símbolo, como - ! ? @",
       "confirm_password_required": "Por favor, confirma tu contraseña",
       "passwords_mismatch": "Las contraseñas no coinciden",
       "name_required": "El nombre es requerido",
@@ -5333,7 +5529,10 @@
         "one": "1 archivo subido",
         "other": "{} archivos subidos"
       },
-      "done_body": "Ya están guardados. Continúa para enviarlos a revisión.",
+      "done_body": {
+        "one": "Ya está guardado. Continúa para enviarlo a revisión.",
+        "other": "Ya están guardados. Continúa para enviarlos a revisión."
+      },
       "failed_body": "Revisa tu conexión y vuelve a intentarlo.",
       "partial_title": {
         "one": "1 archivo no se subió",
@@ -5621,9 +5820,9 @@
   },
   "rankings": {
     "my_ranking": {
-      "title": "Mi ranking",
+      "title": "Mi progreso anual",
       "composite_score": "Puntaje compuesto",
-      "pending": "Ranking pendiente",
+      "pending": "Progreso pendiente",
       "rank_of": "#{position} de {total}",
       "rank_position": "#{position}",
       "section_label": "Sección: {name}",
@@ -5632,7 +5831,7 @@
       "nudge_camporee": "Participa en los próximos camporees para sumar puntos."
     },
     "section_ranking": {
-      "title": "Ranking de sección",
+      "title": "Progreso de la sección",
       "subtitle": "Registro de progreso",
       "subtitle_with_year": "Registro de progreso — {year}",
       "invalid_section": "Sección inválida",
@@ -5645,7 +5844,10 @@
       "score_unavailable": "puntaje no disponible",
       "section_unknown": "Sección sin nombre",
       "member_semantics": "Posición {position}, {name}, sección {section}, puntaje {score}",
-      "header_semantics": "{count} miembros clasificados para {year}"
+      "header_semantics": {
+        "one": "{count} miembro clasificado para {year}",
+        "other": "{count} miembros clasificados para {year}"
+      }
     },
     "annual_progress": {
       "title": "Progreso anual",
@@ -5654,7 +5856,7 @@
       "components_title": "De dónde vienen tus puntos",
       "component_points": "{earned} / {max} pts",
       "pending": {
-        "empty": "No hay pendientes críticos para este ranking.",
+        "empty": "No hay pendientes críticos para el progreso anual.",
         "group_title": "Por entregar",
         "overdue_since": "Venció el {date}",
         "due_delivery": "Por entregar · vence {date}",
@@ -5716,7 +5918,7 @@
     "club_rankings": {
       "title": "Progreso anual",
       "header_title": "Clubes por campo local",
-      "header_body": "Compara los clubes de tu campo local por tipo de club durante {year}. Este ranking es institucional; no reemplaza el miembro del mes.",
+      "header_body": "Compara los clubes de tu campo local por tipo de club durante {year}. El progreso anual es institucional; no reemplaza el miembro del mes.",
       "clubs_ranked": "Clubes clasificados",
       "best_score": "Mejor puntaje",
       "score": "Puntaje",
@@ -5727,22 +5929,22 @@
       "no_award_yet": "Sin categoría aún",
       "club_semantics": "Posición {position}, club {club}, puntaje {score}",
       "errors": {
-        "get_rankings": "No pudimos cargar el ranking de clubes"
+        "get_rankings": "No pudimos cargar el progreso anual de los clubes"
       }
     },
     "empty_state": {
-      "unavailable_title": "Ranking no disponible",
-      "unavailable_subtitle": "Tu director puede activar la visibilidad del ranking cuando esté listo.",
+      "unavailable_title": "Progreso anual no disponible",
+      "unavailable_subtitle": "Tu director puede activar la visibilidad del progreso anual cuando esté listo.",
       "no_data_title": "Aún no hay datos",
-      "no_data_subtitle": "Tu ranking se calcula automáticamente. Vuelve a revisar más tarde.",
-      "not_configured_title": "Ranking aún no configurado",
-      "not_configured_subtitle": "Tu campo local todavía no configura el ranking anual para este año. Vuelve a revisar más tarde.",
+      "no_data_subtitle": "Tu progreso anual se calcula automáticamente. Vuelve a revisar más tarde.",
+      "not_configured_title": "Progreso anual aún no configurado",
+      "not_configured_subtitle": "Tu campo local todavía no configura el progreso anual de este año. Vuelve a revisar más tarde.",
       "network_error_title": "Sin conexión",
-      "network_error_subtitle": "No pudimos cargar tu ranking.",
-      "no_members_title": "Todavía no hay rankings",
-      "no_members_subtitle": "Los rankings se calculan automáticamente cada 24 horas. Las clases y camporees del año ya deben estar registrados.",
+      "network_error_subtitle": "No pudimos cargar tu progreso anual.",
+      "no_members_title": "Todavía no hay progreso anual",
+      "no_members_subtitle": "El progreso anual se calcula automáticamente cada 24 horas. Las clases y camporees del año ya deben estar registrados.",
       "unauthorized_title": "Acceso restringido",
-      "unauthorized_subtitle": "No tienes permisos para ver el ranking de esta sección. Consulta con tu director.",
+      "unauthorized_subtitle": "No tienes permisos para ver el progreso anual de esta sección. Consulta con tu director.",
       "retry": "Reintentar"
     },
     "signals": {
@@ -5764,7 +5966,10 @@
       "investiture_status": "Estado: {status}",
       "camporee_participated": "Participó en camporee",
       "camporee_not_participated": "No participó en camporee",
-      "camporee_total": "{total} camporee(s) disponibles",
+      "camporee_total": {
+        "one": "{total} camporee disponible",
+        "other": "{total} camporees disponibles"
+      },
       "weight_pct": "{pct}%",
       "overview_title": "Cómo se calcula",
       "formula_hint": "El puntaje combina clase, investidura y camporees con los pesos configurados para el año.",
@@ -5849,7 +6054,10 @@
       "eligible_hint_camporee": "Solo se muestran miembros activos con seguro vigente que aún no estén inscritos.",
       "no_eligible": "No hay miembros elegibles",
       "unavailable": "Las órdenes de pago no están habilitadas en tu campo local",
-      "total_label": "Total ({count} seleccionados)",
+      "total_label": {
+        "one": "Total ({count} seleccionado)",
+        "other": "Total ({count} seleccionados)"
+      },
       "submit": "Emitir orden",
       "success": "Orden emitida correctamente",
       "held_title": "Ya en una orden",
@@ -5985,7 +6193,10 @@
       "qty": "Cantidad",
       "continue": "Revisar pedido",
       "no_lines": "Agrega al menos un artículo",
-      "lines_count": "{count} artículo(s)"
+      "lines_count": {
+        "one": "{count} artículo",
+        "other": "{count} artículos"
+      }
     },
     "review": {
       "title": "Revisar pedido",
@@ -6070,6 +6281,7 @@
       "qty": "Cantidad",
       "add": "Agregar",
       "add_item": "Agregar insumo",
+      "update_qty": "Actualizar cantidad",
       "add_hint": "Elige día, horario y producto",
       "save": "Guardar",
       "submit": "Enviar plan",
@@ -6080,6 +6292,8 @@
       "payment_title": "Orden de pago",
       "payment_due": "A pagar",
       "payment_estimated": "Estimado",
+      "payment_done": "Pagado",
+      "payment_refund_due": "Por reembolsar",
       "payment_pending_folio": "El folio se emite al enviar el plan.",
       "day_index": "Día {day}",
       "day_empty": "Sin insumos este día",
@@ -6143,12 +6357,16 @@
       "low_stock": "Pocas unidades",
       "out_of_stock": "Agotado",
       "empty": "No hay materiales",
-      "load_more": "Cargar más"
+      "load_more": "Cargar más",
+      "empty_hint": "Tu campo local todavía no publica materiales en esta lista. Consulta con tu campo cuándo estarán disponibles.",
+      "no_results": "Sin resultados para \"{query}\"",
+      "no_matches": "Sin coincidencias con estos filtros",
+      "no_results_hint": "Prueba con otra palabra o quita los filtros."
     },
     "history": {
       "title": "Pedidos",
       "empty_title": "No hay pedidos",
-      "empty_subtitle": "Cuando hagas un pedido, aparecerá aquí.",
+      "empty_subtitle": "Aquí verás los pedidos de tu sección.",
       "error_title": "No se pudo cargar el historial",
       "no_folio": "Sin folio",
       "group_cancelled": "Cancelados",
@@ -6207,7 +6425,7 @@
       "order_sent": "Pedido enviado",
       "order_sent_folio": "Pedido {folio} enviado",
       "view_order": "Ver pedido",
-      "pickup_detail": "Sin costo · te avisamos cuando esté listo",
+      "pickup_detail": "Sin costo · verás aquí cuando esté listo",
       "ship_detail": "{cost} · el campo local coordina los datos tras aprobar",
       "free": "Sin costo",
       "confirm_total": "Confirmar pedido · {total}"
@@ -6216,6 +6434,9 @@
       "default_name": "Comprobante"
     },
     "order": {
+      "line_partial": "{available} de {qty} × {price}",
+      "requested_by": "Lo pidió {name}",
+      "requester_unknown": "Quien hizo el pedido",
       "title": "Detalle del pedido",
       "products": "Productos",
       "totals": "Totales",
@@ -6279,6 +6500,9 @@
       "source_file": "Elegir archivo"
     },
     "state": {
+      "approved_message_other": "{name} tiene que pagar {total} y subir el comprobante.",
+      "hint_approved_current_other": "Falta el pago y el comprobante",
+      "receipt_rejected_message_other": "{name} tiene que subir uno nuevo.",
       "hint_paid_next": "Validamos tu pago y preparamos el pedido",
       "reviewing_payment_message": "El campo local valida tu comprobante; suele tardar 1 o 2 días.",
       "panel_hint": "Muestra todos los estados",
@@ -6289,7 +6513,7 @@
       "hint_review_done": "El campo local revisó tu pedido",
       "step_of": "Paso {current} de {total}",
       "hint_delivered_pickup": "Lo recoges en el campo local",
-      "reviewing_payment": "Revisando tu pago",
+      "reviewing_payment": "Pago en revisión",
       "sheet_title": "Estados del pedido",
       "kind_pending": "Pendiente",
       "delivered": "Entregado",
@@ -6302,7 +6526,7 @@
       "cancelled_message": "Este pedido se canceló.",
       "kind_done": "Hecho",
       "hint_approved_current": "Paga y sube tu comprobante",
-      "review_message": "El campo local revisa tu pedido. Te avisamos cuando lo apruebe.",
+      "review_message": "El campo local revisa tu pedido. Cuando lo apruebe, lo verás aquí.",
       "hint_delivered_ship": "Te lo enviamos al club",
       "step_paid": "Pagado: lo preparan",
       "review_short": "En revisión",
@@ -6637,6 +6861,31 @@
     }
   },
   "master_honors": {
+    "profile": {
+      "section": "Maestrías",
+      "count_one": "Maestría",
+      "count_other": "Maestrías",
+      "empty": "Aún no tienes maestrías",
+      "load_error": "No pudimos cargar tus maestrías",
+      "awarded_on": "Concedida: {date}",
+      "revoked_on": "Revocada: {date}",
+      "recovered_on": "Recuperada: {date}",
+      "current": "Vigente"
+    },
+    "change": {
+      "awarded_title_one": "¡Nueva maestría para tu banda!",
+      "awarded_title_other": "¡Nuevas maestrías para tu banda!",
+      "recovered_title_one": "Maestría nuevamente vigente",
+      "recovered_title_other": "Maestrías nuevamente vigentes",
+      "not_current_title_one": "Esta maestría necesita revisión",
+      "not_current_title_other": "Maestrías para revisar",
+      "awarded_body_one": "Tu banda suma «{name}».",
+      "awarded_body_other": "Tu banda suma:",
+      "recovered_body_one": "«{name}» vuelve a contar en tu camino.",
+      "recovered_body_other": "Estas maestrías vuelven a contar en tu camino:",
+      "not_current_body_one": "«{name}» necesita ajustes para volver a estar vigente.",
+      "not_current_body_other": "Estas maestrías necesitan ajustes para volver a estar vigentes."
+    },
     "load_error_title": "No pudimos cargar las maestrías",
     "load_error_body": "Intenta nuevamente en unos segundos.",
     "title": "Maestrías",
@@ -6735,7 +6984,7 @@
       "send_cta": "Enviar a autorización ({count})",
       "send_closed": "Envío cerrado",
       "footer_pastor": "Pastor del distrito: {name}",
-      "footer_pastor_generic": "Las revisará el pastor del distrito.",
+      "footer_pastor_generic": "Tu distrito no tiene pastor asignado: las revisará el Campo.",
       "remove_action": "Retirar",
       "remove_title": "Retirar de la solicitud",
       "remove_body": "{name} deja de estar en espera de autorización. No se envía ningún correo.",
@@ -6753,14 +7002,17 @@
       "sheet": {
         "present_title": "Enviar {count} a autorización",
         "reviewer": "Las revisará {name}.",
-        "reviewer_generic": "Las revisará el pastor del distrito.",
+        "reviewer_generic": "Tu distrito no tiene pastor asignado: las revisará el Campo.",
         "progress_locked": "Mientras esperan, su progreso queda bloqueado.",
         "date_label": "Fecha de investidura",
         "window_hint": "Dentro de la ventana del Campo ({start} – {end})",
         "people_label": "Personas",
         "confirm_present": "Enviar",
         "change_date_title": "Cambiar fecha",
-        "people": "{count} personas elegidas",
+        "people": {
+          "one": "{count} persona elegida",
+          "other": "{count} personas elegidas"
+        },
         "previous_date": "Fecha actual de la solicitud: {date}.",
         "window_range": "Puedes elegir una fecha entre el {start} y el {end}.",
         "date_required": "Elige la fecha de investidura para continuar.",
@@ -6770,9 +7022,11 @@
         "sent_on": "enviado el {date}",
         "change_date": "Cambiar fecha",
         "authorizer": "Autoriza",
-        "authorizer_generic": "El pastor del distrito",
+        "authorizer_generic": "El Campo (tu distrito no tiene pastor asignado)",
         "remove": "Retirar de la solicitud"
-      }
+      },
+      "rejected_before": "Rechazada antes",
+      "rejected_on": "Rechazada el {date}"
     },
     "pastor": {
       "one": "Ptr. {name}",
@@ -7008,6 +7262,7 @@
       "pending": "Consentimiento pendiente",
       "verified": "Consentimiento verificado",
       "missing": "Falta la ficha firmada",
+      "returned": "Ficha devuelta",
       "in_review": "Ficha en revisión",
       "step": "Paso {step} de {total} · Ver todos los estados",
       "all_states": "Muestra todos los estados",
@@ -7072,6 +7327,7 @@
       "primary": "Principal",
       "custodian": "Custodia del club",
       "consent_pending": "Aún no hay una ficha firmada verificada. El director del club la verificará.",
+      "consent_returned": "El club la devolvió: «{reason}». Sube una nueva.",
       "consent_form_uploaded": "Ficha firmada subida. Esperando la verificación del director.",
       "consent_verified": "El director verificó el consentimiento.",
       "invite": "Invitar a otro tutor",
@@ -7092,7 +7348,7 @@
       "removed": "Tutor quitado",
       "left": "Dejaste de gestionar el perfil de {name}.",
       "form_title": "Ficha de consentimiento",
-      "form_hint": "Imprime y firma la ficha del club; luego súbela aquí como foto o PDF. El director del club la verificará.",
+      "form_hint": "Pide a tu club la ficha impresa, fírmala y súbela aquí como foto o PDF. El director del club la verificará.",
       "form_view": "Ver ficha subida",
       "form_uploaded_toast": "Ficha subida. Esperando la verificación del director.",
       "code_subtitle": "Quien lo reciba lo ingresa en Mi familia → Tengo un código."
@@ -7105,7 +7361,7 @@
     },
     "link": {
       "title": "Código de vinculación",
-      "intro": "Ingresa el código que te compartió el otro tutor o el director del club.",
+      "intro": "Ingresa el código que te compartió otro tutor, el director del club o el propio adolescente.",
       "code_label": "Código",
       "code_hint": "XXXX-XXXX",
       "code_required": "Ingresa el código",
@@ -7153,7 +7409,7 @@
         "email_hint": "Correo electrónico de {name}",
         "password_label": "Contraseña",
         "confirm_label": "Confirmar contraseña",
-        "password_policy": "Mínimo 12 caracteres, con mayúscula, minúscula, número y un símbolo (@ $ ! % * ? &).",
+        "password_policy": "Mínimo 12 caracteres, con mayúscula, minúscula, número y un símbolo (por ejemplo - ! ? @).",
         "password_note": "Tú eliges la contraseña y se la das a {name}. Puedes cambiarla cuando quieras.",
         "activate": "Activar acceso",
         "result_title": "Acceso activado",
@@ -7280,7 +7536,7 @@
       "add_title": "Registrar a un menor",
       "add_subtitle": "Menor de 13 años, bajo tu cuidado",
       "code_title": "Tengo un código",
-      "code_subtitle": "Te lo compartió otro tutor o el director",
+      "code_subtitle": "Te lo compartió otro tutor, el director o el propio adolescente",
       "spots_left": {
         "one": "Queda {} lugar",
         "other": "Quedan {} lugares"
@@ -7619,8 +7875,8 @@
         "short": "Carpetas"
       },
       "requests": {
-        "title": "Traslados y asignaciones",
-        "description": "Revisa traslados y cargos entre clubes",
+        "title": "Traslados",
+        "description": "Revisa los traslados entre clubes",
         "pending": "{} por revisar",
         "short": "Traslados"
       },
@@ -7700,55 +7956,38 @@
       "reject_heading": "Rechazar la inscripción de {}"
     },
     "requests": {
-      "title": "Traslados y asignaciones",
-      "kind_transfers": "Traslados",
-      "kind_assignments": "Cargos",
+      "title": "Traslados",
       "filter_decided": "Resueltas",
       "transfer_summary": "De {} a {}",
-      "assignment_summary": "{} en {}",
       "unknown_club": "club sin nombre",
-      "unknown_role": "Cargo",
       "approved": "Aprobada",
-      "approved_by": "Aprobada por {}",
       "rejected": "Rechazada",
-      "rejected_by": "Rechazada por {}",
       "empty_pending_transfers_title": "Sin traslados por revisar",
-      "empty_pending_assignments_title": "Sin asignaciones por revisar",
       "empty_pending_body": "Cuando un club lo solicite, aparecerá aquí.",
       "empty_decided_body": "Aquí verás las solicitudes aprobadas y rechazadas.",
       "error_title": "No se pudieron cargar las solicitudes",
       "error_message": "Revisa tu conexión e inténtalo de nuevo.",
       "sheet_transfer": "Solicitud de traslado",
-      "sheet_assignment": "Solicitud de cargo",
-      "request_title": "Solicitud",
-      "from": "Origen",
-      "to": "Destino",
-      "reason": "Motivo",
-      "role": "Cargo",
-      "club": "Club",
-      "requested_by": "Solicitó",
-      "created_at": "Fecha",
       "review_title": "Revisión",
       "reviewed_by": "Revisó",
       "reviewed_at": "Resuelta",
       "review_comment": "Comentario",
       "approve_transfer_title": "Aprobar traslado",
       "reject_transfer_title": "Rechazar traslado",
-      "approve_assignment_title": "Aprobar asignación",
-      "reject_assignment_title": "Rechazar asignación",
       "comment_label": "Comentario (opcional)",
       "comment_hint_approve": "Agrega una nota si hace falta",
       "comment_hint_reject": "Explica el motivo a quien lo solicitó",
       "approved_toast": "Solicitud aprobada",
       "rejected_toast": "Solicitud rechazada",
       "error_already_reviewed": "Esta solicitud ya fue resuelta.",
-      "error_slot_limit": "El club ya tiene ocupados todos los puestos de ese cargo.",
       "group_to_review": "Por revisar",
       "group_resolved": "Resueltas recientes",
       "empty_decided_title": "Sin solicitudes resueltas",
+      "from_roles_notice": "{name} tiene un cargo en la sección que deja: {roles}. Si apruebas, el cargo se va con su traslado y queda libre ahí.",
       "move_title": "Cambio de club",
       "move_to": "Cambio a",
-      "reason_of": "Motivo de {}"
+      "reason_of": "Motivo de {}",
+      "comment_label_required": "Motivo (obligatorio)"
     },
     "folders": {
       "title": "Carpetas anuales",
@@ -7905,7 +8144,10 @@
       "honors_approved": "Especialidades aprobadas",
       "classes_sheet_title": "Inscripciones por clase",
       "reports_box_title": "Informes de {}",
-      "reports_box_caption": "{} de {} secciones",
+      "reports_box_caption": {
+        "one": "{} de {} sección",
+        "other": "{} de {} secciones"
+      },
       "legend_delivered": "Entregados {}",
       "legend_undelivered": "Sin entregar {}",
       "figure_clubs": "Clubes operativos",
@@ -7947,7 +8189,6 @@
       "year_title": "En cifras",
       "active_members": "Miembros activos",
       "invested": "Investidos este año",
-      "pending_requests": "Solicitudes de cargo pendientes",
       "attendance": "Asistencia promedio",
       "overview_unavailable": "No se pudieron cargar las cifras del club. Desliza hacia abajo para reintentar.",
       "sections_title": "Secciones",
@@ -7961,7 +8202,6 @@
       "events_title": "Próximas actividades",
       "inactive_title": "Club inactivo",
       "inactive_body": "No tiene secciones activas este año. Lo reactiva el campo local desde el panel web.",
-      "pending_roles": "Cargos por aprobar",
       "facts_title": "Datos del club"
     },
     "reports": {

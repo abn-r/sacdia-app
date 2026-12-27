@@ -43,6 +43,41 @@ void main() {
     expect(unit.members.single.unitMemberId, isNull);
   });
 
+  group('member count', () {
+    Map<String, dynamic> unit(Map<String, dynamic> extra) => {
+          'unit_id': 7,
+          'name': 'U',
+          ...extra,
+        };
+    Map<String, dynamic> member(String id) =>
+        {'user_id': id, 'users': <String, dynamic>{}};
+
+    test('counts captain and secretary without unit_members rows', () {
+      final model = UnitModel.fromJson(
+        unit({'captain_id': 'cap', 'secretary_id': 'sec'}),
+      );
+
+      expect(model.memberCount, 2);
+    });
+
+    test('counts each person once and never the counselors', () {
+      final model = UnitModel.fromJson(unit({
+        'captain_id': 'cap',
+        'secretary_id': 'sec',
+        'advisor_id': 'adv',
+        'substitute_advisor_id': 'sub',
+        'unit_members': [
+          member('cap'),
+          member('m-1'),
+          member('adv'),
+          member('sub'),
+        ],
+      }));
+
+      expect(model.memberCount, 3);
+    });
+  });
+
   group('scoring members', () {
     Map<String, dynamic> member(String id, String name) => {
           'unit_member_id': id.hashCode,

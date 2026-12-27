@@ -12,7 +12,7 @@ final configProvider = FutureProvider<MaterialConfig>((ref) async {
   final useCase = ref.read(getConfigUseCaseProvider);
   final result = await useCase();
   return result.fold(
-    (failure) => throw Exception(failure.message),
+    (failure) => throw failure,
     (config) => config,
   );
 });

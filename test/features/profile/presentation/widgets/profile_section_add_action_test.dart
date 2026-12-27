@@ -4,6 +4,8 @@ import 'dart:io';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sacdia_app/core/config/route_names.dart';
+import 'package:sacdia_app/core/config/route_reach.dart';
 import 'package:sacdia_app/core/providers/riverpod_aliases.dart';
 import 'package:sacdia_app/core/theme/app_theme.dart';
 import 'package:sacdia_app/features/certifications/domain/entities/user_certification.dart';
@@ -113,6 +115,47 @@ void main() {
         ),
         findsOneWidget,
       );
+    });
+  });
+
+  group('Accounts that cannot reach the section', () {
+    testWidgets('no Agregar for classes, empty or not', (tester) async {
+      for (final classes in const [
+        <ProgressiveClass>[],
+        [ProgressiveClass(id: 1, name: 'Amigo', clubTypeId: 2)],
+      ]) {
+        await pump(
+          tester,
+          overrides: [
+            userClassesProvider.overrideWith((ref) async => classes),
+            canReachRouteProvider(RouteNames.homeClasses)
+                .overrideWithValue(false),
+          ],
+          header: ProfileClassesHeaderActions(
+            key: ValueKey(classes.length),
+            onRefresh: () {},
+          ),
+          section: const ProfileClassesSection(),
+        );
+
+        expect(find.byType(ProfileQuietAddChip), findsNothing);
+        await tester.pumpWidget(const SizedBox());
+      }
+    });
+
+    testWidgets('no Agregar for certifications', (tester) async {
+      await pump(
+        tester,
+        overrides: [
+          userCertificationsProvider.overrideWith((ref) async => const []),
+          canReachRouteProvider(RouteNames.homeCertifications)
+              .overrideWithValue(false),
+        ],
+        header: ProfileCertificationsHeaderActions(onRefresh: () {}),
+        section: const ProfileCertificationsSection(),
+      );
+
+      expect(find.byType(ProfileQuietAddChip), findsNothing);
     });
   });
 

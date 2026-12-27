@@ -119,6 +119,8 @@ class TransferRemoteDataSourceImpl implements TransferRemoteDataSource {
       AppLogger.i('Obteniendo solicitudes de traslado', tag: _tag);
       final response = await _dio.get(
         '$_baseUrl${ApiEndpoints.requests}/transfers',
+        // Without it a director also gets the requests of their club.
+        queryParameters: const {'mine': true},
         cancelToken: cancelToken,
       );
 

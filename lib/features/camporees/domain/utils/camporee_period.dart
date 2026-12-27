@@ -13,12 +13,16 @@ bool camporeeIsOpen(Camporee camporee, DateTime now) {
   return !end.isBefore(camporeeCalendarDay(now));
 }
 
-/// Conserva el orden de entrada (el API ya viene por creación).
+/// El más próximo primero (el API viene por creación). Empate por id.
 List<Camporee> currentCamporees(List<Camporee> camporees, DateTime now) {
   return [
     for (final camporee in camporees)
       if (camporeeIsOpen(camporee, now)) camporee,
-  ];
+  ]..sort((a, b) {
+      final byStart = a.startDate.compareTo(b.startDate);
+      if (byStart != 0) return byStart;
+      return a.camporeeId.compareTo(b.camporeeId);
+    });
 }
 
 /// Más reciente primero. Empate por id descendente.

@@ -178,24 +178,14 @@ class EnrollmentRemoteDataSourceImpl implements EnrollmentRemoteDataSource {
     } on DioException catch (e) {
       if (e.type == DioExceptionType.cancel) rethrow;
       if (e.response?.statusCode == 404) return null;
-      // Treat 5xx as "no enrollment" — the backend may be temporarily
-      // unavailable. Degrading gracefully here keeps the dashboard usable
-      // while the backend issue is fixed separately.
-      final statusCode = e.response?.statusCode;
-      if (statusCode != null && statusCode >= 500) {
-        AppLogger.w(
-          'getCurrentEnrollment devolvió $statusCode — tratando como sin inscripción activa',
-          tag: _tag,
-          error: e,
-        );
-        return null;
-      }
+      // Only a 404 means "no enrollment". A 5xx or no connection is an error:
+      // treating it as null tells the club it has not enrolled this year.
       AppLogger.e('DioException en getCurrentEnrollment', tag: _tag, error: e);
       throw ServerException(
         message: e.response?.data?['message'] ??
             e.message ??
             tr('common.error_network'),
-        code: statusCode,
+        code: e.response?.statusCode,
       );
     } catch (e) {
       if (e is AuthException || e is ServerException) rethrow;

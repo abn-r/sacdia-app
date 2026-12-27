@@ -201,7 +201,6 @@ void main() {
       expect(o.attendanceAverage, 81.5);
       expect(o.activeMembers, 40);
       expect(o.investedThisYear, 7);
-      expect(o.pendingRequests, 2);
       expect(o.upcomingEvents, hasLength(2));
       // Date-only parses to local midnight, no timezone shift.
       expect(o.upcomingEvents.first.date, DateTime(2026, 12, 5));

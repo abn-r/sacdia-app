@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hugeicons/hugeicons.dart';
+import 'package:sacdia_app/core/utils/club_monogram.dart';
 import 'package:sacdia_app/core/animations/staggered_list_animation.dart';
 import 'package:sacdia_app/core/config/route_names.dart';
 import 'package:sacdia_app/core/theme/app_theme.dart';
@@ -14,6 +15,7 @@ import 'package:sacdia_app/core/widgets/sac_card.dart';
 import 'package:sacdia_app/core/widgets/sac_loading.dart';
 import 'package:sacdia_app/core/widgets/sac_pressable.dart';
 import 'package:sacdia_app/features/camporees/domain/entities/camporee_judge_assignment.dart';
+import 'package:sacdia_app/features/camporees/domain/utils/camporee_score_format.dart';
 
 import '../providers/camporees_providers.dart';
 import 'package:sacdia_app/core/widgets/sac_empty_state.dart';
@@ -79,7 +81,7 @@ class JudgeAssignmentsView extends ConsumerWidget {
                         return Padding(
                           padding: const EdgeInsets.only(bottom: 14),
                           child: _InboxSummary(
-                            clubCount: primaryAssignments.length,
+                            clubCount: _distinctClubCount(primaryAssignments),
                             eventCount: groups.length,
                           ),
                         );
@@ -162,6 +164,7 @@ class _EventAssignmentCard extends StatelessWidget {
     final c = context.sac;
     final scheme = Theme.of(context).colorScheme;
     final eventTitle = _eventTitleOf(assignments.first);
+    final opensAt = _pendingOpeningOf(assignments.first);
     final labelCounts = <String, int>{};
     for (final assignment in assignments) {
       final label = _clubLabelOf(assignment);
@@ -214,6 +217,21 @@ class _EventAssignmentCard extends StatelessWidget {
                           letterSpacing: 0.1,
                         ),
                       ),
+                      if (opensAt != null) ...[
+                        const SizedBox(height: 3),
+                        Text(
+                          'camporees.judge.opens_at'.tr(
+                            namedArgs: {
+                              'date': formatCamporeeScoreDateTime(opensAt),
+                            },
+                          ),
+                          style: TextStyle(
+                            color: c.textSecondary,
+                            fontSize: SacFontSize.bodyMedium,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 ),
@@ -262,9 +280,15 @@ class _ClubScoreRow extends StatelessWidget {
     final c = context.sac;
     final scheme = Theme.of(context).colorScheme;
     final clubLabel = _clubLabelOf(assignment);
+    // Ya evaluada: la pantalla solo muestra el puntaje oficial.
+    final action = assignment.hasOfficialScore
+        ? 'official_row'
+        : _pendingOpeningOf(assignment) == null
+            ? 'score_row'
+            : 'rubric_row';
 
     return SacPressable(
-      semanticLabel: 'camporees.judge.score_row_semantics'.tr(
+      semanticLabel: 'camporees.judge.${action}_semantics'.tr(
         namedArgs: {
           'club': clubLabel,
           'event': eventTitle,
@@ -295,7 +319,7 @@ class _ClubScoreRow extends StatelessWidget {
                         color: c.textSecondary,
                       )
                     : Text(
-                        _clubInitials(clubLabel),
+                        clubMonogram(clubLabel),
                         style: TextStyle(
                           color: c.text,
                           fontSize: SacFontSize.bodyMedium,
@@ -337,7 +361,7 @@ class _ClubScoreRow extends StatelessWidget {
               ),
               const SizedBox(width: 8),
               Text(
-                'camporees.judge.score_row_action'.tr(),
+                'camporees.judge.${action}_action'.tr(),
                 style: TextStyle(
                   color: scheme.primary,
                   fontSize: SacFontSize.bodyMedium,
@@ -382,6 +406,10 @@ class _TintedMark extends StatelessWidget {
   }
 }
 
+/// Una sección que se evalúa en dos eventos es un solo club.
+int _distinctClubCount(Iterable<CamporeeJudgeAssignment> assignments) =>
+    assignments.map((assignment) => assignment.clubSectionId).toSet().length;
+
 List<List<CamporeeJudgeAssignment>> _groupJudgeAssignmentsByEvent(
   Iterable<CamporeeJudgeAssignment> assignments,
 ) {
@@ -405,6 +433,12 @@ String _eventTitleOf(CamporeeJudgeAssignment assignment) {
   return 'camporees.judge.event_fallback'.tr(
     namedArgs: {'eventId': '${assignment.eventId}'},
   );
+}
+
+/// Hora de apertura mientras no llegue; `null` si ya se puede calificar.
+DateTime? _pendingOpeningOf(CamporeeJudgeAssignment assignment) {
+  final opensAt = assignment.scoringOpensAt;
+  return opensAt != null && opensAt.isAfter(DateTime.now()) ? opensAt : null;
 }
 
 String _clubLabelOf(CamporeeJudgeAssignment assignment) {
@@ -433,20 +467,4 @@ String? _clubSubtitleOf(
     );
   }
   return null;
-}
-
-String _clubInitials(String label) {
-  final words =
-      label.trim().split(RegExp(r'\s+')).where((word) => word.isNotEmpty);
-  if (words.isEmpty) return '—';
-  if (words.length == 1) {
-    final word = words.first;
-    if (word.length <= 3) return word.toUpperCase();
-    return String.fromCharCodes(word.runes.take(2)).toUpperCase();
-  }
-  return words
-      .take(2)
-      .map((word) => String.fromCharCodes(word.runes.take(1)))
-      .join()
-      .toUpperCase();
 }

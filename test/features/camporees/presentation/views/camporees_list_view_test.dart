@@ -67,7 +67,9 @@ void main() {
     expect(find.byKey(const ValueKey('camporee-card-4')), findsNothing);
 
     expect(find.text('Gratuito'), findsOneWidget);
+    // The unit goes under the amount: on one line it got cut.
     expect(find.text(r'$150.00'), findsOneWidget);
+    expect(find.text('por miembro'), findsOneWidget);
     // Club types show as logos; screen readers get their names.
     expect(find.bySemanticsLabel(RegExp('Aventureros')), findsOneWidget);
     expect(find.byType(Image), findsNWidgets(4));

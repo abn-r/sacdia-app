@@ -35,6 +35,7 @@ Map<String, dynamic> _json() => {
           'name': 'Mateo Herrera',
           'picture': 'https://cdn/x.png',
           'role_label': 'counselor',
+          'gender': 'Masculino',
           'is_staff': true,
           'status': 'in_order',
           'coverage': null,

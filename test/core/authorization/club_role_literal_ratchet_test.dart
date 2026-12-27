@@ -39,6 +39,9 @@ const _allowlist = <String>{
   // JSON key `json['director']` of the club leadership payload: a response
   // section shown as a label, never compared against a role.
   'lib/features/supervision/data/models/supervision_club_model.dart',
+  // JSON key `json['director']` of a materials order: who made it, whatever
+  // their role. Only its name is shown.
+  'lib/features/materials/data/models/order_model.dart',
 };
 
 void main() {

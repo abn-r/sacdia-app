@@ -87,4 +87,25 @@ void main() {
       expect((message as String).trim(), isNotEmpty, reason: locale);
     }
   });
+
+  testWidgets(
+      'a ServerFailure that only kept the offline text reads as offline',
+      (tester) async {
+    const offline = 'Error de conexión. Comprueba tu red.';
+    final out = await _messages(tester, [
+      const ServerFailure(message: offline),
+      // With an HTTP status there was an answer: it is not a network problem.
+      const ServerFailure(message: offline, code: 500),
+      const ServerFailure(message: 'boom'),
+      // Notifiers that publish only the text of the failure.
+      offline,
+      Exception(offline),
+    ]);
+
+    expect(out[0], offline);
+    expect(out[1], isNot(offline));
+    expect(out[2], isNot(offline));
+    expect(out[3], offline);
+    expect(out[4], offline);
+  });
 }

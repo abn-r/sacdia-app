@@ -146,5 +146,55 @@ void main() {
       final card = tester.getRect(find.byKey(const Key('card')));
       expect(card.top, bar.bottom);
     });
+
+    test('the blur tail shrinks with a shorter bar', () {
+      // iPhone with a notch: 59 + 56.
+      expect(SacFrostedVeil.fadeBelow(115), closeTo(44, 0.5));
+      // Without the status bar («Viendo como»): the first row stays readable.
+      expect(SacFrostedVeil.fadeBelow(56), lessThan(22));
+      // A bar with a subtitle or filters never goes past the maximum.
+      expect(
+        SacFrostedVeil.fadeBelow(180),
+        SacFrostedVeil.fadeExtension,
+      );
+    });
+
+    testWidgets('revealBelowBar leaves short and tall targets below the bar',
+        (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.padding = const FakeViewPadding(top: 59);
+      addTearDown(tester.view.reset);
+      const short = GlobalObjectKey('short');
+      const tall = GlobalObjectKey('tall');
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: const Scaffold(
+            extendBodyBehindAppBar: true,
+            appBar: SacTopBar(title: 'Alergias', frosted: true),
+            body: SingleChildScrollView(
+              child: Column(
+                children: [
+                  SizedBox(height: 600),
+                  SizedBox(key: short, height: 80),
+                  SizedBox(key: tall, height: 500),
+                  SizedBox(height: 1200),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+
+      final bar = tester.getRect(find.byType(AppBar));
+      for (final key in [short, tall]) {
+        await SacTopBar.revealBelowBar(key.currentContext!);
+        await tester.pump();
+        expect(
+            tester.getRect(find.byKey(key)).top, closeTo(bar.bottom + 12, 1));
+      }
+    });
   });
 }

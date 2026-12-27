@@ -1,7 +1,6 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:sacdia_app/core/widgets/sac_loading.dart';
-import 'package:sacdia_app/core/widgets/sac_pressable.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -10,6 +9,7 @@ import 'package:sacdia_app/core/animations/staggered_list_animation.dart';
 import 'package:sacdia_app/core/config/route_names.dart';
 import 'package:sacdia_app/core/theme/sac_accent.dart';
 import 'package:sacdia_app/core/theme/sac_colors.dart';
+import 'package:sacdia_app/core/utils/icon_helper.dart';
 import 'package:sacdia_app/core/utils/responsive.dart';
 import 'package:sacdia_app/features/auth/domain/entities/onboarding_mode.dart';
 import 'package:sacdia_app/features/auth/domain/entities/principal_info.dart';
@@ -482,38 +482,40 @@ class _PostRegistrationShellState extends ConsumerState<PostRegistrationShell> {
                       ),
                     ),
                     const SizedBox(width: 8),
-                    SacPressable(
-                      listenOnly: true,
-                      child: IconButton(
-                        enableFeedback: false,
-                        onPressed: _showLogoutDialog,
-                        icon: const HugeIcon(
-                            icon: HugeIcons.strokeRoundedLogout01),
+                    PopupMenuButton<VoidCallback>(
+                      key: const ValueKey('post_registration_account_menu'),
+                      tooltip: tr('nav.more_options'),
+                      icon: HugeIcon(
+                        icon: HugeIcons.strokeRoundedMoreHorizontal,
+                        size: 22,
                         color: context.sac.text,
-                        tooltip: tr('post_registration.shell.logout_tooltip'),
-                        padding: EdgeInsets.zero,
-                        constraints: const BoxConstraints(),
                       ),
-                    ),
-                    if (canDeleteAccount) ...[
-                      const SizedBox(width: 8),
-                      SacPressable(
-                        listenOnly: true,
-                        child: IconButton(
-                          key: const ValueKey(
-                              'post_registration_delete_account'),
-                          enableFeedback: false,
-                          onPressed: () => runDeleteAccountFlow(context, ref),
-                          icon: const HugeIcon(
-                            icon: HugeIcons.strokeRoundedDelete02,
+                      onSelected: (action) => action(),
+                      itemBuilder: (context) => [
+                        PopupMenuItem(
+                          height: 48,
+                          value: _showLogoutDialog,
+                          child: _AccountMenuRow(
+                            icon: HugeIcons.strokeRoundedLogout01,
+                            label: tr('post_registration.shell.logout_tooltip'),
+                            color: context.sac.text,
                           ),
-                          color: context.sac.text,
-                          tooltip: tr('profile.settings.delete_account_tile'),
-                          padding: EdgeInsets.zero,
-                          constraints: const BoxConstraints(),
                         ),
-                      ),
-                    ],
+                        if (canDeleteAccount)
+                          PopupMenuItem(
+                            key: const ValueKey(
+                                'post_registration_delete_account'),
+                            height: 48,
+                            value: () =>
+                                runDeleteAccountFlow(this.context, ref),
+                            child: _AccountMenuRow(
+                              icon: HugeIcons.strokeRoundedDelete02,
+                              label: tr('profile.settings.delete_account_tile'),
+                              color: context.sac.error,
+                            ),
+                          ),
+                      ],
+                    ),
                     const SizedBox(width: 8),
                     // Step counter badge — animates value change implicitly
                     AnimatedSwitcher(
@@ -598,4 +600,27 @@ class _PostRegistrationShellState extends ConsumerState<PostRegistrationShell> {
       ),
     );
   }
+}
+
+/// One option of the account menu: icon and text, so signing out and deleting
+/// the account cannot be mistaken for each other.
+class _AccountMenuRow extends StatelessWidget {
+  const _AccountMenuRow({
+    required this.icon,
+    required this.label,
+    required this.color,
+  });
+
+  final HugeIconData icon;
+  final String label;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Row(
+        children: [
+          HugeIcon(icon: icon, size: 18, color: color),
+          const SizedBox(width: 10),
+          Flexible(child: Text(label, style: TextStyle(color: color))),
+        ],
+      );
 }

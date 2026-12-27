@@ -47,7 +47,7 @@ final certificationsProvider =
   final result = await repository.getCertifications(cancelToken: cancelToken);
 
   return result.fold(
-    (failure) => throw Exception(failure.message),
+    (failure) => throw failure,
     (certifications) => certifications,
   );
 });
@@ -74,7 +74,7 @@ final certificationDetailProvider = FutureProvider.autoDispose
   );
 
   return result.fold(
-    (failure) => throw Exception(failure.message),
+    (failure) => throw failure,
     (detail) => detail,
   );
 });
@@ -103,7 +103,7 @@ final userCertificationsProvider =
   );
 
   return result.fold(
-    (failure) => throw Exception(failure.message),
+    (failure) => throw failure,
     (userCertifications) => userCertifications,
   );
 });
@@ -131,7 +131,7 @@ final certificationProgressProvider = FutureProvider.autoDispose
   );
 
   return result.fold(
-    (failure) => throw Exception(failure.message),
+    (failure) => throw failure,
     (progress) => progress,
   );
 });
@@ -158,7 +158,7 @@ final certificationEligibilityProvider = FutureProvider.autoDispose
             cancelToken: cancelToken,
           );
   return result.fold(
-    (failure) => throw Exception(failure.message),
+    (failure) => throw failure,
     (eligibility) => eligibility,
   );
 });

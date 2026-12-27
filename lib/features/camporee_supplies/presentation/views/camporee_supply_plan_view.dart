@@ -1,5 +1,6 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:sacdia_app/core/utils/money_format.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:sacdia_app/core/widgets/sac_pressable.dart';
 import 'package:flutter/services.dart';
@@ -15,6 +16,7 @@ import 'package:sacdia_app/core/utils/date_formatter.dart';
 import 'package:sacdia_app/core/utils/icon_helper.dart';
 import 'package:sacdia_app/core/widgets/sac_button.dart';
 import 'package:sacdia_app/core/widgets/sac_dialog.dart';
+import 'package:sacdia_app/core/widgets/sac_discard_guard.dart';
 import 'package:sacdia_app/core/widgets/sac_settings.dart';
 import 'package:sacdia_app/core/widgets/sac_top_bar.dart';
 import 'package:sacdia_app/core/widgets/sac_loading.dart';
@@ -109,179 +111,211 @@ class _CamporeeSupplyPlanViewState
   String? _date;
   String? _slotId;
   String? _productId;
-  List<CamporeeSupplyLineInput> _draftLines = [];
+
+  /// Lines edited on this screen. Null until the person changes something, so
+  /// an emptied plan is not mistaken for an untouched one.
+  List<CamporeeSupplyLineInput>? _draftLines;
 
   CamporeeSuppliesScope get _scope => CamporeeSuppliesScope(
         camporeeId: widget.camporeeId,
         type: widget.camporeeType,
       );
 
+  List<CamporeeSupplyLineInput> _linesOf(CamporeeSupplyPlan? plan) =>
+      _draftLines ??
+      [
+        if (plan != null)
+          for (final line in plan.lines) line.toInput(),
+      ];
+
+  bool _hasUnsavedLines(CamporeeSupplyPlan? plan) {
+    final draft = _draftLines;
+    if (draft == null || plan?.isSubmitted == true) return false;
+    final saved = {
+      if (plan != null)
+        for (final line in plan.lines) line.toInput(),
+    };
+    return !setEquals(draft.toSet(), saved);
+  }
+
+  /// Reads the saved plan again and drops the local copy.
+  Future<void> _reloadPlan() async {
+    ref.invalidate(camporeeSupplyPlanProvider(_scope));
+    try {
+      await ref.read(camporeeSupplyPlanProvider(_scope).future);
+    } catch (_) {
+      // The screen already shows its own error state.
+      return;
+    }
+    if (mounted) setState(() => _draftLines = null);
+  }
+
   @override
   Widget build(BuildContext context) {
     final envelopeAsync = ref.watch(camporeeSupplyPlanProvider(_scope));
     final c = context.sac;
 
-    return Scaffold(
-      extendBodyBehindAppBar: true,
-      backgroundColor: c.background,
-      appBar:
-          SacTopBar(title: 'camporee_supplies.plan.title'.tr(), frosted: true),
-      body: SacFrostedVeil(
-        child: Builder(
-          builder: (context) => envelopeAsync.when(
-            loading: () => const Center(child: SacLoading()),
-            error: (error, _) => SacErrorState(
-              title: '',
-              message: camporeeSuppliesErrorMessage(error),
-              padding: SacTopBar.paddingBelowBar(
-                context,
-                const EdgeInsets.all(32),
+    return SacDiscardGuard(
+      hasChanges: () => _hasUnsavedLines(envelopeAsync.value?.plan),
+      child: Scaffold(
+        extendBodyBehindAppBar: true,
+        backgroundColor: c.background,
+        appBar: SacTopBar(
+            title: 'camporee_supplies.plan.title'.tr(), frosted: true),
+        body: SacFrostedVeil(
+          child: Builder(
+            builder: (context) => envelopeAsync.when(
+              loading: () => const Center(child: SacLoading()),
+              error: (error, _) => SacErrorState(
+                title: '',
+                message: camporeeSuppliesErrorMessage(error),
+                padding: SacTopBar.paddingBelowBar(
+                  context,
+                  const EdgeInsets.all(32),
+                ),
+                onRetry: () =>
+                    ref.invalidate(camporeeSupplyPlanProvider(_scope)),
               ),
-              onRetry: () => ref.invalidate(camporeeSupplyPlanProvider(_scope)),
-            ),
-            data: (loaded) {
-              final plan = loaded.plan;
-              if (_draftLines.isEmpty && plan != null && plan.isDraft) {
-                _draftLines = plan.lines.map((line) => line.toInput()).toList();
-              }
-              final dates = _datesBetween(
-                loaded.catalog.startDate,
-                loaded.catalog.endDate,
-              );
-              _date ??= dates.isEmpty ? null : dates.first;
-              _slotId ??= loaded.catalog.slots.isEmpty
-                  ? null
-                  : loaded.catalog.slots.first.slotId;
-              _productId ??= loaded.catalog.products.isEmpty
-                  ? null
-                  : loaded.catalog.products.first.productId;
+              data: (loaded) {
+                final plan = loaded.plan;
+                final dates = _datesBetween(
+                  loaded.catalog.startDate,
+                  loaded.catalog.endDate,
+                );
+                _date ??= dates.isEmpty ? null : dates.first;
+                _slotId ??= loaded.catalog.slots.isEmpty
+                    ? null
+                    : loaded.catalog.slots.first.slotId;
+                _productId ??= loaded.catalog.products.isEmpty
+                    ? null
+                    : loaded.catalog.products.first.productId;
 
-              final submitted = plan?.isSubmitted == true;
-              final lines = submitted
-                  ? plan!.lines.map((line) => line.toInput()).toList()
-                  : _draftLines;
-              final groups = groupCamporeeSupplyLines(
-                dates: dates,
-                slots: loaded.catalog.slots,
-                lines: lines,
-              );
-              final estimated = estimateCamporeeSupplyTotal(
-                lines: lines,
-                products: loaded.catalog.products,
-              );
-              final dueCentavos = submitted ? plan!.netCentavos : estimated;
-              // Once sent, each line also shows what the kitchen delivered.
-              final delivered = submitted
-                  ? {
-                      for (final line in plan!.lines)
-                        _lineKey(line.date, line.slotId, line.productId):
-                            double.tryParse(line.deliveredQty) ?? 0,
-                    }
-                  : null;
+                final submitted = plan?.isSubmitted == true;
+                final lines = submitted
+                    ? plan!.lines.map((line) => line.toInput()).toList()
+                    : _linesOf(plan);
+                final groups = groupCamporeeSupplyLines(
+                  dates: dates,
+                  slots: loaded.catalog.slots,
+                  lines: lines,
+                );
+                final estimated = estimateCamporeeSupplyTotal(
+                  lines: lines,
+                  products: loaded.catalog.products,
+                );
+                // Once sent, each line also shows what the kitchen delivered.
+                final delivered = submitted
+                    ? {
+                        for (final line in plan!.lines)
+                          _lineKey(line.date, line.slotId, line.productId):
+                              double.tryParse(line.deliveredQty) ?? 0,
+                      }
+                    : null;
 
-              final ready = loaded.catalog.isReady;
-              return Column(
-                children: [
-                  Expanded(
-                    child: RefreshIndicator(
-                      color: SacAccent.of(context).color,
-                      edgeOffset: SacTopBar.frostedInset(context),
-                      onRefresh: () => ref
-                          .refresh(camporeeSupplyPlanProvider(_scope).future)
-                          .then((_) {}, onError: (_) {}),
-                      child: ListView(
-                        physics: const AlwaysScrollableScrollPhysics(),
-                        padding: SacTopBar.paddingBelowBar(
-                          context,
-                          const EdgeInsets.fromLTRB(20, 16, 20, 32),
-                        ),
-                        children: [
-                          _PaymentGroup(
-                            plan: plan,
-                            submitted: submitted,
-                            dueCentavos: dueCentavos,
+                final ready = loaded.catalog.isReady;
+                return Column(
+                  children: [
+                    Expanded(
+                      child: RefreshIndicator(
+                        color: SacAccent.of(context).color,
+                        edgeOffset: SacTopBar.frostedInset(context),
+                        onRefresh: () => ref
+                            .refresh(camporeeSupplyPlanProvider(_scope).future)
+                            .then((_) {}, onError: (_) {}),
+                        child: ListView(
+                          physics: const AlwaysScrollableScrollPhysics(),
+                          padding: SacTopBar.paddingBelowBar(
+                            context,
+                            const EdgeInsets.fromLTRB(20, 16, 20, 32),
                           ),
-                          SacSettingsFooter(
-                            'camporee_supplies.plan.cutoff'.tr(
-                              namedArgs: {'time': loaded.catalog.cutoff},
+                          children: [
+                            _PaymentGroup(
+                              plan: plan,
+                              submitted: submitted,
+                              estimatedCentavos: estimated,
                             ),
-                          ),
-                          const SizedBox(height: 24),
-                          if (!ready)
-                            SacSettingsGroup(
-                              children: [
-                                _MessageRow(
-                                  icon: HugeIcons.strokeRoundedPackage,
-                                  text: 'camporee_supplies.plan.catalog_empty'
-                                      .tr(),
-                                ),
-                              ],
-                            )
-                          else ...[
-                            SacSettingsGroup(
-                              children: [
-                                SacSettingsTile(
-                                  key: const Key('camporee-supply-add'),
-                                  icon: HugeIcons.strokeRoundedAdd01,
-                                  title: 'camporee_supplies.plan.add_item'.tr(),
-                                  subtitle:
-                                      'camporee_supplies.plan.add_hint'.tr(),
-                                  onTap: () => _openAddSheet(loaded),
-                                ),
-                              ],
-                            ),
-                            if (lines.isEmpty)
-                              SacSettingsFooter(
-                                'camporee_supplies.plan.empty'.tr(),
+                            SacSettingsFooter(
+                              'camporee_supplies.plan.cutoff'.tr(
+                                namedArgs: {'time': loaded.catalog.cutoff},
                               ),
-                            for (final group in groups) ...[
-                              const SizedBox(height: 24),
-                              _DayCard(
-                                group: group,
-                                catalog: loaded.catalog,
-                                locale: context.locale.languageCode,
-                                delivered: delivered,
-                                onRemove: submitted
-                                    ? null
-                                    : (line) => setState(
-                                          () => _draftLines.removeWhere(
-                                            (row) =>
-                                                row.date == line.date &&
-                                                row.slotId == line.slotId &&
-                                                row.productId == line.productId,
+                            ),
+                            const SizedBox(height: 24),
+                            if (!ready)
+                              SacSettingsGroup(
+                                children: [
+                                  _MessageRow(
+                                    icon: HugeIcons.strokeRoundedPackage,
+                                    text: 'camporee_supplies.plan.catalog_empty'
+                                        .tr(),
+                                  ),
+                                ],
+                              )
+                            else ...[
+                              SacSettingsGroup(
+                                children: [
+                                  SacSettingsTile(
+                                    key: const Key('camporee-supply-add'),
+                                    icon: HugeIcons.strokeRoundedAdd01,
+                                    title:
+                                        'camporee_supplies.plan.add_item'.tr(),
+                                    subtitle:
+                                        'camporee_supplies.plan.add_hint'.tr(),
+                                    onTap: () => _openAddSheet(loaded),
+                                  ),
+                                ],
+                              ),
+                              if (lines.isEmpty)
+                                SacSettingsFooter(
+                                  'camporee_supplies.plan.empty'.tr(),
+                                ),
+                              for (final group in groups) ...[
+                                const SizedBox(height: 24),
+                                _DayCard(
+                                  group: group,
+                                  catalog: loaded.catalog,
+                                  locale: context.locale.languageCode,
+                                  delivered: delivered,
+                                  onRemove: submitted
+                                      ? null
+                                      : (line) => setState(
+                                            () => _draftLines = [
+                                              for (final row in lines)
+                                                if (!_isSameSlot(row, line))
+                                                  row,
+                                            ],
                                           ),
-                                        ),
-                              ),
+                                ),
+                              ],
                             ],
                           ],
-                        ],
+                        ),
                       ),
                     ),
-                  ),
-                  if (ready && !submitted)
-                    SacPinnedActionBar(
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: SacButton.outline(
-                              text: 'camporee_supplies.plan.save'.tr(),
-                              onPressed: () => _save(),
+                    if (ready && !submitted)
+                      SacPinnedActionBar(
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: SacButton.outline(
+                                text: 'camporee_supplies.plan.save'.tr(),
+                                onPressed: () => _save(lines),
+                              ),
                             ),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: SacButton.primary(
-                              text: 'camporee_supplies.plan.submit'.tr(),
-                              isEnabled: lines.isNotEmpty,
-                              onPressed: () => _submit(estimated),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: SacButton.primary(
+                                text: 'camporee_supplies.plan.submit'.tr(),
+                                isEnabled: lines.isNotEmpty,
+                                onPressed: () => _submit(estimated, lines),
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
-                    ),
-                ],
-              );
-            },
+                  ],
+                );
+              },
+            ),
           ),
         ),
       ),
@@ -293,7 +327,6 @@ class _CamporeeSupplyPlanViewState
       envelope.catalog.startDate,
       envelope.catalog.endDate,
     );
-    final submitted = envelope.plan?.isSubmitted == true;
     await showSacSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -302,6 +335,7 @@ class _CamporeeSupplyPlanViewState
         return _AddSupplySheet(
           dates: dates,
           catalog: envelope.catalog,
+          lines: _linesOf(envelope.plan),
           date: _date ?? (dates.isEmpty ? null : dates.first),
           slotId: _slotId ??
               (envelope.catalog.slots.isEmpty
@@ -317,7 +351,7 @@ class _CamporeeSupplyPlanViewState
               _slotId = input.slotId;
               _productId = input.productId;
             });
-            await _addLine(submitted, input);
+            await _addLine(envelope.plan, input);
           },
         );
       },
@@ -325,7 +359,7 @@ class _CamporeeSupplyPlanViewState
   }
 
   Future<void> _addLine(
-    bool submitted,
+    CamporeeSupplyPlan? plan,
     CamporeeSupplyLineInput input,
   ) async {
     if (input.qty <= 0) {
@@ -333,7 +367,7 @@ class _CamporeeSupplyPlanViewState
       return;
     }
     final repo = ref.read(camporeeSuppliesRepositoryProvider);
-    if (submitted) {
+    if (plan?.isSubmitted == true) {
       final result = await repo.adjustLine(
         camporeeId: widget.camporeeId,
         camporeeType: widget.camporeeType,
@@ -349,33 +383,34 @@ class _CamporeeSupplyPlanViewState
       return;
     }
     setState(() {
-      _draftLines.removeWhere(
-        (row) =>
-            row.date == input.date &&
-            row.slotId == input.slotId &&
-            row.productId == input.productId,
-      );
-      _draftLines.add(input);
+      _draftLines = [
+        for (final row in _linesOf(plan))
+          if (!_isSameSlot(row, input)) row,
+        input,
+      ];
     });
   }
 
-  Future<void> _save() async {
+  Future<void> _save(List<CamporeeSupplyLineInput> lines) async {
     final result =
         await ref.read(camporeeSuppliesRepositoryProvider).replaceDraft(
               camporeeId: widget.camporeeId,
               camporeeType: widget.camporeeType,
-              lines: _draftLines,
+              lines: lines,
             );
     result.fold(
       (failure) => _toast(failure.message),
       (_) {
-        ref.invalidate(camporeeSupplyPlanProvider(_scope));
+        _reloadPlan();
         _toast('camporee_supplies.plan.saved'.tr());
       },
     );
   }
 
-  Future<void> _submit(int estimatedCentavos) async {
+  Future<void> _submit(
+    int estimatedCentavos,
+    List<CamporeeSupplyLineInput> lines,
+  ) async {
     final confirmed = await SacDialog.show(
       context,
       title: 'camporee_supplies.plan.submit_confirm_title'.tr(),
@@ -390,7 +425,7 @@ class _CamporeeSupplyPlanViewState
         await ref.read(camporeeSuppliesRepositoryProvider).replaceDraft(
               camporeeId: widget.camporeeId,
               camporeeType: widget.camporeeType,
-              lines: _draftLines,
+              lines: lines,
             );
     final savedOk = saved.fold((failure) {
       _toast(failure.message);
@@ -404,7 +439,7 @@ class _CamporeeSupplyPlanViewState
     result.fold(
       (failure) => _toast(failure.message),
       (_) {
-        ref.invalidate(camporeeSupplyPlanProvider(_scope));
+        _reloadPlan();
         _toast('camporee_supplies.plan.submitted'.tr());
       },
     );
@@ -421,27 +456,32 @@ class _CamporeeSupplyPlanViewState
 class _PaymentGroup extends StatelessWidget {
   final CamporeeSupplyPlan? plan;
   final bool submitted;
-  final int dueCentavos;
+  final int estimatedCentavos;
 
   const _PaymentGroup({
     required this.plan,
     required this.submitted,
-    required this.dueCentavos,
+    required this.estimatedCentavos,
   });
 
   @override
   Widget build(BuildContext context) {
     final payments = plan?.payments ?? const <CamporeeSupplyPayment>[];
+    final outstanding = plan?.outstandingCentavos ?? 0;
+    final (label, amount) = switch (submitted) {
+      false => ('payment_estimated', estimatedCentavos),
+      true when outstanding > 0 => ('payment_due', outstanding),
+      true when outstanding < 0 => ('payment_refund_due', -outstanding),
+      true => ('payment_done', plan?.netCentavos ?? 0),
+    };
     return SacSettingsGroup(
       key: const Key('camporee-supply-payment'),
       title: 'camporee_supplies.plan.payment_title'.tr().toUpperCase(),
       children: [
         SacSettingsValueTile(
           icon: HugeIcons.strokeRoundedMoney03,
-          label: submitted
-              ? 'camporee_supplies.plan.payment_due'.tr()
-              : 'camporee_supplies.plan.payment_estimated'.tr(),
-          value: _formatPesos(dueCentavos),
+          label: 'camporee_supplies.plan.$label'.tr(),
+          value: _formatPesos(amount),
           sub: submitted
               ? null
               : 'camporee_supplies.plan.payment_pending_folio'.tr(),
@@ -454,7 +494,7 @@ class _PaymentGroup extends StatelessWidget {
             label: payment.folioReference,
             value: _formatPesos(payment.totalCentavos),
             sub: '${_paymentKindLabel(payment.kind)} · '
-                '${_paymentStatusLabel(payment.status)}',
+                '${_paymentStatusLabel(payment)}',
           ),
         ],
       ],
@@ -611,9 +651,15 @@ class _SlotBlock extends StatelessWidget {
   }
 }
 
+bool _isSameSlot(CamporeeSupplyLineInput a, CamporeeSupplyLineInput b) =>
+    a.date == b.date && a.slotId == b.slotId && a.productId == b.productId;
+
 class _AddSupplySheet extends StatefulWidget {
   final List<String> dates;
   final CamporeeSupplyCatalog catalog;
+
+  /// What the plan already asks for: picking one of these edits its quantity.
+  final List<CamporeeSupplyLineInput> lines;
   final String? date;
   final String? slotId;
   final String? productId;
@@ -622,6 +668,7 @@ class _AddSupplySheet extends StatefulWidget {
   const _AddSupplySheet({
     required this.dates,
     required this.catalog,
+    required this.lines,
     required this.onAdd,
     this.date,
     this.slotId,
@@ -644,7 +691,31 @@ class _AddSupplySheetState extends State<_AddSupplySheet> {
     _date = widget.date;
     _slotId = widget.slotId;
     _productId = widget.productId;
-    _qtyController = TextEditingController(text: '1');
+    _qtyController = TextEditingController(text: _initialQty);
+  }
+
+  CamporeeSupplyLineInput? get _existing {
+    for (final line in widget.lines) {
+      if (line.date == _date &&
+          line.slotId == _slotId &&
+          line.productId == _productId) {
+        return line;
+      }
+    }
+    return null;
+  }
+
+  String get _initialQty {
+    final existing = _existing;
+    return existing == null ? '1' : _formatQty(existing.qty);
+  }
+
+  /// Keeps what the user typed unless the choice moves to or from a line that
+  /// is already in the plan.
+  void _select(VoidCallback change) {
+    final before = _existing;
+    setState(change);
+    if (before != _existing) _qtyController.text = _initialQty;
   }
 
   @override
@@ -675,24 +746,24 @@ class _AddSupplySheetState extends State<_AddSupplySheet> {
   @override
   Widget build(BuildContext context) {
     final c = context.sac;
-    return SafeArea(
-      child: Padding(
-        padding: EdgeInsets.only(
-          bottom: MediaQuery.viewInsetsOf(context).bottom,
+    return Padding(
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.viewInsetsOf(context).bottom,
+      ),
+      child: Container(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.sizeOf(context).height * 0.92,
         ),
-        child: Container(
-          constraints: BoxConstraints(
-            maxHeight: MediaQuery.sizeOf(context).height * 0.92,
+        decoration: BoxDecoration(
+          color: c.surface,
+          borderRadius: const BorderRadius.vertical(
+            top: Radius.circular(AppTheme.radiusLG),
           ),
-          decoration: BoxDecoration(
-            color: c.surface,
-            borderRadius: const BorderRadius.vertical(
-              top: Radius.circular(AppTheme.radiusLG),
-            ),
-          ),
+        ),
+        child: SafeArea(
+          top: false,
           child: SingleChildScrollView(
-            padding: SacTopBar.paddingBelowBar(
-                context, const EdgeInsets.fromLTRB(20, 12, 20, 24)),
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -722,9 +793,10 @@ class _AddSupplySheetState extends State<_AddSupplySheet> {
                   slotId: _slotId,
                   productId: _productId,
                   qtyController: _qtyController,
-                  onDate: (value) => setState(() => _date = value),
-                  onSlot: (value) => setState(() => _slotId = value),
-                  onProduct: (value) => setState(() => _productId = value),
+                  isUpdate: _existing != null,
+                  onDate: (value) => _select(() => _date = value),
+                  onSlot: (value) => _select(() => _slotId = value),
+                  onProduct: (value) => _select(() => _productId = value),
                   onAdd: () {
                     _submit();
                   },
@@ -745,6 +817,7 @@ class _AddRow extends StatelessWidget {
   final String? slotId;
   final String? productId;
   final TextEditingController qtyController;
+  final bool isUpdate;
   final ValueChanged<String?> onDate;
   final ValueChanged<String?> onSlot;
   final ValueChanged<String?> onProduct;
@@ -757,6 +830,7 @@ class _AddRow extends StatelessWidget {
     required this.slotId,
     required this.productId,
     required this.qtyController,
+    required this.isUpdate,
     required this.onDate,
     required this.onSlot,
     required this.onProduct,
@@ -862,7 +936,9 @@ class _AddRow extends StatelessWidget {
         const SizedBox(height: 16),
         SacButton.primary(
           key: const Key('camporee-supply-add-confirm'),
-          text: 'camporee_supplies.plan.add'.tr(),
+          text: isUpdate
+              ? 'camporee_supplies.plan.update_qty'.tr()
+              : 'camporee_supplies.plan.add'.tr(),
           onPressed: onAdd,
         ),
       ],
@@ -968,7 +1044,7 @@ class _LineTile extends StatelessWidget {
     final color = _supplyProductColor(context, name, uom);
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 6, 8, 6),
+      padding: EdgeInsets.fromLTRB(16, 6, onRemove == null ? 16 : 8, 6),
       child: Row(
         children: [
           _SupplyIcon(
@@ -1007,7 +1083,9 @@ class _LineTile extends StatelessWidget {
                               ? HugeIcons.strokeRoundedCheckmarkCircle02
                               : HugeIcons.strokeRoundedDeliveryTruck01,
                           size: 13,
-                          color: fullyDelivered ? c.success : c.textTertiary,
+                          color: fullyDelivered
+                              ? c.onSuccessContainer
+                              : c.textTertiary,
                         ),
                         const SizedBox(width: 4),
                         Flexible(
@@ -1016,8 +1094,9 @@ class _LineTile extends StatelessWidget {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              color:
-                                  fullyDelivered ? c.success : c.textSecondary,
+                              color: fullyDelivered
+                                  ? c.onSuccessContainer
+                                  : c.textSecondary,
                               fontSize: SacFontSize.bodySmall,
                             ),
                           ),
@@ -1171,21 +1250,22 @@ Future<String?> _pickSupplyOption({
     builder: (sheetContext) {
       final c = sheetContext.sac;
       final theme = Theme.of(sheetContext);
-      return SafeArea(
-        child: Padding(
-          padding: EdgeInsets.only(
-            bottom: MediaQuery.viewInsetsOf(sheetContext).bottom,
+      return Padding(
+        padding: EdgeInsets.only(
+          bottom: MediaQuery.viewInsetsOf(sheetContext).bottom,
+        ),
+        child: Container(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(sheetContext).height * 0.6,
           ),
-          child: Container(
-            constraints: BoxConstraints(
-              maxHeight: MediaQuery.sizeOf(sheetContext).height * 0.6,
+          decoration: BoxDecoration(
+            color: c.surface,
+            borderRadius: const BorderRadius.vertical(
+              top: Radius.circular(AppTheme.radiusLG),
             ),
-            decoration: BoxDecoration(
-              color: c.surface,
-              borderRadius: const BorderRadius.vertical(
-                top: Radius.circular(AppTheme.radiusLG),
-              ),
-            ),
+          ),
+          child: SafeArea(
+            top: false,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -1351,15 +1431,17 @@ String _paymentKindLabel(String kind) {
   }
 }
 
-String _paymentStatusLabel(String status) {
-  switch (status) {
+String _paymentStatusLabel(CamporeeSupplyPayment payment) {
+  switch (payment.status) {
     case 'ISSUED':
-      return 'camporee_supplies.plan.status_issued'.tr();
+      return payment.isRefund
+          ? 'camporee_supplies.plan.payment_refund_due'.tr()
+          : 'camporee_supplies.plan.status_issued'.tr();
     case 'PAID':
       return 'camporee_supplies.plan.status_paid'.tr();
     case 'CANCELLED':
       return 'camporee_supplies.plan.status_cancelled'.tr();
     default:
-      return status;
+      return payment.status;
   }
 }

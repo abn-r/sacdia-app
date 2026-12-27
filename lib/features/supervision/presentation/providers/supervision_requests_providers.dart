@@ -27,16 +27,15 @@ final supervisionRequestsRepositoryProvider =
 });
 
 class SupervisionRequestsQuery extends Equatable {
-  const SupervisionRequestsQuery({required this.kind, required this.status});
+  const SupervisionRequestsQuery({required this.status});
 
-  final SupervisionRequestKind kind;
   final SupervisionRequestStatus status;
 
   @override
-  List<Object?> get props => [kind, status];
+  List<Object?> get props => [status];
 }
 
-/// Requests of one kind filtered by status.
+/// Transfer requests filtered by status.
 final supervisionRequestsProvider = FutureProvider.autoDispose
     .family<List<SupervisionRequest>, SupervisionRequestsQuery>(
         (ref, query) async {
@@ -44,7 +43,6 @@ final supervisionRequestsProvider = FutureProvider.autoDispose
   final cancelToken = CancelToken();
   ref.onDispose(() => cancelToken.cancel());
   final result = await repository.getRequests(
-    kind: query.kind,
     status: query.status,
     cancelToken: cancelToken,
   );
@@ -76,9 +74,7 @@ class SupervisionRequestReviewer {
 
   static const _staleCodes = {
     'REQUEST_TRANSFER_ALREADY_REVIEWED',
-    'REQUEST_ASSIGNMENT_ALREADY_REVIEWED',
     'REQUEST_TRANSFER_NOT_FOUND',
-    'REQUEST_ASSIGNMENT_NOT_FOUND',
   };
 
   Future<SupervisionRequestReviewResult> review(
@@ -90,7 +86,6 @@ class SupervisionRequestReviewer {
         final repository = _ref.read(supervisionRequestsRepositoryProvider);
         final trimmed = comment?.trim();
         final result = await repository.review(
-          kind: request.kind,
           requestId: request.id,
           approve: approve,
           comment: (trimmed == null || trimmed.isEmpty) ? null : trimmed,

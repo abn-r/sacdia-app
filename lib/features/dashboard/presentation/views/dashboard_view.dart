@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -12,6 +14,7 @@ import 'package:sacdia_app/core/utils/responsive.dart';
 import 'package:sacdia_app/core/widgets/sac_button.dart';
 import 'package:sacdia_app/core/widgets/sac_error_state.dart';
 import 'package:sacdia_app/core/widgets/sac_loading.dart';
+import 'package:sacdia_app/core/widgets/sac_snack_bar.dart';
 import 'package:sacdia_app/core/errors/user_error_message.dart';
 
 import '../../../auth/domain/entities/pending_club_membership.dart';
@@ -133,11 +136,24 @@ class DashboardView extends ConsumerWidget {
             return RefreshIndicator(
               color: SacAccent.of(context).color,
               onRefresh: () async {
-                await ref.read(dashboardNotifierProvider.notifier).refresh();
+                final failure = await ref
+                    .read(dashboardNotifierProvider.notifier)
+                    .refresh();
+                if (!context.mounted) return;
+                if (failure != null) {
+                  SacSnackBar.show(
+                    context,
+                    userErrorMessage(failure),
+                    isError: true,
+                  );
+                }
                 // Auxiliary staff card: refetch with the summary.
                 ref.invalidate(dashboardPendingProvider);
                 // The annual enrollment may have been reviewed meanwhile.
                 ref.invalidate(currentEnrollmentProvider);
+                unawaited(
+                  ref.read(unreadNotificationsCountProvider.notifier).refresh(),
+                );
               },
               child: SingleChildScrollView(
                 physics: const AlwaysScrollableScrollPhysics(),

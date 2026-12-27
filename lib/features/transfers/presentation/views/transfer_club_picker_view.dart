@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hugeicons/hugeicons.dart';
 
+import '../../../../core/utils/club_monogram.dart';
 import '../../../../core/errors/user_error_message.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/sac_colors.dart';
@@ -243,7 +244,7 @@ class _ClubList extends ConsumerWidget {
             for (final club in clubs)
               SacListRow(
                 key: ValueKey('transfer-club-${club.clubId}'),
-                leading: ClubTypeTile(initials: clubInitials(club.name)),
+                leading: ClubTypeTile(initials: clubMonogram(club.name)),
                 title: club.name,
                 subtitle: club.isAvailable
                     ? club.churchName
@@ -280,22 +281,6 @@ class _Hint extends StatelessWidget {
       ),
     );
   }
-}
-
-/// Up to two initials of a club name ("Vega" → "VE", "Estrella del Mar" →
-/// "EM").
-String clubInitials(String name) {
-  const skip = {'de', 'del', 'la', 'las', 'el', 'los', 'y'};
-  final words = name
-      .trim()
-      .split(RegExp(r'\s+'))
-      .where((w) => w.isNotEmpty && !skip.contains(w.toLowerCase()));
-  final list = words.isEmpty ? [name.trim()] : words.toList();
-  if (list.length == 1) {
-    final w = list.first;
-    return (w.length >= 2 ? w.substring(0, 2) : w).toUpperCase();
-  }
-  return (list[0][0] + list[1][0]).toUpperCase();
 }
 
 /// Clubs that match [query] by name or church (accents and case ignored),

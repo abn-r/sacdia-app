@@ -152,7 +152,6 @@ class SupervisionClubModel {
       attendanceAverage: _double(json['attendance_average']),
       activeMembers: _int(funnel?['active_members']) ?? 0,
       investedThisYear: _int(funnel?['investidos_year']) ?? 0,
-      pendingRequests: _int(funnel?['pending_requests']) ?? 0,
       upcomingEvents: _maps(json['upcoming_events'])
           .map(_event)
           .whereType<SupervisionClubEvent>()

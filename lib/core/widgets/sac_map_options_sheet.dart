@@ -227,6 +227,7 @@ class _MapOptionTile extends StatelessWidget {
           child: Row(
             children: [
               Container(
+                alignment: Alignment.center,
                 width: 40,
                 height: 40,
                 decoration: BoxDecoration(

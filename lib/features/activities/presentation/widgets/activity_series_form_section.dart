@@ -336,9 +336,8 @@ class _SeriesPreviewChips extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'activities.series.preview_title'.tr(
-            namedArgs: {'count': '${preview.count}'},
-          ),
+          'activities.series.preview_title'
+              .plural(preview.count, name: 'count'),
           style: TextStyle(
             fontSize: SacFontSize.bodyMedium,
             fontWeight: FontWeight.w600,

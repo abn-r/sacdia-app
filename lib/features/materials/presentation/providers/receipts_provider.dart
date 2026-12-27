@@ -17,7 +17,7 @@ final receiptsProvider = FutureProvider.autoDispose
   final repo = ref.watch(materialsRepositoryProvider);
   final result = await repo.listReceipts(folioOrId);
   return result.fold(
-    (failure) => throw Exception(failure.message),
+    (failure) => throw failure,
     (list) => list,
   );
 });

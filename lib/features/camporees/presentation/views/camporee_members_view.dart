@@ -11,6 +11,7 @@ import 'package:sacdia_app/core/theme/sac_colors.dart';
 import 'package:sacdia_app/core/widgets/sac_button.dart';
 import 'package:sacdia_app/core/widgets/sac_dialog.dart';
 import 'package:sacdia_app/core/widgets/sac_loading.dart';
+import 'package:sacdia_app/core/widgets/sac_member_avatar.dart';
 import 'package:sacdia_app/core/widgets/sac_top_bar.dart';
 import 'package:sacdia_app/core/widgets/sac_snack_bar.dart';
 import 'package:sacdia_app/features/camporees/domain/entities/camporee_member.dart';
@@ -412,21 +413,10 @@ class _MemberTile extends StatelessWidget {
       ),
       child: Row(
         children: [
-          // Avatar
-          Container(
-            width: 42,
-            height: 42,
-            decoration: BoxDecoration(
-              color: SacAccent.of(context).light,
-              shape: BoxShape.circle,
-            ),
-            child: Center(
-              child: HugeIcon(
-                icon: HugeIcons.strokeRoundedUser,
-                size: 20,
-                color: SacAccent.of(context).color,
-              ),
-            ),
+          SacMemberAvatar(
+            imageUrl: member.userImageUrl,
+            name: member.userName ?? '',
+            size: 42,
           ),
           const SizedBox(width: 12),
 

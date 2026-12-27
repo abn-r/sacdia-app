@@ -339,7 +339,7 @@ class _UploadProgressSheetContentState
       body = tr('core.evidence_staging.uploading_hint');
     } else if (_allSuccess) {
       title = 'core.evidence_staging.done_title'.plural(_completedCount);
-      body = tr('core.evidence_staging.done_body');
+      body = 'core.evidence_staging.done_body'.plural(_completedCount);
     } else if (_allFailed) {
       title = tr('core.evidence_staging.upload_all_failed');
       body = tr('core.evidence_staging.failed_body');

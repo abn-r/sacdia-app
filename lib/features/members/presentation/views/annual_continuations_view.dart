@@ -256,10 +256,7 @@ class _AnnualContinuationsBodyState
               'failed': result.failedCount.toString(),
             },
           )
-        : tr(
-            'members.continuations.success',
-            namedArgs: {'count': enrolled.toString()},
-          );
+        : 'members.continuations.success'.plural(enrolled, name: 'count');
 
     SacSnackBar.show(context, message, isSuccess: !result.hasPartialFailure);
   }

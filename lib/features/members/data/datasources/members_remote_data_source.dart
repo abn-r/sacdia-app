@@ -3,6 +3,7 @@ import 'package:easy_localization/easy_localization.dart';
 import '../../../../core/auth/club_role_names.dart';
 import '../../../../core/consent/consent_evidence.dart';
 import '../../../../core/constants/api_endpoints.dart';
+import '../../../../core/errors/business_error.dart';
 import '../../../../core/errors/exceptions.dart';
 import '../../../../core/network/api_error_mapper.dart';
 import '../../../../core/utils/app_logger.dart';
@@ -90,6 +91,12 @@ abstract class MembersRemoteDataSource {
   Future<ConsentVerificationResult> verifyConsent({
     required String assignmentId,
     required bool approve,
+  });
+
+  /// Devuelve la ficha al tutor con [reason].
+  Future<void> returnConsent({
+    required String assignmentId,
+    required String reason,
   });
 
   /// Alta de un menor por un director (custodia del club).
@@ -240,13 +247,10 @@ class MembersRemoteDataSourceImpl implements MembersRemoteDataSource {
     } on DioException catch (e) {
       if (e.type == DioExceptionType.cancel) rethrow;
       AppLogger.e('Error al obtener miembros', tag: _tag, error: e);
-      throw ServerException(
-        message:
-            e.response?.data?['message'] ?? tr('members.errors.fetch_members'),
-        code: e.response?.statusCode,
-      );
+      throw businessErrorFrom(e,
+          fallbackMessage: tr('members.errors.fetch_members'));
     } catch (e) {
-      if (e is AuthException || e is ServerException) rethrow;
+      if (e is AppException) rethrow;
       AppLogger.e('Error inesperado en getClubMembers', tag: _tag, error: e);
       throw ServerException(message: e.toString());
     }
@@ -273,13 +277,10 @@ class MembersRemoteDataSourceImpl implements MembersRemoteDataSource {
     } on DioException catch (e) {
       if (e.type == DioExceptionType.cancel) rethrow;
       AppLogger.e('Error al obtener detalle del miembro', tag: _tag, error: e);
-      throw ServerException(
-        message: e.response?.data?['message'] ??
-            tr('members.errors.fetch_member_detail'),
-        code: e.response?.statusCode,
-      );
+      throw businessErrorFrom(e,
+          fallbackMessage: tr('members.errors.fetch_member_detail'));
     } catch (e) {
-      if (e is AuthException || e is ServerException) rethrow;
+      if (e is AppException) rethrow;
       AppLogger.e('Error inesperado en getMemberDetail', tag: _tag, error: e);
       throw ServerException(message: e.toString());
     }
@@ -314,17 +315,10 @@ class MembersRemoteDataSourceImpl implements MembersRemoteDataSource {
         return [];
       }
       AppLogger.e('Error al obtener solicitudes', tag: _tag, error: e);
-      final data = e.response?.data;
-      throw ServerException(
-        message:
-            e.response?.data?['message'] ?? tr('members.errors.fetch_requests'),
-        code: e.response?.statusCode,
-        // `GUARD_CLUB_SCOPE_REQUIRED` (sección fuera del alcance del
-        // coordinador) se distingue por código; `details` nunca se lee.
-        errorCode: data is Map ? data['code']?.toString() : null,
-      );
+      throw businessErrorFrom(e,
+          fallbackMessage: tr('members.errors.fetch_requests'));
     } catch (e) {
-      if (e is AuthException || e is ServerException) rethrow;
+      if (e is AppException) rethrow;
       AppLogger.e('Error inesperado en getJoinRequests', tag: _tag, error: e);
       throw ServerException(message: e.toString());
     }
@@ -352,17 +346,10 @@ class MembersRemoteDataSourceImpl implements MembersRemoteDataSource {
       return JoinRequestModel.fromJson({...json, 'status': 'approved'});
     } on DioException catch (e) {
       AppLogger.e('Error al aprobar solicitud', tag: _tag, error: e);
-      final data = e.response?.data;
-      throw ServerException(
-        message: e.response?.data?['message'] ??
-            tr('members.errors.approve_request'),
-        code: e.response?.statusCode,
-        // `MR_CONSENT_NOT_VERIFIED` (menor sin ficha verificada) se distingue
-        // por código; `details` nunca se lee.
-        errorCode: data is Map ? data['code']?.toString() : null,
-      );
+      throw businessErrorFrom(e,
+          fallbackMessage: tr('members.errors.approve_request'));
     } catch (e) {
-      if (e is AuthException || e is ServerException) rethrow;
+      if (e is AppException) rethrow;
       throw ServerException(message: e.toString());
     }
   }
@@ -389,13 +376,10 @@ class MembersRemoteDataSourceImpl implements MembersRemoteDataSource {
       return JoinRequestModel.fromJson({...json, 'status': 'rejected'});
     } on DioException catch (e) {
       AppLogger.e('Error al rechazar solicitud', tag: _tag, error: e);
-      throw ServerException(
-        message:
-            e.response?.data?['message'] ?? tr('members.errors.reject_request'),
-        code: e.response?.statusCode,
-      );
+      throw businessErrorFrom(e,
+          fallbackMessage: tr('members.errors.reject_request'));
     } catch (e) {
-      if (e is AuthException || e is ServerException) rethrow;
+      if (e is AppException) rethrow;
       throw ServerException(message: e.toString());
     }
   }
@@ -412,7 +396,6 @@ class MembersRemoteDataSourceImpl implements MembersRemoteDataSource {
       final payload = <String, dynamic>{
         'user_id': userId,
         'club_section_id': sectionId,
-        'start_date': DateTime.now().toIso8601String(),
       };
 
       if (roleId == null || roleId.isEmpty) {
@@ -441,7 +424,7 @@ class MembersRemoteDataSourceImpl implements MembersRemoteDataSource {
         errorCode: data is Map ? data['code']?.toString() : null,
       );
     } catch (e) {
-      if (e is AuthException || e is ServerException) rethrow;
+      if (e is AppException) rethrow;
       throw ServerException(message: e.toString());
     }
   }
@@ -474,13 +457,10 @@ class MembersRemoteDataSourceImpl implements MembersRemoteDataSource {
       return result;
     } on DioException catch (e) {
       AppLogger.e('Error al obtener roles asignables', tag: _tag, error: e);
-      throw ServerException(
-        message: e.response?.data?['message'] ??
-            tr('members.errors.fetch_assignable_roles'),
-        code: e.response?.statusCode,
-      );
+      throw businessErrorFrom(e,
+          fallbackMessage: tr('members.errors.fetch_assignable_roles'));
     } catch (e) {
-      if (e is AuthException || e is ServerException) rethrow;
+      if (e is AppException) rethrow;
       throw ServerException(message: e.toString());
     }
   }
@@ -497,13 +477,10 @@ class MembersRemoteDataSourceImpl implements MembersRemoteDataSource {
           response.statusCode == 204;
     } on DioException catch (e) {
       AppLogger.e('Error al remover rol', tag: _tag, error: e);
-      throw ServerException(
-        message:
-            e.response?.data?['message'] ?? tr('members.errors.remove_role'),
-        code: e.response?.statusCode,
-      );
+      throw businessErrorFrom(e,
+          fallbackMessage: tr('members.errors.remove_role'));
     } catch (e) {
-      if (e is AuthException || e is ServerException) rethrow;
+      if (e is AppException) rethrow;
       throw ServerException(message: e.toString());
     }
   }
@@ -529,13 +506,10 @@ class MembersRemoteDataSourceImpl implements MembersRemoteDataSource {
     } on DioException catch (e) {
       AppLogger.e('Error al obtener continuaciones anuales',
           tag: _tag, error: e);
-      throw ServerException(
-        message: e.response?.data?['message'] ??
-            tr('members.continuations.errors.fetch'),
-        code: e.response?.statusCode,
-      );
+      throw businessErrorFrom(e,
+          fallbackMessage: tr('members.continuations.errors.fetch'));
     } catch (e) {
-      if (e is AuthException || e is ServerException) rethrow;
+      if (e is AppException) rethrow;
       AppLogger.e('Error inesperado en getAnnualContinuations',
           tag: _tag, error: e);
       throw ServerException(message: e.toString());
@@ -563,13 +537,10 @@ class MembersRemoteDataSourceImpl implements MembersRemoteDataSource {
       return ContinuationBatchResult.fromJson(_unwrapMap(response.data));
     } on DioException catch (e) {
       AppLogger.e('Error al enviar continuaciones', tag: _tag, error: e);
-      throw ServerException(
-        message: e.response?.data?['message'] ??
-            tr('members.continuations.errors.submit'),
-        code: e.response?.statusCode,
-      );
+      throw businessErrorFrom(e,
+          fallbackMessage: tr('members.continuations.errors.submit'));
     } catch (e) {
-      if (e is AuthException || e is ServerException) rethrow;
+      if (e is AppException) rethrow;
       AppLogger.e('Error inesperado en submitAnnualContinuations',
           tag: _tag, error: e);
       throw ServerException(message: e.toString());
@@ -671,6 +642,20 @@ class MembersRemoteDataSourceImpl implements MembersRemoteDataSource {
                 rawError is String && rawError.isNotEmpty ? rawError : null,
           );
         },
+      );
+
+  @override
+  Future<void> returnConsent({
+    required String assignmentId,
+    required String reason,
+  }) =>
+      _consentCall<void>(
+        'returnConsent',
+        () => _dio.post(
+          _consentPath(assignmentId, 'return-consent'),
+          data: {'reason': reason.trim()},
+        ),
+        (_) {},
       );
 
   // ── Director registra a un menor (Phase 3c) ───────────────────────────────

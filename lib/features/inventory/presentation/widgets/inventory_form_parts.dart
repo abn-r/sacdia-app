@@ -72,7 +72,9 @@ class InventoryPhotoSlots extends StatelessWidget {
         Row(
           children: [
             Expanded(
-              child: InventoryFieldLabel('inventory.form.photos_label'.tr()),
+              child: InventoryFieldLabel(
+                '${'inventory.form.photos_label'.tr()} *',
+              ),
             ),
             Text(
               'inventory.form.evidence_count'
@@ -227,6 +229,7 @@ class _Thumb extends StatelessWidget {
                     height: 44,
                     child: Center(
                       child: Container(
+                        alignment: Alignment.center,
                         width: 24,
                         height: 24,
                         decoration: BoxDecoration(

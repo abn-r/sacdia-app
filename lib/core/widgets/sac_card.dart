@@ -9,7 +9,7 @@ import 'package:sacdia_app/core/theme/app_theme.dart';
 /// Card del design system SACDIA "Scout Vibrante"
 ///
 /// Fondo blanco, borde sutil, sombra muy ligera, radius 14px (`AppTheme.radiusMD`).
-/// Opcional: barra de acento lateral (4px) estilo Google Classroom.
+/// Sin barras de color laterales: el estado va en ícono, pastilla o borde uniforme.
 ///
 /// Novedad: [animate] activa un fade + scale entrance al montar la card.
 /// [animationDelay] permite escalonar varias cards con stagger manual.
@@ -19,7 +19,6 @@ class SacCard extends StatefulWidget {
   final EdgeInsetsGeometry padding;
   final EdgeInsetsGeometry margin;
   final Color? borderColor;
-  final Color? accentColor;
   final Color? backgroundColor;
 
   /// Activates a subtle fade + scale-up entrance animation on mount.
@@ -39,7 +38,6 @@ class SacCard extends StatefulWidget {
     this.padding = const EdgeInsets.all(16),
     this.margin = EdgeInsets.zero,
     this.borderColor,
-    this.accentColor,
     this.backgroundColor,
     this.animate = false,
     this.animationDelay = Duration.zero,
@@ -131,20 +129,7 @@ class _SacCardState extends State<SacCard> with SingleTickerProviderStateMixin {
       ),
       child: ClipRRect(
         borderRadius: radius,
-        child: widget.accentColor != null
-            ? IntrinsicHeight(
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Container(width: 4, color: widget.accentColor),
-                    Expanded(
-                      child:
-                          Padding(padding: widget.padding, child: widget.child),
-                    ),
-                  ],
-                ),
-              )
-            : Padding(padding: widget.padding, child: widget.child),
+        child: Padding(padding: widget.padding, child: widget.child),
       ),
     );
 

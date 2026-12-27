@@ -7,8 +7,8 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/sac_accent.dart';
 import '../../../../core/theme/sac_colors.dart';
 import '../../../../core/utils/icon_helper.dart';
+import '../../../../core/widgets/sac_member_avatar.dart';
 import '../../../../core/widgets/sac_pressable.dart';
-import '../utils/section_board.dart';
 
 /// Colores del acento del usuario para fondos suaves (avatar de persona):
 /// pastel en claro, tinte sobre la superficie en oscuro.
@@ -56,7 +56,7 @@ class InvestitureAvatar extends StatelessWidget {
           shape: BoxShape.circle,
         ),
         child: Text(
-          investitureInitials(name),
+          SacMemberAvatar.initialsOf(name),
           style: TextStyle(
             fontSize: SacFontSize.bodyMedium,
             fontWeight: FontWeight.w600,

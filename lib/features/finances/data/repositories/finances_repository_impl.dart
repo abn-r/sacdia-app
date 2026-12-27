@@ -1,6 +1,6 @@
 import 'package:dartz/dartz.dart';
 
-import '../../../../core/errors/exceptions.dart';
+import '../../../../core/errors/failure_from.dart';
 import '../../../../core/errors/failures.dart';
 import '../../../../core/network/network_info.dart';
 import '../../../../core/usecases/cancellation_token.dart';
@@ -40,12 +40,8 @@ class FinancesRepositoryImpl implements FinancesRepository {
         cancelToken: cancelToken.asDioCancelToken(),
       );
       return Right(model.toEntity());
-    } on ServerException catch (e) {
-      return Left(ServerFailure(message: e.message, code: e.code));
-    } on AuthException catch (e) {
-      return Left(AuthFailure(message: e.message, code: e.code));
     } catch (e) {
-      return Left(UnexpectedFailure(message: e.toString()));
+      return Left(failureFrom(e));
     }
   }
 
@@ -64,12 +60,8 @@ class FinancesRepositoryImpl implements FinancesRepository {
         cancelToken: cancelToken.asDioCancelToken(),
       );
       return Right(model.toEntity());
-    } on ServerException catch (e) {
-      return Left(ServerFailure(message: e.message, code: e.code));
-    } on AuthException catch (e) {
-      return Left(AuthFailure(message: e.message, code: e.code));
     } catch (e) {
-      return Left(UnexpectedFailure(message: e.toString()));
+      return Left(failureFrom(e));
     }
   }
 
@@ -88,12 +80,8 @@ class FinancesRepositoryImpl implements FinancesRepository {
         cancelToken: cancelToken.asDioCancelToken(),
       );
       return Right(model.toEntity());
-    } on ServerException catch (e) {
-      return Left(ServerFailure(message: e.message, code: e.code));
-    } on AuthException catch (e) {
-      return Left(AuthFailure(message: e.message, code: e.code));
     } catch (e) {
-      return Left(UnexpectedFailure(message: e.toString()));
+      return Left(failureFrom(e));
     }
   }
 
@@ -116,12 +104,8 @@ class FinancesRepositoryImpl implements FinancesRepository {
         cancelToken: cancelToken.asDioCancelToken(),
       );
       return Right(model.toEntity());
-    } on ServerException catch (e) {
-      return Left(ServerFailure(message: e.message, code: e.code));
-    } on AuthException catch (e) {
-      return Left(AuthFailure(message: e.message, code: e.code));
     } catch (e) {
-      return Left(UnexpectedFailure(message: e.toString()));
+      return Left(failureFrom(e));
     }
   }
 
@@ -142,12 +126,8 @@ class FinancesRepositoryImpl implements FinancesRepository {
         cancelToken: cancelToken.asDioCancelToken(),
       );
       return Right(model.toEntity());
-    } on ServerException catch (e) {
-      return Left(ServerFailure(message: e.message, code: e.code));
-    } on AuthException catch (e) {
-      return Left(AuthFailure(message: e.message, code: e.code));
     } catch (e) {
-      return Left(UnexpectedFailure(message: e.toString()));
+      return Left(failureFrom(e));
     }
   }
 
@@ -162,12 +142,8 @@ class FinancesRepositoryImpl implements FinancesRepository {
         cancelToken: cancelToken.asDioCancelToken(),
       );
       return Right(model.toEntity());
-    } on ServerException catch (e) {
-      return Left(ServerFailure(message: e.message, code: e.code));
-    } on AuthException catch (e) {
-      return Left(AuthFailure(message: e.message, code: e.code));
     } catch (e) {
-      return Left(UnexpectedFailure(message: e.toString()));
+      return Left(failureFrom(e));
     }
   }
 
@@ -196,12 +172,8 @@ class FinancesRepositoryImpl implements FinancesRepository {
         clubTypeId: clubTypeId,
       );
       return Right(model.toEntity());
-    } on ServerException catch (e) {
-      return Left(ServerFailure(message: e.message, code: e.code));
-    } on AuthException catch (e) {
-      return Left(AuthFailure(message: e.message, code: e.code));
     } catch (e) {
-      return Left(UnexpectedFailure(message: e.toString()));
+      return Left(failureFrom(e));
     }
   }
 
@@ -222,12 +194,8 @@ class FinancesRepositoryImpl implements FinancesRepository {
         date: date,
       );
       return Right(model.toEntity());
-    } on ServerException catch (e) {
-      return Left(ServerFailure(message: e.message, code: e.code));
-    } on AuthException catch (e) {
-      return Left(AuthFailure(message: e.message, code: e.code));
     } catch (e) {
-      return Left(UnexpectedFailure(message: e.toString()));
+      return Left(failureFrom(e));
     }
   }
 
@@ -246,12 +214,8 @@ class FinancesRepositoryImpl implements FinancesRepository {
         mimeType: mimeType,
       );
       return Right(model.toEntity());
-    } on ServerException catch (e) {
-      return Left(ServerFailure(message: e.message, code: e.code));
-    } on AuthException catch (e) {
-      return Left(AuthFailure(message: e.message, code: e.code));
     } catch (e) {
-      return Left(UnexpectedFailure(message: e.toString()));
+      return Left(failureFrom(e));
     }
   }
 
@@ -261,12 +225,8 @@ class FinancesRepositoryImpl implements FinancesRepository {
     try {
       await remoteDataSource.deleteTransaction(financeId: financeId);
       return const Right(null);
-    } on ServerException catch (e) {
-      return Left(ServerFailure(message: e.message, code: e.code));
-    } on AuthException catch (e) {
-      return Left(AuthFailure(message: e.message, code: e.code));
     } catch (e) {
-      return Left(UnexpectedFailure(message: e.toString()));
+      return Left(failureFrom(e));
     }
   }
 
@@ -279,12 +239,8 @@ class FinancesRepositoryImpl implements FinancesRepository {
         cancelToken: cancelToken.asDioCancelToken(),
       );
       return Right(models.map((m) => m.toEntity()).toList());
-    } on ServerException catch (e) {
-      return Left(ServerFailure(message: e.message, code: e.code));
-    } on AuthException catch (e) {
-      return Left(AuthFailure(message: e.message, code: e.code));
     } catch (e) {
-      return Left(UnexpectedFailure(message: e.toString()));
+      return Left(failureFrom(e));
     }
   }
 
@@ -316,12 +272,8 @@ class FinancesRepositoryImpl implements FinancesRepository {
         cancelToken: cancelToken.asDioCancelToken(),
       );
       return Right(response);
-    } on ServerException catch (e) {
-      return Left(ServerFailure(message: e.message, code: e.code));
-    } on AuthException catch (e) {
-      return Left(AuthFailure(message: e.message, code: e.code));
     } catch (e) {
-      return Left(UnexpectedFailure(message: e.toString()));
+      return Left(failureFrom(e));
     }
   }
 }

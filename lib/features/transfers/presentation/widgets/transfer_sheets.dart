@@ -175,11 +175,13 @@ class _ConfirmSheetState extends ConsumerState<_ConfirmSheet> {
                       onPressed: state.isLoading ? null : _send,
                     ),
                     const SizedBox(height: 8),
-                    SacButton.ghost(
-                      text: 'common.cancel'.tr(),
-                      onPressed: state.isLoading
-                          ? null
-                          : () => Navigator.of(context).pop(false),
+                    Center(
+                      child: SacButton.ghost(
+                        text: 'common.cancel'.tr(),
+                        onPressed: state.isLoading
+                            ? null
+                            : () => Navigator.of(context).pop(false),
+                      ),
                     ),
                   ],
                 ),

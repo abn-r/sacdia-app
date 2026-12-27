@@ -55,10 +55,10 @@ class MemberProfileView extends ConsumerWidget {
       authNotifierProvider.select((v) => v.value),
     );
 
-    final canViewMedical = hasAnyPermission(
-      authUser,
-      const {'health:read', 'users:read_detail'},
-    );
+    // `health:read` lo tiene cualquier cargo para su PROPIA salud: la de otra
+    // persona pide `users:read_detail`, igual que en el servidor.
+    final canViewMedical =
+        hasAnyPermission(authUser, const {'users:read_detail'});
 
     // Fase 4: solo con la liberación activa y con `club_members:approve` (el
     // servidor lo vuelve a exigir).
@@ -112,6 +112,10 @@ class MemberProfileView extends ConsumerWidget {
                 // `GET /users/:id` no dice si está inscrito: lo sabe la fila que
                 // se abrió (lista del club = real; solicitud = no inscrito).
                 isEnrolled: member.isEnrolled,
+                // Tampoco trae los cargos de la sección: los sabe la misma fila.
+                roleNames: member.roleNames.isNotEmpty
+                    ? member.roleNames
+                    : fullDetail.roleNames,
                 hPad: hPad,
                 canViewMedical: canViewMedical,
                 // Fase 4: el director puede generar un código de acceso para una
@@ -135,6 +139,7 @@ class MemberProfileView extends ConsumerWidget {
 class _ProfileScrollBody extends StatelessWidget {
   final ClubMember detail;
   final bool isEnrolled;
+  final List<String> roleNames;
   final double hPad;
   final bool canViewMedical;
   final bool showAdultClaim;
@@ -143,6 +148,7 @@ class _ProfileScrollBody extends StatelessWidget {
   const _ProfileScrollBody({
     required this.detail,
     required this.isEnrolled,
+    required this.roleNames,
     required this.hPad,
     required this.canViewMedical,
     this.showAdultClaim = false,
@@ -158,7 +164,11 @@ class _ProfileScrollBody extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const SizedBox(height: 16),
-          _MemberProfileHeader(member: detail, isEnrolled: isEnrolled),
+          _MemberProfileHeader(
+            member: detail,
+            isEnrolled: isEnrolled,
+            roleNames: roleNames,
+          ),
           if (showAdultClaim && claimSectionId != null) ...[
             const SizedBox(height: 16),
             DirectorAdultClaimRow(
@@ -171,7 +181,11 @@ class _ProfileScrollBody extends StatelessWidget {
           const SizedBox(height: 24),
           _PersonalInfoSection(detail: detail),
           const SizedBox(height: 20),
-          _ClubInfoSection(detail: detail, isEnrolled: isEnrolled),
+          _ClubInfoSection(
+            detail: detail,
+            isEnrolled: isEnrolled,
+            roleNames: roleNames,
+          ),
           const SizedBox(height: 20),
           _ClassesSection(userId: detail.userId),
           const SizedBox(height: 20),
@@ -226,7 +240,7 @@ class _PersonalInfoSection extends StatelessWidget {
           InfoItem(
             icon: HugeIcons.strokeRoundedUser,
             label: 'members.profile_view.gender_label'.tr(),
-            value: detail.gender,
+            value: formatMemberGenderDisplay(detail.gender!),
           ),
         if (detail.address != null && detail.address!.isNotEmpty)
           InfoItem(
@@ -250,8 +264,13 @@ class _PersonalInfoSection extends StatelessWidget {
 class _ClubInfoSection extends StatelessWidget {
   final ClubMember detail;
   final bool isEnrolled;
+  final List<String> roleNames;
 
-  const _ClubInfoSection({required this.detail, required this.isEnrolled});
+  const _ClubInfoSection({
+    required this.detail,
+    required this.isEnrolled,
+    required this.roleNames,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -263,11 +282,11 @@ class _ClubInfoSection extends StatelessWidget {
     return InfoSection(
       title: 'members.profile_view.club_info_title'.tr(),
       items: [
-        if (detail.clubRole != null)
+        if (roleNames.isNotEmpty)
           InfoItem(
             icon: HugeIcons.strokeRoundedLabel,
             label: 'members.profile_view.club_role_label'.tr(),
-            value: RoleUtils.translate(detail.clubRole, gender: detail.gender),
+            value: RoleUtils.translateList(roleNames, gender: detail.gender),
           ),
         if (detail.currentClass != null)
           InfoItem(
@@ -951,8 +970,13 @@ class _EmptyLabel extends StatelessWidget {
 class _MemberProfileHeader extends StatelessWidget {
   final ClubMember member;
   final bool isEnrolled;
+  final List<String> roleNames;
 
-  const _MemberProfileHeader({required this.member, required this.isEnrolled});
+  const _MemberProfileHeader({
+    required this.member,
+    required this.isEnrolled,
+    required this.roleNames,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -988,10 +1012,9 @@ class _MemberProfileHeader extends StatelessWidget {
                 spacing: 6,
                 runSpacing: 4,
                 children: [
-                  if (member.clubRole != null)
+                  for (final role in roleNames)
                     SacBadge(
-                      label: RoleUtils.translate(member.clubRole,
-                          gender: member.gender),
+                      label: RoleUtils.translate(role, gender: member.gender),
                       variant: SacBadgeVariant.primary,
                     ),
                   if (member.currentClass != null)

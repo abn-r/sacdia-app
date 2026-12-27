@@ -4,6 +4,7 @@ import 'package:sacdia_app/core/widgets/sac_pressable.dart';
 import 'package:sacdia_app/core/utils/blood_type.dart';
 import 'package:sacdia_app/core/widgets/sac_sheet.dart';
 import 'package:sacdia_app/core/theme/app_theme.dart';
+import 'package:sacdia_app/core/widgets/sac_button.dart';
 
 export 'package:sacdia_app/core/utils/blood_type.dart' show BloodType;
 
@@ -67,6 +68,13 @@ class _BloodTypeSheet extends StatelessWidget {
                 );
               }).toList(),
             ),
+            if (current == null)
+              Center(
+                child: SacButton.text(
+                  text: 'profile.medical_info.blood_type_unknown'.tr(),
+                  onPressed: () => Navigator.of(context).pop(),
+                ),
+              ),
           ],
         ),
       ),

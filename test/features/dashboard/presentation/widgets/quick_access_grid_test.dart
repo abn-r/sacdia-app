@@ -520,11 +520,17 @@ void main() {
       expect(find.text(unitsLabel), findsOne);
     });
 
-    testWidgets('units:update alone (no leadership) still opens the tile',
+    testWidgets('the treasurer keeps the tile with units:read only',
         (tester) async {
+      final base =
+          _userWithPermissions(const ['units:read'], roleName: 'treasurer');
       await pump(
         tester,
-        _userWithPermissions(const ['units:update']),
+        UserEntity(
+          id: base.id,
+          email: base.email,
+          authorization: withDerivedCapabilities(base.authorization!),
+        ),
         const UnitsState(units: []),
       );
       expect(find.text(unitsLabel), findsOne);

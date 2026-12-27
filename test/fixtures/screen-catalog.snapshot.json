@@ -132,13 +132,19 @@
     {
       "id": "app-materials",
       "surfaces": ["app"],
+      "viewAny": { "permissions": ["materiales:create", "materiales:upload-receipt"] },
+      "capabilities": []
+    },
+    {
+      "id": "app-materials-new",
+      "surfaces": ["app"],
       "viewAny": { "permissions": ["materiales:create"] },
       "capabilities": []
     },
     {
       "id": "app-members",
       "surfaces": ["app"],
-      "viewAny": { "permissions": ["users:read_detail"] },
+      "viewAny": { "permissions": ["club_roles:read", "users:read_detail"] },
       "capabilities": []
     },
     {
@@ -150,7 +156,7 @@
     {
       "id": "app-units",
       "surfaces": ["app"],
-      "viewAny": { "permissions": ["units:update"] },
+      "viewAny": { "permissions": ["units:read"] },
       "capabilities": []
     },
     {

@@ -45,6 +45,7 @@ void main() {
     WidgetTester tester, {
     required List<InventoryItem> items,
     bool canManage = true,
+    Widget home = const InventoryView(),
   }) async {
     tester.view.physicalSize = const Size(900 * 2, 1600 * 2);
     tester.view.devicePixelRatio = 2;
@@ -72,7 +73,7 @@ void main() {
               locale: context.locale,
               localizationsDelegates: context.localizationDelegates,
               supportedLocales: context.supportedLocales,
-              home: const InventoryView(),
+              home: home,
             ),
           ),
         ),
@@ -236,6 +237,37 @@ void main() {
         findsOneWidget,
       );
     }
+  });
+
+  testWidgets('sheet options work when the view lives in a nested navigator',
+      (tester) async {
+    // Each tab has its own navigator while sheets open on the root one.
+    await pumpView(
+      tester,
+      items: [camp],
+      home: Navigator(
+        onGenerateInitialRoutes: (_, __) => [
+          MaterialPageRoute<void>(builder: (_) => const Text('tab-home')),
+          MaterialPageRoute<void>(builder: (_) => const InventoryView()),
+        ],
+      ),
+    );
+
+    await tester.tap(find.byKey(const ValueKey('inventory-more-1')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('inventory.actions.change_condition'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(InventoryView), findsOneWidget);
+    expect(find.text('common.delete'), findsNothing);
+
+    await tester.tap(
+      find.byKey(ValueKey('inventory-condition-${camp.condition.name}')),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byType(InventoryView), findsOneWidget);
+    expect(find.text('inventory.actions.condition_title'), findsNothing);
   });
 
   testWidgets('read-only roles get no more button and no footer',

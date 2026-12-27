@@ -132,10 +132,10 @@ class AppColors {
   static const Color darkText = Color(0xFFF2F2F2);
 
   /// Texto secundario dark — gris neutro, sin tinte azul
-  static const Color darkTextSecondary = Color(0xFF8C8C8C);
+  static const Color darkTextSecondary = Color(0xFFA3A3A3);
 
   /// Texto terciario dark — gris más oscuro para hints/metadata
-  static const Color darkTextTertiary = Color(0xFF5C5C5C);
+  static const Color darkTextTertiary = Color(0xFF858585);
 
   // ═══════════════════════════════════════════════════════════
   // COLORES DE ESTADO (alias semánticos)

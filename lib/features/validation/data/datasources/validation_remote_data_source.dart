@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:easy_localization/easy_localization.dart';
 
 import '../../../../core/constants/api_endpoints.dart';
+import '../../../../core/errors/business_error.dart';
 import '../../../../core/errors/exceptions.dart';
 import '../../../../core/utils/app_logger.dart';
 import '../../domain/entities/validation.dart';
@@ -84,15 +85,9 @@ class ValidationRemoteDataSourceImpl implements ValidationRemoteDataSource {
       );
     } on DioException catch (e) {
       AppLogger.e('DioException en submitForReview', tag: _tag, error: e);
-      final msg = e.response?.data is Map
-          ? (e.response!.data['message'] ??
-              e.message ??
-              tr('common.error_network'))
-          : (e.message ?? tr('common.error_network'));
-      throw ServerException(
-          message: msg.toString(), code: e.response?.statusCode);
+      throw businessErrorFrom(e);
     } catch (e) {
-      if (e is AuthException || e is ServerException) rethrow;
+      if (e is AppException) rethrow;
       AppLogger.e('Error inesperado en submitForReview', tag: _tag, error: e);
       throw ServerException(message: e.toString());
     }
@@ -125,14 +120,9 @@ class ValidationRemoteDataSourceImpl implements ValidationRemoteDataSource {
     } on DioException catch (e) {
       if (e.type == DioExceptionType.cancel) rethrow;
       AppLogger.e('DioException en getValidationHistory', tag: _tag, error: e);
-      throw ServerException(
-        message: e.response?.data?['message'] ??
-            e.message ??
-            tr('common.error_network'),
-        code: e.response?.statusCode,
-      );
+      throw businessErrorFrom(e);
     } catch (e) {
-      if (e is AuthException || e is ServerException) rethrow;
+      if (e is AppException) rethrow;
       AppLogger.e('Error inesperado en getValidationHistory',
           tag: _tag, error: e);
       throw ServerException(message: e.toString());
@@ -162,14 +152,9 @@ class ValidationRemoteDataSourceImpl implements ValidationRemoteDataSource {
     } on DioException catch (e) {
       if (e.type == DioExceptionType.cancel) rethrow;
       AppLogger.e('DioException en checkEligibility', tag: _tag, error: e);
-      throw ServerException(
-        message: e.response?.data?['message'] ??
-            e.message ??
-            tr('common.error_network'),
-        code: e.response?.statusCode,
-      );
+      throw businessErrorFrom(e);
     } catch (e) {
-      if (e is AuthException || e is ServerException) rethrow;
+      if (e is AppException) rethrow;
       AppLogger.e('Error inesperado en checkEligibility', tag: _tag, error: e);
       throw ServerException(message: e.toString());
     }

@@ -1,10 +1,9 @@
 import '../../domain/entities/supervision_request.dart';
 
-/// Tolerant parsers for `GET /requests/{transfers|assignments}` items and the
-/// review responses. Never throw: missing or malformed fields become null/''.
+/// Tolerant parsers for `GET /requests/transfers` items and the review
+/// responses. Never throw: missing or malformed fields become null/''.
 class SupervisionRequestModel extends SupervisionRequest {
   const SupervisionRequestModel({
-    required super.kind,
     required super.id,
     required super.status,
     required super.personName,
@@ -17,11 +16,9 @@ class SupervisionRequestModel extends SupervisionRequest {
     super.fromSectionLabel,
     super.toClubName,
     super.toSectionLabel,
+    super.toSectionId,
     super.reason,
-    super.roleName,
-    super.clubName,
-    super.sectionLabel,
-    super.requestedByName,
+    super.fromRoles,
   });
 
   factory SupervisionRequestModel.fromTransferJson(Object? raw) {
@@ -30,7 +27,6 @@ class SupervisionRequestModel extends SupervisionRequest {
     final to = _map(json['to_section']);
     final user = _map(json['user']);
     return SupervisionRequestModel(
-      kind: SupervisionRequestKind.transfer,
       id: _str(json['transfer_request_id']) ?? '',
       status: SupervisionRequestStatus.parse(json['status']),
       personName: _personName(user),
@@ -43,29 +39,9 @@ class SupervisionRequestModel extends SupervisionRequest {
       fromSectionLabel: _sectionLabel(from),
       toClubName: _clubName(to),
       toSectionLabel: _sectionLabel(to),
+      toSectionId: int.tryParse(_str(json['to_section_id']) ?? ''),
       reason: _str(json['reason']),
-    );
-  }
-
-  factory SupervisionRequestModel.fromAssignmentJson(Object? raw) {
-    final json = _map(raw) ?? const <String, dynamic>{};
-    final section = _map(json['club_section']);
-    final user = _map(json['user']);
-    final role = _map(json['role']);
-    return SupervisionRequestModel(
-      kind: SupervisionRequestKind.assignment,
-      id: _str(json['request_id']) ?? '',
-      status: SupervisionRequestStatus.parse(json['status']),
-      personName: _personName(user),
-      personId: _str(json['user_id']) ?? _str(user?['user_id']) ?? '',
-      createdAt: _date(json['created_at']),
-      reviewedAt: _date(json['reviewed_at']),
-      reviewerName: _nullableName(_map(json['approver'])),
-      reviewComment: _str(json['comment']),
-      roleName: _str(role?['role_name']),
-      clubName: _clubName(section),
-      sectionLabel: _sectionLabel(section),
-      requestedByName: _nullableName(_map(json['requester'])),
+      fromRoles: _strings(json['from_roles']),
     );
   }
 
@@ -77,6 +53,10 @@ class SupervisionRequestModel extends SupervisionRequest {
     final s = v.toString().trim();
     return s.isEmpty ? null : s;
   }
+
+  static List<String> _strings(Object? v) => v is List
+      ? v.map(_str).whereType<String>().toList(growable: false)
+      : const [];
 
   static DateTime? _date(Object? v) =>
       v is String ? DateTime.tryParse(v)?.toLocal() : null;

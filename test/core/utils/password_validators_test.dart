@@ -24,12 +24,16 @@ void main() {
       expect(Validators.validatePassword('Sacdia2026abc'), isNotNull);
     });
 
-    test('rejects special characters outside @\$!%*?&', () {
-      expect(Validators.validatePassword('Sacdia2026#abc'), isNotNull);
+    test('accepts any symbol, also as the first character', () {
+      // Las sugeridas por iOS llevan guiones: xxxxxx-Xxxxxx-xxxxx9.
+      expect(Validators.validatePassword('dovqyx-Wuhri5-tefpac'), isNull);
+      expect(Validators.validatePassword('Sacdia2026#abc'), isNull);
+      expect(Validators.validatePassword('#Sacdia2026xyz'), isNull);
     });
 
-    test('rejects a first character the backend does not accept', () {
-      expect(Validators.validatePassword('#Sacdia2026!x'), isNotNull);
+    test('a space or an accented letter is not a symbol', () {
+      expect(Validators.validatePassword('Sacdia2026 abc'), isNotNull);
+      expect(Validators.validatePassword('Sacdia2026ñabc'), isNotNull);
     });
 
     test('rejects missing upper, lower or digit', () {

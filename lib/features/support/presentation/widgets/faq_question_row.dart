@@ -86,7 +86,7 @@ class FaqQuestionRow extends StatelessWidget {
                 ],
               ),
               AnimatedSize(
-                duration: reduce ? Duration.zero : SacMotion.standard,
+                duration: reduce ? SacMotion.reducedSize : SacMotion.standard,
                 curve: Curves.easeOutCubic,
                 alignment: Alignment.topCenter,
                 child: expanded

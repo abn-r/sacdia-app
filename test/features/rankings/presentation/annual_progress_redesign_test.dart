@@ -525,7 +525,7 @@ void main() {
       await _pump(tester, _progress(pending: const []));
 
       expect(
-        find.text('No hay pendientes críticos para este ranking.'),
+        find.text('No hay pendientes críticos para el progreso anual.'),
         findsOneWidget,
       );
     });

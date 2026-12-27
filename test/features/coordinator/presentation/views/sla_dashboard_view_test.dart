@@ -94,7 +94,7 @@ void main() {
             matching: find.text(text),
           );
       expect(inTile(0, '6'), findsOneWidget);
-      expect(inTile(1, '2,5'), findsOneWidget);
+      expect(inTile(1, '2.5'), findsOneWidget);
       expect(inTile(2, '3'), findsOneWidget);
       // Investiture figures never leak into the evidence KPIs.
       expect(find.text('35'), findsNothing);

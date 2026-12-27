@@ -1,3 +1,4 @@
+import 'package:easy_localization/easy_localization.dart';
 import 'package:equatable/equatable.dart';
 
 /// Estado del seguro de un miembro.
@@ -9,22 +10,22 @@ enum InsuranceStatus {
   String get label {
     switch (this) {
       case InsuranceStatus.asegurado:
-        return 'Asegurado';
+        return tr('insurance.status.covered');
       case InsuranceStatus.vencido:
-        return 'Vencido';
+        return tr('insurance.status.expired');
       case InsuranceStatus.sinSeguro:
-        return 'Sin seguro';
+        return tr('insurance.status.uninsured');
     }
   }
 
   String get shortLabel {
     switch (this) {
       case InsuranceStatus.asegurado:
-        return 'Asegurado';
+        return tr('insurance.status.covered');
       case InsuranceStatus.vencido:
-        return 'Vencido';
+        return tr('insurance.status.expired');
       case InsuranceStatus.sinSeguro:
-        return 'Sin seguro';
+        return tr('insurance.status.uninsured');
     }
   }
 }

@@ -311,6 +311,7 @@ class _AchievementBadgeState extends State<AchievementBadge>
               return Transform.scale(
                 scale: scale,
                 child: Container(
+                  alignment: Alignment.center,
                   width: widget.size * 0.28,
                   height: widget.size * 0.28,
                   decoration: BoxDecoration(
@@ -342,6 +343,7 @@ class _FallbackBadgeIcon extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
+      alignment: Alignment.center,
       width: size,
       height: size,
       color: context.sac.surfaceVariant,

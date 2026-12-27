@@ -73,7 +73,12 @@ AttendanceRosterMember _member(String id, String name,
       confirmed: confirmed,
     );
 
-Activity _activity({List<String>? attendees, int platform = 0}) => Activity(
+Activity _activity({
+  List<String>? attendees,
+  int platform = 0,
+  DateTime? date,
+}) =>
+    Activity(
       id: 5,
       name: 'Caminata al malecón',
       activityPlace: 'Malecón',
@@ -84,6 +89,7 @@ Activity _activity({List<String>? attendees, int platform = 0}) => Activity(
       clubTypeId: 2,
       clubTypeName: 'Conquistadores',
       attendees: attendees,
+      activityDate: date,
     );
 
 void main() {
@@ -159,6 +165,41 @@ void main() {
       expect(find.text('Ana Ruiz'), findsNothing);
       expect(find.text('Escanear QR'), findsOneWidget);
       expect(find.text('Marcar a mano'), findsOneWidget);
+    });
+
+    testWidgets('before the day it says when it opens and offers no action',
+        (tester) async {
+      await pumpScreen(
+        tester,
+        const ActivityAttendanceView(
+          activityId: 5,
+          activityName: 'Caminata al malecón',
+          isVirtual: false,
+        ),
+        repo: _FakeRepo([_member('u1', 'Ana Ruiz')]),
+        activity: _activity(date: DateTime(2099, 1, 16)),
+      );
+
+      expect(
+        find.text(
+          'La asistencia se registra a partir del 16 ene 2099, el día de la actividad.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Escanear QR'), findsNothing);
+      expect(find.text('Marcar a mano'), findsNothing);
+      expect(find.text('Aún no hay nadie registrado'), findsNothing);
+    });
+
+    test('attendance opens at midnight of the first day', () {
+      final activity = _activity(date: DateTime(2027, 1, 16));
+
+      expect(
+        activity.attendanceOpensAfter(DateTime(2027, 1, 15, 23, 59)),
+        DateTime(2027, 1, 16),
+      );
+      expect(activity.attendanceOpensAfter(DateTime(2027, 1, 16)), isNull);
+      expect(_activity().attendanceOpensAfter(DateTime(2027)), isNull);
     });
 
     testWidgets('virtual activities have no QR, only manual marking',

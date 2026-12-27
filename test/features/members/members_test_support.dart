@@ -152,6 +152,8 @@ class FakeMembersRepository implements MembersRepository {
 
   Either<Failure, JoinRequest>? approveResult;
   Either<Failure, bool> assignRoleResult = const Right(true);
+  Either<Failure, bool> removeRoleResult = const Right(true);
+  final removeRoleCalls = <String>[];
   Either<Failure, ConsentEvidenceReceipt> uploadResult = const Right(
     ConsentEvidenceReceipt(
       evidenceId: 'ev-1',
@@ -290,6 +292,18 @@ class FakeMembersRepository implements MembersRepository {
         index < verifyResults.length ? index : verifyResults.length - 1];
   }
 
+  final returnCalls = <({String assignmentId, String reason})>[];
+  Either<Failure, Unit> returnResult = const Right(unit);
+
+  @override
+  Future<Either<Failure, Unit>> returnConsent({
+    required String assignmentId,
+    required String reason,
+  }) async {
+    returnCalls.add((assignmentId: assignmentId, reason: reason));
+    return returnResult;
+  }
+
   // ── No usados por estos tests ─────────────────────────────────────────────
 
   @override
@@ -328,8 +342,10 @@ class FakeMembersRepository implements MembersRepository {
       const Left(ServerFailure(message: 'assignable roles unavailable'));
 
   @override
-  Future<Either<Failure, bool>> removeClubRole(String assignmentId) async =>
-      throw UnimplementedError();
+  Future<Either<Failure, bool>> removeClubRole(String assignmentId) async {
+    removeRoleCalls.add(assignmentId);
+    return removeRoleResult;
+  }
 
   @override
   Future<Either<Failure, List<AnnualContinuation>>> getAnnualContinuations(

@@ -120,9 +120,20 @@ final List<ScreenDefinition> kAppScreenCatalog = [
   _view(
     'app-materials',
     surfaces: _appOnly,
+    permissions: ['materiales:create', 'materiales:upload-receipt'],
+  ),
+  _view(
+    'app-materials-new',
+    surfaces: _appOnly,
     permissions: ['materiales:create'],
   ),
-  _view('app-members', surfaces: _appOnly, permissions: ['users:read_detail']),
+  // `club_roles:read` es lo que pide la lista de miembros: abre la consulta al
+  // instructor, que no tiene `users:read_detail` y recibe la ficha básica.
+  _view(
+    'app-members',
+    surfaces: _appOnly,
+    permissions: ['users:read_detail', 'club_roles:read'],
+  ),
   // Directiva de la sección: presenta, agrega, quita y cambia la fecha de
   // investidura (backend `MARK_ROLES` → `investiture.board`).
   const ScreenDefinition(
@@ -134,7 +145,10 @@ final List<ScreenDefinition> kAppScreenCatalog = [
       capability: 'investiture.board',
     ),
   ),
-  _view('app-units', surfaces: _appOnly, permissions: ['units:update']),
+  // Leer unidades basta para abrir la pantalla: los líderes de unidad solo
+  // tienen `units:read`. Quién ve el acceso en Inicio y qué unidades lista lo
+  // decide `canSeeSectionUnits` o el liderazgo de una unidad.
+  _view('app-units', surfaces: _appOnly, permissions: ['units:read']),
   _view(
     'campamentos-list-local',
     surfaces: _adminApp,

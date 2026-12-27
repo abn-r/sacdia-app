@@ -459,7 +459,7 @@ class _CamporeePaymentFormSheetState
       child: SafeArea(
         top: false,
         child: SingleChildScrollView(
-          padding: SacTopBar.paddingBelowBar(context, const EdgeInsets.all(20)),
+          padding: const EdgeInsets.all(20),
           child: Form(
             key: _formKey,
             child: Column(

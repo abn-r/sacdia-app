@@ -234,8 +234,9 @@ class _HonorRequirementSheetState extends ConsumerState<HonorRequirementSheet> {
         _row(ref.watch(userHonorProgressProvider(widget.honorId)).currentValue);
     final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
     final reference = req.referenceText?.trim() ?? '';
-    final duration =
-        SacMotion.reduceMotionOf(context) ? Duration.zero : SacMotion.standard;
+    final duration = SacMotion.reduceMotionOf(context)
+        ? SacMotion.reducedSize
+        : SacMotion.standard;
     final longText = req.text.length > 160;
 
     return PopScope(
@@ -386,8 +387,9 @@ class HonorReferenceCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.sac;
-    final duration =
-        SacMotion.reduceMotionOf(context) ? Duration.zero : SacMotion.standard;
+    final duration = SacMotion.reduceMotionOf(context)
+        ? SacMotion.reducedSize
+        : SacMotion.standard;
 
     return Container(
       key: const ValueKey('requirement-reference'),

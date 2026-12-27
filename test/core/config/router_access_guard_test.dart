@@ -122,6 +122,11 @@ void main() {
       expect(routeScreenIds[RouteNames.homeUnits], 'app-units');
       expect(routeScreenIds[RouteNames.homeClub], 'app-club');
       expect(routeScreenIds[RouteNames.homeMaterials], 'app-materials');
+      expect(
+        routeScreenIds[RouteNames.materialsCatalog],
+        'app-materials-new',
+      );
+      expect(routeScreenIds[RouteNames.materialsCart], 'app-materials-new');
       expect(routeScreenIds[RouteNames.homeGroupedClass], 'app-grouped-class');
       for (final route in [
         RouteNames.homeGroupedClassAssign,
@@ -312,7 +317,8 @@ void main() {
           permissions: const [
             'clubs:read',
             'users:read_detail',
-            'units:update'
+            // Lo único que tiene un líder de unidad.
+            'units:read'
           ],
           capabilities: const [
             'investiture.board',

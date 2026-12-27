@@ -1,3 +1,4 @@
+import 'package:sacdia_app/core/utils/search_text.dart';
 import 'dart:async';
 import 'package:sacdia_app/core/widgets/sac_error_state.dart';
 
@@ -8,7 +9,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:sacdia_app/core/config/route_names.dart';
-import 'package:sacdia_app/core/theme/app_colors.dart';
 import 'package:sacdia_app/core/theme/sac_accent.dart';
 import 'package:sacdia_app/core/theme/sac_colors.dart';
 import 'package:sacdia_app/core/widgets/sac_loading.dart';
@@ -162,8 +162,20 @@ class _HonorsCatalogViewState extends ConsumerState<HonorsCatalogView> {
             child: Consumer(
               builder: (context, ref, child) {
                 final honorsWithStatus = ref.watch(honorsWithStatusProvider);
+                final query = ref.watch(searchQueryProvider).trim();
+                final hasCategory = ref.watch(selectedCategoryProvider) !=
+                        null &&
+                    !isAdventurerHonorClubType(
+                        ref.watch(activeHonorCatalogClubTypeIdProvider).value);
+                // Same threshold as the filter: one letter does not search.
+                final emptyMessage = foldSearchText(query).length >= 2
+                    ? 'honors.catalog.no_results'
+                        .tr(namedArgs: {'query': query})
+                    : hasCategory
+                        ? 'honors.catalog.empty'.tr()
+                        : 'honors.catalog.empty_all'.tr();
                 return honorsWithStatus.when(
-                  data: (items) => _buildHonorsList(items),
+                  data: (items) => _buildHonorsList(items, emptyMessage),
                   loading: () => const Center(child: SacLoading()),
                   error: (error, _) => _buildErrorState(context),
                 );
@@ -267,7 +279,7 @@ class _HonorsCatalogViewState extends ConsumerState<HonorsCatalogView> {
                       style: TextStyle(
                           fontSize: SacFontSize.headlineMedium,
                           fontWeight: FontWeight.w700,
-                          color: AppColors.error),
+                          color: context.sac.text),
                     ),
                   ),
                   // Completed/total badge pill
@@ -380,7 +392,7 @@ class _HonorsCatalogViewState extends ConsumerState<HonorsCatalogView> {
               child: HonorCategoryChip(
                 label: 'honors.catalog.all_category'.tr(),
                 isSelected: selectedCategory == null,
-                activeColor: AppColors.error,
+                activeColor: SacAccent.of(context).color,
                 onTap: () {
                   ref.read(selectedCategoryProvider.notifier).state = null;
                 },
@@ -416,6 +428,7 @@ class _HonorsCatalogViewState extends ConsumerState<HonorsCatalogView> {
 
   Widget _buildHonorsList(
     List<({Honor honor, UserHonor? userHonor})> items,
+    String emptyMessage,
   ) {
     if (items.isEmpty) {
       return Center(
@@ -428,11 +441,15 @@ class _HonorsCatalogViewState extends ConsumerState<HonorsCatalogView> {
               color: context.sac.textTertiary,
             ),
             const SizedBox(height: 12),
-            Text(
-              'honors.catalog.empty'.tr(),
-              style: TextStyle(
-                fontSize: SacFontSize.titleMedium,
-                color: context.sac.textSecondary,
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 24),
+              child: Text(
+                emptyMessage,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: SacFontSize.titleMedium,
+                  color: context.sac.textSecondary,
+                ),
               ),
             ),
           ],

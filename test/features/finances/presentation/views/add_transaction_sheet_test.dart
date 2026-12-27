@@ -123,6 +123,31 @@ void main() {
     expect(find.byKey(noticeKey), findsNothing);
   });
 
+  testWidgets('says amounts are whole pesos and rejects cents', (tester) async {
+    await pumpSheet(tester, const []);
+    expect(find.text('Pesos enteros, sin centavos.'), findsOneWidget);
+
+    final amount = find.byType(TextFormField).first;
+    await tester.enterText(amount, '1,250.50');
+    // Nothing the user wrote or pasted is dropped behind their back.
+    expect(find.text('1,250.50'), findsOneWidget);
+
+    tester.state<FormState>(find.byType(Form)).validate();
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Escribe el monto en pesos enteros, sin centavos.'),
+      findsOneWidget,
+    );
+
+    await tester.enterText(amount, '1,250');
+    tester.state<FormState>(find.byType(Form)).validate();
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Escribe el monto en pesos enteros, sin centavos.'),
+      findsNothing,
+    );
+  });
+
   group('TransactionMonthMoveNotice', () {
     Future<void> pumpNotice(
       WidgetTester tester,

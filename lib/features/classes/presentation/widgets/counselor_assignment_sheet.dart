@@ -432,8 +432,8 @@ class _PersonPickerSheet extends StatelessWidget {
                       size: 32,
                     ),
                     title: m.fullName,
-                    subtitle: RoleUtils.translate(
-                      m.clubRole,
+                    subtitle: RoleUtils.translateList(
+                      m.roleNames,
                       gender: m.gender,
                     ),
                     isSelected: m.userId == selectedId,

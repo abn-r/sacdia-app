@@ -1,6 +1,5 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:sacdia_app/core/errors/failures.dart';
 import 'package:sacdia_app/core/providers/keep_alive_during.dart';
 import 'package:sacdia_app/features/dashboard/domain/entities/dashboard_pending.dart';
 import 'package:sacdia_app/features/dashboard/presentation/providers/dashboard_pending_provider.dart';
@@ -72,7 +71,7 @@ final monthlyReportPreviewProvider = FutureProvider.autoDispose
     cancelToken: cancelToken,
   );
   return result.fold(
-    (failure) => throw Exception(failure.message),
+    (failure) => throw failure,
     (preview) => preview,
   );
 });
@@ -86,7 +85,7 @@ final monthlyReportsByEnrollmentProvider = FutureProvider.autoDispose
   final result =
       await repo.getReportsByEnrollment(enrollmentId, cancelToken: cancelToken);
   return result.fold(
-    (failure) => throw Exception(failure.message),
+    (failure) => throw failure,
     (reports) => reports,
   );
 });
@@ -99,7 +98,7 @@ final monthlyReportDetailProvider = FutureProvider.autoDispose
   final repo = ref.read(monthlyReportsRepositoryProvider);
   final result = await repo.getReportDetail(reportId, cancelToken: cancelToken);
   return result.fold(
-    (failure) => throw Exception(failure.message),
+    (failure) => throw failure,
     (report) => report,
   );
 });
@@ -112,7 +111,7 @@ final visibleMonthlyReportsProvider =
   final repo = ref.read(monthlyReportsRepositoryProvider);
   final result = await repo.getVisibleReports(cancelToken: cancelToken);
   return result.fold(
-    (failure) => throw Exception(failure.message),
+    (failure) => throw failure,
     (page) => page,
   );
 });
@@ -132,12 +131,9 @@ final monthlyReportsHistoryProvider =
     return page.items;
   }
 
-  final Enrollment? enrollment;
-  try {
-    enrollment = await ref.watch(currentEnrollmentProvider.future);
-  } on Failure {
-    return const [];
-  }
+  // A failure is not "no reports": the screen shows it with a retry.
+  final Enrollment? enrollment =
+      await ref.watch(currentEnrollmentProvider.future);
   final enrollmentId = enrollment?.endpointId;
   if (enrollmentId == null || enrollmentId == '0') return const [];
 
@@ -213,7 +209,7 @@ final monthlyReportPdfProvider =
     final result =
         await repo.downloadReportPdf(reportId, cancelToken: cancelToken);
     return result.fold<String>(
-      (failure) => throw Exception(failure.message),
+      (failure) => throw failure,
       (localPath) => localPath,
     );
   } finally {

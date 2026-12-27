@@ -151,7 +151,7 @@ void main() {
       expect(m.honorsPendingReview, isNull);
       expect(m.honorsAvailable, isTrue);
       expect(m.activitiesJoint, 3);
-      expect(m.pendingTotal, 10);
+      expect(m.pendingTotal, 9);
       expect(m.hasGap, isTrue);
       expect(d.children.single.id, 7);
       expect(d.children.single.metrics.clubsTotal, 10);
@@ -237,9 +237,10 @@ void main() {
       expect(m.honorsAvailable, isFalse);
     });
 
-    test('pendingTotal counts null queues as zero', () {
+    test('pendingTotal skips role requests and counts null queues as zero', () {
       final m = SupervisionOperationsModel.parseMetrics(_metrics(queues: {
-        'role_assignments_pending': 5,
+        'role_assignments_pending': 3,
+        'transfers_pending': 5,
         'honors_review_pending': null,
       }));
       expect(m.pendingTotal, 5);

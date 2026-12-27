@@ -20,8 +20,9 @@ void main() {
       expect(m.annualFolders, 0);
       expect(m.unionCamporeeRegistrations, 4);
       expect(m.transfers, 2);
-      expect(m.roleAssignments, 1);
-      expect(m.total, 10);
+      // `role_assignments` is still sent and ignored.
+      expect(m.requests, 2);
+      expect(m.total, 9);
     });
 
     test('null counts stay null, zero stays zero', () {
@@ -67,35 +68,17 @@ void main() {
       expect(m.clubEnrollments, isNull);
       expect(m.annualFolders, isNull);
       expect(m.transfers, isNull);
-      expect(m.roleAssignments, isNull);
     });
   });
 
   group('SupervisionPendingCounts.requests', () {
-    test('null only when both are null', () {
+    test('is the transfers count, null stays null', () {
       expect(
           const SupervisionPendingCounts(territoryLevel: 'x').requests, isNull);
-    });
-
-    test('one null returns the other', () {
       expect(
         const SupervisionPendingCounts(territoryLevel: 'x', transfers: 2)
             .requests,
         2,
-      );
-      expect(
-        const SupervisionPendingCounts(territoryLevel: 'x', roleAssignments: 5)
-            .requests,
-        5,
-      );
-    });
-
-    test('both sum', () {
-      expect(
-        const SupervisionPendingCounts(
-                territoryLevel: 'x', transfers: 2, roleAssignments: 5)
-            .requests,
-        7,
       );
     });
   });

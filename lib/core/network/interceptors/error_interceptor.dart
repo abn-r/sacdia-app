@@ -30,6 +30,7 @@ class ErrorInterceptor extends Interceptor {
         return handler.reject(
           DioException(
             requestOptions: err.requestOptions,
+            message: tr('errors.connection_timeout'),
             error: ConnectionException(
               message: tr('errors.connection_timeout'),
               stackTrace: err.stackTrace,
@@ -51,6 +52,7 @@ class ErrorInterceptor extends Interceptor {
           return handler.reject(
             DioException(
               requestOptions: err.requestOptions,
+              message: message,
               error: AuthException(
                 message: message,
                 code: statusCode,
@@ -74,6 +76,7 @@ class ErrorInterceptor extends Interceptor {
           return handler.reject(
             DioException(
               requestOptions: err.requestOptions,
+              message: message,
               error: ValidationException(
                 message: message,
                 fieldsErrors: fieldsErrors,
@@ -87,6 +90,7 @@ class ErrorInterceptor extends Interceptor {
           return handler.reject(
             DioException(
               requestOptions: err.requestOptions,
+              message: message,
               error: ServerException(
                 message: message,
                 code: statusCode,
@@ -114,6 +118,7 @@ class ErrorInterceptor extends Interceptor {
         return handler.reject(
           DioException(
             requestOptions: err.requestOptions,
+            message: tr('errors.connection_error'),
             error: ConnectionException(
               message: tr('errors.connection_error'),
               stackTrace: err.stackTrace,
@@ -127,6 +132,7 @@ class ErrorInterceptor extends Interceptor {
           return handler.reject(
             DioException(
               requestOptions: err.requestOptions,
+              message: tr('errors.no_internet'),
               error: ConnectionException(
                 message: tr('errors.no_internet'),
                 stackTrace: err.stackTrace,

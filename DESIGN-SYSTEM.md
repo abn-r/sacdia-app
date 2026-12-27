@@ -170,8 +170,8 @@ surface/border/text tokens are aliases of its steps; the old slate palette is go
 | Token | Value | Role |
 |-------|-------|------|
 | `AppColors.darkText` | `#F2F2F2` | Primary text (soft white, less eye strain) |
-| `AppColors.darkTextSecondary` | `#8C8C8C` | Secondary text (neutral grey, no blue tint) |
-| `AppColors.darkTextTertiary` | `#5C5C5C` | Hints, metadata |
+| `AppColors.darkTextSecondary` | `#A3A3A3` | Secondary text (neutral grey, no blue tint) |
+| `AppColors.darkTextTertiary` | `#858585` | Hints, metadata |
 
 ### 2.6 Semantic State Aliases
 
@@ -412,7 +412,14 @@ const Radius.circular(AppTheme.radiusLG)
 | Button padding medium | `EdgeInsets.symmetric(horizontal: 24, vertical: 14)` | `SacButtonSize.medium` |
 | Button padding large | `EdgeInsets.symmetric(horizontal: 32, vertical: 18)` | `SacButtonSize.large` |
 
-### 4.3 Responsive Utilities
+### 4.3 No side color bands
+
+Never paint a colored band on one side of a card, row, box or title: no
+`Border(left: BorderSide(...))` and no narrow full-height bar. Show state with an
+icon, a badge or a uniform border. `test/core/theme/no_side_color_bands_test.dart`
+scans `lib/` and fails if one appears (opt out per line with `// ds-allow: <reason>`).
+
+### 4.4 Responsive Utilities
 
 ```dart
 // lib/core/utils/responsive.dart
@@ -506,7 +513,7 @@ Keyboard activation uses `FocusableActionDetector` (`ActivateIntent`).
 | `outline` | transparent | `accent.color` | `accent.color 1.5px` |
 | `ghost` | transparent | `accent.color` | none |
 | `destructive` | `AppColors.error` | white | none |
-| `success` | `AppColors.secondary` | white | none |
+| `success` | `AppColors.secondary` | `c.onSuccess` (ink) | none |
 
 **Sizes (`SacButtonSize`):**
 
@@ -594,7 +601,6 @@ The standard card container. White/dark surface, `lightBorder`, subtle shadow (`
 | `padding` | EdgeInsetsGeometry | `all(16)` | Internal padding |
 | `margin` | EdgeInsetsGeometry | `zero` | External margin |
 | `borderColor` | Color? | `c.border` | Override border color |
-| `accentColor` | Color? | null | 4px left accent bar (Google Classroom style) |
 | `backgroundColor` | Color? | `c.surface` | Override background |
 | `animate` | bool | false | Fade + scale entrance on mount |
 | `animationDelay` | Duration | zero | Stagger delay for entrance animation |
@@ -611,12 +617,6 @@ SacCard(
   child: MyContent(),
 )
 
-// With class accent color (list items)
-SacCard(
-  accentColor: AppColors.classColor('Amigo'),
-  child: MyContent(),
-)
-
 // With stagger entrance animation
 SacCard(
   animate: true,
@@ -624,6 +624,12 @@ SacCard(
   child: MyContent(),
 )
 ```
+
+**Selectable rows with an inline editor** (allergies, diseases, medicines) use
+`HealthEntryCard` (`features/post_registration/presentation/widgets/health_entry_card.dart`):
+same surface, radius and border as `SacCard`. When selected, the whole border and a
+check icon take the accent and the fields open inside the card. The background stays
+`c.surface`.
 
 ### 6.4 SacTextField
 

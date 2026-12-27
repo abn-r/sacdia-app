@@ -35,7 +35,6 @@ const Set<String> kUnitsManageRoles = {
   'director',
   'deputy-director',
   'secretary',
-  'treasurer',
   'secretary-treasurer',
 };
 
@@ -69,9 +68,13 @@ List<String> capabilitiesFor({
     if (a != 'member') out.add('club.staff_mode');
     if (a == 'director') out.add('club.active_director');
     if (kOperationalStaffRoles.contains(a)) out.add('club.operational_staff');
-    if (kUnitsManageRoles.contains(a)) {
-      out.add('units.manage');
+    if (kUnitsManageRoles.contains(a)) out.add('units.manage');
+    if (kUnitsManageRoles.contains(a) || a == 'treasurer') {
+      out.add('club.administrative_staff');
       out.add('camporee_orders.issue');
+    }
+    if (a == 'treasurer' || a == 'secretary-treasurer') {
+      out.add('materials.pay_section_orders');
     }
     if (kInvestitureBoardRoles.contains(a)) {
       out.add('investiture.board');

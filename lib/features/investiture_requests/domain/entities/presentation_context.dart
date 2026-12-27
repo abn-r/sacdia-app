@@ -23,6 +23,17 @@ class WindowState extends Equatable {
   List<Object?> get props => [startDate, endDate, openToday, timeZoneInvalid];
 }
 
+/// Último rechazo de una persona en el año, por el autorizador o el sistema.
+class LastRejection extends Equatable {
+  const LastRejection({this.reason, this.rejectedAt});
+
+  final String? reason;
+  final DateTime? rejectedAt;
+
+  @override
+  List<Object?> get props => [reason, rejectedAt];
+}
+
 /// Persona de la sección que la directiva puede (o no) presentar.
 class PresentationCandidate extends Equatable {
   const PresentationCandidate({
@@ -36,6 +47,7 @@ class PresentationCandidate extends Equatable {
     this.blockedCode,
     this.pendingPersonId,
     this.missingRequirementsCount,
+    this.lastRejection,
   });
 
   final int enrollmentId;
@@ -55,6 +67,9 @@ class PresentationCandidate extends Equatable {
   /// Requisitos que faltan; `null` si la persona ya es elegible.
   final int? missingRequirementsCount;
 
+  /// Presente si ya la rechazaron este año y puede volver a presentarse.
+  final LastRejection? lastRejection;
+
   @override
   List<Object?> get props => [
         enrollmentId,
@@ -67,6 +82,7 @@ class PresentationCandidate extends Equatable {
         blockedCode,
         pendingPersonId,
         missingRequirementsCount,
+        lastRejection,
       ];
 }
 

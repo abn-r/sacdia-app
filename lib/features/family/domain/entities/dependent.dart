@@ -63,6 +63,9 @@ class DependentGuardianship extends Equatable {
   final DateTime? verifiedAt;
   final bool evidenceUploaded;
 
+  /// Why the club returned the last signed form; null once another one is up.
+  final String? returnReason;
+
   const DependentGuardianship({
     required this.guardianshipId,
     required this.isPrimary,
@@ -70,6 +73,7 @@ class DependentGuardianship extends Equatable {
     required this.evidenceUploaded,
     this.relationshipType,
     this.verifiedAt,
+    this.returnReason,
   });
 
   bool get isVerified => consentStatus == GuardianConsentStatus.verified;
@@ -82,6 +86,7 @@ class DependentGuardianship extends Equatable {
         consentStatus,
         verifiedAt,
         evidenceUploaded,
+        returnReason,
       ];
 }
 

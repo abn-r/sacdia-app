@@ -1,5 +1,3 @@
-import 'package:flutter/widgets.dart';
-
 import '../../domain/entities/investiture_request.dart';
 import '../../domain/entities/presentation_context.dart';
 
@@ -28,29 +26,22 @@ SectionBoard partitionSectionBoard(
   PresentationContext ctx,
   InvestitureRequest? request,
 ) {
+  // The request and the candidates load apart: right after presenting someone
+  // the request may already have the person while the candidates do not.
+  final sent = {
+    for (final person in request?.pendingPeople ?? const <RequestPerson>[])
+      person.enrollmentId,
+  };
+  bool isOpen(PresentationCandidate c) =>
+      c.pendingPersonId == null && !sent.contains(c.enrollmentId);
   final ready = ctx.candidates
-      .where((c) => c.eligible && c.pendingPersonId == null)
+      .where((c) => c.eligible && isOpen(c))
       .toList(growable: false);
-  final notYet = ctx.candidates
-      .where((c) => !c.eligible && c.pendingPersonId == null)
-      .toList()
+  final notYet = ctx.candidates.where((c) => !c.eligible && isOpen(c)).toList()
     ..sort((a, b) => b.overallProgress.compareTo(a.overallProgress));
   return SectionBoard(
     ready: ready,
     waiting: request?.pendingPeople ?? const [],
     notYet: notYet,
   );
-}
-
-/// Iniciales para el avatar ("Ana Pérez" → "AP").
-String investitureInitials(String name) {
-  final parts = name
-      .trim()
-      .split(RegExp(r'\s+'))
-      .where((part) => part.isNotEmpty)
-      .toList();
-  if (parts.isEmpty) return '?';
-  final first = parts.first.characters.first;
-  final second = parts.length > 1 ? parts.last.characters.first : '';
-  return '$first$second'.toUpperCase();
 }

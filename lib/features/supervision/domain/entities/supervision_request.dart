@@ -34,12 +34,9 @@ enum SupervisionRequestStatus {
   }
 }
 
-enum SupervisionRequestKind { transfer, assignment }
-
-/// A transfer or role-assignment request seen by a territorial supervisor.
+/// A transfer request seen by a territorial supervisor.
 class SupervisionRequest extends Equatable {
   const SupervisionRequest({
-    required this.kind,
     required this.id,
     required this.status,
     required this.personName,
@@ -52,14 +49,11 @@ class SupervisionRequest extends Equatable {
     this.fromSectionLabel,
     this.toClubName,
     this.toSectionLabel,
+    this.toSectionId,
     this.reason,
-    this.roleName,
-    this.clubName,
-    this.sectionLabel,
-    this.requestedByName,
+    this.fromRoles = const [],
   });
 
-  final SupervisionRequestKind kind;
   final String id;
   final SupervisionRequestStatus status;
   final String personName;
@@ -69,24 +63,23 @@ class SupervisionRequest extends Equatable {
   final String? reviewerName;
   final String? reviewComment;
 
-  // Transfer only.
   final String? fromClubName;
   final String? fromSectionLabel;
   final String? toClubName;
   final String? toSectionLabel;
+
+  /// Destination section: the one whose director decides.
+  final int? toSectionId;
   final String? reason;
 
-  // Assignment only.
-  final String? roleName;
-  final String? clubName;
-  final String? sectionLabel;
-  final String? requestedByName;
+  /// Raw names of the board roles the person holds in the section they leave.
+  /// They move with the person when the transfer is approved.
+  final List<String> fromRoles;
 
   /// Keeps names this instance lacks from [previous] (review responses omit
   /// `clubs`, so a name the list already had must not be blanked).
   SupervisionRequest fillMissingFrom(SupervisionRequest previous) {
     return SupervisionRequest(
-      kind: kind,
       id: id,
       status: status,
       personName: personName.isEmpty ? previous.personName : personName,
@@ -99,17 +92,14 @@ class SupervisionRequest extends Equatable {
       fromSectionLabel: fromSectionLabel ?? previous.fromSectionLabel,
       toClubName: toClubName ?? previous.toClubName,
       toSectionLabel: toSectionLabel ?? previous.toSectionLabel,
+      toSectionId: toSectionId ?? previous.toSectionId,
       reason: reason ?? previous.reason,
-      roleName: roleName ?? previous.roleName,
-      clubName: clubName ?? previous.clubName,
-      sectionLabel: sectionLabel ?? previous.sectionLabel,
-      requestedByName: requestedByName ?? previous.requestedByName,
+      fromRoles: fromRoles.isEmpty ? previous.fromRoles : fromRoles,
     );
   }
 
   @override
   List<Object?> get props => [
-        kind,
         id,
         status,
         personName,
@@ -122,10 +112,8 @@ class SupervisionRequest extends Equatable {
         fromSectionLabel,
         toClubName,
         toSectionLabel,
+        toSectionId,
         reason,
-        roleName,
-        clubName,
-        sectionLabel,
-        requestedByName,
+        fromRoles,
       ];
 }

@@ -27,9 +27,13 @@ class ValidationRepositoryImpl implements ValidationRepository {
       );
       return Right(model);
     } on AuthException catch (e) {
-      return Left(AuthFailure(message: e.message));
+      return Left(AuthFailure(
+          message: e.message, code: e.code, errorCode: e.errorCode));
+    } on ConnectionException catch (e) {
+      return Left(ConnectionFailure(message: e.message));
     } on ServerException catch (e) {
-      return Left(ServerFailure(message: e.message, code: e.code));
+      return Left(ServerFailure(
+          message: e.message, code: e.code, errorCode: e.errorCode));
     } catch (e) {
       return Left(UnexpectedFailure(message: e.toString()));
     }
@@ -49,9 +53,13 @@ class ValidationRepositoryImpl implements ValidationRepository {
       );
       return Right(models);
     } on AuthException catch (e) {
-      return Left(AuthFailure(message: e.message));
+      return Left(AuthFailure(
+          message: e.message, code: e.code, errorCode: e.errorCode));
+    } on ConnectionException catch (e) {
+      return Left(ConnectionFailure(message: e.message));
     } on ServerException catch (e) {
-      return Left(ServerFailure(message: e.message, code: e.code));
+      return Left(ServerFailure(
+          message: e.message, code: e.code, errorCode: e.errorCode));
     } catch (e) {
       return Left(UnexpectedFailure(message: e.toString()));
     }
@@ -69,9 +77,13 @@ class ValidationRepositoryImpl implements ValidationRepository {
       );
       return Right(model);
     } on AuthException catch (e) {
-      return Left(AuthFailure(message: e.message));
+      return Left(AuthFailure(
+          message: e.message, code: e.code, errorCode: e.errorCode));
+    } on ConnectionException catch (e) {
+      return Left(ConnectionFailure(message: e.message));
     } on ServerException catch (e) {
-      return Left(ServerFailure(message: e.message, code: e.code));
+      return Left(ServerFailure(
+          message: e.message, code: e.code, errorCode: e.errorCode));
     } catch (e) {
       return Left(UnexpectedFailure(message: e.toString()));
     }

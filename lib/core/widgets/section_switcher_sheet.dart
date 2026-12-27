@@ -442,6 +442,7 @@ class _OptionCard extends StatelessWidget {
                           )
                         else if (isActive)
                           Container(
+                            alignment: Alignment.center,
                             width: 24,
                             height: 24,
                             decoration: BoxDecoration(

@@ -10,6 +10,7 @@ class MaterialCategoryModel extends MaterialCategory {
     required super.label,
     super.icon,
     required super.sortOrder,
+    super.count,
   });
 
   factory MaterialCategoryModel.fromJson(Map<String, dynamic> json) {
@@ -19,6 +20,7 @@ class MaterialCategoryModel extends MaterialCategory {
       label: (json['label'] ?? '').toString(),
       icon: json['icon']?.toString(),
       sortOrder: (json['sort_order'] ?? json['sortOrder'] ?? 0) as int,
+      count: (json['count'] as num?)?.toInt(),
     );
   }
 
@@ -29,6 +31,7 @@ class MaterialCategoryModel extends MaterialCategory {
       'label': label,
       if (icon != null) 'icon': icon,
       'sort_order': sortOrder,
+      if (count != null) 'count': count,
     };
   }
 
@@ -38,5 +41,6 @@ class MaterialCategoryModel extends MaterialCategory {
         label: label,
         icon: icon,
         sortOrder: sortOrder,
+        count: count,
       );
 }

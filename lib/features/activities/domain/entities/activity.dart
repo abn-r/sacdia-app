@@ -142,6 +142,15 @@ class Activity extends Equatable {
     return DateTime(date.year, date.month, date.day, hour ?? 0, minute ?? 0);
   }
 
+  /// First local day the attendance can be taken; the server rejects earlier
+  /// marks. Null when it is already open (or the activity has no date).
+  DateTime? attendanceOpensAfter(DateTime now) {
+    final date = activityDate?.toLocal();
+    if (date == null) return null;
+    final day = DateTime(date.year, date.month, date.day);
+    return now.isBefore(day) ? day : null;
+  }
+
   /// Local last day (date only): [activityEndDate] when it is not before the
   /// start, else the start day. Null without a date.
   DateTime? get lastDay {

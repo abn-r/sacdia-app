@@ -91,13 +91,17 @@ Order testOrder({
   DateTime? createdAt,
   List<Receipt> receipts = const [],
   String? cancelReason,
+  String createdBy = 'user-1',
+  String? requesterName,
+  List<OrderLine>? lines,
 }) =>
     Order(
       id: id,
       folioReferencia: folio,
       status: status,
       clubSectionId: 5,
-      createdBy: 'user-1',
+      createdBy: createdBy,
+      requesterName: requesterName,
       subtotalCentavos: total,
       envioCentavos: 0,
       totalCentavos: total,
@@ -108,16 +112,18 @@ Order testOrder({
       accountHolder: 'Campo Local Ejemplo A.C.',
       createdAt: createdAt ?? DateTime(2026, 11, 13),
       approvedAt: DateTime(2026, 11, 14),
-      lines: const [
-        OrderLine(
-          id: 'l1',
-          productId: 'p1',
-          qty: 2,
-          priceCentavos: 20500,
-          disponibilidad: MaterialDisponibilidad.disponible,
-          lineTotalCentavos: 41000,
-          product: OrderLineProduct(id: 'p1', sku: 'S', title: 'Camisa caqui'),
-        ),
-      ],
+      lines: lines ??
+          const [
+            OrderLine(
+              id: 'l1',
+              productId: 'p1',
+              qty: 2,
+              priceCentavos: 20500,
+              disponibilidad: MaterialDisponibilidad.disponible,
+              lineTotalCentavos: 41000,
+              product:
+                  OrderLineProduct(id: 'p1', sku: 'S', title: 'Camisa caqui'),
+            ),
+          ],
       receipts: receipts,
     );

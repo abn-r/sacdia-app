@@ -60,6 +60,7 @@ class TransactionCategoryPickerField extends StatelessWidget {
                 child: Row(
                   children: [
                     Container(
+                      alignment: Alignment.center,
                       width: 36,
                       height: 36,
                       decoration: BoxDecoration(
@@ -167,6 +168,7 @@ class _CategoryPickerSheet extends StatelessWidget {
               child: Row(
                 children: [
                   Container(
+                    alignment: Alignment.center,
                     width: 40,
                     height: 40,
                     decoration: BoxDecoration(
@@ -262,6 +264,7 @@ class _CategoryPickerOption extends StatelessWidget {
             child: Row(
               children: [
                 Container(
+                  alignment: Alignment.center,
                   width: 40,
                   height: 40,
                   decoration: BoxDecoration(

@@ -29,7 +29,7 @@ final unitPointsHistoryProvider = FutureProvider.autoDispose
         GetWeeklyRecordsParams(clubId: query.clubId, unitId: query.unitId),
       );
   return result.fold(
-    (failure) => throw Exception(failure.message),
+    (failure) => throw failure,
     (records) => records,
   );
 });

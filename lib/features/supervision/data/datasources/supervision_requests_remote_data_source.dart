@@ -9,16 +9,14 @@ import '../../domain/entities/supervision_request.dart';
 import '../models/supervision_request_model.dart';
 
 abstract class SupervisionRequestsRemoteDataSource {
-  /// GET /requests/{transfers|assignments}?status=
+  /// GET /requests/transfers?status=
   Future<List<SupervisionRequestModel>> getRequests({
-    required SupervisionRequestKind kind,
     required SupervisionRequestStatus status,
     CancelToken? cancelToken,
   });
 
-  /// POST /requests/{transfers|assignments}/:id/review
+  /// POST /requests/transfers/:id/review
   Future<SupervisionRequestModel> review({
-    required SupervisionRequestKind kind,
     required String requestId,
     required bool approve,
     String? comment,
@@ -38,9 +36,7 @@ class SupervisionRequestsRemoteDataSourceImpl
 
   static const _tag = 'SupervisionRequestsDS';
 
-  String _path(SupervisionRequestKind kind) =>
-      '$_baseUrl${ApiEndpoints.requests}/'
-      '${kind == SupervisionRequestKind.transfer ? 'transfers' : 'assignments'}';
+  String get _path => '$_baseUrl${ApiEndpoints.requests}/transfers';
 
   bool _isOk(int? code) => code == 200 || code == 201;
 
@@ -59,14 +55,13 @@ class SupervisionRequestsRemoteDataSourceImpl
 
   @override
   Future<List<SupervisionRequestModel>> getRequests({
-    required SupervisionRequestKind kind,
     required SupervisionRequestStatus status,
     CancelToken? cancelToken,
   }) async {
     try {
       final apiStatus = status.apiValue;
       final response = await _dio.get(
-        _path(kind),
+        _path,
         queryParameters: apiStatus == null ? null : {'status': apiStatus},
         cancelToken: cancelToken,
       );
@@ -82,12 +77,9 @@ class SupervisionRequestsRemoteDataSourceImpl
           : (raw is Map && raw['data'] is List
               ? raw['data'] as List
               : const []);
-      final parse = kind == SupervisionRequestKind.transfer
-          ? SupervisionRequestModel.fromTransferJson
-          : SupervisionRequestModel.fromAssignmentJson;
       return [
         for (final item in list)
-          if (item is Map) parse(item),
+          if (item is Map) SupervisionRequestModel.fromTransferJson(item),
       ].where((r) => r.id.isNotEmpty).toList();
     } catch (e) {
       AppLogger.e('Error en getRequests (supervision)', tag: _tag, error: e);
@@ -97,7 +89,6 @@ class SupervisionRequestsRemoteDataSourceImpl
 
   @override
   Future<SupervisionRequestModel> review({
-    required SupervisionRequestKind kind,
     required String requestId,
     required bool approve,
     String? comment,
@@ -110,7 +101,7 @@ class SupervisionRequestsRemoteDataSourceImpl
           'comment': (comment ?? '').trim(),
       };
       final response = await _dio.post(
-        '${_path(kind)}/$requestId/review',
+        '$_path/$requestId/review',
         data: body,
       );
       if (!_isOk(response.statusCode)) {
@@ -128,9 +119,7 @@ class SupervisionRequestsRemoteDataSourceImpl
           code: response.statusCode,
         );
       }
-      return kind == SupervisionRequestKind.transfer
-          ? SupervisionRequestModel.fromTransferJson(data)
-          : SupervisionRequestModel.fromAssignmentJson(data);
+      return SupervisionRequestModel.fromTransferJson(data);
     } catch (e) {
       AppLogger.e('Error en review (supervision)', tag: _tag, error: e);
       _rethrow(e);

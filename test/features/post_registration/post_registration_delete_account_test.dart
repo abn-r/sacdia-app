@@ -166,6 +166,13 @@ void main() {
     const ValueKey('post_registration_delete_account'),
   );
 
+  Future<void> openMenu(WidgetTester tester) async {
+    await tester.tap(
+      find.byKey(const ValueKey('post_registration_account_menu')),
+    );
+    await _settle(tester);
+  }
+
   Future<({_Auth auth, dynamic router})> mount(
     WidgetTester tester,
     UserEntity user, {
@@ -215,6 +222,7 @@ void main() {
       'from post-registration', (tester) async {
     final h = await mount(tester, _ageUnknown);
     expect(where(h.router), RouteNames.postRegistration);
+    await openMenu(tester);
     expect(deleteButton, findsOneWidget);
 
     await tester.tap(deleteButton);
@@ -246,6 +254,7 @@ void main() {
   testWidgets('cancelling the first confirmation deletes nothing',
       (tester) async {
     final h = await mount(tester, _ageUnknown);
+    await openMenu(tester);
 
     await tester.tap(deleteButton);
     await _settle(tester);
@@ -258,21 +267,24 @@ void main() {
 
   testWidgets('an adult in post-registration sees it too', (tester) async {
     await mount(tester, _adult);
+    await openMenu(tester);
     expect(deleteButton, findsOneWidget);
   });
 
   testWidgets('a pending teen does not see it', (tester) async {
     final h = await mount(tester, _teenPending);
     expect(where(h.router), RouteNames.postRegistration);
+    await openMenu(tester);
     expect(deleteButton, findsNothing);
     // El cierre de sesión sigue disponible.
-    expect(find.byTooltip('Cerrar sesión'), findsOneWidget);
+    expect(find.text('Cerrar sesión'), findsOneWidget);
   });
 
   testWidgets('a teen with a verified guardian does not see it',
       (tester) async {
     final h = await mount(tester, _teenSupervised);
     expect(where(h.router), RouteNames.postRegistration);
+    await openMenu(tester);
     expect(deleteButton, findsNothing);
   });
 
@@ -282,6 +294,7 @@ void main() {
       ..enter(const ActingDependent(userId: 'u1', firstName: 'Ana'));
     final h = await mount(tester, _adult, session: session);
     expect(where(h.router), RouteNames.postRegistration);
+    await openMenu(tester);
     expect(deleteButton, findsNothing);
   });
 

@@ -18,7 +18,11 @@ class CamporeeSuppliesRepositoryImpl implements CamporeeSuppliesRepository {
     try {
       return Right(await body());
     } on ServerException catch (e) {
-      return Left(ServerFailure(message: e.message, code: e.code));
+      return Left(ServerFailure(
+        message: e.message,
+        code: e.code,
+        errorCode: e.errorCode,
+      ));
     } on AuthException catch (e) {
       return Left(AuthFailure(message: e.message, code: e.code));
     } catch (e) {

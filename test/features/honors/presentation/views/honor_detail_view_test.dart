@@ -401,6 +401,10 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
       expect(find.text('Confirmar modo de trabajo'), findsOneWidget);
+      expect(
+        find.textContaining('abandonar la especialidad y volver a inscribirte'),
+        findsOneWidget,
+      );
       expect(recorder.modes, isEmpty);
 
       // Cancel keeps the screen as it was.
