@@ -38,6 +38,7 @@ import 'package:sacdia_app/features/honors/presentation/views/honors_catalog_vie
 import 'package:sacdia_app/features/honors/presentation/views/honor_detail_view.dart';
 import 'package:sacdia_app/features/honors/presentation/views/honor_evidence_view.dart';
 import 'package:sacdia_app/features/honors/presentation/views/honor_requirements_view.dart';
+import 'package:sacdia_app/features/honors/presentation/widgets/honor_review_refresher.dart';
 import 'package:sacdia_app/features/finances/presentation/views/finances_view.dart';
 import 'package:sacdia_app/features/resources/presentation/views/resources_view.dart';
 import 'package:sacdia_app/features/inventory/presentation/views/inventory_view.dart';
@@ -795,7 +796,7 @@ final routerProvider = Provider<GoRouter>((ref) {
                 pageBuilder: (context, state) => _fadeThroughBuild(
                   context,
                   state,
-                  const HonorsCatalogView(),
+                  const HonorReviewRefresher(child: HonorsCatalogView()),
                 ),
               ),
               GoRoute(
@@ -1327,7 +1328,9 @@ final routerProvider = Provider<GoRouter>((ref) {
           return _sharedAxisBuild(
             context,
             state,
-            HonorDetailView(honorId: honorId, initialHonor: initialHonor),
+            HonorReviewRefresher(
+                child: HonorDetailView(
+                    honorId: honorId, initialHonor: initialHonor)),
           );
         },
       ),
@@ -1342,7 +1345,9 @@ final routerProvider = Provider<GoRouter>((ref) {
           return _sharedAxisBuild(
             context,
             state,
-            HonorEvidenceView(honorId: honorId, userHonorId: userHonorId),
+            HonorReviewRefresher(
+                child: HonorEvidenceView(
+                    honorId: honorId, userHonorId: userHonorId)),
           );
         },
       ),
@@ -1374,11 +1379,12 @@ final routerProvider = Provider<GoRouter>((ref) {
           return _sharedAxisBuild(
             context,
             state,
-            HonorRequirementsView(
+            HonorReviewRefresher(
+                child: HonorRequirementsView(
               honorId: honorId,
               userHonorId: userHonorId,
               honorName: honorName,
-            ),
+            )),
           );
         },
       ),
@@ -2529,6 +2535,15 @@ class _MainShell extends ConsumerWidget {
     // Members is never a dead end.
     void select(int uiIndex) {
       final branch = filteredItems[uiIndex].branchIndex;
+      // The profile branch stays alive: a review decided meanwhile would not
+      // show until the app is resumed.
+      if (filteredItems[uiIndex].route == RouteNames.homeProfile) {
+        refreshHonorsUnderReview(
+          read: ref.read,
+          invalidate: ref.invalidate,
+          exists: ref.exists,
+        );
+      }
       navigationShell.goBranch(
         branch,
         initialLocation: branch == navigationShell.currentIndex,

@@ -21,6 +21,16 @@ const _nonPermissionTokens = <String>{
   'monthly_reports:reminder',
   // FCM / inbox source of the monthly finances reminder (finances_reminder_push_route.dart).
   'finances:reminder',
+  // FCM / inbox sources of the guardian consent flow (family_push_route.dart).
+  'family:consent_returned',
+  'family:consent_form_uploaded',
+  'family:consent_verified',
+  // Inbox sources of a club change (notification_action.dart, member_requests_notification_route.dart).
+  'requests:transfer_created',
+  'requests:transfer_approved',
+  'requests:transfer_rejected',
+  'validation:honor_approved',
+  'validation:honor_rejected',
   // FCM / inbox source of the insurance deadline reminders (insurance_reminder_push_route.dart).
   'insurance:deadline_reminder',
   'insurance:deadline_summary',
@@ -60,8 +70,8 @@ void main() {
     expect(used.difference(known), isEmpty);
   });
 
-  test('kCapabilityKeys is the generated catalog of 66 sorted keys', () {
-    expect(kCapabilityKeys, hasLength(66));
+  test('kCapabilityKeys is the generated catalog of 67 sorted keys', () {
+    expect(kCapabilityKeys, hasLength(67));
     final sorted = kCapabilityKeys.toList()..sort();
     expect(kCapabilityKeys.toList(), sorted);
     // Una capacidad tiene forma `a.b`, nunca `a:b` (eso es un permiso).

@@ -12,6 +12,9 @@ import 'package:sacdia_app/features/notifications/domain/entities/notification_i
 import 'package:sacdia_app/features/notifications/domain/repositories/notifications_repository.dart';
 import 'package:sacdia_app/features/notifications/presentation/providers/notifications_providers.dart';
 import 'package:sacdia_app/features/notifications/presentation/providers/unread_notifications_count_provider.dart';
+import 'package:sacdia_app/features/honors/domain/entities/user_honor.dart';
+import 'package:sacdia_app/features/honors/presentation/providers/honors_providers.dart';
+import '../../support/l10n_test_support.dart';
 import '../../support/riverpod_test_support.dart';
 
 class _FakeNotificationsRepository implements NotificationsRepository {
@@ -39,6 +42,8 @@ class _FakeNotificationsRepository implements NotificationsRepository {
 }
 
 void main() {
+  setUpAll(loadSpanishTranslations);
+
   Widget buildHarness({
     required GlobalKey<NavigatorState> navigatorKey,
     required void Function(PushNotificationService service) onService,
@@ -112,9 +117,16 @@ void main() {
           findsOneWidget);
       expect(find.text('Nuevo logro en tu camino'), findsOneWidget);
       expect(find.text('Primer Paso'), findsOneWidget);
-      expect(find.text('GOLD · 25 pts'), findsOneWidget);
+      expect(find.text('Oro · 25 puntos'), findsOneWidget);
       expect(find.text('Ver logro'), findsOneWidget);
       expect(container.read(unreadNotificationsCountProvider), 1);
+
+      // It leaves by itself, even with its action.
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 7));
+      await tester.pumpAndSettle();
+      expect(
+          find.byKey(const Key('achievement-unlocked-snackbar')), findsNothing);
     });
 
     testWidgets('falls back to generic achievement text when name is absent',
@@ -138,6 +150,52 @@ void main() {
       await tester.pump();
 
       expect(find.text('Nuevo logro'), findsOneWidget);
+    });
+
+    testWidgets('a decision on an honor under review asks for the honors again',
+        (tester) async {
+      var reads = 0;
+      container = createTestContainer(
+        overrides: [
+          notificationsRepositoryProvider
+              .overrideWithValue(_FakeNotificationsRepository()),
+          userHonorsProvider.overrideWith((ref) async {
+            reads++;
+            return [
+              UserHonor(
+                id: 1,
+                honorId: 7,
+                userId: 'u1',
+                validationStatus: 'pending_review',
+                date: DateTime(2026, 6, 11),
+              ),
+            ];
+          }),
+        ],
+      );
+      container.listen(userHonorsProvider, (_, __) {});
+      await container.read(userHonorsProvider.future);
+      await tester.pumpWidget(
+        buildHarness(
+          navigatorKey: navigatorKey,
+          container: container,
+          onService: (created) => service = created,
+        ),
+      );
+
+      service.handleForegroundMessageForTesting(
+        const RemoteMessage(
+            data: {'type': 'validation', 'entity_type': 'class'}),
+      );
+      await tester.pump();
+      expect(reads, 1);
+
+      service.handleForegroundMessageForTesting(
+        const RemoteMessage(
+            data: {'type': 'validation', 'entity_type': 'honor'}),
+      );
+      await tester.pump();
+      expect(reads, 2);
     });
 
     test('routes to achievement detail when achievement_id is available', () {

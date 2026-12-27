@@ -11,10 +11,11 @@ class SacTextField extends StatefulWidget {
   final TextEditingController? controller;
   final String? label;
   final String? hint;
+
+  /// Ayuda bajo el campo, fuera de la caja; el error la reemplaza.
   final String? helperText;
 
-  /// Líneas máximas del texto de ayuda. Sin valor, Flutter lo corta en una sola
-  /// línea con «…»; una ayuda larga necesita un tope mayor para envolver.
+  /// Líneas máximas del texto de ayuda. Sin valor, envuelve las que necesite.
   final int? helperMaxLines;
   final bool obscureText;
   final String? Function(String?)? validator;
@@ -189,8 +190,6 @@ class _SacTextFieldState extends State<SacTextField> {
                 },
                 decoration: InputDecoration(
                   hintText: widget.hint,
-                  helperText: widget.helperText,
-                  helperMaxLines: widget.helperMaxLines,
                   counterText: widget.maxLength != null ? '' : null,
                   prefixText: widget.prefixText,
                   prefixStyle: theme.textTheme.bodyMedium?.copyWith(
@@ -245,6 +244,21 @@ class _SacTextFieldState extends State<SacTextField> {
                     fontWeight: FontWeight.w500,
                   ),
                 ),
+              )
+            else if (widget.helperText != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 6, left: 6),
+                child: Text(
+                  widget.helperText!,
+                  maxLines: widget.helperMaxLines,
+                  overflow: widget.helperMaxLines == null
+                      ? null
+                      : TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: context.sac.textSecondary,
+                    fontSize: SacFontSize.bodySmall,
+                  ),
+                ),
               ),
           ],
         ),
@@ -264,7 +278,11 @@ class _SacTextFieldState extends State<SacTextField> {
 
   /// Construye el ícono de sufijo (toggle de contraseña o custom)
   Widget? _buildSuffixIcon() {
-    if (widget.suffix != null) return widget.suffix;
+    // El hueco del sufijo mide al menos 48 x 48; sin centrarlo, un HugeIcon
+    // suelto se estira hasta llenarlo.
+    if (widget.suffix != null) {
+      return Center(widthFactor: 1, heightFactor: 1, child: widget.suffix);
+    }
 
     if (widget.obscureText) {
       return SacPressable(

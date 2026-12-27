@@ -46,6 +46,7 @@ const Set<String> kCapabilityKeys = {
   'investiture.board',
   'investiture.configure_field_window',
   'investiture.consult_field_window',
+  'materials.pay_section_orders',
   'rbac.manage',
   'rbac.mutate_global_roles',
   'rbac.view_user_roles',

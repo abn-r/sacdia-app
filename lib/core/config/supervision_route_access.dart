@@ -1,3 +1,4 @@
+import 'judge_route_access.dart';
 import 'route_names.dart';
 
 /// Routes a territorial supervisor (Union / Division) without a club can open
@@ -33,6 +34,7 @@ bool isSupervisionAllowedPath(String path) {
       ? path.substring(0, path.length - 1)
       : path;
   if (_supervisionExactPaths.contains(normalized)) return true;
+  if (isCamporeeJudgePath(normalized)) return true;
   return _supervisionPrefixes.any(
     (prefix) => normalized == prefix || normalized.startsWith('$prefix/'),
   );

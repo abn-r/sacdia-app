@@ -1,5 +1,6 @@
 import '../../features/auth/domain/entities/user_entity.dart';
 import '../../features/auth/domain/utils/authorization_utils.dart';
+import 'judge_route_access.dart';
 import 'pastor_route_access.dart';
 import 'route_names.dart';
 import 'supervision_route_access.dart';
@@ -34,6 +35,9 @@ const Set<String> _coordinatorExactPaths = {
   // Cola de constancias de servicio (el panel la ofrece con la capacidad
   // `service_credentials.review`; el detalle cuelga del prefijo de abajo).
   RouteNames.serviceCredentialsReview,
+  // Cola de inscripciones de club: la misma pantalla de supervisión, que el
+  // coordinador valida en sus secciones (`club_enrollments.validate`).
+  RouteNames.supervisionEnrollments,
 };
 
 /// Subárboles completos: el detalle de evidencia
@@ -51,6 +55,7 @@ bool isCoordinatorAllowedPath(String path) {
       ? path.substring(0, path.length - 1)
       : path;
   if (_coordinatorExactPaths.contains(normalized)) return true;
+  if (isCamporeeJudgePath(normalized)) return true;
   return _coordinatorPrefixes.any(
     (prefix) => normalized == prefix || normalized.startsWith('$prefix/'),
   );

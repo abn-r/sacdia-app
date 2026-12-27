@@ -66,7 +66,7 @@ class _SacExpansionTileState extends State<SacExpansionTile> {
           ),
         ),
         AnimatedSize(
-          duration: reduce ? Duration.zero : SacMotion.standard,
+          duration: reduce ? SacMotion.reducedSize : SacMotion.standard,
           curve: SacMotion.easeOut,
           alignment: Alignment.topCenter,
           child: _open

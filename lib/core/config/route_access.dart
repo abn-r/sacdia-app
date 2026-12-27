@@ -57,7 +57,8 @@ class RouteAccess {
   /// ¿Puede proponer (o retirar) un instructor de una especialidad aprobada?
   /// `POST`/`DELETE /users/:id/honors/:honorId/instructor-proposal` piden
   /// `member:write`; el resto de las especialidades (inscribirse, avance,
-  /// evidencias) entra en `honors:write` y las abre igual que un adulto.
+  /// evidencias con `honors:write`, enviar a revisión con `evidence:submit`)
+  /// funciona igual que para un adulto.
   bool get canProposeInstructor => !isLinkedDevice;
 
   /// ¿Puede abrir la configuración de notificaciones? Las preferencias

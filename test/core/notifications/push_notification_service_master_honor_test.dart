@@ -14,6 +14,7 @@ import 'package:sacdia_app/features/notifications/domain/entities/notification_i
 import 'package:sacdia_app/features/notifications/domain/repositories/notifications_repository.dart';
 import 'package:sacdia_app/features/notifications/presentation/providers/notifications_providers.dart';
 import 'package:sacdia_app/features/notifications/presentation/providers/unread_notifications_count_provider.dart';
+import '../../support/l10n_test_support.dart';
 import '../../support/riverpod_test_support.dart';
 
 class _FakeNotificationsRepository implements NotificationsRepository {
@@ -41,6 +42,8 @@ class _FakeNotificationsRepository implements NotificationsRepository {
 }
 
 void main() {
+  setUpAll(loadSpanishTranslations);
+
   Widget buildHarness({
     required GlobalKey<NavigatorState> navigatorKey,
     required ProviderContainer container,
@@ -128,7 +131,7 @@ void main() {
         );
         expect(find.text('Maestrías para revisar'), findsOneWidget);
 
-        await tester.tap(find.text('common.understood'));
+        await tester.tap(find.text('Entendido'));
         await tester.pumpAndSettle();
         expect(container.read(masterHonorModalQueueProvider), isEmpty);
       },

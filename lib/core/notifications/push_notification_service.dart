@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:easy_localization/easy_localization.dart';
 import 'package:dio/dio.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
@@ -31,6 +32,7 @@ import 'section_reminder_route.dart';
 import 'family_push_route.dart';
 import 'push_banner_tokens.dart';
 import 'fcm_registrar.dart';
+import '../../features/achievements/domain/entities/achievement.dart';
 import '../../features/achievements/presentation/providers/achievements_providers.dart';
 import '../../features/auth/domain/entities/user_entity.dart';
 import '../../features/auth/presentation/providers/auth_providers.dart';
@@ -42,6 +44,7 @@ import '../../features/enrollment/presentation/providers/enrollment_providers.da
 import '../../features/finances/presentation/providers/finances_providers.dart';
 import '../../features/insurance/presentation/providers/insurance_providers.dart';
 import '../../features/members/presentation/utils/member_requests_notification_route.dart';
+import '../../features/honors/presentation/widgets/honor_review_refresher.dart';
 import '../../features/master_honors/presentation/providers/master_honor_modal_queue_provider.dart';
 import '../../features/master_honors/presentation/providers/master_honors_providers.dart';
 import '../../features/master_honors/presentation/widgets/master_honor_change_modal.dart';
@@ -51,6 +54,7 @@ import '../../features/notifications/presentation/providers/unread_notifications
 import '../../features/notifications/presentation/widgets/notification_type_badge.dart';
 import 'package:sacdia_app/core/theme/app_theme.dart';
 import '../theme/app_colors.dart';
+import 'package:sacdia_app/core/widgets/sac_dialog.dart';
 
 /// Top-level background message handler.
 ///
@@ -168,18 +172,17 @@ class PushNotificationService {
     // 1. Request permission (required on iOS; Android 13+ also needs it).
     await _requestPermission();
 
-    // 2-3. Listen for the FID and ask Firebase to register this instance.
-    await _startRegistration();
-
-    // 4. Handle messages arriving while app is in the foreground.
+    // 2. Handle messages arriving while app is in the foreground. Before the
+    // registration: waiting for APNS can take several seconds, and a notice
+    // that arrived meanwhile was lost.
     _onMessageSub =
         FirebaseMessaging.onMessage.listen(_handleForegroundMessage);
 
-    // 5. Handle taps on notifications when app is in background (not terminated).
+    // 3. Handle taps on notifications when app is in background (not terminated).
     _onMessageOpenedAppSub =
         FirebaseMessaging.onMessageOpenedApp.listen(_handleNotificationTap);
 
-    // 6. Handle tap on notification that launched the app from terminated state.
+    // 4. Handle tap on notification that launched the app from terminated state.
     final initialMessage = await FirebaseMessaging.instance.getInitialMessage();
     if (initialMessage != null) {
       // Defer navigation until the widget tree is fully built.
@@ -187,6 +190,9 @@ class PushNotificationService {
         _handleNotificationTap(initialMessage);
       });
     }
+
+    // 5. Listen for the FID and ask Firebase to register this instance.
+    await _startRegistration();
 
     AppLogger.i('FCM inicializado correctamente', tag: _tag);
   }
@@ -422,6 +428,31 @@ class PushNotificationService {
     }
   }
 
+  /// The explanation on screen; a second [initialize] waits for the same one.
+  Future<void>? _permissionReason;
+
+  /// Says what the notices are for before the system asks: iOS only lets the
+  /// app ask once.
+  Future<void> _explainPermission() {
+    final context = navigatorKey?.currentContext;
+    if (context == null) return Future.value();
+    return _permissionReason ??= SacDialog.present<void>(
+      context,
+      barrierDismissible: false,
+      builder: (dialogContext) => SacDialog(
+        icon: HugeIcons.strokeRoundedNotification01,
+        title: 'notifications.permission.title'.tr(),
+        content: 'notifications.permission.body'.tr(),
+        actions: [
+          SacDialogAction(
+            label: 'notifications.permission.continue'.tr(),
+            onPressed: () => Navigator.of(dialogContext).pop(),
+          ),
+        ],
+      ),
+    ).whenComplete(() => _permissionReason = null);
+  }
+
   Future<void> _requestPermission() async {
     final settings = await FirebaseMessaging.instance.getNotificationSettings();
 
@@ -434,6 +465,7 @@ class PushNotificationService {
       return;
     }
 
+    await _explainPermission();
     final result = await FirebaseMessaging.instance.requestPermission(
       alert: true,
       badge: true,
@@ -584,6 +616,16 @@ class PushNotificationService {
     final belongsToCurrentProfile = _belongsToCurrentProfile(message.data);
 
     final type = message.data['type'] as String?;
+    // A reviewer decided: the cached list still says «under review».
+    if (belongsToCurrentProfile &&
+        type == 'validation' &&
+        message.data['entity_type'] == 'honor') {
+      refreshHonorsUnderReview(
+        read: _ref.read,
+        invalidate: _ref.invalidate,
+        exists: _ref.exists,
+      );
+    }
     if (belongsToCurrentProfile && type == 'achievement_unlocked') {
       _handleAchievementUnlockedForeground(message);
       return;
@@ -619,7 +661,8 @@ class PushNotificationService {
         backgroundColor: Colors.transparent,
         dismissDirection: DismissDirection.horizontal,
         content: _ForegroundNotificationBanner(
-          title: notification.title ?? 'Nueva notificación',
+          title: notification.title ??
+              tr('notifications.foreground.fallback_title'),
           body: notification.body,
           source: sourceHint,
           onTap: () {
@@ -679,12 +722,15 @@ class PushNotificationService {
 
     final achievementName = _achievementNameFromMessage(message);
     final tier = data['tier'] as String?;
-    final points = data['points'] as String?;
+    final tierLabel = AchievementTier.fromString(tier).displayName;
+    final points = int.tryParse(data['points']?.toString() ?? '');
 
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         key: const Key('achievement-unlocked-snackbar'),
         duration: const Duration(seconds: 6),
+        // With an action, a SnackBar stays forever unless told otherwise.
+        persist: false,
         behavior: SnackBarBehavior.floating,
         margin: const EdgeInsets.fromLTRB(16, 0, 16, 20),
         backgroundColor: AppColors.darkSurface,
@@ -710,7 +756,7 @@ class PushNotificationService {
                 ),
               ),
               child: Semantics(
-                label: 'Nuevo logro en tu camino',
+                label: tr('notifications.foreground.achievement_title'),
                 child: HugeIcon(
                   icon: HugeIcons.strokeRoundedAward01,
                   color: _achievementTierColor(tier),
@@ -724,9 +770,9 @@ class PushNotificationService {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
-                    'Nuevo logro en tu camino',
-                    style: TextStyle(
+                  Text(
+                    tr('notifications.foreground.achievement_title'),
+                    style: const TextStyle(
                       color: Colors.white,
                       fontWeight: FontWeight.w700,
                     ),
@@ -738,12 +784,14 @@ class PushNotificationService {
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(color: AppColors.darkText),
                   ),
-                  if (tier != null || points != null) ...[
+                  if (tierLabel.isNotEmpty || points != null) ...[
                     const SizedBox(height: 4),
                     Text(
                       [
-                        if (tier != null) tier.toUpperCase(),
-                        if (points != null) '$points pts',
+                        if (tierLabel.isNotEmpty) tierLabel,
+                        if (points != null)
+                          'achievements.views.detail_points'
+                              .plural(points, name: 'points'),
                       ].join(' · '),
                       style: TextStyle(
                         color: _achievementTierColor(tier),
@@ -759,7 +807,7 @@ class PushNotificationService {
           ],
         ),
         action: SnackBarAction(
-          label: 'Ver logro',
+          label: tr('notifications.foreground.achievement_view'),
           textColor: _achievementTierColor(tier),
           onPressed: () => _pushRoute(_achievementUnlockedRoute(data)),
         ),
@@ -935,6 +983,8 @@ class PushNotificationService {
       'validation' => 'validation:foreground',
       'transfer' || 'assignment' => 'requests:foreground',
       'membership_request_created' => 'membership_requests:new_request',
+      consentFormUploadedPushType => consentFormUploadedSource,
+      transferRequestCreatedPushType => transferRequestCreatedSource,
       'investiture' => 'investiture:foreground',
       'member_of_month' ||
       'member_of_month_director' =>
@@ -1021,6 +1071,8 @@ class PushNotificationService {
     'master_honor_changed',
     'investiture_result',
     membershipRequestPushType,
+    consentFormUploadedPushType,
+    transferRequestCreatedPushType,
   };
 
   /// RegExp patterns for routes that carry path parameters.
@@ -1390,6 +1442,8 @@ class PushNotificationService {
         return;
 
       case membershipRequestPushType:
+      case consentFormUploadedPushType:
+      case transferRequestCreatedPushType:
         // Payload: { type, userId, assignmentId, clubSectionId }. Misma
         // resolución que el toque en la bandeja: Miembros > Solicitudes solo si
         // la sesión puede verlas (cambiando antes a la sección del aviso si el
@@ -1498,7 +1552,8 @@ class _ForegroundNotificationBanner extends StatelessWidget {
 
     return Semantics(
       button: true,
-      label: 'Ver notificación: $title',
+      label: tr('notifications.foreground.open_semantic',
+          namedArgs: {'title': title}),
       child: Material(
         color: c.surface,
         borderRadius: BorderRadius.circular(AppTheme.radiusLG),
@@ -1533,7 +1588,8 @@ class _ForegroundNotificationBanner extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Ahora · ${visual.label}',
+                        tr('notifications.foreground.now',
+                            namedArgs: {'source': visual.label}),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: Theme.of(context).textTheme.labelSmall?.copyWith(
@@ -1582,9 +1638,9 @@ class _ForegroundNotificationBanner extends StatelessWidget {
                       ),
                       backgroundColor: visual.iconColor.withValues(alpha: 0.08),
                     )).copyWith(enableFeedback: false),
-                    child: const Text(
-                      'Ver',
-                      style: TextStyle(fontWeight: FontWeight.w800),
+                    child: Text(
+                      tr('notifications.foreground.view'),
+                      style: const TextStyle(fontWeight: FontWeight.w800),
                     ),
                   ),
                 ),

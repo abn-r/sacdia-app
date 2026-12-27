@@ -20,6 +20,7 @@ import 'core/analytics/pairing_redaction.dart';
 import 'core/analytics/posthog_analytics.dart';
 import 'core/auth/session_mode.dart';
 import 'core/config/cache_config.dart';
+import 'core/l10n/locale_change_rebuilder.dart';
 import 'core/l10n/sunday_first_material_localizations.dart';
 import 'core/config/router.dart';
 import 'core/onboarding/sac_onboarding.dart';
@@ -47,6 +48,8 @@ import 'features/home_widgets/presentation/next_activity_widget_launch.dart';
 import 'features/certifications/data/local/certification_draft_local_data_source.dart';
 import 'firebase_options.dart';
 import 'providers/storage_provider.dart';
+import 'package:sacdia_app/features/honors/presentation/widgets/honor_review_refresher.dart';
+import 'package:sacdia_app/features/notifications/presentation/providers/unread_notifications_count_provider.dart';
 
 const _sentryDsn =
     'https://48ff634d9f5d4213de75a751c2838383@o4510840511528960.ingest.us.sentry.io/4511270132645888';
@@ -397,6 +400,19 @@ class _MyAppState extends ConsumerState<MyApp> with WidgetsBindingObserver {
       // sin red sigue en solo lectura hasta que `/auth/me` responda). Para
       // todos los modos; no depende del push ni de su bandera.
       unawaited(auth.refreshAuthorization());
+      // Avisos llegados mientras tanto: sin esto la campana sigue con el número
+      // anterior hasta abrir la bandeja.
+      if (ref.read(authNotifierProvider).value != null) {
+        unawaited(
+          ref.read(unreadNotificationsCountProvider.notifier).refresh(),
+        );
+      }
+      // Una especialidad en revisión pudo decidirse mientras tanto.
+      refreshHonorsUnderReview(
+        read: ref.read,
+        invalidate: ref.invalidate,
+        exists: ref.exists,
+      );
       // Lo encolado por el handler en segundo plano: un `authorization` (que
       // refresca sin esperar el intervalo mínimo) siempre; los recursos de
       // club solo si su bandera está activa. Lo decide el handler.
@@ -487,20 +503,25 @@ class _MyAppState extends ConsumerState<MyApp> with WidgetsBindingObserver {
             // DismissKeyboardOnTapOutside va por fuera de todo: tocar fuera
             // del campo enfocado cierra el teclado en cualquier ruta, hoja o
             // diálogo.
-            builder: (context, child) => DismissKeyboardOnTapOutside(
-              child: SacOnboardingScope(
-                child: ActingNoticeListener(
-                  child: FamilyPromptHost(
-                    // Nota de transparencia del adolescente con tutor (una vez).
-                    child: SupervisionInfoNoticeHost(
-                      // El bloqueo tapa también el banner "Viendo como
-                      // {nombre}": sin desbloquear no se ve el nombre del
-                      // menor ni se puede volver al perfil del tutor.
-                      child: BiometricGate(
-                        // Banner "Viendo como {nombre}" sobre TODO el
-                        // navegador.
-                        child: ActingForBannerHost(
-                          child: child ?? const SizedBox.shrink(),
+            //
+            // LocaleChangeRebuilder: al cambiar de idioma repinta también los
+            // widgets que no se suscriben a él.
+            builder: (context, child) => LocaleChangeRebuilder(
+              child: DismissKeyboardOnTapOutside(
+                child: SacOnboardingScope(
+                  child: ActingNoticeListener(
+                    child: FamilyPromptHost(
+                      // Nota de transparencia del adolescente con tutor (una vez).
+                      child: SupervisionInfoNoticeHost(
+                        // El bloqueo tapa también el banner "Viendo como
+                        // {nombre}": sin desbloquear no se ve el nombre del
+                        // menor ni se puede volver al perfil del tutor.
+                        child: BiometricGate(
+                          // Banner "Viendo como {nombre}" sobre TODO el
+                          // navegador.
+                          child: ActingForBannerHost(
+                            child: child ?? const SizedBox.shrink(),
+                          ),
                         ),
                       ),
                     ),

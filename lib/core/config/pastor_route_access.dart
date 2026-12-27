@@ -1,3 +1,4 @@
+import 'judge_route_access.dart';
 import 'route_names.dart';
 
 /// Rutas que puede abrir un pastor sin club (ver `isPastorWithoutClub`).
@@ -37,5 +38,6 @@ bool isPastorAllowedPath(String path) {
   return _pastorExactPaths.contains(normalized) ||
       _authorizeDetailPath.hasMatch(normalized) ||
       _credentialReviewDetailPath.hasMatch(normalized) ||
-      _pastorClubDetailPath.hasMatch(normalized);
+      _pastorClubDetailPath.hasMatch(normalized) ||
+      isCamporeeJudgePath(normalized);
 }

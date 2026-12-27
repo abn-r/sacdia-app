@@ -35,7 +35,31 @@ String userErrorMessage(
 
 /// `true` cuando el error es de conectividad (sin red, timeout o servidor
 /// inalcanzable). Las vistas lo usan para mostrar un estado «sin conexión».
-bool isConnectivityError(Object? error) =>
-    error is ConnectionException ||
-    error is ConnectionFailure ||
-    error is NetworkFailure;
+///
+/// Muchos repositorios convierten la falta de red en un `ServerFailure` sin
+/// código HTTP y solo conservan el texto que puso `ErrorInterceptor`: ese texto
+/// también cuenta. Con código HTTP hubo respuesta, así que nunca es de red.
+bool isConnectivityError(Object? error) {
+  if (error is ConnectionException ||
+      error is ConnectionFailure ||
+      error is NetworkFailure) {
+    return true;
+  }
+  final (message, code) = switch (error) {
+    AppException(:final message, :final code) => (message, code),
+    Failure(:final message, :final code) => (message, code),
+    // Algunos notifiers publican solo el texto del fallo, o lo envuelven en un
+    // `Exception`.
+    String() || Exception() => (error.toString(), null),
+    _ => (null, null),
+  };
+  if (message == null || message.isEmpty || code != null) return false;
+  return _connectivityMessageKeys.any((key) => message.contains(key.tr()));
+}
+
+const _connectivityMessageKeys = [
+  'errors.connection_error',
+  'errors.connection_timeout',
+  'errors.no_internet',
+  'common.error_network',
+];

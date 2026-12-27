@@ -214,12 +214,16 @@ class _ShellDestinationButton extends StatelessWidget {
             ),
             Padding(
               padding: const EdgeInsets.only(top: 4),
-              child: Text(
-                destination.label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.center,
-                style: labelStyle,
+              // La etiqueta activa es más gruesa: con cinco pestañas
+              // «Coordinación» ya no cabe, así que se ajusta en vez de cortarse.
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  destination.label,
+                  maxLines: 1,
+                  textAlign: TextAlign.center,
+                  style: labelStyle,
+                ),
               ),
             ),
           ],

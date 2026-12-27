@@ -178,7 +178,7 @@ class _StagedFileGridState extends State<StagedFileGrid> {
             }
 
             return AnimatedSize(
-              duration: reduce ? Duration.zero : SacMotion.standard,
+              duration: reduce ? SacMotion.reducedSize : SacMotion.standard,
               curve: SacMotion.easeOut,
               alignment: Alignment.topCenter,
               child: SizedBox(
@@ -506,9 +506,6 @@ class _StagedFileCell extends StatelessWidget {
             decoration: BoxDecoration(
               color: c.surfaceVariant,
               borderRadius: BorderRadius.circular(AppTheme.radiusSM),
-              border: file.isLocal
-                  ? null // Dashed border handled by foregroundDecoration below
-                  : Border.all(color: c.border),
             ),
             clipBehavior: Clip.antiAlias,
             foregroundDecoration: file.isLocal
@@ -519,7 +516,11 @@ class _StagedFileCell extends StatelessWidget {
                     dashWidth: 6,
                     dashGap: 4,
                   )
-                : null,
+                // Over the content: under it, the footer cut the lower corners.
+                : BoxDecoration(
+                    borderRadius: BorderRadius.circular(AppTheme.radiusSM),
+                    border: Border.all(color: c.border),
+                  ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -549,12 +550,14 @@ class _StagedFileCell extends StatelessWidget {
                                 file.uploadedAt != null)
                               Text(
                                 [
-                                  if (file.uploadedBy != null) file.uploadedBy!,
                                   if (file.uploadedAt != null)
                                     _dateFormatter.format(
                                       file.uploadedAt!.toLocal(),
                                     ),
+                                  if (file.uploadedBy != null) file.uploadedBy!,
                                 ].join(' · '),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
                                   fontSize: SacFontSize.micro,
                                   color: c.textTertiary,
@@ -633,6 +636,7 @@ class _StagedFileCell extends StatelessWidget {
                     child: Align(
                       alignment: Alignment.topLeft,
                       child: Container(
+                        alignment: Alignment.center,
                         margin: const EdgeInsets.all(4),
                         width: 24,
                         height: 24,

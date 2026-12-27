@@ -5,6 +5,11 @@ abstract final class SacMotion {
   static const Curve easeInOut = Cubic(0.77, 0, 0.175, 1);
   static const Curve drawer = Cubic(0.32, 0.72, 0, 1);
 
+  /// Reduce-motion duration for an `AnimatedSize`. Never `Duration.zero`: a
+  /// zero-length run finishes inside `performLayout`, and Flutter throws
+  /// because the render object marks itself dirty while it is laid out.
+  static const Duration reducedSize = Duration(milliseconds: 1);
+
   static const Duration press = Duration(milliseconds: 140);
   static const Duration reducedFade = Duration(milliseconds: 160);
   static const Duration switcher = Duration(milliseconds: 180);
