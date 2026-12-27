@@ -15,7 +15,7 @@ final productDetailProvider =
   final useCase = ref.read(getProductDetailUseCaseProvider);
   final result = await useCase(GetProductDetailParams(id: id));
   return result.fold(
-    (failure) => throw Exception(failure.message),
+    (failure) => throw failure,
     (item) => item,
   );
 });

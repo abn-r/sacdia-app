@@ -8,11 +8,13 @@ import 'package:sacdia_app/core/errors/user_error_message.dart';
 import 'package:sacdia_app/core/theme/app_theme.dart';
 import 'package:sacdia_app/core/theme/sac_accent.dart';
 import 'package:sacdia_app/core/theme/sac_colors.dart';
+import 'package:sacdia_app/core/utils/date_formatter.dart';
 import 'package:sacdia_app/core/widgets/sac_button.dart';
 import 'package:sacdia_app/core/widgets/sac_error_state.dart';
 import 'package:sacdia_app/core/widgets/sac_frosted_footer.dart';
 import 'package:sacdia_app/core/widgets/sac_loading.dart';
 import 'package:sacdia_app/core/widgets/sac_member_avatar.dart';
+import 'package:sacdia_app/core/widgets/sac_notice.dart';
 import 'package:sacdia_app/core/widgets/sac_top_bar.dart';
 import 'package:sacdia_app/core/widgets/status_progress/sac_grouped_section.dart';
 import 'package:sacdia_app/core/widgets/status_progress/sac_segment_row.dart';
@@ -126,11 +128,10 @@ class _ActivityAttendanceViewState
   @override
   Widget build(BuildContext context) {
     final rosterAsync = ref.watch(attendanceRosterProvider(widget.activityId));
-    final attendees = ref
-            .watch(activityDetailProvider(widget.activityId))
-            .currentValue
-            ?.attendees ??
-        const <String>[];
+    final activity =
+        ref.watch(activityDetailProvider(widget.activityId)).currentValue;
+    final attendees = activity?.attendees ?? const <String>[];
+    final opensOn = activity?.attendanceOpensAfter(DateTime.now());
     final footerHeight = widget.isVirtual
         ? SacFrostedFooter.height
         : SacFrostedFooter.height + 56;
@@ -161,8 +162,25 @@ class _ActivityAttendanceViewState
                       confirmed: registered.length,
                       total: roster.length,
                     ),
-                    if (registered.isEmpty)
+                    if (opensOn != null)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+                        child: SacNotice(
+                          text: 'activities.attendance.opens_on'.tr(
+                            namedArgs: {
+                              'date': SacDateFormatter.formatCalendar(
+                                opensOn,
+                                'd MMM yyyy',
+                                locale: context.locale.toString(),
+                              ),
+                            },
+                          ),
+                        ),
+                      ),
+                    if (registered.isEmpty && opensOn == null)
                       const _EmptyRegistered()
+                    else if (registered.isEmpty)
+                      const SizedBox.shrink()
                     else
                       SacGroupedSection(
                         label: 'activities.attendance.registered'.tr(),
@@ -183,12 +201,13 @@ class _ActivityAttendanceViewState
                   ],
                 ),
               ),
-              Positioned(
-                left: 0,
-                right: 0,
-                bottom: 0,
-                child: SacFrostedFooter(child: _footer()),
-              ),
+              if (opensOn == null)
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  child: SacFrostedFooter(child: _footer()),
+                ),
             ],
           );
         },

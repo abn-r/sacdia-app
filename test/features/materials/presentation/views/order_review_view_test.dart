@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sacdia_app/core/widgets/sac_button.dart';
+import 'package:sacdia_app/features/materials/domain/entities/material_disponibilidad.dart';
 import 'package:sacdia_app/features/materials/domain/entities/material_receipt_status.dart';
 import 'package:sacdia_app/features/materials/domain/entities/material_status.dart';
 import 'package:sacdia_app/features/materials/domain/entities/order.dart';
+import 'package:sacdia_app/features/materials/domain/entities/order_line.dart';
 import 'package:sacdia_app/features/materials/domain/entities/receipt.dart';
+import 'package:sacdia_app/features/materials/presentation/providers/history_provider.dart';
 import 'package:sacdia_app/features/materials/presentation/providers/order_detail_provider.dart';
 import 'package:sacdia_app/features/materials/presentation/providers/receipts_provider.dart';
 import 'package:sacdia_app/features/materials/presentation/views/order_review_view.dart';
@@ -18,12 +21,16 @@ void main() {
     WidgetTester tester,
     Order order, {
     List<Receipt> receipts = const [],
+    String userId = 'user-1',
+    bool paysSection = false,
   }) async {
     final key = order.routeKey;
     await pumpMaterials(
       tester,
       OrderReviewView(folioOrId: key),
       overrides: [
+        materialsUserIdProvider.overrideWith((ref) => userId),
+        materialsPaysSectionProvider.overrideWith((ref) => paysSection),
         orderDetailProvider(key).overrideWith((ref) async => order),
         receiptsProvider(key).overrideWith((ref) async => receipts),
       ],
@@ -43,6 +50,114 @@ void main() {
     expect(find.byTooltip('Actualizar'), findsNothing);
     expect(find.text('Camisa caqui'), findsOneWidget);
     expect(find.text(r'2 × $205.00'), findsOneWidget);
+  });
+
+  testWidgets('a line supplied in part says how many, so the amount adds up',
+      (tester) async {
+    const product = OrderLineProduct(id: 'p1', sku: 'S', title: 'Cuadernillo');
+    await pumpOrder(
+      tester,
+      testOrder(
+        lines: const [
+          OrderLine(
+            id: 'l1',
+            productId: 'p1',
+            qty: 200,
+            priceCentavos: 7000,
+            disponibilidad: MaterialDisponibilidad.parcial,
+            qtyDisponible: 91,
+            lineTotalCentavos: 637000,
+            product: product,
+          ),
+          OrderLine(
+            id: 'l2',
+            productId: 'p1',
+            qty: 3,
+            priceCentavos: 7000,
+            disponibilidad: MaterialDisponibilidad.agotado,
+            lineTotalCentavos: 0,
+            product: product,
+          ),
+        ],
+      ),
+    );
+    expect(find.text(r'91 de 200 × $70.00'), findsOneWidget);
+    expect(find.text('3 · Agotado'), findsOneWidget);
+  });
+
+  testWidgets('someone else of the section reads it but cannot pay or cancel',
+      (tester) async {
+    await pumpOrder(
+      tester,
+      testOrder(requesterName: 'Ana López'),
+      userId: 'user-2',
+    );
+    // The panel already names her: not said twice.
+    expect(find.byKey(const ValueKey('order-requester')), findsNothing);
+    expect(
+      find.text(r'Ana López tiene que pagar $410.00 y subir el comprobante.'),
+      findsOneWidget,
+    );
+    expect(find.byType(SacButton), findsNothing);
+
+    // In review and without a folio there is nothing to offer in the menu.
+    await tester.pumpWidget(const SizedBox());
+    await pumpOrder(
+      tester,
+      testOrder(
+        folio: null,
+        status: MaterialStatus.enRevision,
+        requesterName: 'Ana López',
+      ),
+      userId: 'user-2',
+    );
+    expect(find.text('Lo pidió Ana López'), findsOneWidget);
+    expect(find.byKey(const ValueKey('order-more')), findsNothing);
+  });
+
+  testWidgets('the treasury pays an order someone else made, not cancels it',
+      (tester) async {
+    await pumpOrder(
+      tester,
+      testOrder(requesterName: 'Ana López'),
+      userId: 'user-2',
+      paysSection: true,
+    );
+    expect(find.text('Lo pidió Ana López'), findsOneWidget);
+    expect(find.textContaining('Ana López tiene que pagar'), findsNothing);
+    expect(find.text(r'Pagar $410.00'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('order-action')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('payment-amount')), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox());
+    await pumpOrder(
+      tester,
+      testOrder(
+        folio: null,
+        status: MaterialStatus.enRevision,
+        requesterName: 'Ana López',
+      ),
+      userId: 'user-2',
+      paysSection: true,
+    );
+    expect(find.byKey(const ValueKey('order-more')), findsNothing);
+  });
+
+  testWidgets('who made it still can cancel it, without its own name',
+      (tester) async {
+    await pumpOrder(
+      tester,
+      testOrder(
+        folio: null,
+        status: MaterialStatus.enRevision,
+        requesterName: 'Ana López',
+      ),
+    );
+    expect(find.byKey(const ValueKey('order-requester')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('order-more')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('order-menu-cancel')), findsOneWidget);
   });
 
   testWidgets('tapping the panel lists the four states in a sheet',
@@ -91,7 +206,7 @@ void main() {
 
   testWidgets('a receipt under review leaves no action', (tester) async {
     await pumpOrder(tester, testOrder(), receipts: [testReceipt()]);
-    expect(find.text('Revisando tu pago'), findsOneWidget);
+    expect(find.text('Pago en revisión'), findsOneWidget);
     expect(find.byKey(const ValueKey('order-action')), findsNothing);
   });
 

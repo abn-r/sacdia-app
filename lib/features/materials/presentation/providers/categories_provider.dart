@@ -13,7 +13,7 @@ final categoriesProvider = FutureProvider<List<MaterialCategory>>((ref) async {
   final repo = ref.read(materialsRepositoryProvider);
   final result = await repo.listCategories();
   return result.fold(
-    (failure) => throw Exception(failure.message),
+    (failure) => throw failure,
     (categories) => categories,
   );
 });

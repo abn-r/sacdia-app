@@ -21,6 +21,18 @@ DateTime monthlyReportDueDate(MonthlyReport report, int dueDay) =>
     report.dueDate ??
     monthlyReportGenerationDate(report.month, report.year, dueDay);
 
+/// El día del corte ya pasó (el propio día todavía cuenta como a tiempo).
+bool monthlyReportIsOverdue(
+  MonthlyReport report,
+  int dueDay, {
+  DateTime? now,
+}) {
+  final today = now ?? DateTime.now();
+  final due = monthlyReportDueDate(report, dueDay);
+  return DateTime(today.year, today.month, today.day)
+      .isAfter(DateTime(due.year, due.month, due.day));
+}
+
 /// Nombre de una sección manual ("Actividad misionera").
 String monthlyReportSectionTitle(MonthlyReportManualSection section) =>
     tr('monthly_reports.sections.${section.name}');

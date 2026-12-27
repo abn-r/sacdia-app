@@ -116,7 +116,7 @@ class _RangeBottomSheetState extends State<RangeBottomSheet> {
           ),
           AnimatedSize(
             duration: SacMotion.reduceMotionOf(context)
-                ? Duration.zero
+                ? SacMotion.reducedSize
                 : SacMotion.standard,
             curve: SacMotion.easeInOut,
             child: _selectedPreset == DateRangePreset.custom

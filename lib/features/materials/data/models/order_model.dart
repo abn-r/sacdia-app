@@ -15,6 +15,7 @@ class OrderModel extends Order {
     required super.status,
     required super.clubSectionId,
     required super.createdBy,
+    super.requesterName,
     super.approvedBy,
     super.validatedBy,
     super.deliveredBy,
@@ -59,6 +60,12 @@ class OrderModel extends Order {
           (json['club_section_id'] ?? json['clubSectionId'] as num? ?? 0)
               .toInt(),
       createdBy: (json['created_by'] ?? json['createdBy'] ?? '').toString(),
+      // JSON key stays Spanish — backend contract
+      requesterName: switch (json['director']) {
+        {'nombre': final String name} when name.trim().isNotEmpty =>
+          name.trim(),
+        _ => null,
+      },
       approvedBy: (json['approved_by'] ?? json['approvedBy'])?.toString(),
       validatedBy: (json['validated_by'] ?? json['validatedBy'])?.toString(),
       deliveredBy: (json['delivered_by'] ?? json['deliveredBy'])?.toString(),
@@ -103,6 +110,7 @@ class OrderModel extends Order {
       'estado': status.toApiString(),
       'club_section_id': clubSectionId,
       'created_by': createdBy,
+      if (requesterName != null) 'director': {'nombre': requesterName},
       if (approvedBy != null) 'approved_by': approvedBy,
       if (validatedBy != null) 'validated_by': validatedBy,
       if (deliveredBy != null) 'delivered_by': deliveredBy,
@@ -164,6 +172,7 @@ class OrderModel extends Order {
         status: status,
         clubSectionId: clubSectionId,
         createdBy: createdBy,
+        requesterName: requesterName,
         approvedBy: approvedBy,
         validatedBy: validatedBy,
         deliveredBy: deliveredBy,

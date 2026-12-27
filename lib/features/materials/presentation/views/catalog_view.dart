@@ -95,8 +95,17 @@ class _CatalogViewState extends ConsumerState<CatalogView> {
   Widget build(BuildContext context) {
     final c = context.sac;
     final cartState = ref.watch(cartProvider);
-    final catalogAsync = ref.watch(catalogProvider(_query));
     final categoriasAsync = ref.watch(categoriesProvider);
+    // A category without products in this field is not offered as a filter.
+    final categorias = categoriasAsync.value
+        ?.where((cat) => cat.count == null || cat.count! > 0)
+        .toList();
+    if (_selectedCat != null &&
+        categorias != null &&
+        !categorias.any((cat) => cat.id == _selectedCat)) {
+      _selectedCat = null;
+    }
+    final catalogAsync = ref.watch(catalogProvider(_query));
     final programasAsync = ref.watch(programsProvider);
 
     ref.listen<AsyncValue<CatalogState>>(catalogProvider(_query), (_, next) {
@@ -227,7 +236,8 @@ class _CatalogViewState extends ConsumerState<CatalogView> {
                 categoriasAsync.when(
                   loading: () => const SizedBox.shrink(),
                   error: (_, __) => const SizedBox.shrink(),
-                  data: (cats) {
+                  data: (_) {
+                    final cats = categorias ?? const [];
                     if (cats.isEmpty) return const SizedBox.shrink();
                     return Padding(
                       padding: const EdgeInsets.only(top: 12),
@@ -313,9 +323,18 @@ class _CatalogViewState extends ConsumerState<CatalogView> {
     }
 
     if (displayed.items.isEmpty && displayed.errorMessage == null) {
+      final query = _searchQ?.trim() ?? '';
+      final filtered = _selectedCat != null || _selectedProgramaId != null;
       return SacEmptyState(
         icon: HugeIcons.strokeRoundedPackage,
-        title: 'materials.catalog.empty'.tr(),
+        title: query.isNotEmpty
+            ? 'materials.catalog.no_results'.tr(namedArgs: {'query': query})
+            : filtered
+                ? 'materials.catalog.no_matches'.tr()
+                : 'materials.catalog.empty'.tr(),
+        body: query.isNotEmpty || filtered
+            ? 'materials.catalog.no_results_hint'.tr()
+            : 'materials.catalog.empty_hint'.tr(),
       );
     }
     if (displayed.items.isEmpty && displayed.errorMessage != null) {

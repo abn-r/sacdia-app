@@ -13,7 +13,7 @@ final programsProvider = FutureProvider<List<MaterialProgram>>((ref) async {
   final repo = ref.read(materialsRepositoryProvider);
   final result = await repo.listPrograms();
   return result.fold(
-    (failure) => throw Exception(failure.message),
+    (failure) => throw failure,
     (programs) => programs,
   );
 });

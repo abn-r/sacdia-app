@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:dartz/dartz.dart' hide Order;
 
-import '../../../../core/errors/exceptions.dart';
+import '../../../../core/errors/failure_from.dart';
 import '../../../../core/errors/failures.dart';
 import '../../../../core/network/network_info.dart';
 import '../../domain/entities/receipt.dart';
@@ -47,14 +47,8 @@ class MaterialsRepositoryImpl implements MaterialsRepository {
         pageSize: pageSize,
       );
       return Right(models.map((m) => m.toEntity()).toList());
-    } on NotFoundException catch (e) {
-      return Left(NotFoundFailure(message: e.message, code: e.code));
-    } on ServerException catch (e) {
-      return Left(ServerFailure(message: e.message, code: e.code));
-    } on AuthException catch (e) {
-      return Left(AuthFailure(message: e.message, code: e.code));
     } catch (e) {
-      return Left(UnexpectedFailure(message: e.toString()));
+      return Left(failureFrom(e));
     }
   }
 
@@ -63,14 +57,8 @@ class MaterialsRepositoryImpl implements MaterialsRepository {
     try {
       final model = await remoteDataSource.getProductDetail(id);
       return Right(model.toEntity());
-    } on NotFoundException catch (e) {
-      return Left(NotFoundFailure(message: e.message, code: e.code));
-    } on ServerException catch (e) {
-      return Left(ServerFailure(message: e.message, code: e.code));
-    } on AuthException catch (e) {
-      return Left(AuthFailure(message: e.message, code: e.code));
     } catch (e) {
-      return Left(UnexpectedFailure(message: e.toString()));
+      return Left(failureFrom(e));
     }
   }
 
@@ -79,12 +67,8 @@ class MaterialsRepositoryImpl implements MaterialsRepository {
     try {
       final models = await remoteDataSource.listCategories();
       return Right(models.map((m) => m.toEntity()).toList());
-    } on ServerException catch (e) {
-      return Left(ServerFailure(message: e.message, code: e.code));
-    } on AuthException catch (e) {
-      return Left(AuthFailure(message: e.message, code: e.code));
     } catch (e) {
-      return Left(UnexpectedFailure(message: e.toString()));
+      return Left(failureFrom(e));
     }
   }
 
@@ -93,12 +77,8 @@ class MaterialsRepositoryImpl implements MaterialsRepository {
     try {
       final models = await remoteDataSource.listPrograms();
       return Right(models.map((m) => m.toEntity()).toList());
-    } on ServerException catch (e) {
-      return Left(ServerFailure(message: e.message, code: e.code));
-    } on AuthException catch (e) {
-      return Left(AuthFailure(message: e.message, code: e.code));
     } catch (e) {
-      return Left(UnexpectedFailure(message: e.toString()));
+      return Left(failureFrom(e));
     }
   }
 
@@ -119,14 +99,8 @@ class MaterialsRepositoryImpl implements MaterialsRepository {
         notas: notas,
       );
       return Right(model.toEntity());
-    } on NotFoundException catch (e) {
-      return Left(NotFoundFailure(message: e.message, code: e.code));
-    } on ServerException catch (e) {
-      return Left(ServerFailure(message: e.message, code: e.code));
-    } on AuthException catch (e) {
-      return Left(AuthFailure(message: e.message, code: e.code));
     } catch (e) {
-      return Left(UnexpectedFailure(message: e.toString()));
+      return Left(failureFrom(e));
     }
   }
 
@@ -143,12 +117,8 @@ class MaterialsRepositoryImpl implements MaterialsRepository {
         pageSize: pageSize,
       );
       return Right(models.map((m) => m.toEntity()).toList());
-    } on ServerException catch (e) {
-      return Left(ServerFailure(message: e.message, code: e.code));
-    } on AuthException catch (e) {
-      return Left(AuthFailure(message: e.message, code: e.code));
     } catch (e) {
-      return Left(UnexpectedFailure(message: e.toString()));
+      return Left(failureFrom(e));
     }
   }
 
@@ -163,12 +133,8 @@ class MaterialsRepositoryImpl implements MaterialsRepository {
         pageSize: pageSize,
       );
       return Right(models.map((m) => m.toEntity()).toList());
-    } on ServerException catch (e) {
-      return Left(ServerFailure(message: e.message, code: e.code));
-    } on AuthException catch (e) {
-      return Left(AuthFailure(message: e.message, code: e.code));
     } catch (e) {
-      return Left(UnexpectedFailure(message: e.toString()));
+      return Left(failureFrom(e));
     }
   }
 
@@ -177,14 +143,8 @@ class MaterialsRepositoryImpl implements MaterialsRepository {
     try {
       final model = await remoteDataSource.getOrderByFolio(folioOrId);
       return Right(model.toEntity());
-    } on NotFoundException catch (e) {
-      return Left(NotFoundFailure(message: e.message, code: e.code));
-    } on ServerException catch (e) {
-      return Left(ServerFailure(message: e.message, code: e.code));
-    } on AuthException catch (e) {
-      return Left(AuthFailure(message: e.message, code: e.code));
     } catch (e) {
-      return Left(UnexpectedFailure(message: e.toString()));
+      return Left(failureFrom(e));
     }
   }
 
@@ -194,14 +154,8 @@ class MaterialsRepositoryImpl implements MaterialsRepository {
     try {
       final model = await remoteDataSource.cancelOrder(folioOrId, reason);
       return Right(model.toEntity());
-    } on NotFoundException catch (e) {
-      return Left(NotFoundFailure(message: e.message, code: e.code));
-    } on ServerException catch (e) {
-      return Left(ServerFailure(message: e.message, code: e.code));
-    } on AuthException catch (e) {
-      return Left(AuthFailure(message: e.message, code: e.code));
     } catch (e) {
-      return Left(UnexpectedFailure(message: e.toString()));
+      return Left(failureFrom(e));
     }
   }
 
@@ -212,14 +166,8 @@ class MaterialsRepositoryImpl implements MaterialsRepository {
     try {
       final models = await remoteDataSource.listReceipts(folioOrId);
       return Right(models.map((m) => m.toEntity()).toList());
-    } on NotFoundException catch (e) {
-      return Left(NotFoundFailure(message: e.message, code: e.code));
-    } on ServerException catch (e) {
-      return Left(ServerFailure(message: e.message, code: e.code));
-    } on AuthException catch (e) {
-      return Left(AuthFailure(message: e.message, code: e.code));
     } catch (e) {
-      return Left(UnexpectedFailure(message: e.toString()));
+      return Left(failureFrom(e));
     }
   }
 
@@ -244,14 +192,8 @@ class MaterialsRepositoryImpl implements MaterialsRepository {
         onProgress: onProgress,
       );
       return Right(model.toEntity());
-    } on NotFoundException catch (e) {
-      return Left(NotFoundFailure(message: e.message, code: e.code));
-    } on ServerException catch (e) {
-      return Left(ServerFailure(message: e.message, code: e.code));
-    } on AuthException catch (e) {
-      return Left(AuthFailure(message: e.message, code: e.code));
     } catch (e) {
-      return Left(UnexpectedFailure(message: e.toString()));
+      return Left(failureFrom(e));
     }
   }
 
@@ -262,12 +204,8 @@ class MaterialsRepositoryImpl implements MaterialsRepository {
     try {
       final model = await remoteDataSource.getConfig();
       return Right(model.toEntity());
-    } on ServerException catch (e) {
-      return Left(ServerFailure(message: e.message, code: e.code));
-    } on AuthException catch (e) {
-      return Left(AuthFailure(message: e.message, code: e.code));
     } catch (e) {
-      return Left(UnexpectedFailure(message: e.toString()));
+      return Left(failureFrom(e));
     }
   }
 }

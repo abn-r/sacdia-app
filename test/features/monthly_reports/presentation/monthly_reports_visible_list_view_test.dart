@@ -1,6 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sacdia_app/core/providers/riverpod_aliases.dart';
+import 'package:sacdia_app/features/auth/domain/entities/authorization_snapshot.dart';
+import 'package:sacdia_app/features/auth/domain/entities/user_entity.dart';
+import 'package:sacdia_app/features/auth/presentation/providers/auth_providers.dart';
+import 'package:sacdia_app/features/dashboard/domain/entities/dashboard_pending.dart';
+import 'package:sacdia_app/features/dashboard/presentation/providers/dashboard_pending_provider.dart';
 import 'package:sacdia_app/features/enrollment/domain/entities/enrollment.dart';
 import 'package:sacdia_app/features/enrollment/presentation/providers/enrollment_providers.dart';
 import 'package:sacdia_app/features/members/presentation/providers/members_providers.dart';
@@ -23,9 +28,30 @@ const _enrollment = Enrollment(
   status: EnrollmentStatus.active,
 );
 
+class _FakeAuth extends AuthNotifier {
+  _FakeAuth(this.permissions);
+
+  final List<String> permissions;
+
+  @override
+  Future<UserEntity?> build() async => UserEntity(
+        id: 'user-1',
+        email: 'persona@example.test',
+        authorization: AuthorizationSnapshot(effectivePermissions: permissions),
+      );
+}
+
 List<Override> _overrides(List<VisibleMonthlyReport> reports,
-        {ClubContext? club = _clubContext}) =>
+        {ClubContext? club = _clubContext,
+        List<String> permissions = const ['reports:read', 'reports:submit'],
+        PendingItem? pending}) =>
     [
+      dashboardPendingProvider.overrideWith(
+        (ref) async => pending == null
+            ? null
+            : DashboardPending(total: 1, urgent: 1, items: [pending]),
+      ),
+      authNotifierProvider.overrideWith(() => _FakeAuth(permissions)),
       clubContextProvider.overrideWith((ref) async => club),
       currentEnrollmentProvider.overrideWith((ref) async => _enrollment),
       monthlyReportsHistoryProvider.overrideWith((ref) async => reports),
@@ -118,6 +144,86 @@ void main() {
     expect(find.text('Listo para enviar'), findsOneWidget);
   });
 
+  group('last month, still not delivered (Inicio claims it)', () {
+    final last = DateTime(now.year, now.month - 1);
+    final overdue = PendingItem(
+      type: PendingItemType.monthlyReport,
+      count: 1,
+      severity: PendingSeverity.urgent,
+      reportStatus: PendingReportStatus.missing,
+      periodMonth: last.month,
+      periodYear: last.year,
+      daysLeft: -21,
+    );
+    final row = find.byKey(const Key('monthly-report-overdue-row'));
+
+    testWidgets('missing: its own row, above the current month',
+        (tester) async {
+      await pumpMonthlyReportsApp(
+        tester,
+        size: const Size(320, 700),
+        home: const MonthlyReportsVisibleListView(),
+        overrides: _overrides(const [], pending: overdue),
+      );
+      await settleMonthlyReports(tester);
+
+      expect(tester.takeException(), isNull);
+      expect(
+        find.descendant(
+          of: row,
+          matching:
+              find.text('${monthlyReportMonthName(last.month)} ${last.year}'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: row,
+          matching: find.textContaining('Venció hace 21 días · Sin empezar'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const Key('monthly-report-attention-row')),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('as a draft it is not repeated in the history', (tester) async {
+      await pumpMonthlyReportsApp(
+        tester,
+        home: const MonthlyReportsVisibleListView(),
+        overrides: _overrides(
+          [report('late', last.month, last.year, 'draft', pendingSections: 2)],
+          pending: overdue,
+        ),
+      );
+      await settleMonthlyReports(tester);
+
+      expect(row, findsOneWidget);
+      expect(
+        find.text('Venció hace 21 días · Borrador · faltan 2 secciones'),
+        findsOneWidget,
+      );
+      expect(find.byType(MonthlyReportHistoryRow), findsNothing);
+    });
+
+    testWidgets('who cannot fill it does not see the row', (tester) async {
+      await pumpMonthlyReportsApp(
+        tester,
+        home: const MonthlyReportsVisibleListView(),
+        overrides: _overrides(
+          const [],
+          permissions: const ['reports:read'],
+          pending: overdue,
+        ),
+      );
+      await settleMonthlyReports(tester);
+
+      expect(row, findsNothing);
+    });
+  });
+
   testWidgets('without a report this month the draft row invites to start it',
       (tester) async {
     await pumpMonthlyReportsApp(
@@ -128,6 +234,21 @@ void main() {
 
     expect(find.text('POR ATENDER'), findsOneWidget);
     expect(find.textContaining('Sin empezar'), findsOneWidget);
+  });
+
+  testWidgets('who cannot fill reports is not invited to start one',
+      (tester) async {
+    await pumpMonthlyReportsApp(
+      tester,
+      home: const MonthlyReportsVisibleListView(),
+      overrides: _overrides(
+        [report('old', 1, 2020, 'approved')],
+        permissions: const ['reports:read'],
+      ),
+    );
+
+    expect(find.text('POR ATENDER'), findsNothing);
+    expect(find.byType(MonthlyReportHistoryRow), findsOneWidget);
   });
 
   testWidgets('shows the empty state when there is nothing to show',

@@ -17,6 +17,7 @@ import '../../../../core/widgets/evidence_staging/image_source_dialog.dart';
 import '../../domain/entities/finance_category.dart';
 import '../../domain/entities/transaction.dart';
 import '../providers/finances_providers.dart';
+import '../utils/whole_amount.dart';
 import '../widgets/transaction_category_picker.dart';
 import '../widgets/transaction_evidence_picker.dart';
 import '../widgets/transaction_month_move_notice.dart';
@@ -157,30 +158,38 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
 
                     // Amount
                     _SectionLabel('finances.add_transaction.amount_label'.tr()),
+                    Text(
+                      'finances.add_transaction.amount_helper'.tr(),
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            color: context.sac.textSecondary,
+                          ),
+                    ),
                     const SizedBox(height: 6),
                     SacTextField(
                       controller: _amountController,
                       hint: 'finances.add_transaction.amount_hint'.tr(),
                       prefixText: '\$',
-                      keyboardType: const TextInputType.numberWithOptions(
-                        decimal: true,
-                      ),
+                      keyboardType: TextInputType.number,
                       textInputAction: TextInputAction.done,
-                      // The iOS decimal pad has no Done key: tapping outside is
+                      // The iOS number pad has no Done key: tapping outside is
                       // the only way to close it.
                       onTapOutside: (_) => FocusScope.of(context).unfocus(),
                       inputFormatters: [
-                        FilteringTextInputFormatter.allow(
-                          RegExp(r'^\d*\.?\d{0,2}'),
-                        ),
+                        // Separators stay visible so a pasted "1,250.50" is
+                        // rejected on save instead of becoming another amount.
+                        FilteringTextInputFormatter.allow(RegExp(r'[\d.,]')),
                       ],
                       validator: (v) {
                         if (v == null || v.isEmpty) {
                           return 'finances.add_transaction.amount_required'
                               .tr();
                         }
-                        final parsed = double.tryParse(v);
-                        if (parsed == null || parsed <= 0) {
+                        final parsed = parseWholeAmount(v);
+                        if (parsed == null) {
+                          return 'finances.add_transaction.amount_whole_only'
+                              .tr();
+                        }
+                        if (parsed <= 0) {
                           return 'finances.add_transaction.amount_invalid'.tr();
                         }
                         return null;
@@ -363,7 +372,8 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
       return;
     }
 
-    final amount = double.parse(_amountController.text);
+    final amount = parseWholeAmount(_amountController.text);
+    if (amount == null) return;
     final clubIdAsync = await ref.read(currentClubIdProvider.future);
     if (clubIdAsync == null) return;
 
@@ -371,7 +381,7 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
         await ref.read(transactionFormNotifierProvider.notifier).save(
               clubId: clubIdAsync,
               categoryId: _selectedCategory!.id,
-              amount: amount,
+              amount: amount.toDouble(),
               description: _descController.text.trim(),
               date: _selectedDate,
               year: selectedMonth.year,
@@ -498,6 +508,7 @@ class _TypeToggle extends StatelessWidget {
             label: 'finances.add_transaction.income'.tr(),
             icon: HugeIcons.strokeRoundedArrowDown01,
             color: FinanceTokens.incomeFill(context),
+            textColor: FinanceTokens.incomeText(context),
             isSelected: selected == TransactionType.income,
             onTap: () => onChanged(TransactionType.income),
           ),
@@ -508,6 +519,7 @@ class _TypeToggle extends StatelessWidget {
             label: 'finances.add_transaction.expense'.tr(),
             icon: HugeIcons.strokeRoundedArrowUp01,
             color: FinanceTokens.expenseFill(context),
+            textColor: FinanceTokens.expenseText(context),
             isSelected: selected == TransactionType.expense,
             onTap: () => onChanged(TransactionType.expense),
           ),
@@ -521,6 +533,7 @@ class _TypeChip extends StatelessWidget {
   final String label;
   final List<List<dynamic>> icon;
   final Color color;
+  final Color textColor;
   final bool isSelected;
   final VoidCallback onTap;
 
@@ -528,6 +541,7 @@ class _TypeChip extends StatelessWidget {
     required this.label,
     required this.icon,
     required this.color,
+    required this.textColor,
     required this.isSelected,
     required this.onTap,
   });
@@ -555,7 +569,7 @@ class _TypeChip extends StatelessWidget {
               icon: icon,
               size: 18,
               color: isSelected
-                  ? color
+                  ? textColor
                   : Theme.of(context).colorScheme.onSurfaceVariant,
             ),
             const SizedBox(width: 6),
@@ -565,7 +579,7 @@ class _TypeChip extends StatelessWidget {
                 fontSize: SacFontSize.titleSmall,
                 fontWeight: FontWeight.w700,
                 color: isSelected
-                    ? color
+                    ? textColor
                     : Theme.of(context).colorScheme.onSurfaceVariant,
               ),
             ),

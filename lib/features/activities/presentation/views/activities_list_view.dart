@@ -15,6 +15,7 @@ import 'package:sacdia_app/core/widgets/sac_filter_chip.dart';
 
 import 'package:sacdia_app/providers/catalogs_provider.dart';
 import 'package:sacdia_app/features/auth/domain/utils/authorization_utils.dart';
+import 'package:sacdia_app/features/auth/presentation/providers/acting_providers.dart';
 import 'package:sacdia_app/features/auth/presentation/providers/auth_providers.dart';
 import '../../../members/presentation/providers/members_providers.dart';
 import '../../../auth/domain/entities/pending_club_membership.dart';
@@ -275,8 +276,12 @@ class _ActivitiesListViewState extends ConsumerState<ActivitiesListView> {
         child: child!,
       ),
     );
-    if (picked == null) return;
-    final pickedDay = DateTime(picked.year, picked.month, picked.day);
+    if (picked != null) _goToDay(picked);
+  }
+
+  /// Selects [date] in the calendar strip when it is inside the year.
+  void _goToDay(DateTime date) {
+    final pickedDay = DateTime(date.year, date.month, date.day);
     final idx = _days.indexWhere((d) => _isSameDay(d, pickedDay));
     if (idx < 0) return;
     _selectedDate.value = pickedDay;
@@ -641,6 +646,20 @@ class _ActivitiesListViewState extends ConsumerState<ActivitiesListView> {
 
   @override
   Widget build(BuildContext context) {
+    // Un tutor no tiene `agenda:read` sobre el menor: se dice, no se pide.
+    final acting = ref.watch(actingDependentProvider);
+    if (acting != null) {
+      return Scaffold(
+        backgroundColor: context.sac.background,
+        body: SafeArea(
+          child: SacEmptyState(
+            icon: HugeIcons.strokeRoundedCalendar01,
+            title: 'activities.list.acting_title'.tr(),
+            body: 'activities.list.acting_body'.tr(),
+          ),
+        ),
+      );
+    }
     final clubCtxAsync = ref.watch(clubContextProvider);
     final resolvedClubId = widget.clubId ?? ref.watch(agendaClubIdProvider);
     final resolvedSectionId =
@@ -742,8 +761,9 @@ class _ActivitiesListViewState extends ConsumerState<ActivitiesListView> {
                                 ),
                               ).then((created) {
                                 // Si la actividad fue creada, refrescar la lista
-                                if (created == true && mounted) {
+                                if (created is DateTime && mounted) {
                                   ref.invalidate(clubActivitiesProvider);
+                                  _goToDay(created);
                                 }
                               });
                             },
@@ -808,35 +828,38 @@ class _ActivitiesListViewState extends ConsumerState<ActivitiesListView> {
                           ),
                           child: Material(
                             color: Colors.transparent,
-                            child: SacInkWell(
-                              borderRadius:
-                                  BorderRadius.circular(AppTheme.radiusSM),
-                              splashColor: isChronologicalView
-                                  ? Colors.white.withValues(alpha: 0.2)
-                                  : null,
-                              onTap: () {
-                                final next = !_isChronologicalView.value;
-                                if (next) _shouldScrollToToday = true;
-                                _isChronologicalView.value = next;
-                              },
-                              child: Semantics(
-                                button: true,
-                                label: 'activities.list.toggle_view'.tr(),
-                                toggled: isChronologicalView,
-                                child: ConstrainedBox(
-                                  constraints: const BoxConstraints(
-                                    minHeight: 44,
-                                    minWidth: 44,
-                                  ),
-                                  child: Center(
-                                    child: HugeIcon(
-                                      icon: isChronologicalView
-                                          ? HugeIcons.strokeRoundedCalendar01
-                                          : HugeIcons.strokeRoundedListView,
-                                      size: 20,
-                                      color: isChronologicalView
-                                          ? Colors.white
-                                          : c.textSecondary,
+                            child: MergeSemantics(
+                              child: SacInkWell(
+                                borderRadius:
+                                    BorderRadius.circular(AppTheme.radiusSM),
+                                splashColor: isChronologicalView
+                                    ? Colors.white.withValues(alpha: 0.2)
+                                    : null,
+                                onTap: () {
+                                  final next = !_isChronologicalView.value;
+                                  if (next) _shouldScrollToToday = true;
+                                  _isChronologicalView.value = next;
+                                },
+                                child: Semantics(
+                                  label: (isChronologicalView
+                                          ? 'activities.list.show_calendar'
+                                          : 'activities.list.show_list')
+                                      .tr(),
+                                  child: ConstrainedBox(
+                                    constraints: const BoxConstraints(
+                                      minHeight: 44,
+                                      minWidth: 44,
+                                    ),
+                                    child: Center(
+                                      child: HugeIcon(
+                                        icon: isChronologicalView
+                                            ? HugeIcons.strokeRoundedCalendar01
+                                            : HugeIcons.strokeRoundedListView,
+                                        size: 20,
+                                        color: isChronologicalView
+                                            ? Colors.white
+                                            : c.textSecondary,
+                                      ),
                                     ),
                                   ),
                                 ),
@@ -861,7 +884,7 @@ class _ActivitiesListViewState extends ConsumerState<ActivitiesListView> {
                   return ClipRect(
                     child: AnimatedSize(
                       duration: SacMotion.reduceMotionOf(context)
-                          ? Duration.zero
+                          ? SacMotion.reducedSize
                           : SacMotion.standard,
                       curve: SacMotion.easeInOut,
                       child: isChronologicalView
@@ -959,11 +982,12 @@ class _ActivitiesListViewState extends ConsumerState<ActivitiesListView> {
                                                         boxShadow: isSelected
                                                             ? [
                                                                 BoxShadow(
-                                                                  color: AppColors
-                                                                      .primary
+                                                                  color: SacAccent.of(
+                                                                          context)
+                                                                      .color
                                                                       .withValues(
-                                                                    alpha: 0.28,
-                                                                  ),
+                                                                          alpha:
+                                                                              0.28),
                                                                   blurRadius: 8,
                                                                   offset:
                                                                       const Offset(

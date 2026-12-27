@@ -1,3 +1,5 @@
+import 'package:easy_localization/easy_localization.dart';
+
 class MonthlyReportPeriod {
   final int month;
   final int year;
@@ -12,4 +14,11 @@ class MonthlyReportPeriod {
     final date = now ?? DateTime.now();
     return MonthlyReportPeriod(month: date.month, year: date.year);
   }
+}
+
+/// «Vence en 5 días», «Vence hoy» o «Venció hace 21 días».
+String monthlyReportDueLabel(int daysLeft) {
+  if (daysLeft == 0) return 'dashboard.pending.due_today'.tr();
+  if (daysLeft > 0) return 'dashboard.pending.due_in_days'.plural(daysLeft);
+  return 'dashboard.pending.overdue_days'.plural(-daysLeft);
 }

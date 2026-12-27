@@ -57,6 +57,22 @@ void main() {
     expect(groups.cancelled.map((o) => o.id), ['gone']);
   });
 
+  test('an order someone else made never asks the user to act', () {
+    final orders = [
+      testOrder(id: 'mine'),
+      testOrder(id: 'theirs', createdBy: 'user-2'),
+      testOrder(
+        id: 'theirs-again',
+        createdBy: 'user-2',
+        receipts: [testReceipt(status: MaterialReceiptStatus.rechazado)],
+      ),
+    ];
+    final groups = groupOrders(orders, userId: 'user-1');
+    expect(groups.attention.map((o) => o.id), ['mine']);
+    expect(groups.inProgress.map((o) => o.id),
+        unorderedEquals(['theirs', 'theirs-again']));
+  });
+
   test('newest first inside a group', () {
     final groups = groupOrders([
       testOrder(id: 'old', status: MaterialStatus.entregada),

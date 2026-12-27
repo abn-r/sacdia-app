@@ -17,7 +17,7 @@ final orderDetailProvider =
   final useCase = ref.read(getOrderDetailUseCaseProvider);
   final result = await useCase(GetOrderDetailParams(folioOrId: folioOrId));
   return result.fold(
-    (failure) => throw Exception(failure.message),
+    (failure) => throw failure,
     (order) => order,
   );
 });

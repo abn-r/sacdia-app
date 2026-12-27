@@ -229,6 +229,8 @@ class _ResourceDetailSheetState extends ConsumerState<ResourceDetailSheet> {
     final description = _resource.description;
 
     return DraggableScrollableSheet(
+      // Full height would cover the barrier and a tap outside would not close.
+      expand: false,
       initialChildSize: initialChildSize,
       minChildSize: 0.4,
       maxChildSize: 0.94,

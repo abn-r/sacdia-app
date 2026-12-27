@@ -21,14 +21,15 @@ import '../providers/history_provider.dart';
 import '../utils/order_presentation.dart';
 import '../widgets/order_row.dart';
 
-/// Entrada de "Pedidos": los pedidos del director agrupados por lo que hay
-/// que hacer con ellos, y "Nuevo pedido" fijo abajo que abre el catálogo.
+/// Entrada de "Pedidos": los de la sección (o solo los propios, según decida el
+/// servidor) agrupados por lo que hay que hacer con ellos, y "Nuevo pedido" fijo abajo que abre el catálogo.
 class OrderHistoryView extends ConsumerWidget {
   const OrderHistoryView({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final ordersAsync = ref.watch(historyProvider);
+    final canOrder = ref.watch(materialsCanOrderProvider);
     final c = context.sac;
 
     return Scaffold(
@@ -70,19 +71,20 @@ class OrderHistoryView extends ConsumerWidget {
                 ),
               ),
             ),
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: SacFrostedFooter(
-                child: SacButton.primary(
-                  key: const ValueKey('orders-new'),
-                  text: 'materials.history.new_order'.tr(),
-                  icon: HugeIcons.strokeRoundedAdd01,
-                  onPressed: () => context.push(RouteNames.materialsCatalog),
+            if (canOrder)
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: SacFrostedFooter(
+                  child: SacButton.primary(
+                    key: const ValueKey('orders-new'),
+                    text: 'materials.history.new_order'.tr(),
+                    icon: HugeIcons.strokeRoundedAdd01,
+                    onPressed: () => context.push(RouteNames.materialsCatalog),
+                  ),
                 ),
               ),
-            ),
           ],
         ),
       ),
@@ -101,15 +103,18 @@ class OrderHistoryView extends ConsumerWidget {
   }
 }
 
-class _OrdersList extends StatelessWidget {
+class _OrdersList extends ConsumerWidget {
   const _OrdersList({required this.orders, required this.onRefresh});
 
   final List<Order> orders;
   final Future<void> Function() onRefresh;
 
   @override
-  Widget build(BuildContext context) {
-    final groups = groupOrders(orders);
+  Widget build(BuildContext context, WidgetRef ref) {
+    final userId = ref.watch(materialsUserIdProvider);
+    final paysSection = ref.watch(materialsPaysSectionProvider);
+    final groups =
+        groupOrders(orders, userId: userId, paysSection: paysSection);
 
     Widget group(String key, String labelKey, List<Order> list) {
       if (list.isEmpty) return const SizedBox.shrink();
@@ -122,6 +127,8 @@ class _OrdersList extends StatelessWidget {
             OrderRow(
               key: ValueKey('order-${order.id}'),
               order: order,
+              mine: order.isMadeBy(userId),
+              canPay: paysSection || order.isMadeBy(userId),
               onTap: () =>
                   context.push(RouteNames.materialsOrderDetail(order.routeKey)),
             ),

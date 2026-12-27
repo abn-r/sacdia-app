@@ -24,6 +24,7 @@ import 'package:sacdia_app/core/widgets/status_progress/sac_grouped_section.dart
 
 import '../../domain/entities/activity_rsvp.dart';
 import '../providers/activities_providers.dart';
+import 'package:sacdia_app/core/utils/search_text.dart';
 
 enum _Filter { all, missing, present }
 
@@ -302,10 +303,10 @@ class _ActivityManualAttendanceViewState
         onRetry: _load,
       );
     }
-    final query = _query.trim().toLowerCase();
+    final query = _query.trim();
     final searched = query.isEmpty
         ? _members
-        : _members.where((m) => m.name.toLowerCase().contains(query)).toList();
+        : _members.where((m) => matchesSearch(m.name, query)).toList();
     final shown = [
       for (final m in searched)
         if (_matchesFilter(_selected.contains(m.userId)) ||

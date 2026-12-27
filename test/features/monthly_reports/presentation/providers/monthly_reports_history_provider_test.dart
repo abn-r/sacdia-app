@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sacdia_app/core/errors/failures.dart';
 import 'package:sacdia_app/features/enrollment/domain/entities/enrollment.dart';
 import 'package:sacdia_app/features/enrollment/presentation/providers/enrollment_providers.dart';
 import 'package:sacdia_app/features/members/presentation/providers/members_providers.dart';
@@ -92,6 +93,25 @@ void main() {
     );
 
     expect(await container.read(monthlyReportsHistoryProvider.future), isEmpty);
+  });
+
+  test('a failed enrollment is an error, not an empty history', () async {
+    final container = createTestContainer(
+      overrides: [
+        clubContextProvider.overrideWith(
+          (ref) async => const ClubContext(clubId: 1, sectionId: 1),
+        ),
+        currentEnrollmentProvider.overrideWith(
+          (ref) async => throw const AuthFailure(message: 'x', code: 403),
+        ),
+      ],
+    );
+    container.listen(monthlyReportsHistoryProvider, (_, __) {});
+
+    await expectLater(
+      container.read(monthlyReportsHistoryProvider.future),
+      throwsA(isA<AuthFailure>()),
+    );
   });
 
   test('without club context the multi-club list is used', () async {

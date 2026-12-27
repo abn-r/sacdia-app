@@ -11,9 +11,11 @@ import 'package:sacdia_app/features/activities/domain/entities/activity.dart';
 import 'package:sacdia_app/features/activities/presentation/providers/activities_providers.dart';
 import 'package:sacdia_app/features/activities/presentation/views/edit_activity_view.dart';
 import 'package:sacdia_app/features/activities/presentation/views/create_activity_view.dart';
+import 'package:sacdia_app/features/activities/presentation/widgets/activity_form_widgets.dart';
 import 'package:sacdia_app/features/members/presentation/providers/members_providers.dart';
 import 'package:sacdia_app/providers/catalogs_provider.dart';
 import 'package:sacdia_app/shared/models/catalogs/activity_type_model.dart';
+import 'package:sacdia_app/shared/models/catalogs/ecclesiastical_year_model.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../../../support/riverpod_test_support.dart';
 
@@ -277,6 +279,35 @@ void main() {
     expect(spy.lastPlatform, 1);
     expect(spy.lastImage, isNull);
   });
+
+  testWidgets('the date picker reaches December 31 of the ecclesiastical year',
+      (tester) async {
+    tester.view.physicalSize = const Size(400, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final year = DateTime.now().year;
+
+    await tester.pumpWidget(_app(
+      translations,
+      year: EcclesiasticalYearModel(
+        ecclesiasticalYearId: 1,
+        name: '$year',
+        // The API sends civil days as UTC midnight.
+        startDate: DateTime.utc(year),
+        endDate: DateTime.utc(year, 12, 31),
+        active: true,
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byType(ActivityDatePickerField).first);
+    await tester.pumpAndSettle();
+
+    final picker =
+        tester.widget<DatePickerDialog>(find.byType(DatePickerDialog));
+    expect(picker.lastDate, DateTime(year, 12, 31));
+  });
 }
 
 class _SpyCreateNotifier extends CreateActivityNotifier {
@@ -299,6 +330,7 @@ class _SpyCreateNotifier extends CreateActivityNotifier {
 Widget _app(
   Map<String, dynamic> translations, {
   Widget? home,
+  EcclesiasticalYearModel? year,
   List<Override> extraOverrides = const [],
 }) =>
     testProviderScope(
@@ -308,7 +340,7 @@ Widget _app(
             ActivityTypeModel(activityTypeId: 1, code: 'R', name: 'Regular'),
           ],
         ),
-        currentEcclesiasticalYearProvider.overrideWith((ref) async => null),
+        currentEcclesiasticalYearProvider.overrideWith((ref) async => year),
         clubContextProvider.overrideWith((ref) async => null),
         clubSectionsForActivityProvider.overrideWith((ref) async => []),
         ...extraOverrides,

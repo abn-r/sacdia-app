@@ -31,7 +31,10 @@ void main() {
     await pumpMaterials(
       tester,
       const OrderHistoryView(),
-      overrides: [historyProvider.overrideWith((ref) async => orders)],
+      overrides: [
+        materialsCanOrderProvider.overrideWith((ref) => true),
+        historyProvider.overrideWith((ref) async => orders),
+      ],
     );
 
     expect(find.text('Pedidos'), findsOneWidget); // top bar
@@ -50,11 +53,69 @@ void main() {
     expect(find.text('Nuevo pedido'), findsOneWidget);
   });
 
+  testWidgets(
+      'an order of the section says who made it and does not ask to pay',
+      (tester) async {
+    await pumpMaterials(
+      tester,
+      const OrderHistoryView(),
+      overrides: [
+        materialsUserIdProvider.overrideWith((ref) => 'user-1'),
+        historyProvider.overrideWith(
+          (ref) async => [
+            testOrder(
+              id: 'theirs',
+              createdBy: 'user-2',
+              requesterName: 'Ana López',
+            ),
+            testOrder(
+              id: 'mine',
+              status: MaterialStatus.enRevision,
+              requesterName: 'Luis Pérez',
+            ),
+          ],
+        ),
+      ],
+    );
+    expect(find.text('POR ATENDER'), findsNothing);
+    expect(find.text('Lo pidió Ana López'), findsOneWidget);
+    expect(find.text('Lo pidió Luis Pérez'), findsNothing);
+    expect(find.text('Aprobado: falta pagar'), findsOneWidget);
+    expect(find.text(r'Pagar $410.00'), findsNothing);
+    expect(find.text(r'$410.00'), findsNWidgets(2));
+  });
+
+  testWidgets('the treasury is asked to pay an order someone else made',
+      (tester) async {
+    await pumpMaterials(
+      tester,
+      const OrderHistoryView(),
+      overrides: [
+        materialsUserIdProvider.overrideWith((ref) => 'user-1'),
+        materialsPaysSectionProvider.overrideWith((ref) => true),
+        materialsCanOrderProvider.overrideWith((ref) => false),
+        historyProvider.overrideWith(
+          (ref) async => [
+            testOrder(createdBy: 'user-2', requesterName: 'Ana López'),
+          ],
+        ),
+      ],
+    );
+    expect(find.text('POR ATENDER'), findsOneWidget);
+    expect(find.text(r'Pagar $410.00'), findsOneWidget);
+    expect(find.text('Lo pidió Ana López'), findsOneWidget);
+    // The treasurer does not order.
+    expect(find.text('Nuevo pedido'), findsNothing);
+  });
+
   testWidgets('empty state keeps the new order button', (tester) async {
     await pumpMaterials(
       tester,
       const OrderHistoryView(),
-      overrides: [historyProvider.overrideWith((ref) async => [])],
+      overrides: [
+        materialsCanOrderProvider.overrideWith((ref) => true),
+        historyProvider.overrideWith((ref) async => []),
+      ],
     );
     expect(find.text('No hay pedidos'), findsOneWidget);
     expect(find.text('Nuevo pedido'), findsOneWidget);

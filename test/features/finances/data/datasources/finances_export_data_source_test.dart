@@ -82,7 +82,7 @@ void main() {
         month: 9,
         format: FinanceExportFormat.pdf,
       ),
-      throwsA(isA<ServerException>().having((e) => e.code, 'code', 403)),
+      throwsA(isA<AuthException>().having((e) => e.code, 'code', 403)),
     );
   });
 }

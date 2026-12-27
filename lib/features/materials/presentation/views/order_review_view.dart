@@ -35,6 +35,8 @@ import '../widgets/material_thumbs.dart';
 import '../widgets/materials_rows.dart';
 import '../widgets/order_action_sheets.dart';
 import '../widgets/payment_sheet.dart';
+import 'package:sacdia_app/features/materials/domain/entities/material_disponibilidad.dart';
+import 'package:sacdia_app/features/materials/domain/entities/order_line.dart';
 
 /// Detalle de un pedido por folio o ID: solo el estado actual arriba (con
 /// "Paso N de 4"; al tocarlo, la hoja con todos los estados), los productos y
@@ -65,12 +67,20 @@ class _OrderReviewViewState extends ConsumerState<OrderReviewView> {
     }
   }
 
+  bool _isMine(Order order) =>
+      order.isMadeBy(ref.read(materialsUserIdProvider));
+
+  bool _canPay(Order order) =>
+      ref.read(materialsPaysSectionProvider) || _isMine(order);
+
+  bool _canCancel(Order order) => order.isInReview && _isMine(order);
+
   Future<void> _openMenu(Order order) async {
     final folio = order.folioReferencia;
     final action = await showOrderMenuSheet(
       context,
       canCopyFolio: folio != null && folio.isNotEmpty,
-      canCancel: order.isInReview,
+      canCancel: _canCancel(order),
     );
     if (!mounted || action == null) return;
     switch (action) {
@@ -111,12 +121,15 @@ class _OrderReviewViewState extends ConsumerState<OrderReviewView> {
     final orderAsync = ref.watch(orderDetailProvider(widget.folioOrId));
     final cancelling = ref.watch(cancelOrderProvider).isLoading;
     final order = orderAsync.value;
+    ref.watch(materialsUserIdProvider);
+    ref.watch(materialsPaysSectionProvider);
     final c = context.sac;
 
     if (widget.showPaymentOnOpen &&
         !_paymentShown &&
         order != null &&
-        order.status == MaterialStatus.aprobada) {
+        order.status == MaterialStatus.aprobada &&
+        _canPay(order)) {
       _paymentShown = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _pay(order);
@@ -131,7 +144,9 @@ class _OrderReviewViewState extends ConsumerState<OrderReviewView> {
         backgroundColor: c.canvas,
         frosted: true,
         actions: [
-          if (order != null)
+          // Without a folio to copy or something to cancel the menu is empty.
+          if (order != null &&
+              ((order.folioReferencia ?? '').isNotEmpty || _canCancel(order)))
             SacPressable(
               listenOnly: true,
               child: IconButton(
@@ -203,8 +218,20 @@ class _OrderBody extends ConsumerWidget {
       return const _DetailSkeleton();
     }
 
-    final state = orderStatePresentation(context, order, receipts: receipts);
-    final attention = orderAttention(order, receipts: receipts);
+    // The section reads the order; who made it pays, or the treasury.
+    final mine = order.isMadeBy(ref.watch(materialsUserIdProvider));
+    final canPay = ref.watch(materialsPaysSectionProvider) || mine;
+    final state = orderStatePresentation(
+      context,
+      order,
+      receipts: receipts,
+      canPay: canPay,
+    );
+    final missing = orderAttention(order, receipts: receipts);
+    final attention = canPay ? missing : OrderAttention.none;
+    // When it asks someone else to pay the panel already names them.
+    final namedInPanel = !canPay && missing != OrderAttention.none;
+    final requester = mine || namedInPanel ? null : order.requesterName;
     final total = SacMoney.fromCentavos(order.totalCentavos);
     final hasFooter = attention != OrderAttention.none;
     final rejectedReason = state.rejectedReason;
@@ -258,6 +285,20 @@ class _OrderBody extends ConsumerWidget {
                   ),
                 ),
               ),
+              if (requester != null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 10, 24, 0),
+                  child: Text(
+                    'materials.order.requested_by'
+                        .tr(namedArgs: {'name': requester}),
+                    key: const ValueKey('order-requester'),
+                    style: TextStyle(
+                      fontSize: SacFontSize.bodySmall,
+                      height: 1.35,
+                      color: context.sac.textSecondary,
+                    ),
+                  ),
+                ),
               if (rejectedReason != null)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
@@ -273,8 +314,7 @@ class _OrderBody extends ConsumerWidget {
                     _LineRow(
                       key: ValueKey('line-${line.id}'),
                       title: line.product.title,
-                      detail:
-                          '${line.qty} × ${SacMoney.fromCentavos(line.priceCentavos)}',
+                      detail: _lineDetail(line),
                       amount: SacMoney.fromCentavos(line.lineTotalCentavos),
                     ),
                 ],
@@ -598,5 +638,28 @@ class _DetailSkeleton extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+/// "2 × $30.00", or what the field office could actually supply: without it the
+/// line total does not match the quantity shown.
+String _lineDetail(OrderLine line) {
+  final price = SacMoney.fromCentavos(line.priceCentavos);
+  final available = line.qtyDisponible;
+  switch (line.disponibilidad) {
+    case MaterialDisponibilidad.agotado:
+      return '${line.qty} · ${'materials.catalog.out_of_stock'.tr()}';
+    case MaterialDisponibilidad.parcial when available != null:
+      return 'materials.order.line_partial'.tr(
+        namedArgs: {
+          'available': '$available',
+          'qty': '${line.qty}',
+          'price': price,
+        },
+      );
+    case MaterialDisponibilidad.parcial:
+    case MaterialDisponibilidad.disponible:
+    case MaterialDisponibilidad.pendiente:
+      return '${line.qty} × $price';
   }
 }

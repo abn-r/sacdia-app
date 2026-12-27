@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:sacdia_app/core/animations/page_transitions.dart';
+import 'package:sacdia_app/core/authorization/generated/permission_keys.dart';
 import 'package:sacdia_app/core/config/route_names.dart';
 import 'package:sacdia_app/core/errors/failures.dart';
 import 'package:sacdia_app/core/errors/user_error_message.dart';
@@ -14,6 +15,11 @@ import 'package:sacdia_app/core/widgets/sac_error_state.dart';
 import 'package:sacdia_app/core/widgets/sac_snack_bar.dart';
 import 'package:sacdia_app/core/widgets/sac_top_bar.dart';
 import 'package:sacdia_app/core/widgets/status_progress/sac_grouped_section.dart';
+import 'package:sacdia_app/features/auth/domain/utils/authorization_utils.dart'
+    show hasAnyPermission;
+import 'package:sacdia_app/features/auth/presentation/providers/auth_providers.dart';
+import 'package:sacdia_app/features/dashboard/domain/entities/dashboard_pending.dart';
+import 'package:sacdia_app/features/dashboard/presentation/providers/dashboard_pending_provider.dart';
 import 'package:sacdia_app/features/enrollment/domain/entities/enrollment.dart';
 import 'package:sacdia_app/features/enrollment/presentation/providers/enrollment_providers.dart';
 import 'package:sacdia_app/features/members/presentation/providers/members_providers.dart';
@@ -32,8 +38,10 @@ class MonthlyReportsVisibleListView extends ConsumerWidget {
   const MonthlyReportsVisibleListView({super.key});
 
   Future<void> _refresh(WidgetRef ref) async {
+    ref.invalidate(currentEnrollmentProvider);
     ref.invalidate(visibleMonthlyReportsProvider);
     ref.invalidate(monthlyReportsByEnrollmentProvider);
+    ref.invalidate(dashboardPendingProvider);
     try {
       await ref.read(monthlyReportsHistoryProvider.future);
     } catch (_) {
@@ -97,20 +105,36 @@ class _HomeBody extends ConsumerWidget {
         current?.reportStatus == MonthlyReportStatus.draft ? current : null;
     // Sin informe del mes: quien tiene club puede empezarlo. Una lista
     // multi-club (coordinación) no tiene un club propio que preparar.
-    final canStart = current == null && hasClubContext;
-    final showAttention = draft != null || canStart;
+    // Solo quien puede llenarlo: el tesorero lo lee, no lo empieza.
+    final canFill = hasAnyPermission(
+      ref.watch(authNotifierProvider).value,
+      const {Permissions.reportsSubmit},
+    );
+    final canStart = current == null && hasClubContext && canFill;
+    // El mes que ya venció y sigue sin entregar: Inicio lo reclama con esta
+    // misma respuesta, así que aquí tiene que poder llenarse.
+    final overdue = hasClubContext && canFill
+        ? _overdueEntry(
+            ref.watch(dashboardPendingProvider).currentValue,
+            target,
+          )
+        : null;
+    final attention = [
+      if (overdue != null) overdue,
+      if (draft != null || canStart)
+        _AttentionEntry(
+          draft: draft,
+          month: target.month,
+          year: target.year,
+        ),
+    ];
+    final inAttention = {for (final entry in attention) entry.draft?.id};
     final history =
-        draft == null ? reports : reports.where((r) => r != draft).toList();
+        reports.where((report) => !inAttention.contains(report.id)).toList();
 
     final children = <Widget>[
-      if (showAttention)
-        MonthlyReportEntrance(
-          child: _AttentionSection(
-            draft: draft,
-            month: target.month,
-            year: target.year,
-          ),
-        ),
+      if (attention.isNotEmpty)
+        MonthlyReportEntrance(child: _AttentionSection(entries: attention)),
       if (history.isNotEmpty)
         MonthlyReportEntrance(
           index: 1,
@@ -125,7 +149,7 @@ class _HomeBody extends ConsumerWidget {
             ),
           ),
         )
-      else if (!showAttention)
+      else if (attention.isEmpty)
         MonthlyReportEntrance(
           index: 1,
           child: Padding(
@@ -146,20 +170,63 @@ class _HomeBody extends ConsumerWidget {
       children: children,
     );
   }
+
+  /// `null` si no hay informe pendiente, si es el del mes en curso (ya tiene su
+  /// fila) o si el informe del mes no se puede llenar (ya no es borrador).
+  _AttentionEntry? _overdueEntry(
+    DashboardPending? pending,
+    MonthlyReportPeriod target,
+  ) {
+    for (final item in pending?.items ?? const <PendingItem>[]) {
+      final month = item.periodMonth;
+      final year = item.periodYear;
+      if (item.type != PendingItemType.monthlyReport) continue;
+      if (month == null || year == null) continue;
+      if (month == target.month && year == target.year) continue;
+      VisibleMonthlyReport? report;
+      for (final candidate in reports) {
+        if (candidate.month == month && candidate.year == year) {
+          report = candidate;
+        }
+      }
+      if (report != null && report.reportStatus != MonthlyReportStatus.draft) {
+        continue;
+      }
+      return _AttentionEntry(
+        draft: report,
+        month: month,
+        year: year,
+        daysLeft: item.daysLeft,
+      );
+    }
+    return null;
+  }
 }
 
-/// «Por atender»: solo el borrador del mes en curso. Si el informe del mes
-/// todavía no existe, la fila lo crea al tocarla.
-class _AttentionSection extends ConsumerWidget {
+/// Un informe por llenar. `draft == null`: todavía no existe.
+class _AttentionEntry {
   final VisibleMonthlyReport? draft;
   final int month;
   final int year;
 
-  const _AttentionSection({
+  /// Solo el del mes anterior: días hasta el corte (negativo si ya venció).
+  final int? daysLeft;
+
+  const _AttentionEntry({
     required this.draft,
     required this.month,
     required this.year,
+    this.daysLeft,
   });
+}
+
+/// «Por atender»: el borrador del mes en curso y, encima, el del mes anterior
+/// si sigue sin entregar. Si el informe todavía no existe, la fila lo crea al
+/// tocarla.
+class _AttentionSection extends ConsumerWidget {
+  final List<_AttentionEntry> entries;
+
+  const _AttentionSection({required this.entries});
 
   void _open(BuildContext context, String reportId) {
     Navigator.push(
@@ -170,12 +237,19 @@ class _AttentionSection extends ConsumerWidget {
     );
   }
 
-  Future<void> _start(BuildContext context, WidgetRef ref) async {
+  Future<void> _start(
+    BuildContext context,
+    WidgetRef ref,
+    _AttentionEntry entry,
+  ) async {
     Enrollment? enrollment;
     try {
       enrollment = await ref.read(currentEnrollmentProvider.future);
-    } on Failure {
-      enrollment = null;
+    } on Failure catch (failure) {
+      if (!context.mounted) return;
+      SacSnackBar.show(context, userErrorMessage(failure),
+          isError: true, behavior: SnackBarBehavior.fixed);
+      return;
     }
     if (!context.mounted) return;
     final enrollmentId = enrollment?.endpointId;
@@ -189,8 +263,8 @@ class _AttentionSection extends ConsumerWidget {
         await ref.read(monthlyReportMutationProvider.notifier).getOrCreateDraft(
               MonthlyReportDraftParams(
                 enrollmentId: enrollmentId,
-                month: month,
-                year: year,
+                month: entry.month,
+                year: entry.year,
               ),
             );
     if (!context.mounted) return;
@@ -204,37 +278,46 @@ class _AttentionSection extends ConsumerWidget {
     _open(context, report.id);
   }
 
+  String _subtitle(_AttentionEntry entry) {
+    final draft = entry.draft;
+    final pending = draft?.pendingSections;
+    final daysLeft = entry.daysLeft;
+    final String state;
+    if (draft == null) {
+      state = 'monthly_reports.attention.not_started'.tr();
+    } else if (pending != null && pending > 0) {
+      state = 'monthly_reports.attention.draft_pending'.plural(pending);
+    } else {
+      state = 'monthly_reports.attention.draft'.tr();
+    }
+    if (daysLeft == null) return state;
+    return '${monthlyReportDueLabel(daysLeft)} · $state';
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final draft = this.draft;
     final busy = ref.watch(monthlyReportMutationProvider).isLoading;
-    final monthName = monthlyReportMonthName(month);
-    final pending = draft?.pendingSections;
-
-    final String subtitle;
-    if (draft == null) {
-      subtitle = 'monthly_reports.attention.not_started'.tr();
-    } else if (pending != null && pending > 0) {
-      subtitle = 'monthly_reports.attention.draft_pending'.plural(pending);
-    } else {
-      subtitle = 'monthly_reports.attention.draft'.tr();
-    }
 
     return SacGroupedSection(
       label: 'monthly_reports.attention.title'.tr(),
-      count: 1,
+      count: entries.length,
       children: [
-        MonthlyReportAttentionRow(
-          key: const Key('monthly-report-attention-row'),
-          title: '$monthName $year',
-          subtitle: subtitle,
-          busy: busy,
-          onTap: busy
-              ? null
-              : () => draft != null
-                  ? _open(context, draft.id)
-                  : _start(context, ref),
-        ),
+        for (final entry in entries)
+          MonthlyReportAttentionRow(
+            key: Key(
+              entry.daysLeft == null
+                  ? 'monthly-report-attention-row'
+                  : 'monthly-report-overdue-row',
+            ),
+            title: '${monthlyReportMonthName(entry.month)} ${entry.year}',
+            subtitle: _subtitle(entry),
+            busy: busy,
+            onTap: busy
+                ? null
+                : () => entry.draft != null
+                    ? _open(context, entry.draft!.id)
+                    : _start(context, ref, entry),
+          ),
       ],
     );
   }

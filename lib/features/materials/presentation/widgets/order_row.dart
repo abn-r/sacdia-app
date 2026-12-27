@@ -12,12 +12,25 @@ import '../utils/order_presentation.dart';
 import 'material_thumbs.dart';
 
 /// One order of the list: its products stacked, the state (icon and color
-/// say it, the text says it too), the folio whole and the amount.
+/// say it, the text says it too), the folio whole and the amount. An order
+/// someone else of the section made also says who.
 class OrderRow extends StatelessWidget {
-  const OrderRow({super.key, required this.order, required this.onTap});
+  const OrderRow({
+    super.key,
+    required this.order,
+    required this.onTap,
+    this.mine = true,
+    this.canPay = true,
+  });
 
   final Order order;
   final VoidCallback onTap;
+
+  /// The user made the order.
+  final bool mine;
+
+  /// The user pays the order: made it, or is the treasury of the section.
+  final bool canPay;
 
   /// Left inset of the dividers of a group of these rows.
   static const double dividerIndent = 14 + _thumbsWidth + 12;
@@ -26,19 +39,28 @@ class OrderRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.sac;
-    final style = orderRowStyle(context, order);
+    final style = orderRowStyle(context, order, canPay: canPay);
     final folio = order.folioReferencia?.trim() ?? '';
     final hasFolio = folio.isNotEmpty;
     final total = SacMoney.fromCentavos(order.totalCentavos);
     // "Pagar $410.00" already says the amount.
-    final showAmount = orderAttention(order) != OrderAttention.pay;
+    final showAmount = !canPay || orderAttention(order) != OrderAttention.pay;
+    final requester = mine ? null : order.requesterName;
+    final requesterText = requester == null
+        ? null
+        : 'materials.order.requested_by'.tr(namedArgs: {'name': requester});
     final folioText = hasFolio ? folio : 'materials.history.no_folio'.tr();
 
     return Semantics(
       container: true,
       button: true,
       excludeSemantics: true,
-      label: [style.label, folioText, if (showAmount) total].join('. '),
+      label: [
+        style.label,
+        folioText,
+        if (requesterText != null) requesterText,
+        if (showAmount) total,
+      ].join('. '),
       onTap: onTap,
       child: SacInkWell(
         onTap: onTap,
@@ -94,6 +116,15 @@ class OrderRow extends StatelessWidget {
                           color: hasFolio ? c.textSecondary : c.textTertiary,
                         ),
                       ),
+                      if (requesterText != null)
+                        Text(
+                          requesterText,
+                          style: TextStyle(
+                            fontSize: SacFontSize.bodySmall,
+                            height: 1.35,
+                            color: c.textSecondary,
+                          ),
+                        ),
                     ],
                   ),
                 ),
