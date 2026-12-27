@@ -89,7 +89,7 @@ void main() {
   test('the current class is the newest enrollment that is not expired', () {
     final enrolled = [
       _enrolled(12, 'EXPIRED', year: '2026'),
-      _enrolled(7, 'INVESTIDO', year: '2025'),
+      _enrolled(7, 'IN_PROGRESS', year: '2025'),
     ];
     final sections = buildClassCatalog(catalog: _catalog, enrolled: enrolled);
     final current = [
@@ -98,6 +98,25 @@ void main() {
 
     expect(currentClassOf(enrolled)?.id, 7);
     expect(current.map((e) => e.classId), [7]);
+  });
+
+  test('a class already invested is not the current one', () {
+    expect(currentClassOf([_enrolled(13, 'INVESTIDO')]), isNull);
+    expect(
+      currentClassOf([
+        _enrolled(13, 'INVESTIDO'),
+        _enrolled(14, 'IN_PROGRESS'),
+      ])?.id,
+      14,
+    );
+  });
+
+  test('the classes of the own club come first, in catalog order', () {
+    expect(
+      classesOfClubFirst(_catalog, 2).map((c) => c.id),
+      [7, 12, 13, 14, 1, 2, 3],
+    );
+    expect(classesOfClubFirst(_catalog, null), _catalog);
   });
 
   test('no enrollments: nothing is current', () {

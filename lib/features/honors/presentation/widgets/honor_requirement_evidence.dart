@@ -719,6 +719,7 @@ class RequirementEvidenceUploadingTileState
                   duration: SacMotion.standard,
                   child: showCheck
                       ? Container(
+                          alignment: Alignment.center,
                           key: const ValueKey('check'),
                           width: 30,
                           height: 30,

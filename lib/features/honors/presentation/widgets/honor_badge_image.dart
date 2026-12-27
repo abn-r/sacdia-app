@@ -63,6 +63,7 @@ class HonorBadgeImage extends StatelessWidget {
 
   Widget _fallback(BuildContext context) {
     return Container(
+      alignment: Alignment.center,
       width: width,
       height: height,
       decoration: BoxDecoration(

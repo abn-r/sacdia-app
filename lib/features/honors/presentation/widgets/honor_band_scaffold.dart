@@ -351,11 +351,12 @@ class HonorBandVeil extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final bar = SacTopBar.frostedInset(context);
     return Positioned(
       top: 0,
       left: 0,
       right: 0,
-      height: SacTopBar.frostedInset(context) + SacFrostedVeil.fadeExtension,
+      height: bar + SacFrostedVeil.fadeBelow(bar),
       child: IgnorePointer(
         child: AnimatedBuilder(
           animation: Listenable.merge([controller.frost, controller.surface]),

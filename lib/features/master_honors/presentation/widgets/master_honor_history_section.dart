@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:sacdia_app/core/config/route_names.dart';
+import 'package:sacdia_app/core/config/route_reach.dart';
 import 'package:sacdia_app/core/theme/app_colors.dart';
 import 'package:sacdia_app/core/theme/sac_colors.dart';
 import 'package:sacdia_app/features/master_honors/domain/entities/user_master_honor.dart';
@@ -86,7 +87,7 @@ class MasterHonorHistorySection extends ConsumerWidget {
   }
 }
 
-class _MasterHonorProfileSummary extends StatelessWidget {
+class _MasterHonorProfileSummary extends ConsumerWidget {
   const _MasterHonorProfileSummary({
     super.key,
     required this.honors,
@@ -97,10 +98,15 @@ class _MasterHonorProfileSummary extends StatelessWidget {
   final bool showHeader;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    // Without a club the full screen sends back home: no way in from here.
+    final canOpenAll =
+        ref.watch(canReachRouteProvider(RouteNames.homeMasterHonors));
     final awardedItems = _orderedMasterHonors(honors);
     final totalAwarded = awardedItems.length;
-    final label = totalAwarded == 1 ? 'Maestría' : 'Maestrías';
+    final label = totalAwarded == 1
+        ? 'master_honors.profile.count_one'.tr()
+        : 'master_honors.profile.count_other'.tr();
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
@@ -109,13 +115,8 @@ class _MasterHonorProfileSummary extends StatelessWidget {
         children: [
           if (showHeader) ...[
             Text(
-              'MAESTRÍAS',
-              style: TextStyle(
-                fontSize: SacFontSize.bodySmall,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 2.2,
-                color: context.sac.textTertiary,
-              ),
+              'master_honors.profile.section'.tr().toUpperCase(),
+              style: _sectionLabelStyle(context),
             ),
             const SizedBox(height: 16),
           ],
@@ -142,27 +143,28 @@ class _MasterHonorProfileSummary extends StatelessWidget {
                 ),
               ),
               const Spacer(),
-              GestureDetector(
-                onTap: () => context.push(RouteNames.homeMasterHonors),
-                child: Container(
-                  padding: const EdgeInsets.all(6),
-                  decoration: BoxDecoration(
-                    color: context.sac.surfaceVariant,
-                    borderRadius: BorderRadius.circular(AppTheme.radiusXS),
-                  ),
-                  child: HugeIcon(
-                    icon: HugeIcons.strokeRoundedGridView,
-                    size: 18,
-                    color: context.sac.textSecondary,
+              if (canOpenAll)
+                GestureDetector(
+                  onTap: () => context.push(RouteNames.homeMasterHonors),
+                  child: Container(
+                    padding: const EdgeInsets.all(6),
+                    decoration: BoxDecoration(
+                      color: context.sac.surfaceVariant,
+                      borderRadius: BorderRadius.circular(AppTheme.radiusXS),
+                    ),
+                    child: HugeIcon(
+                      icon: HugeIcons.strokeRoundedGridView,
+                      size: 18,
+                      color: context.sac.textSecondary,
+                    ),
                   ),
                 ),
-              ),
             ],
           ),
           const SizedBox(height: 12),
           if (awardedItems.isEmpty)
             Text(
-              'Aún no tienes maestrías',
+              'master_honors.profile.empty'.tr(),
               style: TextStyle(
                 fontSize: SacFontSize.bodyMedium,
                 color: context.sac.textTertiary,
@@ -172,7 +174,9 @@ class _MasterHonorProfileSummary extends StatelessWidget {
             SizedBox(
               height: 52,
               child: GestureDetector(
-                onTap: () => context.push(RouteNames.homeMasterHonors),
+                onTap: canOpenAll
+                    ? () => context.push(RouteNames.homeMasterHonors)
+                    : null,
                 child: ListView.separated(
                   scrollDirection: Axis.horizontal,
                   padding: EdgeInsets.zero,
@@ -228,19 +232,22 @@ class _MasterHonorHistoryLine extends StatelessWidget {
           ),
           if (honor.awardedAt != null)
             Text(
-              'Concedida: ${_formatShortDate(honor.awardedAt!)}',
+              'master_honors.profile.awarded_on'
+                  .tr(namedArgs: {'date': _formatShortDate(honor.awardedAt!)}),
               style:
                   TextStyle(fontSize: SacFontSize.labelSmall, color: tertiary),
             ),
           if (honor.revokedAt != null)
             Text(
-              'Revocada: ${_formatShortDate(honor.revokedAt!)}',
+              'master_honors.profile.revoked_on'
+                  .tr(namedArgs: {'date': _formatShortDate(honor.revokedAt!)}),
               style:
                   TextStyle(fontSize: SacFontSize.labelSmall, color: tertiary),
             ),
           if (honor.recoveredAt != null)
             Text(
-              'Recuperada: ${_formatShortDate(honor.recoveredAt!)}',
+              'master_honors.profile.recovered_on'.tr(
+                  namedArgs: {'date': _formatShortDate(honor.recoveredAt!)}),
               style:
                   TextStyle(fontSize: SacFontSize.labelSmall, color: tertiary),
             ),
@@ -269,13 +276,8 @@ class _MasterHonorProfileError extends StatelessWidget {
         children: [
           if (showHeader) ...[
             Text(
-              'MAESTRÍAS',
-              style: TextStyle(
-                fontSize: SacFontSize.bodySmall,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 2.2,
-                color: context.sac.textTertiary,
-              ),
+              'master_honors.profile.section'.tr().toUpperCase(),
+              style: _sectionLabelStyle(context),
             ),
             const SizedBox(height: 12),
           ],
@@ -288,7 +290,7 @@ class _MasterHonorProfileError extends StatelessWidget {
               ),
               const SizedBox(width: 8),
               Text(
-                'No pudimos cargar tus maestrías',
+                'master_honors.profile.load_error'.tr(),
                 style: TextStyle(
                   fontSize: SacFontSize.bodyMedium,
                   color: context.sac.textTertiary,
@@ -480,8 +482,18 @@ DateTime? _latestDate(UserMasterHonor honor) {
 String _statusLabel(UserMasterHonor honor) {
   final label = honor.displayStatusLabel.trim();
   if (label.isNotEmpty) return label;
-  return honor.isCurrent ? 'Vigente' : 'No vigente';
+  return honor.isCurrent
+      ? 'master_honors.profile.current'.tr()
+      : 'master_honors.card.lapsed'.tr();
 }
+
+/// Same look as the other section labels of the profile.
+TextStyle _sectionLabelStyle(BuildContext context) => TextStyle(
+      fontSize: SacFontSize.labelSmall,
+      fontWeight: FontWeight.w600,
+      color: context.sac.textTertiary,
+      letterSpacing: 0.8,
+    );
 
 Color _masterHonorAccentColor(UserMasterHonor honor) {
   return honor.isCurrent ? AppColors.secondary : AppColors.error;

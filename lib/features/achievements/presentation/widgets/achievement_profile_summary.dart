@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:sacdia_app/core/config/route_names.dart';
+import 'package:sacdia_app/core/config/route_reach.dart';
 import 'package:sacdia_app/core/theme/sac_colors.dart';
 
 import '../../domain/entities/user_achievement.dart';
@@ -49,7 +50,7 @@ class AchievementProfileSummary extends ConsumerWidget {
 
 // ── Data widget ───────────────────────────────────────────────────────────────────
 
-class _AchievementProfileData extends StatelessWidget {
+class _AchievementProfileData extends ConsumerWidget {
   final UserAchievementsResponse response;
 
   const _AchievementProfileData({
@@ -58,7 +59,10 @@ class _AchievementProfileData extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    // Without a club the full screen sends back home: no way in from here.
+    final canOpenAll =
+        ref.watch(canReachRouteProvider(RouteNames.homeAchievements));
     // Collect only unlocked achievements, preserving category order
     final unlockedItems = response.categories
         .expand((group) => group.achievements)
@@ -99,21 +103,22 @@ class _AchievementProfileData extends StatelessWidget {
               ),
               const Spacer(),
               // Grid icon button → achievements screen
-              GestureDetector(
-                onTap: () => context.push(RouteNames.homeAchievements),
-                child: Container(
-                  padding: const EdgeInsets.all(6),
-                  decoration: BoxDecoration(
-                    color: context.sac.surfaceVariant,
-                    borderRadius: BorderRadius.circular(AppTheme.radiusXS),
-                  ),
-                  child: HugeIcon(
-                    icon: HugeIcons.strokeRoundedGridView,
-                    size: 18,
-                    color: context.sac.textSecondary,
+              if (canOpenAll)
+                GestureDetector(
+                  onTap: () => context.push(RouteNames.homeAchievements),
+                  child: Container(
+                    padding: const EdgeInsets.all(6),
+                    decoration: BoxDecoration(
+                      color: context.sac.surfaceVariant,
+                      borderRadius: BorderRadius.circular(AppTheme.radiusXS),
+                    ),
+                    child: HugeIcon(
+                      icon: HugeIcons.strokeRoundedGridView,
+                      size: 18,
+                      color: context.sac.textSecondary,
+                    ),
                   ),
                 ),
-              ),
             ],
           ),
 
@@ -132,7 +137,9 @@ class _AchievementProfileData extends StatelessWidget {
             SizedBox(
               height: 52, // badge 44 + ring overflow
               child: GestureDetector(
-                onTap: () => context.push(RouteNames.homeAchievements),
+                onTap: canOpenAll
+                    ? () => context.push(RouteNames.homeAchievements)
+                    : null,
                 child: ListView.separated(
                   scrollDirection: Axis.horizontal,
                   padding: EdgeInsets.zero,
@@ -183,7 +190,7 @@ class _AchievementProfileError extends StatelessWidget {
           ),
           const SizedBox(width: 8),
           Text(
-            'No pudimos cargar tus logros',
+            'achievements.errors.load_mine'.tr(),
             style: TextStyle(
               fontSize: SacFontSize.bodyMedium,
               color: context.sac.textTertiary,

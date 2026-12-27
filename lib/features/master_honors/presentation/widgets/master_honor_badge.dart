@@ -1,3 +1,4 @@
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:sacdia_app/core/theme/sac_colors.dart';
 import 'package:hugeicons/hugeicons.dart';
@@ -81,7 +82,9 @@ class MasterHonorBadge extends StatelessWidget {
     if (honor.displayStatusLabel.trim().isNotEmpty) {
       return honor.displayStatusLabel;
     }
-    return honor.isCurrent ? 'Vigente' : 'No vigente';
+    return honor.isCurrent
+        ? 'master_honors.profile.current'.tr()
+        : 'master_honors.card.lapsed'.tr();
   }
 
   String _initials(String name) {

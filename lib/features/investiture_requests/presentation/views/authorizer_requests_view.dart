@@ -1,3 +1,7 @@
+import 'dart:async';
+
+import 'package:sacdia_app/features/camporees/presentation/providers/camporees_providers.dart';
+import 'package:sacdia_app/features/camporees/presentation/widgets/camporee_judge_entry_card.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -25,6 +29,7 @@ import '../utils/investiture_dates.dart';
 import '../widgets/investiture_message_state.dart';
 import '../widgets/investiture_rows.dart';
 import '../widgets/investiture_skeleton.dart';
+import 'package:sacdia_app/features/notifications/presentation/providers/unread_notifications_count_provider.dart';
 
 const _i18n = 'investiture_requests.authorizer';
 
@@ -51,8 +56,18 @@ class AuthorizerRequestsView extends ConsumerWidget {
     );
     final yearAsync = ref.watch(currentEcclesiasticalYearProvider);
     final year = yearAsync.value;
-    final header =
-        asHome ? ClubLessHomeHeader(sectionTitle: tr('$_i18n.title')) : null;
+    // The club-less home also carries the judge entry, in every state.
+    final header = asHome
+        ? Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              ClubLessHomeHeader(sectionTitle: tr('$_i18n.title')),
+              const CamporeeJudgeEntryCard(
+                padding: EdgeInsets.fromLTRB(20, 8, 20, 0),
+              ),
+            ],
+          )
+        : null;
 
     final Widget body;
     if (!allowed) {
@@ -142,6 +157,11 @@ class _RequestsBody extends ConsumerWidget {
 
     Future<void> refresh() async {
       ref.invalidate(authorizerRequestsProvider(yearId));
+      if (header != null) {
+        ref.invalidate(camporeeJudgeAssignmentsProvider);
+        unawaited(
+            ref.read(unreadNotificationsCountProvider.notifier).refresh());
+      }
       try {
         await ref.read(authorizerRequestsProvider(yearId).future);
       } catch (_) {

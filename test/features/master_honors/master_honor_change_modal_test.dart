@@ -2,9 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sacdia_app/features/master_honors/presentation/providers/master_honor_modal_queue_provider.dart';
 import 'package:sacdia_app/features/master_honors/presentation/widgets/master_honor_change_modal.dart';
+import '../../support/l10n_test_support.dart';
 import '../../support/riverpod_test_support.dart';
 
 void main() {
+  setUpAll(loadSpanishTranslations);
+
   Widget wrap(Widget child) {
     return MaterialApp(
       home: Scaffold(body: child),
@@ -26,7 +29,7 @@ void main() {
 
     expect(find.text('¡Nueva maestría para tu banda!'), findsOneWidget);
     expect(
-      find.text('Tu banda suma la maestría Maestría en Acuática.'),
+      find.text('Tu banda suma «Maestría en Acuática».'),
       findsOneWidget,
     );
   });

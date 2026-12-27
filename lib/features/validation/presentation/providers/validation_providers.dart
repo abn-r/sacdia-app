@@ -44,7 +44,7 @@ final validationHistoryProvider = FutureProvider.autoDispose
       cancelToken: cancelToken,
     );
     return result.fold(
-      (failure) => throw Exception(failure.message),
+      (failure) => throw failure,
       (history) => history,
     );
   },
@@ -80,7 +80,7 @@ final eligibilityProvider =
       cancelToken: cancelToken,
     );
     return result.fold(
-      (failure) => throw Exception(failure.message),
+      (failure) => throw failure,
       (r) => r,
     );
   },

@@ -1,10 +1,13 @@
+import '../utils/honor_submission_readiness.dart';
 import 'dart:io';
 
 import 'package:dio/dio.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
+import '../../../auth/presentation/providers/acting_providers.dart';
 import '../../../auth/presentation/providers/auth_providers.dart';
+import '../../../../core/config/route_access.dart';
 import '../../../../core/errors/failures.dart';
 import '../../../../core/providers/keep_alive_during.dart';
 import '../../../../core/widgets/instructor_selection.dart';
@@ -39,6 +42,7 @@ import '../../domain/usecases/upload_requirement_evidence.dart';
 import '../../domain/usecases/delete_requirement_evidence.dart';
 import '../../../members/presentation/providers/members_providers.dart';
 import '../../../../core/utils/extensions.dart' show AsyncValueExtensions;
+import 'package:sacdia_app/core/utils/search_text.dart';
 
 /// Provider para el data source remoto de especialidades
 final honorsRemoteDataSourceProvider = Provider<HonorsRemoteDataSource>((ref) {
@@ -125,7 +129,7 @@ final honorCategoriesProvider =
       await getHonorCategories(const NoParams(), cancelToken: cancelToken);
 
   return result.fold(
-    (failure) => throw Exception(failure.message),
+    (failure) => throw failure,
     (categories) => categories,
   );
 });
@@ -156,7 +160,7 @@ final honorsProvider = FutureProvider.autoDispose
   final result = await getHonors(params, cancelToken: cancelToken);
 
   return result.fold(
-    (failure) => throw Exception(failure.message),
+    (failure) => throw failure,
     (honors) => honors,
   );
 });
@@ -186,7 +190,7 @@ final userHonorsProvider =
       cancelToken: cancelToken);
 
   return result.fold(
-    (failure) => throw Exception(failure.message),
+    (failure) => throw failure,
     (userHonors) => userHonors,
   );
 });
@@ -277,7 +281,7 @@ final honorsGroupedByCategoryProvider =
         cancelToken: cancelToken,
       );
       return result.fold(
-        (failure) => throw Exception(failure.message),
+        (failure) => throw failure,
         (groups) => groups,
       );
     },
@@ -316,6 +320,9 @@ class HonorEvidenceActionsNotifier extends AsyncNotifier<void> {
   @override
   Future<void> build() async {}
 
+  // The evidence screen only `ref.read`s this notifier. Without keeping it
+  // alive it is disposed mid-upload, and a file that did reach the server is
+  // reported as failed (see keepAliveDuring).
   Future<bool> uploadFile({
     required String userId,
     required int honorId,
@@ -323,33 +330,34 @@ class HonorEvidenceActionsNotifier extends AsyncNotifier<void> {
     required String fileName,
     HonorFileUploadField uploadField = HonorFileUploadField.images,
     bool skipInvalidation = false,
-  }) async {
-    state = const AsyncValue.loading();
+  }) =>
+      ref.keepAliveDuring(() async {
+        state = const AsyncValue.loading();
 
-    final result = await ref.read(uploadHonorFileProvider)(
-      UploadHonorFileParams(
-        userId: userId,
-        honorId: honorId,
-        file: file,
-        fileName: fileName,
-        uploadField: uploadField,
-      ),
-    );
+        final result = await ref.read(uploadHonorFileProvider)(
+          UploadHonorFileParams(
+            userId: userId,
+            honorId: honorId,
+            file: file,
+            fileName: fileName,
+            uploadField: uploadField,
+          ),
+        );
 
-    return result.fold(
-      (failure) {
-        state = AsyncValue.error(failure.message, StackTrace.current);
-        return false;
-      },
-      (_) {
-        state = const AsyncValue.data(null);
-        if (!skipInvalidation) {
-          invalidateHonorEvidence(honorId);
-        }
-        return true;
-      },
-    );
-  }
+        return result.fold(
+          (failure) {
+            state = AsyncValue.error(failure.message, StackTrace.current);
+            return false;
+          },
+          (_) {
+            state = const AsyncValue.data(null);
+            if (!skipInvalidation) {
+              invalidateHonorEvidence(honorId);
+            }
+            return true;
+          },
+        );
+      });
 
   void invalidateHonorEvidence(int honorId) {
     ref.invalidate(userHonorsProvider);
@@ -399,31 +407,32 @@ class HonorEvidenceActionsNotifier extends AsyncNotifier<void> {
     required String userId,
     required UserHonor userHonor,
     required String imageUrl,
-  }) async {
-    state = const AsyncValue.loading();
+  }) =>
+      ref.keepAliveDuring(() async {
+        state = const AsyncValue.loading();
 
-    final updatedImages =
-        userHonor.images.where((url) => url != imageUrl).toList();
+        final updatedImages =
+            userHonor.images.where((url) => url != imageUrl).toList();
 
-    final result = await ref.read(honorsRepositoryProvider).updateUserHonor(
-      userId,
-      userHonor.honorId,
-      {'images': updatedImages},
-    );
+        final result = await ref.read(honorsRepositoryProvider).updateUserHonor(
+          userId,
+          userHonor.honorId,
+          {'images': updatedImages},
+        );
 
-    return result.fold(
-      (failure) {
-        state = AsyncValue.error(failure.message, StackTrace.current);
-        return false;
-      },
-      (_) {
-        state = const AsyncValue.data(null);
-        ref.invalidate(userHonorsProvider);
-        ref.invalidate(userHonorForHonorProvider(userHonor.honorId));
-        return true;
-      },
-    );
-  }
+        return result.fold(
+          (failure) {
+            state = AsyncValue.error(failure.message, StackTrace.current);
+            return false;
+          },
+          (_) {
+            state = const AsyncValue.data(null);
+            ref.invalidate(userHonorsProvider);
+            ref.invalidate(userHonorForHonorProvider(userHonor.honorId));
+            return true;
+          },
+        );
+      });
 }
 
 final honorEvidenceActionsNotifierProvider =
@@ -905,7 +914,7 @@ final honorByIdProvider =
 /// call `ref.invalidate(allHonorsProvider)`.
 final filteredHonorsProvider =
     Provider.autoDispose<AsyncValue<List<Honor>>>((ref) {
-  final query = ref.watch(searchQueryProvider).toLowerCase();
+  final query = foldSearchText(ref.watch(searchQueryProvider));
   final activeClubTypeAsync = ref.watch(activeHonorCatalogClubTypeIdProvider);
   final categoryId = ref.watch(selectedCategoryProvider);
   final allHonorsAsync = ref.watch(allHonorsProvider);
@@ -936,9 +945,7 @@ final filteredHonorsProvider =
 
     // Text search — only applied when query is at least 2 chars
     if (query.length < 2) return byCategory;
-    return byCategory
-        .where((h) => h.name.toLowerCase().contains(query))
-        .toList();
+    return byCategory.where((h) => matchesSearch(h.name, query)).toList();
   });
 });
 
@@ -1012,7 +1019,7 @@ final honorRequirementsProvider = FutureProvider.autoDispose
       cancelToken: cancelToken);
 
   return result.fold(
-    (failure) => throw Exception(failure.message),
+    (failure) => throw failure,
     (requirements) => requirements,
   );
 });
@@ -1042,28 +1049,38 @@ final userHonorProgressProvider = FutureProvider.autoDispose
       cancelToken: cancelToken);
 
   return result.fold(
-    (failure) => throw Exception(failure.message),
+    (failure) => throw failure,
     (progress) => progress,
   );
 });
 
-/// Provider derivado que computa stats de progreso a partir de [userHonorProgressProvider].
-///
-/// Retorna un record con: total, completed, percentage.
-/// Es un [Provider] síncrono que reactivamente recalcula cuando cambia el progreso.
+/// Avance de la tarjeta de una especialidad inscrita, con la misma cuenta que
+/// su pantalla de trabajo ([computeHonorSubmissionReadiness]): requisitos de
+/// primer nivel, donde «elige 3 de 5» se cumple con 3 y un padre por sus incisos.
+/// Contar las filas de progreso sumaba padres e incisos que ya no hacen falta.
 final honorProgressStatsProvider =
     Provider.family<({int total, int completed, double percentage}), int>(
         (ref, honorId) {
-  final progressAsync = ref.watch(userHonorProgressProvider(honorId));
+  const none = (total: 0, completed: 0, percentage: 0.0);
+  final requirements = ref
+      .watch(honorRequirementsProvider(honorId))
+      .maybeWhen(data: (list) => list, orElse: () => null);
+  final progress = ref
+      .watch(userHonorProgressProvider(honorId))
+      .maybeWhen(data: (list) => list, orElse: () => null);
+  if (requirements == null || progress == null) return none;
 
-  return progressAsync.maybeWhen(
-    data: (list) {
-      final total = list.length;
-      final completed = list.where((p) => p.completed).length;
-      final percentage = total > 0 ? completed / total : 0.0;
-      return (total: total, completed: completed, percentage: percentage);
-    },
-    orElse: () => (total: 0, completed: 0, percentage: 0.0),
+  final readiness = computeHonorSubmissionReadiness(
+    requirements: requirements,
+    progress: progress,
+    // Ni la fecha ni el modo cambian la cuenta de requisitos.
+    completedAt: null,
+    mode: HonorCompletionMode.inApp,
+  );
+  return (
+    total: readiness.totalCount,
+    completed: readiness.doneCount,
+    percentage: readiness.fraction,
   );
 });
 
@@ -1123,3 +1140,11 @@ class RequirementProgressNotifier
 final requirementProgressNotifierProvider = AsyncNotifierProvider.autoDispose
     .family<RequirementProgressNotifier, List<UserHonorRequirementProgress>?,
         int>(RequirementProgressNotifier.new);
+
+/// ¿Este perfil puede proponer instructor? Ni el tutor que ve el perfil de un
+/// menor ni el teléfono vinculado tienen `member:write`.
+final canProposeInstructorProvider = Provider.autoDispose<bool>(
+  (ref) =>
+      ref.watch(routeAccessProvider).canProposeInstructor &&
+      ref.watch(actingDependentProvider) == null,
+);

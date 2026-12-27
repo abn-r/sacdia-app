@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sacdia_app/core/auth/acting_for_session.dart';
+import 'package:sacdia_app/core/config/route_access.dart';
 import 'package:sacdia_app/core/widgets/sac_button.dart';
 import 'package:sacdia_app/core/widgets/sac_error_state.dart';
 import 'package:sacdia_app/core/widgets/sac_skeleton.dart';
+import 'package:sacdia_app/features/auth/presentation/providers/acting_providers.dart';
 import 'package:sacdia_app/features/honors/domain/entities/honor.dart';
 import 'package:sacdia_app/features/honors/domain/entities/honor_category.dart';
 import 'package:sacdia_app/features/honors/domain/entities/honor_requirement.dart';
@@ -135,6 +138,8 @@ void main() {
     List<HonorRequirement>? requirements,
     List<UserHonorRequirementProgress> progress = const [],
     Future<List<HonorRequirement>> Function()? requirementsLoader,
+    ActingDependent? acting,
+    bool linkedDevice = false,
   }) async {
     tester.view.physicalSize = const Size(800, 2400);
     tester.view.devicePixelRatio = 1;
@@ -162,6 +167,9 @@ void main() {
           requirementProgressNotifierProvider(7)
               .overrideWith(() => _RecordingProgressNotifier(7, bulkCalls)),
           submitValidationProvider.overrideWith(() => submitNotifier),
+          actingDependentProvider.overrideWithValue(acting),
+          routeAccessProvider
+              .overrideWithValue(RouteAccess(isLinkedDevice: linkedDevice)),
         ],
         child: const MaterialApp(
           home: HonorRequirementsView(
@@ -580,6 +588,30 @@ void main() {
       );
       expect(find.byKey(const ValueKey('honor-submit-button')), findsNothing);
     });
+
+    // An under-13 child has no account: the guardian viewing the profile and
+    // the linked phone are the only ones who can send the honor.
+    for (final (label, acting, linkedDevice) in [
+      ('a guardian', const ActingDependent(userId: 'ana'), false),
+      ('the linked phone', null, true),
+    ]) {
+      testWidgets('$label can send the honor of a minor', (tester) async {
+        await pumpView(
+          tester,
+          userHonorValue: userHonor(completedAt: DateTime(2026, 6, 20)),
+          requirements: [_req(1)],
+          progress: [_done(1)],
+          acting: acting,
+          linkedDevice: linkedDevice,
+        );
+
+        await tester.tap(find.byKey(const ValueKey('honor-submit-button')));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+
+        expect(submitNotifier.calls.single.id, 77);
+      });
+    }
 
     testWidgets('under review: badge and hint, no button, read-only sheet',
         (tester) async {

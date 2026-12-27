@@ -45,7 +45,7 @@ final achievementsCatalogProvider =
   final result = await repository.getAchievements();
 
   return result.fold(
-    (failure) => throw Exception(failure.message),
+    (failure) => throw failure,
     (groups) => groups,
   );
 });
@@ -72,7 +72,7 @@ final userAchievementsProvider =
   final result = await repository.getUserAchievements();
 
   return result.fold(
-    (failure) => throw Exception(failure.message),
+    (failure) => throw failure,
     (response) => response,
   );
 });
@@ -90,7 +90,7 @@ final achievementCategoriesProvider =
   final result = await repository.getCategories();
 
   return result.fold(
-    (failure) => throw Exception(failure.message),
+    (failure) => throw failure,
     (categories) => categories,
   );
 });

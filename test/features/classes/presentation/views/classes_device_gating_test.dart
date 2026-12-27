@@ -25,7 +25,7 @@ import '../../../../support/l10n_test_support.dart';
 import '../../../../support/riverpod_test_support.dart';
 
 /// Cuenta de club con asignación activa: el único caso en que el menú
-/// «Inscribir clase anterior» existe para una cuenta.
+/// «Inscribirme a una clase» existe para una cuenta.
 class _AccountAuth extends AuthNotifier {
   @override
   Future<UserEntity?> build() async => const UserEntity(
@@ -129,7 +129,7 @@ void main() {
         auth: _DeviceWithGrantAuth.new,
       );
 
-      expect(find.text('Inscribirme a otra clase'), findsNothing);
+      expect(find.text('Inscribirme a una clase'), findsNothing);
       expect(find.byTooltip('Más opciones'), findsNothing);
       expect(find.text('EXPLORAR'), findsNothing);
       expect(find.text('Clases por club'), findsNothing);
@@ -149,7 +149,7 @@ void main() {
       );
 
       expect(find.byTooltip('Más opciones'), findsOneWidget);
-      expect(find.text('Inscribirme a otra clase'), findsOneWidget);
+      expect(find.text('Inscribirme a una clase'), findsOneWidget);
       expect(find.text('EXPLORAR'), findsOneWidget);
       expect(find.text('Clases por club'), findsOneWidget);
     });

@@ -185,9 +185,8 @@ class _AchievementDetailSheetState extends ConsumerState<AchievementDetailSheet>
                               if (!isSecret) ...[
                                 AchievementDetailChip(
                                   label: 'achievements.views.detail_points'
-                                      .tr(namedArgs: {
-                                    'points': '${achievement.points}',
-                                  }),
+                                      .plural(achievement.points,
+                                          name: 'points'),
                                   foreground: accent,
                                   background: accent.withValues(alpha: 0.12),
                                 ),

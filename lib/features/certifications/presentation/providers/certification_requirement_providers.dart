@@ -459,7 +459,7 @@ final certificationActivityOptionsProvider = FutureProvider.autoDispose.family<
             cancelToken: cancelToken,
           );
   return result.fold(
-    (failure) => throw Exception(failure.message),
+    (failure) => throw failure,
     (options) => options,
   );
 });

@@ -18,6 +18,7 @@ import 'package:sacdia_app/features/classes/presentation/widgets/enroll_previous
 import 'package:sacdia_app/providers/catalogs_provider.dart';
 import 'package:sacdia_app/shared/models/catalogs/ecclesiastical_year_model.dart';
 import 'package:sacdia_app/core/theme/app_theme.dart';
+import 'package:sacdia_app/features/classes/presentation/catalog/class_catalog.dart';
 
 /// Sheet modal para inscribir al usuario en una clase que completó antes de
 /// unirse a la aplicación.
@@ -171,7 +172,7 @@ class _EnrollPreviousClassSheetState
             const SizedBox(width: 8),
             Expanded(
               child: Text(
-                'No se pudo determinar el año eclesiástico actual',
+                'classes.enroll_sheet.year_unknown'.tr(),
                 style: TextStyle(
                     fontSize: SacFontSize.bodyMedium, color: AppColors.error),
               ),
@@ -197,7 +198,7 @@ class _EnrollPreviousClassSheetState
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    'No se pudo determinar el año eclesiástico actual',
+                    'classes.enroll_sheet.year_unknown'.tr(),
                     style: TextStyle(
                         fontSize: SacFontSize.bodyMedium,
                         color: c.textSecondary),
@@ -228,7 +229,7 @@ class _EnrollPreviousClassSheetState
                   color: AppColors.secondary),
               const SizedBox(width: 8),
               Text(
-                'Año eclesiástico: ',
+                '${'classes.enroll_sheet.year_label'.tr()} ',
                 style: TextStyle(
                     fontSize: SacFontSize.bodyMedium, color: c.textSecondary),
               ),
@@ -268,7 +269,7 @@ class _EnrollPreviousClassSheetState
             ),
             const SizedBox(height: 12),
             Text(
-              'Error al cargar clases',
+              'classes.enroll_sheet.load_error'.tr(),
               style: TextStyle(
                 fontWeight: FontWeight.w600,
                 color: c.text,
@@ -283,20 +284,29 @@ class _EnrollPreviousClassSheetState
             ),
             const SizedBox(height: 16),
             SacButton.outline(
-              text: 'Reintentar',
+              text: 'common.retry'.tr(),
               icon: HugeIcons.strokeRoundedRefresh,
               onPressed: () => ref.invalidate(allClassesProvider),
             ),
           ],
         ),
       ),
-      data: (classes) {
+      data: (catalog) {
+        final classes = classesOfClubFirst(
+          catalog,
+          ref
+              .watch(authNotifierProvider)
+              .value
+              ?.authorization
+              ?.activeGrant
+              ?.clubTypeId,
+        );
         if (classes.isEmpty) {
           return Padding(
             padding: const EdgeInsets.symmetric(vertical: 32),
             child: Center(
               child: Text(
-                'No hay clases disponibles en el catálogo',
+                'classes.enroll_sheet.empty'.tr(),
                 style: TextStyle(
                     fontSize: SacFontSize.titleSmall, color: c.textSecondary),
                 textAlign: TextAlign.center,
@@ -315,7 +325,7 @@ class _EnrollPreviousClassSheetState
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Selecciona una clase',
+              'classes.enroll_sheet.pick'.tr(),
               style: TextStyle(
                 fontSize: SacFontSize.bodyMedium,
                 fontWeight: FontWeight.w600,
@@ -481,7 +491,7 @@ class _EnrollPreviousClassSheetState
             ],
             const SizedBox(height: 20),
             SacButton.primary(
-              text: 'Inscribirse',
+              text: 'classes.enroll_sheet.submit'.tr(),
               icon: HugeIcons.strokeRoundedSchool,
               isLoading: _isSubmitting,
               isEnabled: canSubmit,
@@ -507,7 +517,7 @@ class _EnrollPreviousClassSheetState
             ),
             const SizedBox(height: 16),
             Text(
-              'Debés iniciar sesión para inscribir una clase anterior',
+              'classes.enroll_sheet.sign_in'.tr(),
               style: TextStyle(
                 fontSize: SacFontSize.titleMedium,
                 color: c.textSecondary,
@@ -516,7 +526,7 @@ class _EnrollPreviousClassSheetState
             ),
             const SizedBox(height: 24),
             SacButton.outline(
-              text: 'Cerrar',
+              text: 'common.close'.tr(),
               onPressed: () => Navigator.pop(context),
             ),
           ],
@@ -556,15 +566,18 @@ class _EnrollPreviousClassSheetState
 
         setState(() {
           _isSubmitting = false;
-          _submitError =
-              is409 ? 'Ya estás inscrito en esta clase' : failure.message;
+          _submitError = is409
+              ? 'classes.enroll_sheet.already_enrolled'.tr()
+              : failure.message;
         });
       },
       (_) {
         ref.invalidate(userClassesProvider);
         Navigator.pop(context);
-        SacSnackBar.show(context,
-            'Inscripción en "${_selectedClass!.name}" registrada exitosamente',
+        SacSnackBar.show(
+            context,
+            'classes.enroll_sheet.success'
+                .tr(namedArgs: {'name': _selectedClass!.name}),
             isSuccess: true);
       },
     );

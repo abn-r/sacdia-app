@@ -252,7 +252,8 @@ class _HonorDetailContent extends ConsumerWidget {
       context,
       builder: (dialogContext) => SacDialog(
         title: 'honors.work_mode.confirm_title'.tr(),
-        content: _completionModeConfirmationMessageKey(mode).tr(),
+        content: '${_completionModeConfirmationMessageKey(mode).tr()}\n\n'
+            '${'honors.work_mode.change_note'.tr()}',
         icon: HugeIcons.strokeRoundedCheckmarkCircle02,
         iconColor: AppColors.success,
         iconBackgroundColor: AppColors.success.withValues(alpha: 0.12),

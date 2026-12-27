@@ -103,14 +103,25 @@ class ClassCatalogSection extends Equatable {
 }
 
 /// The class Mis Clases shows as «Clase actual»: the most recent enrollment
-/// that is not expired. [enrolled] comes ordered by enrollment date, newest
+/// that is neither expired nor already invested. [enrolled] comes ordered by enrollment date, newest
 /// first, from `GET /users/:id/classes`.
 ProgressiveClass? currentClassOf(List<ProgressiveClass> enrolled) {
   for (final cls in enrolled) {
-    if (!cls.isExpired) return cls;
+    if (!cls.isExpired && !cls.isInvested) return cls;
   }
   return null;
 }
+
+/// [classes] with those of [clubTypeId] first, keeping the catalog order in
+/// each part: an adult of Guías Mayores should not start at Corderitos.
+List<ProgressiveClass> classesOfClubFirst(
+  List<ProgressiveClass> classes,
+  int? clubTypeId,
+) =>
+    [
+      ...classes.where((cls) => cls.clubTypeId == clubTypeId),
+      ...classes.where((cls) => cls.clubTypeId != clubTypeId),
+    ];
 
 /// Groups the enabled catalog by club type and merges the user's enrollments.
 ///

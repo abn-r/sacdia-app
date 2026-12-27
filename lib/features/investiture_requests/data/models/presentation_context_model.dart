@@ -33,6 +33,7 @@ class PresentationCandidateModel extends PresentationCandidate {
     super.blockedCode,
     super.pendingPersonId,
     super.missingRequirementsCount,
+    super.lastRejection,
   });
 
   factory PresentationCandidateModel.fromJson(Map<String, dynamic> json) {
@@ -47,8 +48,18 @@ class PresentationCandidateModel extends PresentationCandidate {
       blockedCode: asStringOrNull(json['blocked_code']),
       pendingPersonId: asStringOrNull(json['pending_person_id']),
       missingRequirementsCount: asIntOrNull(json['missing_requirements_count']),
+      lastRejection: _parseLastRejection(json['last_rejection']),
     );
   }
+}
+
+LastRejection? _parseLastRejection(Object? json) {
+  if (json is! Map) return null;
+  return LastRejection(
+    reason: asStringOrNull(json['reason']),
+    rejectedAt:
+        DateTime.tryParse(json['rejected_at']?.toString() ?? '')?.toLocal(),
+  );
 }
 
 class PresentationContextModel extends PresentationContext {

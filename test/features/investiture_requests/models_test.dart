@@ -97,6 +97,10 @@ void main() {
             'eligible': false,
             'blocked_code': 'INVESTITURE_REQUEST_ALREADY_INVESTED',
             'pending_person_id': 'p9',
+            'last_rejection': {
+              'reason': 'Falta la entrevista',
+              'rejected_at': '2026-12-12T18:00:00.000Z',
+            },
           },
         ],
       });
@@ -108,6 +112,11 @@ void main() {
       expect(c.blockedCode, 'INVESTITURE_REQUEST_ALREADY_INVESTED');
       expect(c.pendingPersonId, 'p9');
       expect(c.userName, isNull);
+      expect(c.lastRejection?.reason, 'Falta la entrevista');
+      expect(
+        c.lastRejection?.rejectedAt?.toUtc(),
+        DateTime.utc(2026, 12, 12, 18),
+      );
     });
   });
 

@@ -64,7 +64,7 @@ final userMasterHonorsProvider =
   );
 
   return result.fold(
-    (failure) => throw Exception(failure.message),
+    (failure) => throw failure,
     (masterHonors) => masterHonors,
   );
 });
@@ -90,7 +90,7 @@ final userMasterHonorRoadmapProvider =
   );
 
   return result.fold(
-    (failure) => throw Exception(failure.message),
+    (failure) => throw failure,
     (roadmap) => roadmap,
   );
 });

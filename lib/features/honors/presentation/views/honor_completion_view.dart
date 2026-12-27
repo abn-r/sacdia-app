@@ -159,6 +159,7 @@ class _CompletionBody extends StatelessWidget {
                     children: [
                       // 72px white circle with checkmark
                       Container(
+                        alignment: Alignment.center,
                         width: 72,
                         height: 72,
                         decoration: BoxDecoration(
