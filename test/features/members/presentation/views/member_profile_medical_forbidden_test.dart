@@ -18,7 +18,19 @@ const _director = UserEntity(
   email: 'd@example.com',
   name: 'Dir',
   postRegisterComplete: true,
-  authorization: AuthorizationSnapshot(effectivePermissions: ['health:read']),
+  authorization: AuthorizationSnapshot(
+    effectivePermissions: ['health:read', 'users:read_detail'],
+  ),
+);
+
+const _instructor = UserEntity(
+  id: 'instructor-1',
+  email: 'i@example.com',
+  name: 'Ins',
+  postRegisterComplete: true,
+  authorization: AuthorizationSnapshot(
+    effectivePermissions: ['health:read', 'club_roles:read'],
+  ),
 );
 
 const _row = ClubMember(userId: 'u-1', name: 'Ana', isEnrolled: false);
@@ -27,6 +39,7 @@ Future<void> _pump(
   WidgetTester tester, {
   required Object medicalError,
   ClubMember row = _row,
+  UserEntity viewer = _director,
   Map<String, dynamic> detailJson = const {'user_id': 'u-1', 'name': 'Ana'},
 }) async {
   tester.view.physicalSize = const Size(900, 3200);
@@ -35,7 +48,7 @@ Future<void> _pump(
   await pumpFamilyApp(
     tester,
     overrides: [
-      authNotifierProvider.overrideWith(() => FakeAuthNotifier(_director)),
+      authNotifierProvider.overrideWith(() => FakeAuthNotifier(viewer)),
       memberDetailProvider('u-1')
           .overrideWith((ref) async => ClubMemberModel.fromJson(detailJson)),
       memberClassesProvider('u-1').overrideWith((ref) async => []),
@@ -65,6 +78,32 @@ void main() {
       findsNWidgets(4),
     );
     expect(find.byType(SacErrorState), findsNothing);
+  });
+
+  testWidgets('an instructor sees the profile without medical cards',
+      (tester) async {
+    await _pump(
+      tester,
+      medicalError: AuthException(message: 'x', code: 403),
+      viewer: _instructor,
+    );
+
+    expect(find.text('Especialidades'), findsOneWidget);
+    expect(
+      find.text('Disponible cuando se apruebe la solicitud'),
+      findsNothing,
+    );
+  });
+
+  testWidgets('the gender code is shown as a word', (tester) async {
+    await _pump(
+      tester,
+      medicalError: AuthException(message: 'x', code: 403),
+      detailJson: const {'user_id': 'u-1', 'name': 'Ana', 'gender': 'F'},
+    );
+
+    expect(find.text('Femenino'), findsOneWidget);
+    expect(find.text('F'), findsNothing);
   });
 
   testWidgets('any other error keeps the inline error with retry',

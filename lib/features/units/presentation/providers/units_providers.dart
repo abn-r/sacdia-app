@@ -30,6 +30,7 @@ import '../../domain/usecases/update_unit.dart';
 import '../../domain/usecases/update_weekly_record.dart';
 import '../../../../core/utils/scoring_week.dart';
 import 'unit_member_delta.dart';
+import 'package:sacdia_app/core/utils/search_text.dart';
 
 // ── Infrastructure ─────────────────────────────────────────────────────────────
 
@@ -128,6 +129,9 @@ class UnitsState {
   /// Cuando no hay categorías configuradas, se usa un único key 'default'.
   final Map<String, Map<int, int>> pendingScores;
 
+  /// Puntos que el servidor ya tiene para la semana, con la misma estructura.
+  final Map<String, Map<int, int>> savedScores;
+
   /// Si ya se guardó la planilla semanal para la unidad activa.
   final bool isSavedToday;
 
@@ -157,6 +161,7 @@ class UnitsState {
     this.selectedUnit,
     this.members = const [],
     this.pendingScores = const {},
+    this.savedScores = const {},
     this.isSavedToday = false,
     this.categories = const [],
     this.memberOfMonth,
@@ -166,6 +171,18 @@ class UnitsState {
     this.isSaving = false,
     this.errorMessage,
   });
+
+  /// Whether the captured points differ from what the server already has.
+  ///
+  /// A missing entry and a 0 mean the same, so an untouched sheet never counts.
+  bool get hasUnsavedPoints => {...pendingScores.keys, ...savedScores.keys}.any(
+        (memberId) {
+          final pending = pendingScores[memberId] ?? const <int, int>{};
+          final saved = savedScores[memberId] ?? const <int, int>{};
+          return {...pending.keys, ...saved.keys}
+              .any((id) => (pending[id] ?? 0) != (saved[id] ?? 0));
+        },
+      );
 
   /// Puntos máximos totales posibles (suma de maxPoints de todas las categorías).
   ///
@@ -187,6 +204,7 @@ class UnitsState {
     bool clearSelectedUnit = false,
     List<UnitMember>? members,
     Map<String, Map<int, int>>? pendingScores,
+    Map<String, Map<int, int>>? savedScores,
     bool? isSavedToday,
     List<ScoringCategory>? categories,
     MemberOfMonth? memberOfMonth,
@@ -204,6 +222,7 @@ class UnitsState {
           clearSelectedUnit ? null : (selectedUnit ?? this.selectedUnit),
       members: members ?? this.members,
       pendingScores: pendingScores ?? this.pendingScores,
+      savedScores: savedScores ?? this.savedScores,
       isSavedToday: isSavedToday ?? this.isSavedToday,
       categories: categories ?? this.categories,
       memberOfMonth:
@@ -285,7 +304,9 @@ class UnitsNotifier extends Notifier<UnitsState> {
         (units) {
           state = state.copyWith(
             isLoading: false,
-            units: units as List<Unit>,
+            // The server orders by bytes: "Águilas" came after "Leones".
+            units: [...units as List<Unit>]
+              ..sort((a, b) => compareSearchText(a.name, b.name)),
           );
         },
       );
@@ -368,12 +389,14 @@ class UnitsNotifier extends Notifier<UnitsState> {
         final currentRecords = records
             .where((record) => record.week == week && record.year == year)
             .toList();
+        final scores = _buildScoresFromCurrentWeekRecords(
+          state.members,
+          state.categories,
+          currentRecords,
+        );
         state = state.copyWith(
-          pendingScores: _buildScoresFromCurrentWeekRecords(
-            state.members,
-            state.categories,
-            currentRecords,
-          ),
+          pendingScores: scores,
+          savedScores: scores,
           isSavedToday: false,
         );
       },
@@ -410,6 +433,7 @@ class UnitsNotifier extends Notifier<UnitsState> {
       selectedUnit: unit,
       members: unit.scoringMembers,
       pendingScores: _buildInitialScores(unit.scoringMembers, state.categories),
+      savedScores: const {},
       isSavedToday: false,
       clearError: true,
     );
@@ -640,7 +664,11 @@ class UnitsNotifier extends Notifier<UnitsState> {
         return false;
       },
       (_) {
-        state = state.copyWith(isSaving: false, isSavedToday: false);
+        state = state.copyWith(
+          isSaving: false,
+          isSavedToday: false,
+          savedScores: pendingScores,
+        );
         return true;
       },
     );

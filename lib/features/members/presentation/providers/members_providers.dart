@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
+import 'package:sacdia_app/core/providers/keep_alive_during.dart';
 
 import '../../../../core/consent/consent_evidence.dart';
 import '../../../../core/errors/failures.dart';
@@ -33,7 +34,9 @@ import '../../domain/usecases/get_consent_evidence.dart';
 import '../../domain/usecases/get_join_requests.dart';
 import '../../domain/usecases/issue_claim_code.dart';
 import '../../domain/usecases/upload_consent_evidence.dart';
+import '../../domain/usecases/return_consent.dart';
 import '../../domain/usecases/verify_consent.dart';
+import 'package:sacdia_app/core/utils/search_text.dart';
 
 // ── Infrastructure providers ──────────────────────────────────────────────────
 
@@ -80,6 +83,10 @@ final getConsentEvidenceUseCaseProvider = Provider<GetConsentEvidence>((ref) {
 
 final verifyConsentUseCaseProvider = Provider<VerifyConsent>((ref) {
   return VerifyConsent(ref.read(membersRepositoryProvider));
+});
+
+final returnConsentUseCaseProvider = Provider<ReturnConsent>((ref) {
+  return ReturnConsent(ref.read(membersRepositoryProvider));
 });
 
 final createMinorUseCaseProvider = Provider<CreateMinor>((ref) {
@@ -235,9 +242,7 @@ class MemberFilters {
     return members.where((m) {
       // Búsqueda por nombre
       if (searchQuery.isNotEmpty) {
-        final query = searchQuery.toLowerCase();
-        final name = m.fullName.toLowerCase();
-        if (!name.contains(query)) return false;
+        if (!matchesSearch(m.fullName, searchQuery)) return false;
       }
       // Filtro por clase
       if (classFilter != null && classFilter!.isNotEmpty) {
@@ -246,8 +251,10 @@ class MemberFilters {
       }
       // Filtro por rol
       if (roleFilter != null && roleFilter!.isNotEmpty) {
-        final memberRole = (m.clubRole ?? '').toLowerCase();
-        if (!memberRole.contains(roleFilter!.toLowerCase())) return false;
+        final wanted = roleFilter!.toLowerCase();
+        if (!m.roleNames.any((r) => r.toLowerCase().contains(wanted))) {
+          return false;
+        }
       }
       // Filtro por estado de inscripción
       if (enrolledFilter != null) {
@@ -286,8 +293,7 @@ class JoinRequestFilters {
   List<JoinRequest> applyTo(List<JoinRequest> requests) {
     return requests.where((r) {
       if (searchQuery.isNotEmpty) {
-        final query = searchQuery.toLowerCase();
-        if (!r.fullName.toLowerCase().contains(query)) return false;
+        if (!matchesSearch(r.fullName, searchQuery)) return false;
       }
       if (statusFilter != null && r.status != statusFilter) return false;
       return true;
@@ -369,7 +375,7 @@ class MembersNotifier extends AsyncNotifier<MembersData> {
     );
 
     return MembersData(
-      members: members,
+      members: mergeMembersByPerson(members),
       joinRequests: requestsResult.fold((_) => [], (r) => r),
       requestsScopeDenied: requestsResult.fold(
         (failure) => failure.errorCode == clubScopeRequiredCode,
@@ -408,6 +414,24 @@ class MembersNotifier extends AsyncNotifier<MembersData> {
       },
     );
   }
+
+  /// Ends one role of a member (`DELETE /club-roles/:assignmentId`) and reloads
+  /// the list. `null` on success; the [Failure] otherwise.
+  Future<Failure?> removeRole(String assignmentId) => ref.keepAliveDuring(
+        () async {
+          final result = await ref
+              .read(membersRepositoryProvider)
+              .removeClubRole(assignmentId);
+          return result.fold(
+            (failure) => failure,
+            (success) {
+              if (!success) return const UnexpectedFailure(message: '');
+              ref.invalidateSelf();
+              return null;
+            },
+          );
+        },
+      );
 
   /// Aprueba una solicitud de ingreso y recarga los datos
   Future<bool> approveRequest(String assignmentId) async {
@@ -521,8 +545,7 @@ final availableClassesProvider = Provider.autoDispose<List<String>>((ref) {
 final availableRolesProvider = Provider.autoDispose<List<String>>((ref) {
   final members = ref.watch(membersNotifierProvider).value?.members ?? [];
   final roles = members
-      .map((m) => m.clubRole)
-      .whereType<String>()
+      .expand((m) => m.roleNames)
       .where((r) => r.isNotEmpty)
       .toSet()
       .toList()
@@ -588,7 +611,9 @@ Map<String, List<ClubMember>> groupMembersByClass(
     });
 
   return {
-    for (final label in sortedLabels) label: groupedMembers[label]!,
+    for (final label in sortedLabels)
+      label: groupedMembers[label]!
+        ..sort((a, b) => compareSearchText(a.fullName, b.fullName)),
   };
 }
 
@@ -699,7 +724,7 @@ final memberDetailProvider =
   final repo = ref.read(membersRepositoryProvider);
   final result = await repo.getMemberDetail(userId, cancelToken: cancelToken);
   return result.fold(
-    (failure) => throw Exception(failure.message),
+    (failure) => throw failure,
     (member) => member,
   );
 });
@@ -739,7 +764,7 @@ final assignableRolesProvider = FutureProvider.autoDispose
     userId: params.userId,
   );
   return result.fold(
-    (failure) => throw Exception(failure.message),
+    (failure) => throw failure,
     (data) => data,
   );
 });
@@ -866,7 +891,7 @@ class AnnualContinuationsNotifier
     final result = await repo.getAnnualContinuations(ctx.sectionId);
 
     return result.fold(
-      (failure) => throw Exception(failure.message),
+      (failure) => throw failure,
       (items) {
         final selectedIds =
             items.where((m) => !m.isBlocked).map((m) => m.userId).toSet();

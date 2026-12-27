@@ -210,7 +210,7 @@ void main() {
       expect(
         find.text(
           'Mínimo 12 caracteres, con mayúscula, minúscula, número y un '
-          'símbolo (@ \$ ! % * ? &).',
+          'símbolo (por ejemplo - ! ? @).',
         ),
         findsOneWidget,
       );

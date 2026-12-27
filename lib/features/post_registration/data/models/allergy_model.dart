@@ -30,6 +30,12 @@ class AllergyModel extends Equatable {
   final String name;
   final bool isSelected;
 
+  /// Entrada del catálogo cuyo texto escribe la persona («Otra» / «Otro»).
+  final bool isOther;
+
+  /// Texto que escribió la persona; solo en su entrada «Otra» / «Otro».
+  final String? otherText;
+
   /// Severidad de la alergia para el usuario. Default: [AllergySeverity.leve].
   final AllergySeverity severity;
 
@@ -37,6 +43,8 @@ class AllergyModel extends Equatable {
     required this.id,
     required this.name,
     this.isSelected = false,
+    this.isOther = false,
+    this.otherText,
     this.severity = AllergySeverity.leve,
   });
 
@@ -51,6 +59,8 @@ class AllergyModel extends Equatable {
       id: rawId is int ? rawId : (int.tryParse(rawId?.toString() ?? '') ?? 0),
       name: (json['name'] as String?) ?? '',
       isSelected: json['is_selected'] as bool? ?? false,
+      isOther: json['is_other'] as bool? ?? false,
+      otherText: json['other_text'] as String?,
       severity: AllergySeverityX.parse(json['severity'] as String?),
     );
   }
@@ -61,6 +71,8 @@ class AllergyModel extends Equatable {
       'id': id,
       'name': name,
       'is_selected': isSelected,
+      if (isOther) 'is_other': true,
+      if (otherText != null) 'other_text': otherText,
       'severity': severity.name,
     };
   }
@@ -70,16 +82,21 @@ class AllergyModel extends Equatable {
     int? id,
     String? name,
     bool? isSelected,
+    bool? isOther,
+    String? otherText,
     AllergySeverity? severity,
   }) {
     return AllergyModel(
       id: id ?? this.id,
       name: name ?? this.name,
       isSelected: isSelected ?? this.isSelected,
+      isOther: isOther ?? this.isOther,
+      otherText: otherText ?? this.otherText,
       severity: severity ?? this.severity,
     );
   }
 
   @override
-  List<Object?> get props => [id, name, isSelected, severity];
+  List<Object?> get props =>
+      [id, name, isSelected, isOther, otherText, severity];
 }

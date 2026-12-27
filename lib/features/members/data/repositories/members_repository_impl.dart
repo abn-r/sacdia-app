@@ -3,6 +3,7 @@ import 'package:dio/dio.dart';
 
 import '../../../../core/consent/consent_evidence.dart';
 import '../../../../core/errors/exceptions.dart';
+import '../../../../core/errors/failure_from.dart';
 import '../../../../core/errors/failures.dart';
 import '../../../../core/network/network_info.dart';
 import '../../../../core/usecases/cancellation_token.dart';
@@ -43,13 +44,9 @@ class MembersRepositoryImpl implements MembersRepository {
       return Right(members);
     } on DioException catch (e) {
       if (e.type == DioExceptionType.cancel) rethrow;
-      return Left(UnexpectedFailure(message: e.toString()));
-    } on AuthException catch (e) {
-      return Left(AuthFailure(message: e.message, code: e.code));
-    } on ServerException catch (e) {
-      return Left(ServerFailure(message: e.message, code: e.code));
+      return Left(failureFrom(e));
     } catch (e) {
-      return Left(UnexpectedFailure(message: e.toString()));
+      return Left(failureFrom(e));
     }
   }
 
@@ -62,13 +59,9 @@ class MembersRepositoryImpl implements MembersRepository {
       return Right(member);
     } on DioException catch (e) {
       if (e.type == DioExceptionType.cancel) rethrow;
-      return Left(UnexpectedFailure(message: e.toString()));
-    } on AuthException catch (e) {
-      return Left(AuthFailure(message: e.message, code: e.code));
-    } on ServerException catch (e) {
-      return Left(ServerFailure(message: e.message, code: e.code));
+      return Left(failureFrom(e));
     } catch (e) {
-      return Left(UnexpectedFailure(message: e.toString()));
+      return Left(failureFrom(e));
     }
   }
 
@@ -87,14 +80,14 @@ class MembersRepositoryImpl implements MembersRepository {
       return Right(requests);
     } on DioException catch (e) {
       if (e.type == DioExceptionType.cancel) rethrow;
-      return Left(UnexpectedFailure(message: e.toString()));
+      return Left(failureFrom(e));
     } on AuthException catch (e) {
-      return Left(AuthFailure(message: e.message, code: e.code));
+      return Left(failureFrom(e));
     } on ServerException catch (e) {
       return Left(ServerFailure(
           message: e.message, code: e.code, errorCode: e.errorCode));
     } catch (e) {
-      return Left(UnexpectedFailure(message: e.toString()));
+      return Left(failureFrom(e));
     }
   }
 
@@ -116,7 +109,7 @@ class MembersRepositoryImpl implements MembersRepository {
       return Left(ServerFailure(
           message: e.message, code: e.code, errorCode: e.errorCode));
     } catch (e) {
-      return Left(UnexpectedFailure(message: e.toString()));
+      return Left(failureFrom(e));
     }
   }
 
@@ -131,12 +124,8 @@ class MembersRepositoryImpl implements MembersRepository {
         reason: reason,
       );
       return Right(request);
-    } on AuthException catch (e) {
-      return Left(AuthFailure(message: e.message, code: e.code));
-    } on ServerException catch (e) {
-      return Left(ServerFailure(message: e.message, code: e.code));
     } catch (e) {
-      return Left(UnexpectedFailure(message: e.toString()));
+      return Left(failureFrom(e));
     }
   }
 
@@ -162,7 +151,7 @@ class MembersRepositoryImpl implements MembersRepository {
       return Left(ServerFailure(
           message: e.message, code: e.code, errorCode: e.errorCode));
     } catch (e) {
-      return Left(UnexpectedFailure(message: e.toString()));
+      return Left(failureFrom(e));
     }
   }
 
@@ -171,12 +160,8 @@ class MembersRepositoryImpl implements MembersRepository {
     try {
       final result = await remoteDataSource.removeClubRole(assignmentId);
       return Right(result);
-    } on AuthException catch (e) {
-      return Left(AuthFailure(message: e.message, code: e.code));
-    } on ServerException catch (e) {
-      return Left(ServerFailure(message: e.message, code: e.code));
     } catch (e) {
-      return Left(UnexpectedFailure(message: e.toString()));
+      return Left(failureFrom(e));
     }
   }
 
@@ -194,13 +179,9 @@ class MembersRepositoryImpl implements MembersRepository {
       );
       return Right(result);
     } on DioException catch (e) {
-      return Left(UnexpectedFailure(message: e.toString()));
-    } on AuthException catch (e) {
-      return Left(AuthFailure(message: e.message, code: e.code));
-    } on ServerException catch (e) {
-      return Left(ServerFailure(message: e.message, code: e.code));
+      return Left(failureFrom(e));
     } catch (e) {
-      return Left(UnexpectedFailure(message: e.toString()));
+      return Left(failureFrom(e));
     }
   }
 
@@ -212,13 +193,9 @@ class MembersRepositoryImpl implements MembersRepository {
       return Right(models.map((m) => m.toEntity()).toList());
     } on DioException catch (e) {
       if (e.type == DioExceptionType.cancel) rethrow;
-      return Left(UnexpectedFailure(message: e.toString()));
-    } on AuthException catch (e) {
-      return Left(AuthFailure(message: e.message, code: e.code));
-    } on ServerException catch (e) {
-      return Left(ServerFailure(message: e.message, code: e.code));
+      return Left(failureFrom(e));
     } catch (e) {
-      return Left(UnexpectedFailure(message: e.toString()));
+      return Left(failureFrom(e));
     }
   }
 
@@ -233,12 +210,8 @@ class MembersRepositoryImpl implements MembersRepository {
         userIds: userIds,
       );
       return Right(result);
-    } on AuthException catch (e) {
-      return Left(AuthFailure(message: e.message, code: e.code));
-    } on ServerException catch (e) {
-      return Left(ServerFailure(message: e.message, code: e.code));
     } catch (e) {
-      return Left(UnexpectedFailure(message: e.toString()));
+      return Left(failureFrom(e));
     }
   }
 
@@ -265,7 +238,7 @@ class MembersRepositoryImpl implements MembersRepository {
     } on ConnectionException catch (e) {
       return Left(NetworkFailure(message: e.message));
     } catch (e) {
-      return Left(UnexpectedFailure(message: e.toString()));
+      return Left(failureFrom(e));
     }
   }
 
@@ -299,6 +272,19 @@ class MembersRepositoryImpl implements MembersRepository {
           approve: approve,
         ),
       );
+
+  @override
+  Future<Either<Failure, Unit>> returnConsent({
+    required String assignmentId,
+    required String reason,
+  }) =>
+      _guardKeepingCode(() async {
+        await remoteDataSource.returnConsent(
+          assignmentId: assignmentId,
+          reason: reason,
+        );
+        return unit;
+      });
 
   // ── Director registra a un menor (Phase 3c) ───────────────────────────────
 

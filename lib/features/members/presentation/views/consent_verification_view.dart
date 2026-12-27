@@ -9,11 +9,14 @@ import '../../../../core/consent/consent_evidence_uploader.dart';
 import '../../../../core/errors/failures.dart';
 import '../../../../core/theme/sac_colors.dart';
 import '../../../../core/utils/responsive.dart';
+import '../../../../core/utils/review_reason.dart';
 import '../../../../core/widgets/sac_snack_bar.dart';
 import '../../../../core/widgets/sac_top_bar.dart';
 import '../../domain/entities/join_request.dart';
+import '../../domain/usecases/return_consent.dart';
 import '../../domain/usecases/upload_consent_evidence.dart';
 import '../../domain/usecases/verify_consent.dart';
+import '../../../supervision/presentation/widgets/supervision_decision_sheet.dart';
 import '../providers/members_providers.dart';
 import '../widgets/claim_code_section.dart';
 import '../widgets/consent_verification_sections.dart';
@@ -96,6 +99,19 @@ class _ConsentVerificationViewState
 
   /// Solo verifica: sin `club_members:approve` (de entrada o por el 403).
   bool get _verifyOnly => !widget.canApprove || _approveDenied;
+
+  /// Ya es miembro: verificar la ficha es todo lo que falta, no hay solicitud
+  /// que aprobar.
+  bool get _alreadyMember => widget.request.consentOnly;
+
+  /// Devolver la ficha exige lo mismo que verificarla: una ficha subida y no
+  /// estar impedido por el cuatro ojos.
+  bool get _canReturn =>
+      _canReview &&
+      !_consentVerified &&
+      !_formAlreadyVerified &&
+      !_mustBeAnotherPerson &&
+      !_custodianBlocked;
 
   /// Motivo por el que el SERVIDOR impide verificar a este usuario (cuatro ojos),
   /// calculado con la misma regla que `verify-consent`. `null` si no lo impide,
@@ -217,7 +233,7 @@ class _ConsentVerificationViewState
       _verifying = true;
       _error = null;
     });
-    final approve = !_verifyOnly;
+    final approve = !_verifyOnly && !_alreadyMember;
     final result = await ref.read(verifyConsentUseCaseProvider)(
       VerifyConsentParams(assignmentId: _assignmentId, approve: approve),
     );
@@ -259,7 +275,10 @@ class _ConsentVerificationViewState
         if (!approve) {
           // Verificado, NO aprobado: aprobar le corresponde a un director.
           _toast(
-            'members.consent.verified_toast'.tr(
+            (_alreadyMember
+                    ? 'members.consent.verified_member_toast'
+                    : 'members.consent.verified_toast')
+                .tr(
               namedArgs: {'name': widget.request.fullName},
             ),
           );
@@ -272,6 +291,51 @@ class _ConsentVerificationViewState
           ),
         );
         Navigator.of(context).pop(true);
+      },
+    );
+  }
+
+  Future<void> _returnForm() async {
+    final reason = await showSupervisionDecisionSheet(
+      context: context,
+      title: 'members.consent.return_title'.tr(),
+      message: 'members.consent.return_message'.tr(
+        namedArgs: {'name': widget.request.fullName},
+      ),
+      fieldLabel: 'members.consent.return_reason_label'.tr(),
+      fieldHint: 'members.consent.return_reason_hint'.tr(),
+      confirmLabel: 'members.consent.return_confirm'.tr(),
+      minLength: kReviewReasonMin,
+      maxLength: kReviewReasonMax,
+    );
+    if (reason == null || !mounted) return;
+    setState(() {
+      _verifying = true;
+      _error = null;
+    });
+    final result = await ref.read(returnConsentUseCaseProvider)(
+      ReturnConsentParams(assignmentId: _assignmentId, reason: reason),
+    );
+    if (!mounted) return;
+    result.fold(
+      (failure) {
+        if (isRequestNotFound(failure)) {
+          _dropNotPending();
+          return;
+        }
+        setState(() {
+          _verifying = false;
+          _error = failure;
+          if (failure.errorCode == 'GUARDIANSHIP_EVIDENCE_REQUIRED') {
+            _hasEvidence = false;
+          }
+          if (isCustodianSelfVerify(failure)) _custodianBlocked = true;
+        });
+      },
+      (_) {
+        ref.invalidate(joinRequestConsentEvidenceProvider(_assignmentId));
+        _toast('members.consent.returned_toast'.tr());
+        Navigator.of(context).pop(false);
       },
     );
   }
@@ -325,11 +389,15 @@ class _ConsentVerificationViewState
         foregroundColor: c.text,
       ),
       bottomNavigationBar: ConsentBottomBar(
-        label: _verifyOnly
+        label: _verifyOnly || _alreadyMember
             ? 'members.consent.verify_only_confirm'.tr()
             : 'members.consent.confirm'.tr(),
         retryLabel: 'members.consent.retry_approve'.tr(),
         busy: _verifying,
+        onReturn:
+            _canReturn || (_verifying && _hasEvidence && !_consentVerified)
+                ? _returnForm
+                : null,
         onPressed:
             _consentVerified ? _confirm : (_canConfirm ? _confirm : null),
         helper: _pendingFile
@@ -353,7 +421,8 @@ class _ConsentVerificationViewState
             padding: EdgeInsets.symmetric(horizontal: hPad),
             child: ConsentStatePanel(
               state: _screenState,
-              verifyOnly: _verifyOnly,
+              verifyOnly: _verifyOnly || _alreadyMember,
+              alreadyMember: _alreadyMember,
               name: widget.request.fullName,
               blockedReason: _fourEyesNotice,
             ),

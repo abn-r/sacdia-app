@@ -68,13 +68,17 @@ class JoinRequestDetailSheet extends StatelessWidget {
     final group = joinRequestGroupOf(request);
     final consent = request.consent;
     final date = joinRequestAbsoluteDate(request.requestedAt);
-    final subtitle = consent != null
-        ? (date == null
-            ? 'members.requests.minor_no_account'.tr()
-            : tr('members.requests.minor_requested', namedArgs: {'date': date}))
-        : (date == null
-            ? 'members.requests.own_account'.tr()
-            : tr('members.requests.own_requested', namedArgs: {'date': date}));
+    final subtitle = request.consentOnly
+        ? 'members.requests.member_consent_only'.tr()
+        : consent != null
+            ? (date == null
+                ? 'members.requests.minor_no_account'.tr()
+                : tr('members.requests.minor_requested',
+                    namedArgs: {'date': date}))
+            : (date == null
+                ? 'members.requests.own_account'.tr()
+                : tr('members.requests.own_requested',
+                    namedArgs: {'date': date}));
     final canAct = actions.onApprove != null ||
         actions.onReview != null ||
         actions.onReject != null;
@@ -143,7 +147,14 @@ class JoinRequestDetailSheet extends StatelessWidget {
                         ),
                       ),
                     if (actions.onReject != null) const SizedBox(width: 12),
-                    Expanded(child: _PrimaryAction(group, actions, _close)),
+                    Expanded(
+                      child: _PrimaryAction(
+                        group,
+                        actions,
+                        _close,
+                        hasForm: request.consent?.evidenceUploaded ?? true,
+                      ),
+                    ),
                   ],
                 ),
               )
@@ -158,7 +169,15 @@ class JoinRequestDetailSheet extends StatelessWidget {
 
 /// «Aprobar» (ready) or «Revisar ficha» (review and waiting).
 class _PrimaryAction extends StatelessWidget {
-  const _PrimaryAction(this.group, this.actions, this.close);
+  const _PrimaryAction(
+    this.group,
+    this.actions,
+    this.close, {
+    required this.hasForm,
+  });
+
+  /// The signed form is already uploaded; if not, there is nothing to review.
+  final bool hasForm;
 
   final JoinRequestGroup group;
   final JoinRequestSheetActions actions;
@@ -179,7 +198,10 @@ class _PrimaryAction extends StatelessWidget {
     }
     final review = actions.onReview;
     return SacButton.primary(
-      text: 'members.requests.review_form'.tr(),
+      text: (hasForm
+              ? 'members.requests.review_form'
+              : 'members.requests.add_form')
+          .tr(),
       borderRadius: AppTheme.radiusFull,
       backgroundColor: SacAccent.of(context).color,
       textColor: SacAccent.of(context).onColor,
@@ -264,7 +286,10 @@ class _ConsentSection extends StatelessWidget {
                 icon: HugeIcons.strokeRoundedCheckmarkBadge01,
               )
             : SacBadge.warning(
-                label: 'members.requests.status_pending'.tr(),
+                label: (consent.evidenceUploaded
+                        ? 'members.requests.status_pending'
+                        : 'members.requests.status_no_form')
+                    .tr(),
                 icon: HugeIcons.strokeRoundedClock01,
               ),
       ),

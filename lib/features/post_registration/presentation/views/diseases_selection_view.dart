@@ -4,9 +4,8 @@ import 'package:sacdia_app/core/widgets/sac_pressable.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hugeicons/hugeicons.dart';
-import 'package:sacdia_app/core/animations/motion_tokens.dart';
-import 'package:sacdia_app/core/animations/sac_state_swap.dart';
 import 'package:sacdia_app/core/widgets/sac_dialog.dart';
+import 'package:sacdia_app/core/theme/sac_accent.dart';
 import 'package:sacdia_app/core/widgets/sac_button.dart';
 import 'package:sacdia_app/core/widgets/sac_loading.dart';
 import 'package:sacdia_app/core/widgets/sac_text_field.dart';
@@ -23,6 +22,8 @@ import '../../../profile/presentation/widgets/medico/medical_chip.dart';
 import '../utils/health_selection_state.dart';
 import 'package:sacdia_app/core/errors/user_error_message.dart';
 import 'package:sacdia_app/core/theme/app_theme.dart';
+import 'package:sacdia_app/core/utils/search_text.dart';
+import '../widgets/health_entry_card.dart';
 
 /// Redesigned view for managing user diseases.
 /// Amber tone. Inline year editor. None toggle above search.
@@ -179,7 +180,7 @@ class _DiseasesSelectionViewState extends ConsumerState<DiseasesSelectionView> {
             'post_registration.health.diseases.no_diseases_confirm_title'.tr(),
         content:
             'post_registration.health.diseases.no_diseases_destructive_content'
-                .tr(namedArgs: {'count': '$count'}),
+                .plural(count, name: 'count'),
         confirmLabel: 'common.confirm'.tr(),
         confirmIsDestructive: true,
       );
@@ -290,14 +291,15 @@ class _DiseasesSelectionViewState extends ConsumerState<DiseasesSelectionView> {
                   listenOnly: true,
                   child: ListTile(
                     enableFeedback: false,
-                    leading: const HugeIcon(
+                    leading: HugeIcon(
                       icon: HugeIcons.strokeRoundedDelete02,
                       size: 22,
-                      color: MedicoTokens.coral600,
+                      color: Theme.of(context).colorScheme.error,
                     ),
                     title: Text(
                       'post_registration.health.diseases.remove_selection'.tr(),
-                      style: const TextStyle(color: MedicoTokens.coral600),
+                      style:
+                          TextStyle(color: Theme.of(context).colorScheme.error),
                     ),
                     onTap: () async {
                       Navigator.of(ctx).pop();
@@ -478,10 +480,10 @@ class _DiseasesSelectionViewState extends ConsumerState<DiseasesSelectionView> {
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    const HugeIcon(
+                    HugeIcon(
                       icon: HugeIcons.strokeRoundedAlert02,
                       size: 48,
-                      color: MedicoTokens.coral600,
+                      color: Theme.of(context).colorScheme.error,
                     ),
                     const SizedBox(height: 16),
                     Text(
@@ -495,8 +497,6 @@ class _DiseasesSelectionViewState extends ConsumerState<DiseasesSelectionView> {
                       icon: HugeIcons.strokeRoundedRefresh,
                       variant: SacButtonVariant.primary,
                       fullWidth: false,
-                      backgroundColor: MedicoTokens.coral500,
-                      textColor: Colors.white,
                       onPressed: () => ref.refresh(diseasesCatalogProvider),
                     ),
                   ],
@@ -511,16 +511,14 @@ class _DiseasesSelectionViewState extends ConsumerState<DiseasesSelectionView> {
 
               final available = catalog
                   .where((d) => !_serverIds.contains(d.id))
-                  .where((d) =>
-                      _searchQuery.isEmpty ||
-                      d.name.toLowerCase().contains(_searchQuery.toLowerCase()))
+                  .where((d) => matchesSearch(d.name, _searchQuery))
                   .toList();
 
               return Column(
                 children: [
                   Expanded(
                     child: RefreshIndicator(
-                      color: MedicoTokens.coral500,
+                      color: SacAccent.of(context).color,
                       onRefresh: _onRefresh,
                       child: CustomScrollView(
                         physics: const AlwaysScrollableScrollPhysics(),
@@ -660,8 +658,8 @@ class _DiseasesSelectionViewState extends ConsumerState<DiseasesSelectionView> {
                                       focusedBorder: OutlineInputBorder(
                                         borderRadius: BorderRadius.circular(
                                             AppTheme.radiusSM),
-                                        borderSide: const BorderSide(
-                                            color: MedicoTokens.coral500,
+                                        borderSide: BorderSide(
+                                            color: SacAccent.of(context).color,
                                             width: 1.5),
                                       ),
                                       enabledBorder: OutlineInputBorder(
@@ -747,20 +745,24 @@ class _DiseasesSelectionViewState extends ConsumerState<DiseasesSelectionView> {
 
                                   _tileKeys[item.id] ??= GlobalKey();
 
-                                  return _DiseaseTile(
-                                    key: ValueKey(item.id),
-                                    tileKey: _tileKeys[item.id]!,
+                                  return HealthEntryCard(
+                                    key: _tileKeys[item.id],
                                     name: item.name,
                                     isSelected: isSelected,
                                     isExpanded: isExpanded,
-                                    controller: isSelected
-                                        ? _availableControllerFor(item.id)
-                                        : null,
                                     onTap: () => _handleAvailableTap(item.id),
-                                    onYearChanged: (year) {
-                                      setState(() =>
-                                          _pendingYearMap[item.id] = year);
-                                    },
+                                    editor: [
+                                      if (isSelected)
+                                        _YearEditor(
+                                          controller:
+                                              _availableControllerFor(item.id),
+                                          onChanged: (year) => setState(() =>
+                                              _pendingYearMap[item.id] = year),
+                                        ),
+                                    ],
+                                    removeLabel:
+                                        'post_registration.health.diseases.remove_selection'
+                                            .tr(),
                                     onRemove: () => _removeAvailable(item.id),
                                   );
                                 },
@@ -862,128 +864,17 @@ class _RegisteredDiseasesSection extends StatelessWidget {
             onChanged: (y) => onYearChange(expanded.id, y),
           ),
           const SizedBox(height: 4),
-          SacButton.text(
-            text: 'post_registration.health.diseases.delete_dialog_title'.tr(),
-            icon: HugeIcons.strokeRoundedDelete02,
-            color: MedicoTokens.coral600,
-            onPressed: () => onRemove(expanded.id, expanded.name),
+          Center(
+            child: SacButton.text(
+              text:
+                  'post_registration.health.diseases.delete_dialog_title'.tr(),
+              icon: HugeIcons.strokeRoundedDelete02,
+              color: Theme.of(context).colorScheme.error,
+              onPressed: () => onRemove(expanded.id, expanded.name),
+            ),
           ),
         ],
       ],
-    );
-  }
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Disease available tile
-// ─────────────────────────────────────────────────────────────────────────────
-
-class _DiseaseTile extends StatelessWidget {
-  final Key tileKey;
-  final String name;
-  final bool isSelected;
-  final bool isExpanded;
-  final TextEditingController? controller;
-  final VoidCallback onTap;
-  final ValueChanged<int?> onYearChanged;
-  final VoidCallback onRemove;
-
-  const _DiseaseTile({
-    super.key,
-    required this.tileKey,
-    required this.name,
-    required this.isSelected,
-    required this.isExpanded,
-    required this.controller,
-    required this.onTap,
-    required this.onYearChanged,
-    required this.onRemove,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final m = MedicoTokens.of(context);
-    return Container(
-      key: tileKey,
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 1),
-      decoration: BoxDecoration(
-        color: isSelected ? m.amberSoft : m.paper,
-        borderRadius: BorderRadius.circular(AppTheme.radiusSM),
-        border: Border(
-          left: isSelected
-              ? BorderSide(color: m.amberFg, width: 3)
-              : BorderSide.none,
-        ),
-      ),
-      child: AnimatedSize(
-        duration: SacMotion.reduceMotionOf(context)
-            ? Duration.zero
-            : SacMotion.standard,
-        curve: SacMotion.easeInOut,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            SacInkWell(
-              onTap: onTap,
-              borderRadius: BorderRadius.circular(AppTheme.radiusSM),
-              child: Padding(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        name,
-                        style: TextStyle(
-                          fontSize: SacFontSize.titleMedium,
-                          fontWeight:
-                              isSelected ? FontWeight.w600 : FontWeight.w500,
-                          color: m.textPrimary,
-                        ),
-                      ),
-                    ),
-                    SacStateSwap(
-                      duration: SacMotion.press,
-                      child: isSelected
-                          ? HugeIcon(
-                              key: const ValueKey('med-tick-on'),
-                              icon: HugeIcons.strokeRoundedTick02,
-                              size: 20,
-                              color: m.amberFg,
-                            )
-                          : const SizedBox(
-                              key: ValueKey('med-tick-off'),
-                              width: 20,
-                              height: 20,
-                            ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            if (isExpanded && controller != null)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _YearEditor(
-                      controller: controller!,
-                      onChanged: onYearChanged,
-                    ),
-                    const SizedBox(height: 8),
-                    SacButton.text(
-                      text: 'post_registration.health.diseases.remove_selection'
-                          .tr(),
-                      color: m.iconMuted,
-                      onPressed: onRemove,
-                    ),
-                  ],
-                ),
-              ),
-          ],
-        ),
-      ),
     );
   }
 }
@@ -1018,7 +909,6 @@ class _YearEditor extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final m = MedicoTokens.of(context);
     return SacTextField(
       controller: controller,
       label: 'post_registration.diseases.since_year_label'.tr(),
@@ -1028,14 +918,6 @@ class _YearEditor extends StatelessWidget {
         FilteringTextInputFormatter.digitsOnly,
         LengthLimitingTextInputFormatter(4),
       ],
-      suffix: Padding(
-        padding: const EdgeInsets.only(right: 12),
-        child: Text(
-          'post_registration.health.diseases.year_suffix'.tr(),
-          style: TextStyle(
-              fontSize: SacFontSize.bodyMedium, color: m.textSecondary),
-        ),
-      ),
       validator: (value) {
         final trimmed = value?.trim() ?? '';
         if (trimmed.isEmpty) return null;
@@ -1194,8 +1076,7 @@ class _StickyFooter extends StatelessWidget {
 
   String _counterText() {
     if (pendingCount == 0) {
-      return 'common.no_pending_changes'
-          .tr(namedArgs: {'count': '$registeredCount'});
+      return 'common.no_pending_changes'.plural(registeredCount, name: 'count');
     }
     if (pendingCount == 1) {
       return 'common.pending_changes_one'
@@ -1239,8 +1120,6 @@ class _StickyFooter extends StatelessWidget {
             variant: SacButtonVariant.primary,
             fullWidth: false,
             isLoading: isSaving,
-            backgroundColor: MedicoTokens.coral500,
-            textColor: Colors.white,
             onPressed: canSave && !isSaving ? onSave : null,
           ),
         ],

@@ -27,6 +27,7 @@ import '../../domain/entities/unit_member.dart';
 import '../../domain/unit_access.dart';
 import '../providers/units_providers.dart';
 import 'unit_points_history_view.dart';
+import 'package:sacdia_app/core/widgets/sac_discard_guard.dart';
 
 /// Asignación semanal de puntos — UI minimalista.
 ///
@@ -49,96 +50,102 @@ class UnitDetailView extends ConsumerWidget {
     final showBulk =
         canRegisterPoints && state.categories.isNotEmpty && !state.isSavedToday;
 
-    return Scaffold(
-      extendBodyBehindAppBar: true,
-      backgroundColor: c.background,
-      appBar: SacTopBar(
-          title: unit.name,
-          onBack: () => Navigator.of(context).pop(),
-          actions: [
-            if (showBulk)
-              SacButton.text(
-                text: 'units.detail.bulk_action_button'.tr(),
-                icon: HugeIcons.strokeRoundedUserMultiple,
-                onPressed: () => _openBulkSheet(
-                  context,
-                  categories: state.categories,
-                  onSetForAll: (category, value) {
-                    HapticFeedback.selectionClick();
-                    notifier.setCategoryPointsForAllMembers(
-                      category.scoringCategoryId,
-                      value,
-                    );
-                  },
-                ),
-              ),
-          ],
-          frosted: true),
-      body: SacFrostedVeil(
-        child: Builder(
-          builder: (context) => Padding(
-            padding: EdgeInsets.only(top: SacTopBar.frostedInset(context)),
-            child: Column(
-              children: [
-                _SectionLink(
-                  icon: HugeIcons.strokeRoundedCalendar01,
-                  title: 'units.detail.points_history_title'.tr(),
-                  subtitle: 'units.detail.points_history_subtitle'.tr(),
-                  onTap: () {
-                    Navigator.of(context).push(
-                      SacSharedAxisRoute<void>(
-                        builder: (_) => UnitPointsHistoryView(unit: unit),
-                      ),
-                    );
-                  },
-                ),
-                if (state.isSavedToday) const _SavedStatusStrip(),
-                Expanded(
-                  child: members.isEmpty
-                      ? const SizedBox.shrink()
-                      : _MemberScoreList(
-                          members: members,
-                          categories: state.categories,
-                          pendingScores: state.pendingScores,
-                          totalFor: state.totalPendingForMember,
-                          isDisabled: state.isSavedToday || !canRegisterPoints,
-                          isReadOnly: !canRegisterPoints,
-                          topPadding: state.isSavedToday ? 8 : 12,
-                          bottomPadding: canRegisterPoints ? 16 : 28,
-                          onAdjust: (memberId, categoryId, delta) {
-                            HapticFeedback.selectionClick();
-                            notifier.adjustCategoryPoints(
-                              memberId,
-                              categoryId,
-                              delta,
-                            );
-                          },
-                          onSetValue: (memberId, categoryId, value) {
-                            HapticFeedback.selectionClick();
-                            notifier.setCategoryPoints(
-                              memberId,
-                              categoryId,
-                              value,
-                            );
-                          },
-                          onSetAll: (memberId) {
-                            HapticFeedback.lightImpact();
-                            notifier.setAllCategoryPointsForMember(memberId);
-                          },
-                          onClear: (memberId) {
-                            HapticFeedback.lightImpact();
-                            notifier.clearCategoryPointsForMember(memberId);
-                          },
-                        ),
-                ),
-                if (canRegisterPoints)
-                  _SaveFooter(
-                    isSavedToday: state.isSavedToday,
-                    isSaving: state.isSaving,
-                    onSave: () => _handleSave(context, notifier),
-                    onReset: () => notifier.resetSession(),
+    return SacDiscardGuard(
+      hasChanges: () =>
+          canRegisterPoints && !state.isSavedToday && state.hasUnsavedPoints,
+      enabled: !state.isSaving,
+      child: Scaffold(
+        extendBodyBehindAppBar: true,
+        backgroundColor: c.background,
+        appBar: SacTopBar(
+            title: unit.name,
+            onBack: () => Navigator.of(context).maybePop(),
+            actions: [
+              if (showBulk)
+                SacButton.text(
+                  text: 'units.detail.bulk_action_button'.tr(),
+                  icon: HugeIcons.strokeRoundedUserMultiple,
+                  onPressed: () => _openBulkSheet(
+                    context,
+                    categories: state.categories,
+                    onSetForAll: (category, value) {
+                      HapticFeedback.selectionClick();
+                      notifier.setCategoryPointsForAllMembers(
+                        category.scoringCategoryId,
+                        value,
+                      );
+                    },
                   ),
-              ],
+                ),
+            ],
+            frosted: true),
+        body: SacFrostedVeil(
+          child: Builder(
+            builder: (context) => Padding(
+              padding: EdgeInsets.only(top: SacTopBar.frostedInset(context)),
+              child: Column(
+                children: [
+                  _SectionLink(
+                    icon: HugeIcons.strokeRoundedCalendar01,
+                    title: 'units.detail.points_history_title'.tr(),
+                    subtitle: 'units.detail.points_history_subtitle'.tr(),
+                    onTap: () {
+                      Navigator.of(context).push(
+                        SacSharedAxisRoute<void>(
+                          builder: (_) => UnitPointsHistoryView(unit: unit),
+                        ),
+                      );
+                    },
+                  ),
+                  if (state.isSavedToday) const _SavedStatusStrip(),
+                  Expanded(
+                    child: members.isEmpty
+                        ? const SizedBox.shrink()
+                        : _MemberScoreList(
+                            members: members,
+                            categories: state.categories,
+                            pendingScores: state.pendingScores,
+                            totalFor: state.totalPendingForMember,
+                            isDisabled:
+                                state.isSavedToday || !canRegisterPoints,
+                            isReadOnly: !canRegisterPoints,
+                            topPadding: state.isSavedToday ? 8 : 12,
+                            bottomPadding: canRegisterPoints ? 16 : 28,
+                            onAdjust: (memberId, categoryId, delta) {
+                              HapticFeedback.selectionClick();
+                              notifier.adjustCategoryPoints(
+                                memberId,
+                                categoryId,
+                                delta,
+                              );
+                            },
+                            onSetValue: (memberId, categoryId, value) {
+                              HapticFeedback.selectionClick();
+                              notifier.setCategoryPoints(
+                                memberId,
+                                categoryId,
+                                value,
+                              );
+                            },
+                            onSetAll: (memberId) {
+                              HapticFeedback.lightImpact();
+                              notifier.setAllCategoryPointsForMember(memberId);
+                            },
+                            onClear: (memberId) {
+                              HapticFeedback.lightImpact();
+                              notifier.clearCategoryPointsForMember(memberId);
+                            },
+                          ),
+                  ),
+                  if (canRegisterPoints)
+                    _SaveFooter(
+                      isSavedToday: state.isSavedToday,
+                      isSaving: state.isSaving,
+                      onSave: () => _handleSave(context, ref, notifier),
+                      onReset: () => notifier.resetSession(),
+                    ),
+                ],
+              ),
             ),
           ),
         ),
@@ -151,14 +158,16 @@ class UnitDetailView extends ConsumerWidget {
     return canRegisterUnitPoints(user, unit);
   }
 
-  void _handleSave(BuildContext context, UnitsNotifier notifier) {
+  void _handleSave(
+      BuildContext context, WidgetRef ref, UnitsNotifier notifier) {
     notifier.saveSession().then((saved) {
       if (!context.mounted) return;
       SacSnackBar.show(
           context,
           saved
               ? 'units.detail.save_success'.tr()
-              : 'units.detail.save_error'.tr(),
+              : ref.read(unitsNotifierProvider).errorMessage ??
+                  'units.detail.save_error'.tr(),
           isSuccess: saved);
       if (saved) HapticFeedback.mediumImpact();
     });
@@ -264,6 +273,7 @@ class _SectionLink extends StatelessWidget {
         child: Row(
           children: [
             Container(
+              alignment: Alignment.center,
               width: 42,
               height: 42,
               decoration: BoxDecoration(
@@ -539,7 +549,7 @@ class _MemberCard extends StatelessWidget {
             ),
           ),
           AnimatedSize(
-            duration: reduce ? Duration.zero : SacMotion.standard,
+            duration: reduce ? SacMotion.reducedSize : SacMotion.standard,
             curve: SacMotion.easeOut,
             alignment: Alignment.topCenter,
             child: !expanded || categories.isEmpty
@@ -792,6 +802,7 @@ class _Stepper extends StatelessWidget {
       children: [
         _StepButton(
           icon: HugeIcons.strokeRoundedMinusSign,
+          label: 'units.detail.points_minus'.tr(),
           enabled: enabled && value > 0,
           onTap: onDecrement,
         ),
@@ -818,6 +829,7 @@ class _Stepper extends StatelessWidget {
         ),
         _StepButton(
           icon: HugeIcons.strokeRoundedAdd01,
+          label: 'units.detail.points_plus'.tr(),
           enabled: enabled && value < max,
           filled: true,
           onTap: onIncrement,
@@ -829,12 +841,16 @@ class _Stepper extends StatelessWidget {
 
 class _StepButton extends StatelessWidget {
   final dynamic icon;
+
+  /// What the button does, for the screen reader.
+  final String label;
   final bool enabled;
   final bool filled;
   final VoidCallback onTap;
 
   const _StepButton({
     required this.icon,
+    required this.label,
     required this.enabled,
     required this.onTap,
     this.filled = false,
@@ -854,20 +870,27 @@ class _StepButton extends StatelessWidget {
             ? SacAccent.of(context).dark
             : c.textSecondary;
 
-    return _TapScale(
+    return Semantics(
+      button: true,
+      enabled: enabled,
+      label: label,
       onTap: enabled ? onTap : null,
-      child: SizedBox(
-        width: 44,
-        height: 44,
-        child: Center(
-          child: AnimatedContainer(
-            duration: SacMotion.press,
-            curve: SacMotion.easeOut,
-            width: 30,
-            height: 30,
-            decoration: BoxDecoration(color: bg, shape: BoxShape.circle),
-            alignment: Alignment.center,
-            child: HugeIcon(icon: icon, size: 15, color: fg),
+      excludeSemantics: true,
+      child: _TapScale(
+        onTap: enabled ? onTap : null,
+        child: SizedBox(
+          width: 44,
+          height: 44,
+          child: Center(
+            child: AnimatedContainer(
+              duration: SacMotion.press,
+              curve: SacMotion.easeOut,
+              width: 30,
+              height: 30,
+              decoration: BoxDecoration(color: bg, shape: BoxShape.circle),
+              alignment: Alignment.center,
+              child: HugeIcon(icon: icon, size: 15, color: fg),
+            ),
           ),
         ),
       ),

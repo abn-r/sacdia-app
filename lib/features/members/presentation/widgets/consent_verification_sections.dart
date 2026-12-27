@@ -37,9 +37,11 @@ class ConsentHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.sac;
     final date = joinRequestAbsoluteDate(request.requestedAt);
-    final subtitle = date == null
-        ? 'members.requests.minor_no_account'.tr()
-        : tr('members.requests.minor_requested', namedArgs: {'date': date});
+    final subtitle = request.consentOnly
+        ? 'members.requests.member_consent_only'.tr()
+        : date == null
+            ? 'members.requests.minor_no_account'.tr()
+            : tr('members.requests.minor_requested', namedArgs: {'date': date});
 
     return Row(
       children: [
@@ -98,7 +100,7 @@ enum ConsentScreenState {
 }
 
 /// Steps of the consent path: form uploaded, consent verified, request
-/// approved.
+/// approved. Who is already a member has no request, so no third step.
 const int kConsentStepCount = 3;
 
 /// Where the consent stands, in the shared state panel: the state, what comes
@@ -111,10 +113,17 @@ class ConsentStatePanel extends StatelessWidget {
     required this.verifyOnly,
     required this.name,
     this.blockedReason,
+    this.alreadyMember = false,
   });
 
   final ConsentScreenState state;
   final bool verifyOnly;
+
+  /// Only the form is pending: there is no request to approve.
+  final bool alreadyMember;
+
+  int get _stepCount =>
+      alreadyMember ? kConsentStepCount - 1 : kConsentStepCount;
 
   /// Name of the minor, the subtitle of the states sheet.
   final String name;
@@ -182,7 +191,7 @@ class ConsentStatePanel extends StatelessWidget {
       message: message,
       stepLabel: 'members.consent.step'.tr(namedArgs: {
         'current': '$_step',
-        'total': '$kConsentStepCount',
+        'total': '$_stepCount',
       }),
       stateKey: state.name,
       semanticsHint: 'members.consent.states_hint'.tr(),
@@ -224,15 +233,16 @@ class ConsentStatePanel extends StatelessWidget {
           title: 'members.consent.sheet_verified'.tr(),
           detail: verifiedDetail,
         ),
-        SacStateStep(
-          kind: kindOf(2),
-          title: 'members.consent.sheet_approved'.tr(),
-          detail: state == ConsentScreenState.verified
-              ? 'members.consent.panel_verified_msg'.tr()
-              : verifyOnly
-                  ? 'members.consent.sheet_approved_verify_only'.tr()
-                  : 'members.consent.sheet_approved_next'.tr(),
-        ),
+        if (!alreadyMember)
+          SacStateStep(
+            kind: kindOf(2),
+            title: 'members.consent.sheet_approved'.tr(),
+            detail: state == ConsentScreenState.verified
+                ? 'members.consent.panel_verified_msg'.tr()
+                : verifyOnly
+                    ? 'members.consent.sheet_approved_verify_only'.tr()
+                    : 'members.consent.sheet_approved_next'.tr(),
+          ),
       ],
       kindLabels: SacStateKindLabels(
         done: 'members.consent.kind_done'.tr(),
@@ -666,7 +676,11 @@ class ConsentBottomBar extends StatelessWidget {
     this.error,
     this.approvalFailedReason,
     this.retryLabel,
+    this.onReturn,
   });
+
+  /// Sends the form back to the guardian with a reason; `null` hides it.
+  final VoidCallback? onReturn;
 
   /// Confirm label (normal mode).
   final String label;
@@ -736,6 +750,15 @@ class ConsentBottomBar extends StatelessWidget {
                 textColor: accent.onColor,
                 onPressed: busy ? null : onPressed,
               ),
+              if (onReturn != null) ...[
+                const SizedBox(height: 4),
+                SacButton.text(
+                  key: const ValueKey('consent-return'),
+                  text: 'members.consent.return_action'.tr(),
+                  color: c.error,
+                  onPressed: busy ? null : onReturn,
+                ),
+              ],
             ],
           ),
         ),

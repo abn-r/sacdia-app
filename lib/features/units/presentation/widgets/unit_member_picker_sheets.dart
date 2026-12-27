@@ -11,6 +11,7 @@ import 'package:sacdia_app/core/widgets/sac_member_avatar.dart';
 import 'package:sacdia_app/core/widgets/sac_pressable.dart';
 import 'package:sacdia_app/core/widgets/sac_sheet.dart';
 import 'package:sacdia_app/features/members/domain/entities/club_member.dart';
+import 'package:sacdia_app/core/utils/search_text.dart';
 
 /// Opens a searchable bottom sheet to pick one [ClubMember].
 ///
@@ -59,6 +60,25 @@ Future<List<ClubMember>?> showUnitMultiMemberPickerSheet({
   );
 }
 
+/// Who can take a role of the unit.
+///
+/// The advisors are people with a post in the section; the captain and the
+/// secretary are regular members. When the section has nobody that fits, the
+/// whole list is offered so the unit can still be completed. [currentUserId]
+/// stays in the list even if the person no longer fits.
+List<ClubMember> unitRoleCandidates(
+  List<ClubMember> members, {
+  required bool leadsAsAdvisor,
+  String? currentUserId,
+}) {
+  final fitting = members.where((m) => m.isSectionBoard == leadsAsAdvisor);
+  if (fitting.isEmpty) return members;
+  return [
+    for (final m in members)
+      if (m.isSectionBoard == leadsAsAdvisor || m.userId == currentUserId) m,
+  ];
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // Single-select member picker sheet
 // ─────────────────────────────────────────────────────────────────────────────
@@ -84,9 +104,10 @@ class _MemberPickerSheetState extends State<_MemberPickerSheet> {
   final _searchController = TextEditingController();
   late List<ClubMember> _filtered;
 
-  List<ClubMember> get _eligible => widget.members
+  late final List<ClubMember> _eligible = widget.members
       .where((m) => !widget.excludeIds.contains(m.userId))
-      .toList();
+      .toList()
+    ..sort((a, b) => compareSearchText(a.fullName, b.fullName));
 
   @override
   void initState() {
@@ -103,13 +124,11 @@ class _MemberPickerSheetState extends State<_MemberPickerSheet> {
   }
 
   void _onSearch() {
-    final query = _searchController.text.trim().toLowerCase();
+    final query = _searchController.text.trim();
     setState(() {
       _filtered = query.isEmpty
           ? _eligible
-          : _eligible
-              .where((m) => m.fullName.toLowerCase().contains(query))
-              .toList();
+          : _eligible.where((m) => matchesSearch(m.fullName, query)).toList();
     });
   }
 
@@ -231,10 +250,10 @@ class _MemberPickerSheetState extends State<_MemberPickerSheet> {
                                       : FontWeight.w400,
                                 ),
                               ),
-                              subtitle: m.clubRole != null
+                              subtitle: m.roleNames.isNotEmpty
                                   ? Text(
-                                      RoleUtils.translate(
-                                        m.clubRole,
+                                      RoleUtils.translateList(
+                                        m.roleNames,
                                         gender: m.gender,
                                       ),
                                       style: theme.textTheme.bodySmall
@@ -287,9 +306,10 @@ class _MultiMemberPickerSheetState extends State<_MultiMemberPickerSheet> {
   late Set<String> _selected;
   late List<ClubMember> _filtered;
 
-  List<ClubMember> get _eligible => widget.members
+  late final List<ClubMember> _eligible = widget.members
       .where((m) => !widget.excludeIds.contains(m.userId))
-      .toList();
+      .toList()
+    ..sort((a, b) => compareSearchText(a.fullName, b.fullName));
 
   @override
   void initState() {
@@ -307,13 +327,11 @@ class _MultiMemberPickerSheetState extends State<_MultiMemberPickerSheet> {
   }
 
   void _onSearch() {
-    final query = _searchController.text.trim().toLowerCase();
+    final query = _searchController.text.trim();
     setState(() {
       _filtered = query.isEmpty
           ? _eligible
-          : _eligible
-              .where((m) => m.fullName.toLowerCase().contains(query))
-              .toList();
+          : _eligible.where((m) => matchesSearch(m.fullName, query)).toList();
     });
   }
 
@@ -470,10 +488,10 @@ class _MultiMemberPickerSheetState extends State<_MultiMemberPickerSheet> {
                                       : FontWeight.w400,
                                 ),
                               ),
-                              subtitle: m.clubRole != null
+                              subtitle: m.roleNames.isNotEmpty
                                   ? Text(
-                                      RoleUtils.translate(
-                                        m.clubRole,
+                                      RoleUtils.translateList(
+                                        m.roleNames,
                                         gender: m.gender,
                                       ),
                                       style: theme.textTheme.bodySmall

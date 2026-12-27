@@ -6,6 +6,7 @@ import 'package:hugeicons/hugeicons.dart';
 import '../../../../core/theme/sac_colors.dart';
 import '../../../../core/widgets/fixed_input_icon_slot.dart';
 import 'package:sacdia_app/core/theme/app_theme.dart';
+import 'package:sacdia_app/core/utils/search_text.dart';
 
 /// Item seleccionable con checkbox
 class SelectableItem {
@@ -99,7 +100,7 @@ class _SearchableSelectionListState extends State<SearchableSelectionList> {
     if (_searchQuery.isEmpty) return _items;
 
     return _items.where((item) {
-      return item.name.toLowerCase().contains(_searchQuery.toLowerCase());
+      return matchesSearch(item.name, _searchQuery);
     }).toList();
   }
 

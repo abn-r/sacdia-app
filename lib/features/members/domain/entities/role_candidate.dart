@@ -71,6 +71,7 @@ enum GuideMajorBasis {
 abstract final class RoleCandidateBlockedReason {
   static const gmMembershipRequired = 'CLUB_ROLE_GM_MEMBERSHIP_REQUIRED';
   static const consentNotVerified = 'MR_CONSENT_NOT_VERIFIED';
+  static const birthdayRequired = 'USER_BIRTHDAY_REQUIRED';
   static const alreadyHeld = 'CLUB_ROLE_ALREADY_HELD';
   static const selfAssignment = 'CLUB_ROLE_SELF_ASSIGNMENT';
 }
@@ -245,6 +246,9 @@ class RoleSlot extends Equatable {
 
   bool get isUnbounded => max == null;
   bool get isFull => max != null && occupied >= max!;
+
+  /// Con lugar y sin otro cargo ocupado que lo impida.
+  bool get isOpen => !isFull && blockedBy.isEmpty;
 
   @override
   List<Object?> get props => [role, occupied, max, holders, blockedBy];

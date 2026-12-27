@@ -10,15 +10,18 @@ import 'package:sacdia_app/core/theme/sac_accent.dart';
 import 'package:sacdia_app/core/theme/sac_colors.dart';
 import 'package:sacdia_app/core/utils/role_utils.dart';
 import 'package:sacdia_app/core/widgets/sac_button.dart';
+import 'package:sacdia_app/core/widgets/sac_dialog.dart';
 import 'package:sacdia_app/core/widgets/sac_loading.dart';
 import 'package:sacdia_app/core/widgets/sac_profile_image.dart';
 import 'package:sacdia_app/core/widgets/sac_top_bar.dart';
 import 'package:sacdia_app/core/widgets/sac_snack_bar.dart';
+import 'package:sacdia_app/features/auth/domain/utils/authorization_utils.dart';
 import 'package:sacdia_app/features/auth/presentation/providers/auth_providers.dart';
 
 import '../../domain/entities/assignable_role.dart';
 import '../../domain/entities/club_member.dart';
 import '../../domain/entities/join_request.dart';
+import '../../domain/entities/role_candidate.dart';
 import '../providers/members_providers.dart';
 import '../utils/consent_access.dart';
 import 'consent_verification_view.dart';
@@ -81,6 +84,8 @@ class _RoleAssignmentViewState extends ConsumerState<RoleAssignmentView> {
       case clubRoleMemberRequiresGuideMajorSectionCode:
         return 'members.role_assignment.blocked_member_in_guide_major_section'
             .tr();
+      case RoleCandidateBlockedReason.birthdayRequired:
+        return 'members.role_assignment.blocked_birthday_required'.tr();
       case clubRoleGuideMajorRequiredCode:
       default:
         return 'members.role_assignment.blocked_guide_major_required'.tr();
@@ -89,6 +94,15 @@ class _RoleAssignmentViewState extends ConsumerState<RoleAssignmentView> {
 
   String? _selectedRole;
   bool _isLoading = false;
+
+  /// Board roles held right now; shrinks as they are taken away here.
+  late List<ClubRoleHeld> _held = widget.member.clubRoles;
+  String? _removingId;
+
+  /// The role the person already has: nothing to save when it is the choice.
+  bool get _alreadyHasSelected => widget.member.clubRoles.isEmpty
+      ? _selectedRole == widget.member.clubRole
+      : _held.any((role) => role.roleName == _selectedRole);
 
   @override
   void initState() {
@@ -99,7 +113,7 @@ class _RoleAssignmentViewState extends ConsumerState<RoleAssignmentView> {
 
   Future<void> _save() async {
     if (_selectedRole == null) return;
-    if (_selectedRole == widget.member.clubRole) {
+    if (_alreadyHasSelected) {
       Navigator.pop(context, false);
       return;
     }
@@ -128,6 +142,59 @@ class _RoleAssignmentViewState extends ConsumerState<RoleAssignmentView> {
       _showConsentBlocked(failure);
     } else {
       SacSnackBar.show(context, _assignErrorMessage(failure), isError: true);
+    }
+  }
+
+  /// Same rule as the server: nobody takes away their own role, and the
+  /// director's role is not changed from the section.
+  bool _canRemove(ClubRoleHeld role) {
+    final user = ref.read(authNotifierProvider).value;
+    return user != null &&
+        user.id != widget.member.userId &&
+        role.roleName != ClubRoleNames.director &&
+        hasAnyPermission(user, const {'club_roles:revoke'});
+  }
+
+  Future<void> _remove(ClubRoleHeld role) async {
+    final roleLabel =
+        RoleUtils.translate(role.roleName, gender: widget.member.gender);
+    final confirmed = await SacDialog.show(
+      context,
+      title: 'members.role_assignment.remove_title'
+          .tr(namedArgs: {'role': roleLabel}),
+      content: 'members.role_assignment.remove_message'
+          .tr(namedArgs: {'name': widget.member.fullName}),
+      confirmLabel: 'members.role_assignment.remove_confirm'.tr(),
+      cancelLabel: 'common.cancel'.tr(),
+      confirmIsDestructive: true,
+    );
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _removingId = role.assignmentId);
+    final failure = await ref
+        .read(membersNotifierProvider.notifier)
+        .removeRole(role.assignmentId);
+    if (!mounted) return;
+    setState(() {
+      _removingId = null;
+      if (failure == null) {
+        _held = _held.where((r) => r != role).toList();
+        if (_selectedRole == role.roleName) _selectedRole = null;
+      }
+    });
+    if (failure == null) {
+      SacSnackBar.show(
+        context,
+        'members.role_assignment.removed_role'
+            .tr(namedArgs: {'role': roleLabel}),
+        isSuccess: true,
+      );
+    } else {
+      SacSnackBar.show(
+        context,
+        _failureMessage(failure, 'members.role_assignment.remove_error'),
+        isError: true,
+      );
     }
   }
 
@@ -170,14 +237,19 @@ class _RoleAssignmentViewState extends ConsumerState<RoleAssignmentView> {
 
   /// Muestra el motivo del backend en rechazos de negocio (4xx, p. ej. cupo
   /// del cargo lleno); para el resto, el mensaje genérico.
-  String _assignErrorMessage(Failure failure) {
+  String _assignErrorMessage(Failure failure) =>
+      _failureMessage(failure, 'members.role_assignment.assign_error');
+
+  String _failureMessage(Failure failure, String fallbackKey) {
+    if (failure.errorCode == RoleCandidateBlockedReason.birthdayRequired) {
+      return 'errors.user_birthday_required'.tr();
+    }
     final code = failure.code;
-    final isBusinessRejection =
-        failure is ServerFailure && code != null && code >= 400 && code < 500;
+    final isBusinessRejection = code != null && code >= 400 && code < 500;
     if (isBusinessRejection && failure.message.trim().isNotEmpty) {
       return failure.message;
     }
-    return 'members.role_assignment.assign_error'.tr();
+    return fallbackKey.tr();
   }
 
   Widget _buildRoleList(BuildContext context, List<AssignableRole> roles) {
@@ -319,7 +391,9 @@ class _RoleAssignmentViewState extends ConsumerState<RoleAssignmentView> {
                                 color: c.text,
                               ),
                             ),
-                            if (widget.member.clubRole != null)
+                            if (_held.isEmpty &&
+                                widget.member.clubRoles.isEmpty &&
+                                widget.member.clubRole != null)
                               Text(
                                 tr('members.role_assignment.current_role',
                                     namedArgs: {
@@ -340,6 +414,17 @@ class _RoleAssignmentViewState extends ConsumerState<RoleAssignmentView> {
                 ),
 
                 Container(height: 1, color: c.divider),
+
+                if (_held.isNotEmpty) ...[
+                  _HeldRoles(
+                    roles: _held,
+                    gender: widget.member.gender,
+                    removingId: _removingId,
+                    canRemove: _canRemove,
+                    onRemove: _isLoading ? null : _remove,
+                  ),
+                  Container(height: 1, color: c.divider),
+                ],
 
                 // ── Role list ────────────────────────────────────────────
                 Expanded(
@@ -380,7 +465,8 @@ class _RoleAssignmentViewState extends ConsumerState<RoleAssignmentView> {
                     isLoading: _isLoading,
                     onPressed: _isLoading ||
                             _selectedRole == null ||
-                            _selectedRole == widget.member.clubRole
+                            _removingId != null ||
+                            _alreadyHasSelected
                         ? null
                         : _save,
                   ),
@@ -389,6 +475,91 @@ class _RoleAssignmentViewState extends ConsumerState<RoleAssignmentView> {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// The board roles the person holds now, each with its way out.
+class _HeldRoles extends StatelessWidget {
+  const _HeldRoles({
+    required this.roles,
+    required this.gender,
+    required this.removingId,
+    required this.canRemove,
+    required this.onRemove,
+  });
+
+  final List<ClubRoleHeld> roles;
+  final String? gender;
+  final String? removingId;
+  final bool Function(ClubRoleHeld role) canRemove;
+  final ValueChanged<ClubRoleHeld>? onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.sac;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 14, 8, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'members.role_assignment.current_roles_title'.tr(),
+            style: TextStyle(
+              fontSize: SacFontSize.bodyMedium,
+              color: c.textSecondary,
+            ),
+          ),
+          for (final role in roles)
+            ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 48),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      RoleUtils.translate(role.roleName, gender: gender),
+                      style: TextStyle(
+                        fontSize: SacFontSize.titleMedium,
+                        fontWeight: FontWeight.w600,
+                        color: c.text,
+                      ),
+                    ),
+                  ),
+                  if (removingId == role.assignmentId)
+                    const Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 16),
+                      child: SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: SacLoading(),
+                      ),
+                    )
+                  else if (canRemove(role))
+                    TextButton(
+                      key: ValueKey('remove-role-${role.assignmentId}'),
+                      style: TextButton.styleFrom(
+                        foregroundColor: c.onErrorContainer,
+                        minimumSize: const Size(48, 48),
+                      ),
+                      onPressed: onRemove == null || removingId != null
+                          ? null
+                          : () => onRemove!(role),
+                      child: Text(
+                        'members.role_assignment.remove_action'.tr(),
+                        semanticsLabel:
+                            'members.role_assignment.remove_semantics'.tr(
+                          namedArgs: {
+                            'role': RoleUtils.translate(role.roleName,
+                                gender: gender),
+                          },
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+        ],
       ),
     );
   }

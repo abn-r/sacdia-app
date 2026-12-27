@@ -224,7 +224,7 @@ void main() {
         (tester) async {
       await pump(tester, _device('member'), summary: null);
 
-      expect(find.text('No se pudo cargar el dashboard'), findsOneWidget);
+      expect(find.text('No pudimos cargar tu inicio'), findsOneWidget);
       expect(find.byKey(const ValueKey('device_unlink')), findsNothing);
     });
   });

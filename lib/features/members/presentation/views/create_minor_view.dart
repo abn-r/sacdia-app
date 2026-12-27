@@ -81,6 +81,8 @@ class _CreateMinorViewState extends ConsumerState<CreateMinorView> {
       firstDate: DateTime(now.year - 18, now.month, now.day),
       lastDate: now,
       initialDate: _birthday ?? DateTime(now.year - 10, now.month, now.day),
+      initialDatePickerMode:
+          _birthday == null ? DatePickerMode.year : DatePickerMode.day,
     );
     if (picked == null || !mounted) return;
     setState(() {

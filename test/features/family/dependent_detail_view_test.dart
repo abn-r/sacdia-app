@@ -91,7 +91,7 @@ void main() {
       expect(find.text('María Pérez'), findsOneWidget);
       expect(find.text('Pedro Pérez'), findsOneWidget);
       expect(find.text('Tú'), findsOneWidget);
-      expect(find.text('Principal'), findsOneWidget);
+      expect(find.textContaining('· Principal ·'), findsOneWidget);
       // Each guardian row says whose consent is verified.
       expect(find.textContaining('Consentimiento verificado'), findsOneWidget);
       // The consent of this minor is still missing its form.
@@ -123,6 +123,27 @@ void main() {
         find.text('El director verificó el consentimiento.'),
         findsOneWidget,
       );
+    });
+
+    testWidgets('a returned form says why the club returned it',
+        (tester) async {
+      final json = detailJson();
+      (json['guardianship']! as Map<String, Object?>)['consent_return'] = {
+        'reason': 'La foto está borrosa.',
+        'returned_at': '2026-12-26T18:00:00.000Z',
+      };
+      repo.detail = Right(FamilyJson.detail(json));
+
+      await pump(tester);
+
+      expect(find.text('Ficha devuelta'), findsOneWidget);
+      expect(
+        find.text(
+          'El club la devolvió: «La foto está borrosa». Sube una nueva.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Falta la ficha firmada'), findsNothing);
     });
 
     testWidgets('consent text follows evidence and status', (tester) async {
@@ -384,7 +405,7 @@ void main() {
       await pump(tester);
 
       expect(find.text('FICHA DE CONSENTIMIENTO'), findsOneWidget);
-      expect(find.textContaining('Imprime y firma la ficha del club'),
+      expect(find.textContaining('Pide a tu club la ficha impresa'),
           findsOneWidget);
       expect(find.text('Subir ficha firmada'), findsOneWidget);
       expect(find.text('Ver ficha subida'), findsNothing);
@@ -406,8 +427,8 @@ void main() {
       expect(find.text('Ver ficha subida'), findsOneWidget);
       expect(find.text('Reemplazar ficha'), findsNothing);
       expect(find.text('Subir ficha firmada'), findsNothing);
-      expect(find.textContaining('Imprime y firma la ficha del club'),
-          findsNothing);
+      expect(
+          find.textContaining('Pide a tu club la ficha impresa'), findsNothing);
     });
 
     testWidgets('a verified consent without a form shows no upload either',

@@ -154,6 +154,10 @@ class JoinRequest extends Equatable {
   /// (`age_confirmation_required`). Ausente equivale a `false`.
   final bool ageConfirmationRequired;
 
+  /// La persona YA es miembro activo: solo falta verificar la ficha de su tutor
+  /// (`consent_only`). No hay solicitud que aprobar ni rechazar.
+  final bool consentOnly;
+
   const JoinRequest({
     required this.assignmentId,
     required this.userId,
@@ -168,6 +172,7 @@ class JoinRequest extends Equatable {
     this.consent,
     this.declaredAge,
     this.ageConfirmationRequired = false,
+    this.consentOnly = false,
   });
 
   /// Sección de la solicitud: el prefijo de [assignmentId]
@@ -182,7 +187,8 @@ class JoinRequest extends Equatable {
 
   /// El director NO puede aprobar todavía: falta verificar la ficha firmada.
   bool get consentPending =>
-      status == JoinRequestStatus.pending && (consent?.isPending ?? false);
+      (consentOnly || status == JoinRequestStatus.pending) &&
+      (consent?.isPending ?? false);
 
   /// Nombre completo del solicitante
   String get fullName {
@@ -216,5 +222,6 @@ class JoinRequest extends Equatable {
         consent,
         declaredAge,
         ageConfirmationRequired,
+        consentOnly,
       ];
 }

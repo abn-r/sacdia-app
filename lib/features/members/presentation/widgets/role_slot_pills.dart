@@ -8,8 +8,9 @@ import '../utils/role_candidate_labels.dart';
 
 /// Header strip of the sheet: one pill per service role with its slot count
 /// («Subdirector 1/2», «Secretario 1/1», «Consejeros 3»). A slot with room uses
-/// the quiet accent; a full slot goes neutral so it reads as «no room» and
-/// never as «selected» (the counter already says 1/1).
+/// the quiet accent; a full slot, or one another role blocks (secretario-tesorero
+/// when there is a secretario), goes neutral so it reads as «no room» and never
+/// as «selected».
 class RoleSlotPills extends StatelessWidget {
   const RoleSlotPills({super.key, required this.slots});
 
@@ -49,10 +50,10 @@ class _Pill extends StatelessWidget {
   Widget build(BuildContext context) {
     final accent = SacAccent.of(context);
     final c = context.sac;
-    final full = slot.isFull;
+    final open = slot.isOpen;
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: full ? c.surfaceVariant : accent.light,
+        color: open ? accent.light : c.surfaceVariant,
         borderRadius: BorderRadius.circular(AppTheme.radiusFull),
       ),
       child: Padding(
@@ -63,7 +64,7 @@ class _Pill extends StatelessWidget {
             style: TextStyle(
               fontSize: SacFontSize.bodySmall,
               fontWeight: FontWeight.w600,
-              color: full ? c.textSecondary : accent.dark,
+              color: open ? accent.dark : c.textSecondary,
             ),
           ),
         ),

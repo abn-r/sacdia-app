@@ -58,6 +58,10 @@ abstract final class FamilyJson {
         ),
         verifiedAt: _date(guardianship['verified_at']),
         evidenceUploaded: guardianship['evidence_uploaded'] == true,
+        returnReason: switch (guardianship['consent_return']) {
+          {'reason': final Object reason} => _string(reason),
+          _ => null,
+        },
       ),
       clubMembership: membership == null
           ? null

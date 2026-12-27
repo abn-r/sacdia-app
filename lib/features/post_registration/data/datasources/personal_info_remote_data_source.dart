@@ -18,11 +18,19 @@ class AllergyEntry {
   final int id;
   final AllergySeverity severity;
 
-  const AllergyEntry({required this.id, required this.severity});
+  /// Solo en la entrada «Otra»: lo que escribió la persona.
+  final String? otherText;
+
+  const AllergyEntry({
+    required this.id,
+    required this.severity,
+    this.otherText,
+  });
 
   Map<String, dynamic> toJson() => {
         'id': id,
         'severity': severity.name,
+        if (otherText != null) 'other_text': otherText,
       };
 }
 
@@ -45,11 +53,15 @@ class MedicineEntry {
   final int id;
   final String? dose;
 
-  const MedicineEntry({required this.id, this.dose});
+  /// Solo en la entrada «Otro»: lo que escribió la persona.
+  final String? otherText;
+
+  const MedicineEntry({required this.id, this.dose, this.otherText});
 
   Map<String, dynamic> toJson() {
     final map = <String, dynamic>{'id': id};
     if (dose != null) map['dose'] = dose;
+    if (otherText != null) map['other_text'] = otherText;
     return map;
   }
 }

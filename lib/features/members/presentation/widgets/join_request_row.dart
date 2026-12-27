@@ -20,6 +20,13 @@ const double kJoinRequestRowTextInset = 14 + 40 + 12;
 String joinRequestSubtitle(JoinRequest request, JoinRequestGroup group) {
   final ago = joinRequestRelativeDate(request.requestedAt);
   final consent = request.consent;
+  // Already a member: there is no request date to talk about.
+  if (request.consentOnly && group != JoinRequestGroup.ready) {
+    return (group == JoinRequestGroup.review
+            ? 'members.requests.member_form_uploaded'
+            : 'members.requests.member_no_form')
+        .tr();
+  }
   switch (group) {
     case JoinRequestGroup.ready:
       if (consent != null) return 'members.consent.badge_verified'.tr();

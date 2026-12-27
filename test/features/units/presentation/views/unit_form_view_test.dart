@@ -343,21 +343,21 @@ void main() {
               matching: find.text('Carla Méndez')),
           findsOneWidget);
       expect(find.text('Opcional'), findsOneWidget);
-      // 5 miembros: se ven 4 y "Ver los 1 restantes".
+      // 5 miembros: se ven 4 y "Ver el que falta".
       expect(find.byType(UnitFormMemberRow), findsNWidgets(4));
-      expect(find.text('Ver los 1 restantes'), findsOneWidget);
+      expect(find.text('Ver el que falta'), findsOneWidget);
     });
 
     testWidgets('Ver los N restantes expande la lista', (tester) async {
       await _open(tester, unit: _editUnit);
       expect(find.text('Hugo Vera'), findsNothing);
 
-      await tester.tap(find.text('Ver los 1 restantes'));
+      await tester.tap(find.text('Ver el que falta'));
       await _settle(tester);
 
       expect(find.byType(UnitFormMemberRow), findsNWidgets(5));
       expect(find.text('Hugo Vera'), findsOneWidget);
-      expect(find.text('Ver los 1 restantes'), findsNothing);
+      expect(find.text('Ver el que falta'), findsNothing);
     });
 
     testWidgets('quitar y agregar miembros llega al guardado', (tester) async {

@@ -371,9 +371,9 @@ class _PersonalInfoStepViewState extends ConsumerState<PersonalInfoStepView> {
                           if (contacts.isEmpty)
                             Text(
                               tr('post_registration.personal_info.emergency_contacts.required_hint'),
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: SacFontSize.bodySmall,
-                                color: AppColors.accent,
+                                color: context.sac.onWarningContainer,
                               ),
                             ),
                         ],
@@ -429,7 +429,8 @@ class _PersonalInfoStepViewState extends ConsumerState<PersonalInfoStepView> {
                   Expanded(
                     child: Text(
                       allergiesCount > 0
-                          ? '$allergiesCount alergia(s)'
+                          ? 'post_registration.personal_info.health.allergies_count'
+                              .plural(allergiesCount, name: 'count')
                           : healthNone.allergies
                               ? tr(
                                   'post_registration.health.allergies.no_allergies_toggle_label')
@@ -476,7 +477,8 @@ class _PersonalInfoStepViewState extends ConsumerState<PersonalInfoStepView> {
                   Expanded(
                     child: Text(
                       diseasesCount > 0
-                          ? '$diseasesCount enfermedad(es)'
+                          ? 'post_registration.personal_info.health.diseases_count'
+                              .plural(diseasesCount, name: 'count')
                           : healthNone.diseases
                               ? tr(
                                   'post_registration.health.diseases.no_diseases_toggle_label')
@@ -523,7 +525,8 @@ class _PersonalInfoStepViewState extends ConsumerState<PersonalInfoStepView> {
                   Expanded(
                     child: Text(
                       medicinesCount > 0
-                          ? '$medicinesCount medicamento(s)'
+                          ? 'post_registration.personal_info.health.medicines_count'
+                              .plural(medicinesCount, name: 'count')
                           : healthNone.medicines
                               ? tr(
                                   'post_registration.health.medicines.no_medicines_toggle_label')
@@ -582,13 +585,16 @@ class _PersonalInfoStepViewState extends ConsumerState<PersonalInfoStepView> {
     final now = DateTime.now();
     final minDate = DateTime(now.year - 99, now.month, now.day);
     final maxDate = DateTime(now.year - 3, now.month, now.day);
-    final initialDate = ref.read(personalInfoFormProvider).birthdate ?? maxDate;
+    final current = ref.read(personalInfoFormProvider).birthdate;
+    final initialDate = current ?? maxDate;
 
     final picked = await showSacDatePicker(
       context: context,
       initialDate: initialDate,
       firstDate: minDate,
       lastDate: maxDate,
+      initialDatePickerMode:
+          current == null ? DatePickerMode.year : DatePickerMode.day,
       helpText: tr('post_registration.personal_info.birth.date_picker_help'),
       cancelText: tr('post_registration.personal_info.date.cancel'),
       confirmText: tr('post_registration.personal_info.date.confirm'),
@@ -610,13 +616,16 @@ class _PersonalInfoStepViewState extends ConsumerState<PersonalInfoStepView> {
   Future<void> _selectBaptismDate(BuildContext context) async {
     final birthdate = ref.read(personalInfoFormProvider).birthdate;
     final now = DateTime.now();
-    final initialDate = ref.read(personalInfoFormProvider).baptismDate ?? now;
+    final current = ref.read(personalInfoFormProvider).baptismDate;
+    final initialDate = current ?? now;
 
     final picked = await showSacDatePicker(
       context: context,
       initialDate: initialDate,
       firstDate: birthdate ?? DateTime(1900),
       lastDate: now,
+      initialDatePickerMode:
+          current == null ? DatePickerMode.year : DatePickerMode.day,
       helpText: tr('post_registration.personal_info.baptism.date_picker_help'),
       cancelText: tr('post_registration.personal_info.date.cancel'),
       confirmText: tr('post_registration.personal_info.date.confirm'),

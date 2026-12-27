@@ -3,6 +3,14 @@ import '../../auth/domain/entities/user_entity.dart';
 import '../../auth/domain/utils/authorization_utils.dart';
 import 'entities/unit.dart';
 
+/// ¿Ve [user] todas las unidades de su sección, las dirija o no?
+///
+/// Es la directiva (incluye al tesorero, que solo consulta) y quien puede
+/// crear unidades. Los demás ven solo las unidades que dirigen.
+bool canSeeSectionUnits(UserEntity? user) =>
+    hasCapability(user, 'club.administrative_staff') ||
+    hasAnyPermission(user, const {'units:create'});
+
 /// ¿Puede [user] capturar y guardar la planilla semanal de puntos de [unit]?
 ///
 /// - Quien tiene `units:update` y `units:create` (directiva) la captura en

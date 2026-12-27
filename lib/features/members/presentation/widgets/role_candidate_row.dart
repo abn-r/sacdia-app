@@ -41,6 +41,8 @@ class RoleCandidateRow extends StatelessWidget {
     final heldHere = candidate.holdsRoleInSection(sectionId);
     final isWarning = !heldHere &&
         (candidate.isConsentMissing ||
+            candidate.blockedReason ==
+                RoleCandidateBlockedReason.birthdayRequired ||
             candidate.group == RoleCandidateGroup.notEnrolled ||
             candidate.blockedReason ==
                 RoleCandidateBlockedReason.gmMembershipRequired ||

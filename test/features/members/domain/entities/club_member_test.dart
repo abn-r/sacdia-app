@@ -34,4 +34,38 @@ void main() {
       expect(_member(null).isSectionBoard, isFalse);
     });
   });
+
+  group('mergeMembersByPerson', () {
+    const roles = [
+      ClubRoleHeld(assignmentId: 'a-1', roleName: 'secretary'),
+      ClubRoleHeld(assignmentId: 'a-2', roleName: 'instructor'),
+    ];
+    ClubMember row(String id, String role,
+            {List<ClubRoleHeld> held = const []}) =>
+        ClubMember(userId: id, name: id, clubRole: role, clubRoles: held);
+
+    test('two assignments are one entry with both roles', () {
+      final merged = mergeMembersByPerson([
+        row('u1', 'member', held: roles),
+        row('u2', 'member'),
+        row('u1', 'instructor', held: roles),
+        row('u1', 'secretary', held: roles),
+      ]);
+
+      expect(merged.map((m) => m.userId), ['u1', 'u2']);
+      expect(merged.first.roleNames, ['secretary', 'instructor']);
+      expect(merged.last.roleNames, ['member']);
+    });
+
+    test('a server without club_roles keeps the row that says another role',
+        () {
+      final merged = mergeMembersByPerson([
+        row('u1', 'secretary'),
+        row('u1', 'instructor'),
+        row('u1', 'member'),
+      ]);
+
+      expect(merged.map((m) => m.clubRole), ['secretary', 'instructor']);
+    });
+  });
 }

@@ -262,6 +262,9 @@ class _LoginViewState extends ConsumerState<LoginView> {
                                           // correo. Sin autocorrección ni
                                           // mayúsculas automáticas.
                                           keyboardType: TextInputType.text,
+                                          autofillHints: const [
+                                            AutofillHints.username
+                                          ],
                                           autocorrect: false,
                                           prefixIcon:
                                               HugeIcons.strokeRoundedUser,
@@ -275,6 +278,9 @@ class _LoginViewState extends ConsumerState<LoginView> {
                                         const SizedBox(height: 16),
                                         SacTextField(
                                           controller: _passwordController,
+                                          autofillHints: const [
+                                            AutofillHints.password
+                                          ],
                                           focusNode: _passwordFocus,
                                           label: 'auth.password_label'.tr(),
                                           hint: 'auth.password_hint_login'.tr(),

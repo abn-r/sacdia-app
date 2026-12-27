@@ -31,9 +31,9 @@ class MemberCard extends StatelessWidget {
     final displayClass = _displayClass(member);
     final classLogoAsset =
         displayClass == null ? null : AppColors.classLogoAsset(displayClass);
-    final roleLabel = member.clubRole == null
+    final roleLabel = member.roleNames.isEmpty
         ? null
-        : RoleUtils.translate(member.clubRole, gender: member.gender);
+        : RoleUtils.translateList(member.roleNames, gender: member.gender);
     final showNotEnrolled = !member.isEnrolled;
     final hasClassMark = displayClass != null;
 

@@ -11,6 +11,7 @@ import 'package:sacdia_app/features/virtual_card/domain/entities/virtual_card.da
 import 'package:sacdia_app/features/virtual_card/presentation/providers/virtual_card_providers.dart';
 import 'package:sacdia_app/features/virtual_card/presentation/views/virtual_card_view.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../support/l10n_test_support.dart';
 import '../../support/riverpod_test_support.dart';
 
 class _FakeAuthNotifier extends AuthNotifier {
@@ -23,6 +24,8 @@ class _FakeAuthNotifier extends AuthNotifier {
 }
 
 void main() {
+  setUpAll(loadSpanishTranslations);
+
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUpAll(() async {

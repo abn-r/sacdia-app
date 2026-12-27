@@ -4,12 +4,12 @@ import 'package:hugeicons/hugeicons.dart';
 import 'package:sacdia_app/core/theme/sac_accent.dart';
 import 'package:sacdia_app/core/widgets/sac_pressable.dart';
 import 'package:sacdia_app/core/widgets/sac_sheet.dart';
-import 'package:sacdia_app/core/widgets/sac_top_bar.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/sac_colors.dart';
 import '../../../../core/widgets/fixed_input_icon_slot.dart';
 import '../../data/models/relationship_type_model.dart';
+import 'package:sacdia_app/core/utils/search_text.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Tappable field that opens the RelationshipTypePickerSheet
@@ -71,12 +71,14 @@ class RelationshipTypePickerField extends StatelessWidget {
                     isScrollControlled: true,
                     useSafeArea: true,
                     backgroundColor: Colors.transparent,
-                    builder: (_) => RelationshipTypePickerSheet(
+                    // The sheet lives in the root navigator: close it with its
+                    // own context.
+                    builder: (sheetContext) => RelationshipTypePickerSheet(
                       relationshipTypes: relationshipTypes,
                       selectedId: selectedId,
                       onSelected: (id) {
                         onSelected(id);
-                        Navigator.of(context).pop();
+                        Navigator.of(sheetContext).pop();
                       },
                     ),
                   );
@@ -189,12 +191,12 @@ class RelationshipTypePickerSheetState
   }
 
   void _onSearch() {
-    final query = _searchController.text.trim().toLowerCase();
+    final query = _searchController.text.trim();
     setState(() {
       _filtered = query.isEmpty
           ? widget.relationshipTypes
           : widget.relationshipTypes
-              .where((t) => t.name.toLowerCase().contains(query))
+              .where((t) => matchesSearch(t.name, query))
               .toList();
     });
   }
@@ -305,8 +307,7 @@ class RelationshipTypePickerSheetState
                     ),
                   )
                 : ListView.builder(
-                    padding: SacTopBar.paddingBelowBar(
-                        context, const EdgeInsets.symmetric(vertical: 4)),
+                    padding: const EdgeInsets.symmetric(vertical: 4),
                     // shrinkWrap removed: parent Flexible provides a bounded
                     // height constraint — ListView can scroll normally.
                     itemCount: _filtered.length,

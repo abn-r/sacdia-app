@@ -47,6 +47,21 @@ void main() {
       expect(member.currentClassId, 6);
     });
 
+    test('parses every role of club_roles and skips broken items', () {
+      final member = ClubMemberModel.fromJson({
+        'user_id': 'user-1',
+        'club_roles': [
+          {'assignment_id': 'a-1', 'role_name': 'secretary'},
+          {'assignment_id': null, 'role_name': 'counselor'},
+          'garbage',
+          {'assignment_id': 'a-2', 'role_name': 'instructor'},
+        ],
+      });
+
+      expect(member.clubRoles.map((r) => r.assignmentId), ['a-1', 'a-2']);
+      expect(member.roleNames, ['secretary', 'instructor']);
+    });
+
     test('parses flat current_class_name/current_class_id fallback', () {
       final member = ClubMemberModel.fromJson({
         'user_id': 'user-2',

@@ -525,6 +525,10 @@ String qrScanErrorMessageKey(Object error) {
   if (error is ConnectionException) {
     return 'common.error_network';
   }
+  if (error is AppException &&
+      error.errorCode == 'ACTIVITY_ATTENDANCE_NOT_OPEN') {
+    return 'errors.activity_attendance_not_open';
+  }
 
   return 'qr.errors.scan_failed';
 }

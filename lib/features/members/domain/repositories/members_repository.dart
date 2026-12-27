@@ -88,6 +88,13 @@ abstract class MembersRepository {
     required bool approve,
   });
 
+  /// Devuelve la ficha al tutor con un motivo: la ficha deja de estar vigente y
+  /// el tutor recibe el aviso para subir otra.
+  Future<Either<Failure, Unit>> returnConsent({
+    required String assignmentId,
+    required String reason,
+  });
+
   /// Un director registra a un menor sin cuenta bajo custodia del club (solicitud
   /// pendiente, consentimiento pendiente). Conserva el `code` de negocio.
   Future<Either<Failure, CreatedMinor>> createMinor(CreateMinorInput input);

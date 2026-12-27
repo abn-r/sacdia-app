@@ -3,9 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:sacdia_app/core/widgets/sac_pressable.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hugeicons/hugeicons.dart';
-import 'package:sacdia_app/core/animations/motion_tokens.dart';
-import 'package:sacdia_app/core/animations/sac_state_swap.dart';
 import 'package:sacdia_app/core/widgets/sac_dialog.dart';
+import 'package:sacdia_app/core/theme/sac_accent.dart';
 import 'package:sacdia_app/core/widgets/sac_button.dart';
 import 'package:sacdia_app/core/widgets/sac_loading.dart';
 import 'package:sacdia_app/core/widgets/sac_text_field.dart';
@@ -20,8 +19,11 @@ import '../../../profile/presentation/widgets/medico/medico_tokens.dart';
 import '../../../profile/presentation/widgets/medico/medico_section_card.dart';
 import '../../../profile/presentation/widgets/medico/medical_chip.dart';
 import '../utils/health_selection_state.dart';
+import '../widgets/other_health_entry.dart';
 import 'package:sacdia_app/core/errors/user_error_message.dart';
 import 'package:sacdia_app/core/theme/app_theme.dart';
+import 'package:sacdia_app/core/utils/search_text.dart';
+import '../widgets/health_entry_card.dart';
 
 /// Redesigned view for managing user medicines.
 /// Mint tone. Inline dose editor. None toggle above search.
@@ -54,6 +56,12 @@ class _MedicinesSelectionViewState
   String _searchQuery = '';
   final Map<int, GlobalKey> _tileKeys = {};
 
+  // ── «Otra» / «Otro»: entrada que la persona escribe ──────────────────────
+  static const _i18nBase = 'post_registration.health.medicines';
+  final OtherHealthDraft _other = OtherHealthDraft();
+  int? _otherId;
+  final GlobalKey _registeredKey = GlobalKey();
+
   final Map<int, TextEditingController> _availableDoseControllers = {};
   final Map<int, TextEditingController> _registeredDoseControllers = {};
 
@@ -68,6 +76,7 @@ class _MedicinesSelectionViewState
   @override
   void dispose() {
     _searchController.dispose();
+    _other.dispose();
     for (final c in _availableDoseControllers.values) {
       c.dispose();
     }
@@ -83,6 +92,14 @@ class _MedicinesSelectionViewState
     if (_serverSeeded) return;
     _serverSeeded = true;
     _serverIds = items.map((m) => m.id).toSet();
+    String? otherText;
+    for (final m in items) {
+      if (m.otherText != null) {
+        _otherId = m.id;
+        otherText = m.otherText;
+      }
+    }
+    _other.seed(otherText);
     for (final m in items) {
       _serverDoseMap[m.id] = m.dose;
     }
@@ -162,6 +179,7 @@ class _MedicinesSelectionViewState
       if (confirmed != true) return;
       setState(() {
         _selectedIds.clear();
+        _other.reset();
         _pendingDoseMap.clear();
         _expandedAvailableId = null;
         _noneExplicit = true;
@@ -177,7 +195,7 @@ class _MedicinesSelectionViewState
             .tr(),
         content:
             'post_registration.health.medicines.no_medicines_destructive_content'
-                .tr(namedArgs: {'count': '$count'}),
+                .plural(count, name: 'count'),
         confirmLabel: 'common.confirm'.tr(),
         confirmIsDestructive: true,
       );
@@ -203,6 +221,7 @@ class _MedicinesSelectionViewState
     setState(() {
       if (_selectedIds.contains(id)) {
         _selectedIds.remove(id);
+        if (id == _otherId) _other.reset();
         _pendingDoseMap.remove(id);
         _availableDoseControllers[id]?.dispose();
         _availableDoseControllers.remove(id);
@@ -227,9 +246,59 @@ class _MedicinesSelectionViewState
     }
   }
 
+  /// Toque en «Otra»: la elige, o suma lo buscado a lo que ya estaba escrito.
+  void _handleOtherTap(int id, {required bool addsQuery}) {
+    final registered = _serverIds.contains(id);
+    if (_noneExplicit || (!registered && !_selectedIds.contains(id))) {
+      if (!_noneExplicit && addsQuery) _other.add(_searchQuery);
+      _handleAvailableTap(id);
+      return;
+    }
+    if (!registered && !addsQuery) {
+      _handleAvailableTap(id);
+      return;
+    }
+
+    setState(() {
+      if (addsQuery) _other.add(_searchQuery);
+      if (registered) {
+        if (addsQuery) _modifiedRegistered[id] = _registeredDoseFor(id);
+        _expandedRegisteredId = id;
+        _searchController.clear();
+        _searchQuery = '';
+      } else {
+        _expandedAvailableId = id;
+      }
+    });
+    if (registered) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final target = _registeredKey.currentContext;
+        if (target != null) SacTopBar.revealBelowBar(target);
+      });
+    }
+  }
+
+  /// Falso (y abre el campo) si «Otra» está elegida pero sin escribir.
+  bool _otherIsWritten() {
+    final id = _otherId;
+    if (id == null || _noneExplicit || !_other.isEmpty) return true;
+    final registered = _serverIds.contains(id);
+    if (!registered && !_selectedIds.contains(id)) return true;
+    setState(() {
+      if (registered) {
+        _expandedRegisteredId = id;
+      } else {
+        _expandedAvailableId = id;
+      }
+    });
+    _other.showMissing();
+    return false;
+  }
+
   void _removeAvailable(int id) {
     setState(() {
       _selectedIds.remove(id);
+      if (id == _otherId) _other.reset();
       _pendingDoseMap.remove(id);
       _availableDoseControllers[id]?.dispose();
       _availableDoseControllers.remove(id);
@@ -288,15 +357,16 @@ class _MedicinesSelectionViewState
                   listenOnly: true,
                   child: ListTile(
                     enableFeedback: false,
-                    leading: const HugeIcon(
+                    leading: HugeIcon(
                       icon: HugeIcons.strokeRoundedDelete02,
                       size: 22,
-                      color: MedicoTokens.coral600,
+                      color: Theme.of(context).colorScheme.error,
                     ),
                     title: Text(
                       'post_registration.health.medicines.remove_selection'
                           .tr(),
-                      style: const TextStyle(color: MedicoTokens.coral600),
+                      style:
+                          TextStyle(color: Theme.of(context).colorScheme.error),
                     ),
                     onTap: () async {
                       Navigator.of(ctx).pop();
@@ -333,6 +403,7 @@ class _MedicinesSelectionViewState
             .deleteMedicine(medicineId);
         setState(() {
           _serverIds.remove(medicineId);
+          if (medicineId == _otherId) _other.clear();
           _serverDoseMap.remove(medicineId);
           _modifiedRegistered.remove(medicineId);
           _registeredDoseControllers[medicineId]?.dispose();
@@ -368,6 +439,7 @@ class _MedicinesSelectionViewState
 
   Future<void> _save(BuildContext context) async {
     if (_isSaving || !_hasPendingChanges) return;
+    if (!_otherIsWritten()) return;
 
     setState(() => _isSaving = true);
 
@@ -376,10 +448,18 @@ class _MedicinesSelectionViewState
 
       if (!_noneExplicit) {
         for (final id in _serverIds) {
-          entries.add(MedicineEntry(id: id, dose: _registeredDoseFor(id)));
+          entries.add(MedicineEntry(
+            id: id,
+            dose: _registeredDoseFor(id),
+            otherText: id == _otherId ? _other.text : null,
+          ));
         }
         for (final id in _selectedIds) {
-          entries.add(MedicineEntry(id: id, dose: _doseFor(id)));
+          entries.add(MedicineEntry(
+            id: id,
+            dose: _doseFor(id),
+            otherText: id == _otherId ? _other.text : null,
+          ));
         }
       }
 
@@ -477,10 +557,10 @@ class _MedicinesSelectionViewState
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    const HugeIcon(
+                    HugeIcon(
                       icon: HugeIcons.strokeRoundedAlert02,
                       size: 48,
-                      color: MedicoTokens.coral600,
+                      color: Theme.of(context).colorScheme.error,
                     ),
                     const SizedBox(height: 16),
                     Text(
@@ -494,8 +574,6 @@ class _MedicinesSelectionViewState
                       icon: HugeIcons.strokeRoundedRefresh,
                       variant: SacButtonVariant.primary,
                       fullWidth: false,
-                      backgroundColor: MedicoTokens.coral500,
-                      textColor: Colors.white,
                       onPressed: () => ref.refresh(medicinesCatalogProvider),
                     ),
                   ],
@@ -508,18 +586,24 @@ class _MedicinesSelectionViewState
                 _seedFromServer(serverItems);
               }
 
-              final available = catalog
-                  .where((m) => !_serverIds.contains(m.id))
-                  .where((m) =>
-                      _searchQuery.isEmpty ||
-                      m.name.toLowerCase().contains(_searchQuery.toLowerCase()))
+              final matches = catalog
+                  .where((item) => !item.isOther)
+                  .where((item) => !_serverIds.contains(item.id))
+                  .where((item) => matchesSearch(item.name, _searchQuery))
                   .toList();
+              // «Otra» siempre al final y visible: es la salida cuando la
+              // búsqueda no encuentra nada.
+              final others = catalog.where((item) => item.isOther);
+              if (others.isNotEmpty) _otherId = others.first.id;
+              final available = [...matches, ...others];
+              final otherAddsQuery =
+                  matches.isEmpty && _other.lacks(_searchQuery);
 
               return Column(
                 children: [
                   Expanded(
                     child: RefreshIndicator(
-                      color: MedicoTokens.coral500,
+                      color: SacAccent.of(context).color,
                       onRefresh: _onRefresh,
                       child: CustomScrollView(
                         physics: const AlwaysScrollableScrollPhysics(),
@@ -569,6 +653,19 @@ class _MedicinesSelectionViewState
                                               'count': '${_serverIds.length}'
                                             }),
                                       child: _RegisteredMedicinesSection(
+                                        key: _registeredKey,
+                                        otherId: _otherId,
+                                        otherField: OtherHealthField(
+                                          i18nBase: _i18nBase,
+                                          draft: _other,
+                                          onChanged: () => setState(() {
+                                            final id = _otherId;
+                                            if (id != null) {
+                                              _modifiedRegistered[id] =
+                                                  _registeredDoseFor(id);
+                                            }
+                                          }),
+                                        ),
                                         serverItems: serverItems,
                                         expandedId: _expandedRegisteredId,
                                         modifiedMap: _modifiedRegistered,
@@ -659,8 +756,8 @@ class _MedicinesSelectionViewState
                                       focusedBorder: OutlineInputBorder(
                                         borderRadius: BorderRadius.circular(
                                             AppTheme.radiusSM),
-                                        borderSide: const BorderSide(
-                                            color: MedicoTokens.coral500,
+                                        borderSide: BorderSide(
+                                            color: SacAccent.of(context).color,
                                             width: 1.5),
                                       ),
                                       enabledBorder: OutlineInputBorder(
@@ -744,22 +841,51 @@ class _MedicinesSelectionViewState
                                   final isExpanded =
                                       _expandedAvailableId == item.id;
 
+                                  final String title;
+                                  if (!item.isOther) {
+                                    title = item.name;
+                                  } else if (otherAddsQuery) {
+                                    title = '$_i18nBase.other_add'.tr(
+                                        namedArgs: {
+                                          'text': _searchQuery.trim()
+                                        });
+                                  } else if (isSelected && !_other.isEmpty) {
+                                    title = _other.text;
+                                  } else {
+                                    title = '$_i18nBase.other_label'.tr();
+                                  }
+
                                   _tileKeys[item.id] ??= GlobalKey();
 
-                                  return _MedicineTile(
-                                    key: ValueKey(item.id),
-                                    tileKey: _tileKeys[item.id]!,
-                                    name: item.name,
+                                  return HealthEntryCard(
+                                    key: _tileKeys[item.id],
+                                    name: title,
+                                    subtitle: item.isOther && !isSelected
+                                        ? '$_i18nBase.other_helper'.tr()
+                                        : null,
                                     isSelected: isSelected,
                                     isExpanded: isExpanded,
-                                    controller: isSelected
-                                        ? _availableControllerFor(item.id)
-                                        : null,
-                                    onTap: () => _handleAvailableTap(item.id),
-                                    onDoseChanged: (dose) {
-                                      setState(() =>
-                                          _pendingDoseMap[item.id] = dose);
-                                    },
+                                    onTap: () => item.isOther
+                                        ? _handleOtherTap(item.id,
+                                            addsQuery: otherAddsQuery)
+                                        : _handleAvailableTap(item.id),
+                                    editor: [
+                                      if (item.isOther)
+                                        OtherHealthField(
+                                          i18nBase: _i18nBase,
+                                          draft: _other,
+                                          onChanged: () => setState(() {}),
+                                        ),
+                                      if (isSelected)
+                                        _DoseEditor(
+                                          controller:
+                                              _availableControllerFor(item.id),
+                                          onChanged: (dose) => setState(() =>
+                                              _pendingDoseMap[item.id] = dose),
+                                        ),
+                                    ],
+                                    removeLabel:
+                                        '$_i18nBase.remove_selection'.tr(),
                                     onRemove: () => _removeAvailable(item.id),
                                   );
                                 },
@@ -797,6 +923,8 @@ class _MedicinesSelectionViewState
 
 class _RegisteredMedicinesSection extends StatelessWidget {
   final List<MedicineModel> serverItems;
+  final int? otherId;
+  final Widget otherField;
   final int? expandedId;
   final Map<int, String?> modifiedMap;
   final void Function(int id) onChipTap;
@@ -807,6 +935,9 @@ class _RegisteredMedicinesSection extends StatelessWidget {
   final TextEditingController Function(int) controllerFor;
 
   const _RegisteredMedicinesSection({
+    super.key,
+    required this.otherId,
+    required this.otherField,
     required this.serverItems,
     required this.expandedId,
     required this.modifiedMap,
@@ -856,134 +987,26 @@ class _RegisteredMedicinesSection extends StatelessWidget {
         ),
         if (expanded != null) ...[
           const SizedBox(height: 8),
+          if (expanded.id == otherId) ...[
+            otherField,
+            const SizedBox(height: 12),
+          ],
           _DoseEditor(
             controller: controllerFor(expanded.id),
             onChanged: (d) => onDoseChange(expanded.id, d),
           ),
           const SizedBox(height: 4),
-          SacButton.text(
-            text: 'post_registration.health.medicines.delete_dialog_title'.tr(),
-            icon: HugeIcons.strokeRoundedDelete02,
-            color: MedicoTokens.coral600,
-            onPressed: () => onRemove(expanded.id, expanded.name),
+          Center(
+            child: SacButton.text(
+              text:
+                  'post_registration.health.medicines.delete_dialog_title'.tr(),
+              icon: HugeIcons.strokeRoundedDelete02,
+              color: Theme.of(context).colorScheme.error,
+              onPressed: () => onRemove(expanded.id, expanded.name),
+            ),
           ),
         ],
       ],
-    );
-  }
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Medicine available tile
-// ─────────────────────────────────────────────────────────────────────────────
-
-class _MedicineTile extends StatelessWidget {
-  final Key tileKey;
-  final String name;
-  final bool isSelected;
-  final bool isExpanded;
-  final TextEditingController? controller;
-  final VoidCallback onTap;
-  final ValueChanged<String?> onDoseChanged;
-  final VoidCallback onRemove;
-
-  const _MedicineTile({
-    super.key,
-    required this.tileKey,
-    required this.name,
-    required this.isSelected,
-    required this.isExpanded,
-    required this.controller,
-    required this.onTap,
-    required this.onDoseChanged,
-    required this.onRemove,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final m = MedicoTokens.of(context);
-    return Container(
-      key: tileKey,
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 1),
-      decoration: BoxDecoration(
-        color: isSelected ? m.mintSoft : m.paper,
-        borderRadius: BorderRadius.circular(AppTheme.radiusSM),
-        border: Border(
-          left: isSelected
-              ? BorderSide(color: m.mintFg, width: 3)
-              : BorderSide.none,
-        ),
-      ),
-      child: AnimatedSize(
-        duration: SacMotion.reduceMotionOf(context)
-            ? Duration.zero
-            : SacMotion.standard,
-        curve: SacMotion.easeInOut,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            SacInkWell(
-              onTap: onTap,
-              borderRadius: BorderRadius.circular(AppTheme.radiusSM),
-              child: Padding(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        name,
-                        style: TextStyle(
-                          fontSize: SacFontSize.titleMedium,
-                          fontWeight:
-                              isSelected ? FontWeight.w600 : FontWeight.w500,
-                          color: m.textPrimary,
-                        ),
-                      ),
-                    ),
-                    SacStateSwap(
-                      duration: SacMotion.press,
-                      child: isSelected
-                          ? HugeIcon(
-                              key: const ValueKey('med-tick-on'),
-                              icon: HugeIcons.strokeRoundedTick02,
-                              size: 20,
-                              color: m.mintFg,
-                            )
-                          : const SizedBox(
-                              key: ValueKey('med-tick-off'),
-                              width: 20,
-                              height: 20,
-                            ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            if (isExpanded && controller != null)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _DoseEditor(
-                      controller: controller!,
-                      onChanged: onDoseChanged,
-                    ),
-                    const SizedBox(height: 8),
-                    SacButton.text(
-                      text:
-                          'post_registration.health.medicines.remove_selection'
-                              .tr(),
-                      color: m.iconMuted,
-                      onPressed: onRemove,
-                    ),
-                  ],
-                ),
-              ),
-          ],
-        ),
-      ),
     );
   }
 }
@@ -1177,8 +1200,7 @@ class _StickyFooter extends StatelessWidget {
 
   String _counterText() {
     if (pendingCount == 0) {
-      return 'common.no_pending_changes'
-          .tr(namedArgs: {'count': '$registeredCount'});
+      return 'common.no_pending_changes'.plural(registeredCount, name: 'count');
     }
     if (pendingCount == 1) {
       return 'common.pending_changes_one'
@@ -1222,8 +1244,6 @@ class _StickyFooter extends StatelessWidget {
             variant: SacButtonVariant.primary,
             fullWidth: false,
             isLoading: isSaving,
-            backgroundColor: MedicoTokens.coral500,
-            textColor: Colors.white,
             onPressed: canSave && !isSaving ? onSave : null,
           ),
         ],

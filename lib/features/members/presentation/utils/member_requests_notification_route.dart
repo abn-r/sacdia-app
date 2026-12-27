@@ -7,6 +7,18 @@ import 'consent_access.dart';
 /// solicitud de ingreso (también la de un menor con consentimiento pendiente).
 const String membershipRequestPushType = 'membership_request_created';
 
+/// `data.type` del aviso de que se subió la ficha de un menor que YA es miembro:
+/// se verifica en la misma pestaña Solicitudes.
+const String consentFormUploadedPushType = 'consent_form_uploaded';
+
+/// `data.type` y `source` del aviso al director de que alguien pide cambiarse a
+/// su club: se decide en la misma pestaña Solicitudes.
+const String transferRequestCreatedPushType = 'transfer_request_created';
+const String transferRequestCreatedSource = 'requests:transfer_created';
+
+/// `source` del aviso de ficha subida en la bandeja.
+const String consentFormUploadedSource = 'family:consent_form_uploaded';
+
 /// Valor de `tab` con el que la pantalla de Miembros abre la pestaña
 /// Solicitudes.
 const String membersRequestsTab = 'requests';
@@ -21,12 +33,18 @@ const int membersRequestsMode = 1;
 /// el director). Se acepta cualquier hermano del prefijo.
 bool isMembershipRequestSource(String? source) {
   final normalized = source?.trim().toLowerCase() ?? '';
-  return normalized.startsWith('membership_requests:');
+  return normalized.startsWith('membership_requests:') ||
+      normalized == consentFormUploadedSource ||
+      normalized == transferRequestCreatedSource;
 }
 
-/// ¿El push es el aviso de una solicitud de ingreso nueva?
-bool isMembershipRequestPushType(String? type) =>
-    type?.trim() == membershipRequestPushType;
+/// ¿El push es el aviso de una solicitud nueva o de una ficha por verificar?
+bool isMembershipRequestPushType(String? type) {
+  final value = type?.trim();
+  return value == membershipRequestPushType ||
+      value == consentFormUploadedPushType ||
+      value == transferRequestCreatedPushType;
+}
 
 /// Destino de una solicitud de ingreso para [user]: Miembros en la pestaña
 /// Solicitudes, o `null` si no puede verlas (ni `club_members:approve` ni

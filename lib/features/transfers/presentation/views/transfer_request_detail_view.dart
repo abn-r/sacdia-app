@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hugeicons/hugeicons.dart';
 
 import '../../../../core/errors/user_error_message.dart';
+import '../../../../core/theme/sac_accent.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/sac_colors.dart';
 import '../../../../core/widgets/sac_button.dart';
@@ -56,7 +57,16 @@ class TransferRequestDetailView extends ConsumerWidget {
           onRetry: () =>
               ref.invalidate(transferRequestDetailProvider(requestId)),
         ),
-        data: (request) => _DetailBody(request: request),
+        data: (request) => RefreshIndicator(
+          color: SacAccent.of(context).color,
+          onRefresh: () async {
+            ref.invalidate(transferRequestDetailProvider(requestId));
+            await ref
+                .read(transferRequestDetailProvider(requestId).future)
+                .then<void>((_) {}, onError: (_) {});
+          },
+          child: _DetailBody(request: request),
+        ),
       ),
       bottomNavigationBar: request?.status == TransferStatus.rejected &&
               !otherPending
@@ -85,6 +95,7 @@ class _DetailBody extends StatelessWidget {
     final reason = request.reason?.trim();
     final created = request.createdAt;
     return ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.only(top: 4, bottom: 32),
       children: [
         Padding(

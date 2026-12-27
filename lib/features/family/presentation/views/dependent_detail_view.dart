@@ -693,6 +693,10 @@ class _ConsentPanel extends StatelessWidget {
     final (titleKey, messageKey) = switch (step) {
       3 => ('family.consent.verified', 'family.detail.consent_verified'),
       2 => ('family.consent.in_review', 'family.detail.consent_form_uploaded'),
+      _ when guardianship.returnReason != null => (
+          'family.consent.returned',
+          'family.detail.consent_returned'
+        ),
       _ => ('family.consent.missing', 'family.detail.consent_pending'),
     };
     final title = titleKey.tr();
@@ -722,7 +726,12 @@ class _ConsentPanel extends StatelessWidget {
       key: ValueKey('family-consent-$step'),
       style: style,
       title: title,
-      message: messageKey.tr(),
+      message: messageKey.tr(
+        namedArgs: {
+          'reason': (guardianship.returnReason ?? '')
+              .replaceFirst(RegExp(r'[.\s]+$'), ''),
+        },
+      ),
       stepLabel: step < 3
           ? 'family.consent.step'.tr(namedArgs: {'step': '$step', 'total': '3'})
           : null,
@@ -873,6 +882,7 @@ class _GuardianRow extends StatelessWidget {
     final verified = guardian.consentStatus == GuardianConsentStatus.verified;
     final parts = <String>[
       if (guardian.relationshipTypeName != null) guardian.relationshipTypeName!,
+      if (guardian.isPrimary) 'family.detail.primary'.tr(),
       verified ? 'family.consent.verified'.tr() : 'family.consent.pending'.tr(),
     ];
     return SacListRow(
@@ -888,11 +898,6 @@ class _GuardianRow extends StatelessWidget {
           else if (guardian.isCustodian)
             SacBadge(
               label: 'family.detail.custodian'.tr(),
-              variant: SacBadgeVariant.neutral,
-            ),
-          if (guardian.isPrimary)
-            SacBadge(
-              label: 'family.detail.primary'.tr(),
               variant: SacBadgeVariant.neutral,
             ),
         ],

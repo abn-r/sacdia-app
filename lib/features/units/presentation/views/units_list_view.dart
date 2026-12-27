@@ -27,6 +27,7 @@ import '../../../auth/presentation/providers/auth_providers.dart';
 import '../../../members/presentation/providers/members_providers.dart';
 import '../../domain/entities/member_of_month.dart';
 import '../../domain/entities/unit.dart';
+import '../../domain/unit_access.dart';
 import '../providers/units_providers.dart';
 import 'member_of_month_history_view.dart';
 import 'unit_detail_view.dart';
@@ -58,10 +59,10 @@ List<Unit> _filterUnitsByRole(
 /// 1. Card "Miembro del Mes" si hay datos para el mes actual.
 /// 2. Lista de unidades del usuario.
 ///
-/// Si el usuario tiene exactamente una unidad y NO puede gestionar unidades
-/// (sin `units:update` ni `units:create`), navega directamente a
-/// [UnitDetailView]. Quien gestiona siempre aterriza en la lista para poder
-/// editar, crear y eliminar.
+/// Si el usuario tiene exactamente una unidad y ni gestiona unidades
+/// (`units:update` o `units:create`) ni ve las de su sección
+/// ([canSeeSectionUnits]), navega directamente a [UnitDetailView]. Los demás
+/// siempre aterrizan en la lista.
 class UnitsListView extends ConsumerStatefulWidget {
   const UnitsListView({super.key});
 
@@ -84,10 +85,10 @@ class _UnitsListViewState extends ConsumerState<UnitsListView> {
     });
   }
 
-  /// Gestionar = editar o crear unidades. Estos usuarios nunca son
-  /// redirigidos a una unidad.
-  static bool _canManageUnits(UserEntity? user) =>
-      hasAnyPermission(user, const {'units:update', 'units:create'});
+  /// Quien edita unidades o ve las de su sección nunca es redirigido a una.
+  static bool _landsOnList(UserEntity? user) =>
+      canSeeSectionUnits(user) ||
+      hasAnyPermission(user, const {'units:update'});
 
   void _tryOpenSingleUnit() {
     if (_openedSingleUnit || !mounted) return;
@@ -100,10 +101,10 @@ class _UnitsListViewState extends ConsumerState<UnitsListView> {
     if (clubAsync.isLoading || auth.isLoading) return;
 
     final user = auth.value;
-    if (_canManageUnits(user)) return;
+    if (_landsOnList(user)) return;
     final visible = _filterUnitsByRole(
       state.units,
-      hasAnyPermission(user, const {'units:create'}),
+      canSeeSectionUnits(user),
       user?.id,
       clubAsync.currentValue?.sectionId,
     );
@@ -161,12 +162,13 @@ class _UnitsListViewState extends ConsumerState<UnitsListView> {
     final userId = currentUser?.id;
     final canManage = hasAnyPermission(currentUser, const {'units:update'});
     final canCreate = hasAnyPermission(currentUser, const {'units:create'});
+    final seesSection = canSeeSectionUnits(currentUser);
     final canDelete = hasAnyPermission(currentUser, const {'units:delete'});
     final canReadMom = hasAnyPermission(currentUser, const {'mom:read'});
 
     final visibleUnits = _filterUnitsByRole(
       state.units,
-      canCreate,
+      seesSection,
       userId,
       sectionId,
     );
@@ -180,7 +182,7 @@ class _UnitsListViewState extends ConsumerState<UnitsListView> {
     // automática está realmente pendiente. Quien gestiona, o ya fue
     // redirigido, ve la lista.
     final redirectingToOnlyUnit = !_openedSingleUnit &&
-        !_canManageUnits(currentUser) &&
+        !_landsOnList(currentUser) &&
         !state.isLoading &&
         !identityPending &&
         visibleUnits.length == 1;
@@ -196,7 +198,9 @@ class _UnitsListViewState extends ConsumerState<UnitsListView> {
         title: 'units.list.empty_title'.tr(),
         body: canCreate
             ? 'units.list.empty_subtitle_can_create'.tr()
-            : 'units.list.empty_subtitle'.tr(),
+            : seesSection
+                ? 'units.list.empty_subtitle_section'.tr()
+                : 'units.list.empty_subtitle'.tr(),
         actionLabel: canCreate ? 'units.list.empty_action'.tr() : null,
         onAction: canCreate ? () => openUnitForm(context) : null,
       );
@@ -419,6 +423,7 @@ class _MemberOfMonthHistoryLink extends StatelessWidget {
       child: Row(
         children: [
           Container(
+            alignment: Alignment.center,
             width: 42,
             height: 42,
             decoration: BoxDecoration(
@@ -578,12 +583,11 @@ class _MemberOfMonthCard extends StatelessWidget {
                           const SizedBox(width: 4),
                           Text(
                             isTie
-                                ? 'units.list.points_with_tie'.tr(namedArgs: {
-                                    'points': '${primary.totalPoints}',
-                                  })
-                                : 'units.list.points'.tr(namedArgs: {
-                                    'points': '${primary.totalPoints}',
-                                  }),
+                                ? 'units.list.points_with_tie'
+                                    .plural(primary.totalPoints, name: 'points')
+                                : 'units.list.points'.plural(
+                                    primary.totalPoints,
+                                    name: 'points'),
                             style:
                                 Theme.of(context).textTheme.bodySmall?.copyWith(
                                       color: c.textSecondary,
@@ -779,7 +783,7 @@ class _UnitCard extends StatelessWidget {
                     _InfoChip(
                       icon: HugeIcons.strokeRoundedUser,
                       label: 'units.list.members_count'
-                          .tr(namedArgs: {'count': '${unit.memberCount}'}),
+                          .plural(unit.memberCount, name: 'count'),
                     ),
                   ],
                 ),
@@ -833,6 +837,7 @@ class _UnitCard extends StatelessWidget {
                     ),
                     child: Center(
                       child: Container(
+                        alignment: Alignment.center,
                         width: 34,
                         height: 34,
                         decoration: BoxDecoration(
@@ -914,6 +919,7 @@ class _UnitIdentityMark extends StatelessWidget {
           right: -2,
           bottom: -2,
           child: Container(
+            alignment: Alignment.center,
             width: 22,
             height: 22,
             decoration: BoxDecoration(
@@ -1114,6 +1120,7 @@ class _DeleteUnitSheet extends StatelessWidget {
           ),
           const SizedBox(height: 22),
           Container(
+            alignment: Alignment.center,
             width: 54,
             height: 54,
             decoration: BoxDecoration(
@@ -1210,6 +1217,7 @@ class _ActionSheetTile extends StatelessWidget {
                 child: Row(
                   children: [
                     Container(
+                      alignment: Alignment.center,
                       width: 34,
                       height: 34,
                       decoration: BoxDecoration(

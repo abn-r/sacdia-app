@@ -104,7 +104,15 @@ Future<_Harness> _pump(
           ),
           child: child!,
         ),
-        home: const RegisterView(),
+        home: RegisterView(
+          birthdayPicker: (
+            context, {
+            required initialDate,
+            required firstDate,
+            required lastDate,
+          }) async =>
+              initialDate,
+        ),
       ),
     ),
   );
@@ -121,17 +129,8 @@ Future<void> _fillForm(WidgetTester tester, {String maternal = 'Lopez'}) async {
   await tester.enterText(fields.at(4), 'Password123!x');
   await tester.enterText(fields.at(5), 'Password123!x');
   await tester.pump();
-  // Fecha de nacimiento obligatoria: el selector abre en hace 18 años.
+  // Fecha de nacimiento obligatoria: el selector propone hace 18 años.
   await tester.tap(find.byType(SacPickerField));
-  await tester.pumpAndSettle();
-  await tester.tap(
-    find
-        .descendant(
-          of: find.byType(DatePickerDialog),
-          matching: find.byType(TextButton),
-        )
-        .last,
-  );
   await tester.pumpAndSettle();
 }
 
@@ -140,6 +139,26 @@ SacButton _registerButton(WidgetTester tester) => tester.widget<SacButton>(
     );
 
 void main() {
+  testWidgets('the password rule is help below the field, not a cut hint',
+      (tester) async {
+    await _pump(tester, _FakeLegalRepository());
+
+    expect(find.text('auth.password_hint'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(TextFormField),
+        matching: find.text('auth.password_hint'),
+      ),
+      findsNothing,
+    );
+
+    // The error takes the place of the help.
+    await tester.enterText(find.byType(TextFormField).at(4), 'a');
+    await tester.pump();
+    expect(find.text('auth.password_hint'), findsNothing);
+    expect(find.text('core.validators.password_min_length'), findsOneWidget);
+  });
+
   testWidgets('consent is unchecked by default and gates the button',
       (tester) async {
     await _pump(tester, _FakeLegalRepository());

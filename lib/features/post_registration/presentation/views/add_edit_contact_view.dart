@@ -16,6 +16,7 @@ import '../providers/personal_info_providers.dart';
 import '../widgets/relationship_type_picker_field.dart';
 import 'package:sacdia_app/core/errors/user_error_message.dart';
 import 'package:sacdia_app/core/theme/app_theme.dart';
+import 'package:sacdia_app/core/utils/phone_input_formatter.dart';
 
 /// Vista para agregar o editar un contacto de emergencia
 class AddEditContactView extends ConsumerStatefulWidget {
@@ -271,7 +272,8 @@ class _AddEditContactViewState extends ConsumerState<AddEditContactView> {
                     hint: 'post_registration.contact_form.phone_hint'.tr(),
                     prefixIcon: HugeIcons.strokeRoundedCall,
                     keyboardType: TextInputType.phone,
-                    maxLength: 10,
+                    maxLength: PhoneInputFormatter.digits,
+                    inputFormatters: const [PhoneInputFormatter()],
                     validator: (value) {
                       if (value == null || value.trim().isEmpty) {
                         return 'post_registration.contact_form.phone_required'

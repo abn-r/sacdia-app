@@ -9,6 +9,7 @@ import 'package:sacdia_app/core/widgets/sac_loading.dart';
 import 'package:sacdia_app/core/utils/icon_helper.dart';
 import 'package:sacdia_app/core/widgets/fixed_input_icon_slot.dart';
 import 'package:sacdia_app/core/widgets/sac_sheet.dart';
+import 'package:sacdia_app/core/utils/search_text.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Generic item model
@@ -246,12 +247,12 @@ class _BottomSheetPickerSheetState extends State<BottomSheetPickerSheet> {
   }
 
   void _onSearch() {
-    final query = _searchController.text.trim().toLowerCase();
+    final query = _searchController.text.trim();
     setState(() {
       _filtered = query.isEmpty
           ? widget.items
           : widget.items
-              .where((item) => item.name.toLowerCase().contains(query))
+              .where((item) => matchesSearch(item.name, query))
               .toList();
     });
   }

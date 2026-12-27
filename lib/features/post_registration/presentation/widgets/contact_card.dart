@@ -151,6 +151,7 @@ class _ContactAvatar extends StatelessWidget {
     return Container(
       width: 52,
       height: 56,
+      clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(AppTheme.radiusMD),

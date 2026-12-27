@@ -20,7 +20,11 @@ const _director = UserEntity(
   name: 'Laura',
   postRegisterComplete: true,
   authorization: AuthorizationSnapshot(
-    effectivePermissions: ['club_members:approve', 'club_roles:assign'],
+    effectivePermissions: [
+      'club_members:approve',
+      'club_roles:assign',
+      'club_roles:revoke',
+    ],
     activeAssignmentId: 'asg-dir',
     clubAssignments: [
       AuthorizationGrant(
@@ -47,6 +51,19 @@ const _ana = ClubMember(
   paternalSurname: 'Pérez',
 );
 
+const _anaTwoRoles = ClubMember(
+  userId: 'ana-1',
+  name: 'Ana',
+  paternalSurname: 'Pérez',
+  gender: 'Femenino',
+  clubRole: 'secretary',
+  clubRoles: [
+    ClubRoleHeld(assignmentId: 'a-sec', roleName: 'secretary'),
+    ClubRoleHeld(assignmentId: 'a-ins', roleName: 'instructor'),
+    ClubRoleHeld(assignmentId: 'a-dir', roleName: 'director'),
+  ],
+);
+
 const _notVerified = Left<Failure, bool>(
   ServerFailure(message: 'x', code: 409, errorCode: 'MR_CONSENT_NOT_VERIFIED'),
 );
@@ -70,6 +87,7 @@ void main() {
   Future<void> open(
     WidgetTester tester, {
     JoinRequest? pendingConsentRequest,
+    ClubMember member = _ana,
   }) async {
     await pumpMembersApp(
       tester,
@@ -85,7 +103,7 @@ void main() {
                 popped = await Navigator.of(context).push<bool>(
                   MaterialPageRoute(
                     builder: (_) => RoleAssignmentView(
-                      member: _ana,
+                      member: member,
                       clubContext: _context,
                       pendingConsentRequest: pendingConsentRequest,
                     ),
@@ -173,5 +191,63 @@ void main() {
     await saveTreasurer(tester);
 
     expect(find.text('Cupo lleno para el cargo'), findsOneWidget);
+  });
+
+  testWidgets('shows every role held and takes one away after confirming',
+      (tester) async {
+    await open(tester, member: _anaTwoRoles);
+
+    expect(find.text('Cargos en esta sección'), findsOneWidget);
+    expect(find.byKey(const ValueKey('remove-role-a-sec')), findsOneWidget);
+    // The director's role is not changed from the section.
+    expect(find.byKey(const ValueKey('remove-role-a-dir')), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('remove-role-a-ins')));
+    await tester.pumpAndSettle();
+    expect(repo.removeRoleCalls, isEmpty);
+
+    await tester.tap(find.text('Quitar cargo'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+
+    expect(repo.removeRoleCalls, ['a-ins']);
+    expect(find.byKey(const ValueKey('remove-role-a-ins')), findsNothing);
+    expect(find.byKey(const ValueKey('remove-role-a-sec')), findsOneWidget);
+    await tester.pumpAndSettle(const Duration(seconds: 5));
+  });
+
+  testWidgets('a rejected removal keeps the role on screen', (tester) async {
+    repo.removeRoleResult = const Left(ServerFailure(
+      message: 'No puedes cambiar ese cargo.',
+      code: 403,
+    ));
+    await open(tester, member: _anaTwoRoles);
+
+    await tester.tap(find.byKey(const ValueKey('remove-role-a-ins')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Quitar cargo'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+
+    expect(find.text('No puedes cambiar ese cargo.'), findsOneWidget);
+    expect(find.byKey(const ValueKey('remove-role-a-ins')), findsOneWidget);
+    await tester.pumpAndSettle(const Duration(seconds: 5));
+  });
+
+  testWidgets('nobody takes away their own role', (tester) async {
+    await open(
+      tester,
+      member: const ClubMember(
+        userId: 'director-1',
+        name: 'Laura',
+        clubRole: 'secretary',
+        clubRoles: [
+          ClubRoleHeld(assignmentId: 'a-own', roleName: 'secretary'),
+        ],
+      ),
+    );
+
+    expect(find.text('Cargos en esta sección'), findsOneWidget);
+    expect(find.byKey(const ValueKey('remove-role-a-own')), findsNothing);
   });
 }

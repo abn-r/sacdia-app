@@ -8,6 +8,8 @@ import 'package:sacdia_app/features/members/presentation/providers/members_provi
 import 'package:sacdia_app/features/members/presentation/views/consent_verification_view.dart';
 import 'package:sacdia_app/features/members/presentation/views/members_view.dart';
 import 'package:sacdia_app/features/members/presentation/widgets/join_request_detail_sheet.dart';
+import 'package:sacdia_app/features/supervision/domain/entities/supervision_request.dart';
+import 'package:sacdia_app/features/supervision/presentation/providers/supervision_requests_providers.dart';
 
 import '../../members_test_support.dart';
 
@@ -37,6 +39,43 @@ class _FakeAuth extends AuthNotifier {
   Future<UserEntity?> build() async => _director;
 }
 
+const _transferDirector = UserEntity(
+  id: 'director-1',
+  email: 'director@example.com',
+  name: 'Laura',
+  postRegisterComplete: true,
+  authorization: AuthorizationSnapshot(
+    effectivePermissions: ['club_members:approve', 'requests:review'],
+    capabilities: ['club_members.annual_continuations'],
+    activeAssignmentId: 'asg-dir',
+    clubAssignments: [
+      AuthorizationGrant(
+        assignmentId: 'asg-dir',
+        roleName: 'director',
+        clubId: 1,
+        sectionId: 12,
+        status: 'active',
+      ),
+    ],
+  ),
+);
+
+class _FakeTransferAuth extends AuthNotifier {
+  @override
+  Future<UserEntity?> build() async => _transferDirector;
+}
+
+SupervisionRequest _transfer(String id, String name, {required int to}) =>
+    SupervisionRequest(
+      id: id,
+      status: SupervisionRequestStatus.pending,
+      personName: name,
+      personId: 'p-$id',
+      fromClubName: 'Club Águilas',
+      toClubName: 'Club Panteras',
+      toSectionId: to,
+    );
+
 class _EmptyContinuations extends AnnualContinuationsNotifier {
   @override
   Future<AnnualContinuationsState> build() async =>
@@ -56,13 +95,16 @@ void main() {
     WidgetTester tester, {
     Size size = const Size(800, 2400),
     double textScale = 0.5,
+    AuthNotifier Function() auth = _FakeAuth.new,
+    List<SupervisionRequest> transfers = const [],
   }) async {
     await pumpMembersApp(
       tester,
       size: size,
       textScale: textScale,
       overrides: [
-        authNotifierProvider.overrideWith(_FakeAuth.new),
+        authNotifierProvider.overrideWith(auth),
+        supervisionRequestsProvider.overrideWith((ref, query) => transfers),
         membersRepositoryProvider.overrideWithValue(repo),
         annualContinuationsNotifierProvider.overrideWith(
           _EmptyContinuations.new,
@@ -98,6 +140,38 @@ void main() {
     expect(find.text('Esperando al tutor · 1'), findsOneWidget);
     expect(find.text('Ficha subida por María Pérez'), findsOneWidget);
     expect(find.textContaining('Sin ficha firmada'), findsOneWidget);
+  });
+
+  testWidgets('the destination director finds the transfers to decide',
+      (tester) async {
+    await openRequests(
+      tester,
+      auth: _FakeTransferAuth.new,
+      transfers: [
+        _transfer('in', 'Elena Navarro', to: 12),
+        // A member leaving this club: the other director decides.
+        _transfer('out', 'Mateo Herrera', to: 99),
+      ],
+    );
+
+    expect(find.text('Cambios de club · 1'), findsOneWidget);
+    expect(find.text('Viene de Club Águilas'), findsOneWidget);
+    expect(find.text('Mateo Herrera'), findsNothing);
+
+    await tester.tap(find.text('Elena Navarro'));
+    await tester.pumpAndSettle();
+    expect(find.text('Aprobar traslado'), findsOneWidget);
+    expect(find.text('Rechazar'), findsOneWidget);
+  });
+
+  testWidgets('without the review permission no transfer is listed',
+      (tester) async {
+    await openRequests(
+      tester,
+      transfers: [_transfer('in', 'Elena Navarro', to: 12)],
+    );
+
+    expect(find.textContaining('Cambios de club'), findsNothing);
   });
 
   testWidgets('hides the groups that are empty', (tester) async {

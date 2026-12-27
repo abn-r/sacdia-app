@@ -16,6 +16,7 @@ class JoinRequestModel extends JoinRequest {
     super.consent,
     super.declaredAge,
     super.ageConfirmationRequired,
+    super.consentOnly,
   });
 
   /// Crea un JoinRequestModel a partir de la respuesta de la API
@@ -72,6 +73,7 @@ class JoinRequestModel extends JoinRequest {
       consent: _parseConsent(json['consent']),
       declaredAge: _parseInt(json['declared_age']),
       ageConfirmationRequired: json['age_confirmation_required'] == true,
+      consentOnly: json['consent_only'] == true,
     );
   }
 

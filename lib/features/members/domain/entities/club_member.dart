@@ -11,6 +11,18 @@ const _sectionBoardRoles = {
   ClubRoleNames.instructor,
 };
 
+/// A board role the person holds in the section, with the assignment that has
+/// to be ended to take it away.
+class ClubRoleHeld extends Equatable {
+  const ClubRoleHeld({required this.assignmentId, required this.roleName});
+
+  final String assignmentId;
+  final String roleName;
+
+  @override
+  List<Object?> get props => [assignmentId, roleName];
+}
+
 /// Entidad que representa un miembro del club
 class ClubMember extends Equatable {
   final String userId;
@@ -26,6 +38,10 @@ class ClubMember extends Equatable {
   /// Rol del miembro dentro del club (cargo)
   final String? clubRole;
   final String? clubRoleAssignmentId;
+
+  /// Every board role the person holds in the section (never `member`). Empty
+  /// for a plain member and in answers that do not carry `club_roles`.
+  final List<ClubRoleHeld> clubRoles;
 
   /// Clase progresiva actual dentro del tipo de club de la sección.
   final String? currentClass;
@@ -72,6 +88,7 @@ class ClubMember extends Equatable {
     this.gender,
     this.clubRole,
     this.clubRoleAssignmentId,
+    this.clubRoles = const [],
     this.currentClass,
     this.currentClassId,
     this.guideMajorClassName,
@@ -91,7 +108,18 @@ class ClubMember extends Equatable {
 
   /// Cargo de la directiva de la sección, no el rol de miembro.
   bool get isSectionBoard {
-    return _sectionBoardRoles.contains(normalizeClubRoleName(clubRole));
+    return roleNames.any(
+        (role) => _sectionBoardRoles.contains(normalizeClubRoleName(role)));
+  }
+
+  /// Raw names of every role to show or match: all the board roles, or the
+  /// single role of the row when there are none.
+  List<String> get roleNames {
+    if (clubRoles.isNotEmpty) {
+      return {for (final role in clubRoles) role.roleName}.toList();
+    }
+    final role = clubRole;
+    return role == null || role.isEmpty ? const [] : [role];
   }
 
   /// Tiene una clase de Guías Mayores, aunque la sección sea de otro club.
@@ -129,6 +157,7 @@ class ClubMember extends Equatable {
         gender,
         clubRole,
         clubRoleAssignmentId,
+        clubRoles,
         currentClass,
         currentClassId,
         guideMajorClassName,
@@ -142,4 +171,31 @@ class ClubMember extends Equatable {
         releaseStatus,
         releaseDeadlineAt,
       ];
+}
+
+/// One entry per person. The API answers one row per assignment, so someone
+/// with two roles would show up twice. A row is dropped only when what it says
+/// is already in the entry kept (its role, or plain membership).
+List<ClubMember> mergeMembersByPerson(List<ClubMember> rows) {
+  bool isPlain(ClubMember m) =>
+      normalizeClubRoleName(m.clubRole) == ClubRoleNames.member;
+  final kept = <String, ClubMember>{};
+  for (final row in rows) {
+    final current = kept[row.userId];
+    if (current == null || (isPlain(current) && !isPlain(row))) {
+      kept[row.userId] = row;
+    }
+  }
+  final result = <ClubMember>[];
+  final added = <String>{};
+  for (final row in rows) {
+    final entry = kept[row.userId]!;
+    if (added.add(row.userId)) result.add(entry);
+    final said = identical(row, entry) ||
+        isPlain(row) ||
+        row.clubRole == null ||
+        entry.roleNames.contains(row.clubRole);
+    if (!said) result.add(row);
+  }
+  return result;
 }

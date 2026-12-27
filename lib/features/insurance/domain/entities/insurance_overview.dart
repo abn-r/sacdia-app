@@ -161,6 +161,7 @@ class InsurancePerson extends Equatable {
     required this.status,
     this.picture,
     this.roleLabel,
+    this.gender,
     this.isStaff = false,
     this.coverage,
     this.activeOrder,
@@ -172,6 +173,9 @@ class InsurancePerson extends Equatable {
 
   /// A class name for members; the raw role name (`counselor`) for staff.
   final String? roleLabel;
+
+  /// Raw profile value, so a staff role agrees in gender. Null when unknown.
+  final String? gender;
   final bool isStaff;
   final InsurancePersonStatus status;
   final InsuranceCoverage? coverage;
@@ -183,6 +187,7 @@ class InsurancePerson extends Equatable {
         name,
         picture,
         roleLabel,
+        gender,
         isStaff,
         status,
         coverage,

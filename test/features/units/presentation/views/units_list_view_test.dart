@@ -149,6 +149,25 @@ void main() {
       expect(_manageMenus, findsNothing);
     });
 
+    testWidgets('el tesorero consulta todas las unidades sin gestionarlas',
+        (tester) async {
+      final treasurer = UserEntity(
+        id: 'user-1',
+        authorization: const AuthorizationSnapshot(
+          effectivePermissions: ['units:read'],
+          capabilities: ['club.administrative_staff'],
+        ),
+      );
+      final one = UnitsState(units: [_unit('Ajenos', captainId: 'otro')]);
+      await _pumpUnits(tester, user: treasurer, units: one);
+
+      // Una sola unidad: también aterriza en la lista.
+      expect(find.byType(UnitDetailView), findsNothing);
+      expect(find.text('Ajenos'), findsOneWidget);
+      expect(find.byTooltip('Crear unidad'), findsNothing);
+      expect(_manageMenus, findsNothing);
+    });
+
     testWidgets('la directiva con units:update/create sigue gestionando',
         (tester) async {
       await _pumpUnits(

@@ -133,6 +133,9 @@ String? roleCandidateSubtitle(RoleCandidate c, int sectionId) {
     return '$_k.needs_enrollment'.tr();
   }
   if (c.isConsentMissing) return '$_k.consent_missing'.tr();
+  if (c.blockedReason == RoleCandidateBlockedReason.birthdayRequired) {
+    return '$_k.birthday_missing'.tr();
+  }
   if (c.currentRoles.isNotEmpty) {
     return c.currentRoles
         .map((r) => currentRoleLabel(r, sectionId, gender: c.gender))
@@ -166,6 +169,7 @@ const Set<String> kRoleAssignStaleCodes = {
   'CLUB_ROLE_GM_MEMBERSHIP_REQUIRED',
   'CLUB_ROLE_ALREADY_HELD',
   'MR_CONSENT_NOT_VERIFIED',
+  'USER_BIRTHDAY_REQUIRED',
   'CLUB_ROLE_REQUIREMENT_MISSING',
 };
 
