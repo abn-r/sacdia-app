@@ -271,6 +271,7 @@ Cuarta persona sin club de la app, junto a pastor, coordinación y solo tutor. F
 - **Predicados** (`authorization_utils.dart`): `canOpenSupervision(user)` y `isSupervisorWithoutClub(user)` (sin `actingFor`, con autorización y sin clubes visibles).
 - **Inicio y pestañas**: sin club, `DashboardView` dibuja `SupervisionHubView` (antes que coordinación y pastor) y las pestañas son Supervisión + Perfil (+ Coordinación si también tiene `coordination.hub_view`). Todo inicio sin club (supervisión, coordinación y pastor) abre con `ClubLessHomeHeader` (`features/dashboard/presentation/widgets/`): el `WelcomeHeader` del dashboard (saludo por hora, nombre, foto, campana) más una línea de contexto y el título de la sección; en supervisión la línea es `authorization.territory.name` (de `/auth/me`; si falta, «Unión»/«División»). Con club visible, la persona es la de club y «Supervisión» es una pestaña extra (rama 5 del shell, `/supervision`).
 - **Lista blanca** (`lib/core/config/supervision_route_access.dart`, `isSupervisionAllowedPath`): inicio, perfil, ficha médica, bandeja de avisos, `/access-denied`, todo `/supervision` y todo `/family`. `clubLessRouteRedirect` evalúa primero la rama de supervisión; el guard por catálogo va al final.
+- **Botones hacia una ruta**: un botón de una pantalla que también ve una cuenta sin club (el perfil) pregunta `ref.watch(canReachRouteProvider(ruta))` (`lib/core/config/route_reach.dart`: teléfono vinculado + `clubLessRouteRedirect`) y se oculta si es `false`; si no, el router devuelve al inicio sin explicación.
 - **Territorio sin configurar** (`territory.level == 'unconfigured'`): el hub muestra solo «Territorio sin configurar» con «Comprobar de nuevo» (`refreshAuthorization`); no pide conteos ni muestra funciones. Cualquier ruta bajo `/supervision/` vuelve al hub (`unconfiguredSupervisionRedirect`, justo antes del guard por catálogo): algunas capacidades dependen solo del rol y sin esto un enlace profundo abriría una cola vacía.
 - **Conteos del hub**: un solo `GET /supervision/pending-counts`; `null` significa «sin esa función», nunca 0. Se invalidan tras cada decisión, al refrescar y al volver al frente.
 
@@ -278,7 +279,7 @@ Cuarta persona sin club de la app, junto a pastor, coordinación y solo tutor. F
 | --- | --- | --- | --- |
 | Inscripciones de club | `/supervision/enrollments` | `club_enrollments.validate` | Aprobar / rechazar |
 | Carpetas anuales | `/supervision/folders`, `/folders/:folderId`, `/folders/:folderId/sections/:sectionId` | `folders.evaluate` (+ `folders.confirm_union` solo Unión) | División evalúa con puntos; solo Unión rechaza. La sección es pantalla propia (evidencias, notas y acción fija) |
-| Traslados y asignaciones | `/supervision/requests` | `requests.review_territory` | |
+| Traslados | `/supervision/requests` | `requests.review_territory` | Las solicitudes de cargo están ocultas: ningún cliente las crea (los endpoints siguen en el servidor) |
 | Operación | `/supervision/operations` | `analytics.operations_dashboard` | Baja de nivel con `?union_id=` / `?local_field_id=` en la misma ruta |
 | Clubes | `/supervision/clubs`, `/clubs/:clubId` | `clubs.view_territory` | Solo lectura |
 | Informes mensuales | `/supervision/reports` | `reports.view_territory` | Cumplimiento por club y PDF; el id del informe es UUID (`String`) |
