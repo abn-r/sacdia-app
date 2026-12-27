@@ -62,10 +62,12 @@ class CamporeeRubricModel extends Equatable {
 class CamporeeEventRubricSheetModel extends Equatable {
   final List<CamporeeRubricModel> rubrics;
   final double minPoints;
+  final DateTime? scoringOpensAt;
 
   const CamporeeEventRubricSheetModel({
     required this.rubrics,
     this.minPoints = 0,
+    this.scoringOpensAt,
   });
 
   factory CamporeeEventRubricSheetModel.fromEnvelope(dynamic responseData) {
@@ -87,6 +89,9 @@ class CamporeeEventRubricSheetModel extends Equatable {
           )
           .toList(),
       minPoints: minPoints,
+      scoringOpensAt: responseData is Map
+          ? DateTime.tryParse(safeString(responseData['scoring_opens_at']))
+          : null,
     );
   }
 
@@ -94,9 +99,10 @@ class CamporeeEventRubricSheetModel extends Equatable {
     return CamporeeEventRubricSheet(
       rubrics: rubrics.map((rubric) => rubric.toEntity()).toList(),
       minPoints: minPoints,
+      scoringOpensAt: scoringOpensAt,
     );
   }
 
   @override
-  List<Object?> get props => [rubrics, minPoints];
+  List<Object?> get props => [rubrics, minPoints, scoringOpensAt];
 }

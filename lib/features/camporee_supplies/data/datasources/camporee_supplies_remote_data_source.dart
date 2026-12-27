@@ -159,11 +159,13 @@ class CamporeeSuppliesRemoteDataSourceImpl
         throw ServerException(
           message: tr(i18nKey),
           code: e.response?.statusCode,
+          errorCode: businessCode,
         );
       }
       throw ServerException(
         message: e.message ?? tr('common.error_network'),
         code: e.response?.statusCode,
+        errorCode: businessCode,
       );
     }
     if (e is ServerException || e is AuthException) throw e;

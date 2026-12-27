@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:sacdia_app/core/theme/app_theme.dart';
 import 'package:sacdia_app/core/widgets/sac_button.dart';
+import 'package:sacdia_app/core/widgets/sac_discard_guard.dart';
 import 'package:sacdia_app/core/widgets/sac_text_field.dart';
 import 'package:sacdia_app/features/camporee_orders/domain/entities/camporee_order.dart';
 import 'package:sacdia_app/features/camporee_supplies/domain/entities/camporee_supply_plan.dart';
@@ -90,6 +91,24 @@ void main() {
         find.byKey(const Key('camporee-supply-slot-2026-08-21-slot-am')),
         findsOneWidget,
       );
+
+      // The same day, slot and product again edits that line.
+      await tester.ensureVisible(find.byKey(const Key('camporee-supply-add')));
+      await tester.tap(find.byKey(const Key('camporee-supply-add')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
+      expect(find.text('Actualizar cantidad'), findsOneWidget);
+      await tester.enterText(
+        find.descendant(
+          of: find.byKey(const Key('camporee-supply-field-qty')),
+          matching: find.byType(TextFormField),
+        ),
+        '3',
+      );
+      await tester.tap(find.byKey(const Key('camporee-supply-add-confirm')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
+      expect(find.text('3 bolsas'), findsOneWidget);
     });
 
     testWidgets('should group existing lines by day then delivery slot',
@@ -203,6 +222,48 @@ void main() {
       expect(find.byKey(const Key('camporee-supply-option-2026-08-21')),
           findsOneWidget);
       expect(find.text('2026-08-21'), findsNothing);
+    });
+
+    testWidgets('should keep a saved draft empty after removing its lines',
+        (tester) async {
+      await _pumpPlan(tester, envelope: _groupedEnvelope);
+
+      for (var left = _groupedEnvelope.plan!.lines.length; left > 0; left--) {
+        final remove = find
+            .byWidgetPredicate(
+              (w) => w is Semantics && w.properties.label == 'Eliminar',
+            )
+            .first;
+        await tester.ensureVisible(remove);
+        await tester.pump();
+        await tester.tap(remove);
+        await tester.pump();
+      }
+
+      expect(find.text('Aún no hay líneas en el plan'), findsOneWidget);
+    });
+
+    testWidgets('should ask before leaving with unsaved lines', (tester) async {
+      await _pumpPlan(tester, envelope: _groupedEnvelope);
+      bool canPop() => tester
+          .widget<PopScope>(find.descendant(
+            of: find.byType(SacDiscardGuard),
+            matching: find.byWidgetPredicate((w) => w is PopScope),
+          ))
+          .canPop;
+      expect(canPop(), isTrue);
+
+      final remove = find
+          .byWidgetPredicate(
+            (w) => w is Semantics && w.properties.label == 'Eliminar',
+          )
+          .first;
+      await tester.ensureVisible(remove);
+      await tester.pump();
+      await tester.tap(remove);
+      await tester.pump();
+
+      expect(canPop(), isFalse);
     });
   });
 }

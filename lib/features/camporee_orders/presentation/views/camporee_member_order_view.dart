@@ -199,9 +199,8 @@ class _MemberCaptureCard extends StatelessWidget {
           subtitle: lines.isEmpty
               ? null
               : Text(
-                  'camporee_orders.capture.lines_count'.tr(
-                    namedArgs: {'count': lines.length.toString()},
-                  ),
+                  'camporee_orders.capture.lines_count'
+                      .plural(lines.length, name: 'count'),
                   style: TextStyle(
                       fontSize: SacFontSize.bodySmall, color: c.textSecondary),
                 ),
@@ -423,9 +422,7 @@ class _CaptureFooter extends StatelessWidget {
           Text(
             lineCount == 0
                 ? 'camporee_orders.capture.no_lines'.tr()
-                : '${'camporee_orders.capture.lines_count'.tr(namedArgs: {
-                        'count': lineCount.toString(),
-                      })} · ${SacMoney.fromCentavos(totalCentavos)}',
+                : '${'camporee_orders.capture.lines_count'.plural(lineCount, name: 'count')} · ${SacMoney.fromCentavos(totalCentavos)}',
             textAlign: TextAlign.center,
             style: TextStyle(
                 fontSize: SacFontSize.bodyMedium, color: c.textSecondary),

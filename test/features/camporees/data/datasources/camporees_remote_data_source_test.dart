@@ -583,6 +583,7 @@ void main() {
       final (:dio, :adapter) = _dioWith({
         'status': 'success',
         'min_points': 15,
+        'scoring_opens_at': '2027-02-19T15:30:00.000Z',
         'data': [
           {
             'camporee_event_rubric_id': 101,
@@ -598,6 +599,8 @@ void main() {
       final ds = CamporeesRemoteDataSourceImpl(dio: dio, baseUrl: baseUrl);
 
       final result = await ds.getCamporeeEventRubrics(77);
+
+      expect(result.scoringOpensAt, DateTime.utc(2027, 2, 19, 15, 30));
 
       expect(adapter.lastOptions!.path, '$baseUrl/camporee-events/77/rubrics');
       expect(result.rubrics, hasLength(1));

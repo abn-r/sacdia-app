@@ -29,7 +29,7 @@ void main() {
     expect(find.text('Conquistadores'), findsOneWidget);
     expect(find.text('Camporí Esperanza'), findsOneWidget);
     expect(find.textContaining('125'), findsOneWidget);
-    expect(find.text('Inicio del Camporí'), findsOneWidget);
+    expect(find.text('Inicio del Camporee'), findsOneWidget);
     expect(find.text('Fecha límite'), findsNothing);
     expect(
       find.text('Registrarás esta inscripción como director.'),
@@ -191,7 +191,7 @@ void main() {
   test('las cuatro traducciones describen startDate como inicio, no deadline',
       () {
     const expectedLabels = {
-      'es': 'Inicio del Camporí',
+      'es': 'Inicio del Camporee',
       'en': 'Camporee starts',
       'fr': 'Début du camporee',
       'pt-BR': 'Início do Campori',

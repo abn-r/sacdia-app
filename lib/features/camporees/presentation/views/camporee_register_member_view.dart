@@ -26,6 +26,7 @@ import 'package:sacdia_app/core/theme/app_theme.dart';
 import 'package:sacdia_app/core/widgets/sac_empty_state.dart';
 import 'package:sacdia_app/core/widgets/sac_error_state.dart';
 import 'package:sacdia_app/core/errors/user_error_message.dart';
+import 'package:sacdia_app/core/utils/search_text.dart';
 
 /// Vista para seleccionar e inscribir miembros del club activo en un camporee.
 ///
@@ -161,9 +162,8 @@ class _CamporeeRegisterMemberViewState
     if (result.isSuccess) {
       SacSnackBar.show(
         context,
-        'camporees.register_member.success_many'.tr(
-          namedArgs: {'count': result.successCount.toString()},
-        ),
+        'camporees.register_member.success_many'
+            .plural(result.successCount, name: 'count'),
         isSuccess: true,
       );
       Navigator.pop(context);
@@ -255,9 +255,8 @@ class _EligibleRegistrationForm extends ConsumerWidget {
           ],
           const SizedBox(height: 28),
           SacButton.primary(
-            text: 'camporees.register_member.register_button_count'.tr(
-              namedArgs: {'count': insuranceIdsByUserId.length.toString()},
-            ),
+            text: 'camporees.register_member.register_button_count'
+                .plural(insuranceIdsByUserId.length, name: 'count'),
             icon: HugeIcons.strokeRoundedUserAdd01,
             isLoading: registrationState.isLoading,
             isEnabled: insuranceIdsByUserId.isNotEmpty &&
@@ -382,9 +381,8 @@ class _AlreadyRegisteredHint extends StatelessWidget {
         const SizedBox(width: 6),
         Expanded(
           child: Text(
-            'camporees.register_member.already_registered_hint'.tr(
-              namedArgs: {'count': count.toString()},
-            ),
+            'camporees.register_member.already_registered_hint'
+                .plural(count, name: 'count'),
             style: TextStyle(
                 fontSize: SacFontSize.bodySmall,
                 color: context.sac.textSecondary),
@@ -446,9 +444,8 @@ class _SelectedMembersCard extends StatelessWidget {
                       ),
                     ),
                     Text(
-                      'camporees.register_member.selection_count'.tr(
-                        namedArgs: {'count': selectedIds.length.toString()},
-                      ),
+                      'camporees.register_member.selection_count'
+                          .plural(selectedIds.length, name: 'count'),
                       style: TextStyle(
                         fontSize: SacFontSize.bodySmall,
                         fontWeight: FontWeight.w700,
@@ -460,9 +457,8 @@ class _SelectedMembersCard extends StatelessWidget {
                 const SizedBox(height: 12),
                 if (selectedMembers.isEmpty)
                   Text(
-                    'camporees.register_member.selection_loading'.tr(
-                      namedArgs: {'count': selectedIds.length.toString()},
-                    ),
+                    'camporees.register_member.selection_loading'
+                        .plural(selectedIds.length, name: 'count'),
                     style: TextStyle(
                         fontSize: SacFontSize.bodySmall,
                         color: c.textSecondary),
@@ -479,11 +475,8 @@ class _SelectedMembersCard extends StatelessWidget {
                       ),
                   if (selectedIds.length > 5)
                     Text(
-                      'camporees.register_member.selected_more'.tr(
-                        namedArgs: {
-                          'count': (selectedIds.length - 5).toString(),
-                        },
-                      ),
+                      'camporees.register_member.selected_more'
+                          .plural(selectedIds.length - 5, name: 'count'),
                       style: TextStyle(
                           fontSize: SacFontSize.bodySmall,
                           color: c.textSecondary),
@@ -751,8 +744,7 @@ class _MemberPickerSheetState extends ConsumerState<_MemberPickerSheet> {
 
     return ListView.separated(
       controller: scrollController,
-      padding: SacTopBar.paddingBelowBar(
-          context, const EdgeInsets.fromLTRB(20, 4, 20, 18)),
+      padding: const EdgeInsets.fromLTRB(20, 4, 20, 18),
       itemCount: members.length,
       separatorBuilder: (_, __) => const SizedBox(height: 10),
       itemBuilder: (context, index) {
@@ -781,11 +773,11 @@ class _MemberPickerSheetState extends ConsumerState<_MemberPickerSheet> {
   }
 
   List<MemberInsurance> _filteredMembers(List<MemberInsurance> members) {
-    final query = _query.trim().toLowerCase();
+    final query = _query.trim();
     if (query.isEmpty) return members;
 
     return members
-        .where((member) => member.memberName.toLowerCase().contains(query))
+        .where((member) => matchesSearch(member.memberName, query))
         .toList();
   }
 }

@@ -12,6 +12,7 @@ import 'package:sacdia_app/core/widgets/sac_button.dart';
 import 'package:sacdia_app/core/widgets/sac_top_bar.dart';
 import 'package:sacdia_app/core/widgets/sac_card.dart';
 import 'package:sacdia_app/core/widgets/sac_loading.dart';
+import 'package:sacdia_app/core/widgets/sac_notice.dart';
 import 'package:sacdia_app/core/widgets/sac_pressable.dart';
 import 'package:sacdia_app/core/widgets/sac_progress_bar.dart';
 import 'package:sacdia_app/core/widgets/sac_text_field.dart';
@@ -123,6 +124,21 @@ class _JudgeScoreEntryViewState extends ConsumerState<JudgeScoreEntryView> {
       ));
     }
 
+    final confirmed = await SacDialog.show(
+      context,
+      title: 'camporees.judge.confirm_title'.tr(),
+      content: 'camporees.judge.confirm_body'.tr(
+        namedArgs: {
+          'total': formatCamporeeScoreNumber(_total(rubrics)),
+          'maxTotal': formatCamporeeScoreNumber(
+            rubrics.fold<double>(0, (sum, r) => sum + r.maxPoints),
+          ),
+        },
+      ),
+      confirmLabel: 'camporees.judge.confirm_action'.tr(),
+    );
+    if (confirmed != true || !mounted) return;
+
     HapticFeedback.mediumImpact();
     final ok = await ref
         .read(camporeeScoreSubmissionProvider(_params).notifier)
@@ -172,6 +188,8 @@ class _JudgeScoreEntryViewState extends ConsumerState<JudgeScoreEntryView> {
     final rubricsAsync =
         ref.watch(camporeeEventRubricsProvider(widget.eventId));
     final submitState = ref.watch(camporeeScoreSubmissionProvider(_params));
+    // Enviado: el botón no vuelve mientras llega el puntaje oficial.
+    final isSubmitting = submitState.isLoading || submitState.success;
     final c = context.sac;
     final title = widget.eventTitle?.trim().isNotEmpty == true
         ? widget.eventTitle!
@@ -236,6 +254,9 @@ class _JudgeScoreEntryViewState extends ConsumerState<JudgeScoreEntryView> {
                       );
                     }
 
+                    final opensAt = sheet.scoringOpensAt;
+                    final isOpen =
+                        opensAt == null || !opensAt.isAfter(DateTime.now());
                     final rawTotal = _total(rubrics);
                     final officialTotal = sheet.officialTotal(rawTotal);
                     final maxTotal = rubrics.fold<double>(
@@ -255,6 +276,17 @@ class _JudgeScoreEntryViewState extends ConsumerState<JudgeScoreEntryView> {
                                 clubLabel: clubLabel,
                               ),
                               const SizedBox(height: 14),
+                              if (!isOpen) ...[
+                                SacNotice(
+                                  text: 'camporees.judge.opens_at_notice'.tr(
+                                    namedArgs: {
+                                      'date':
+                                          formatCamporeeScoreDateTime(opensAt),
+                                    },
+                                  ),
+                                ),
+                                const SizedBox(height: 14),
+                              ],
                               for (var i = 0; i < rubrics.length; i++) ...[
                                 StaggeredListItem(
                                   index: i,
@@ -263,6 +295,7 @@ class _JudgeScoreEntryViewState extends ConsumerState<JudgeScoreEntryView> {
                                     controller:
                                         _pointControllers[rubrics[i].rubricId]!,
                                     awarded: _pointsFor(rubrics[i].rubricId),
+                                    enabled: isOpen,
                                     onChanged: (_) => setState(() {}),
                                     onStep: (delta) =>
                                         _adjustPoints(rubrics[i], delta),
@@ -270,25 +303,26 @@ class _JudgeScoreEntryViewState extends ConsumerState<JudgeScoreEntryView> {
                                 ),
                                 const SizedBox(height: 12),
                               ],
-                              SacTextField(
-                                controller: _notesController,
-                                label: 'camporees.judge.notes_label'.tr(),
-                                maxLines: 4,
-                              ),
+                              if (isOpen)
+                                SacTextField(
+                                  controller: _notesController,
+                                  label: 'camporees.judge.notes_label'.tr(),
+                                  maxLines: 4,
+                                ),
                             ],
                           ),
                         ),
-                        _ScoreSubmitBar(
-                          total: formatCamporeeScoreNumber(officialTotal),
-                          maxTotal: formatCamporeeScoreNumber(maxTotal),
-                          minPoints: sheet.minPoints > 0
-                              ? formatCamporeeScoreNumber(sheet.minPoints)
-                              : null,
-                          isLoading: submitState.isLoading,
-                          onSubmit: submitState.isLoading
-                              ? null
-                              : () => _submit(rubrics),
-                        ),
+                        if (isOpen)
+                          _ScoreSubmitBar(
+                            total: formatCamporeeScoreNumber(officialTotal),
+                            maxTotal: formatCamporeeScoreNumber(maxTotal),
+                            minPoints: sheet.minPoints > 0
+                                ? formatCamporeeScoreNumber(sheet.minPoints)
+                                : null,
+                            isLoading: isSubmitting,
+                            onSubmit:
+                                isSubmitting ? null : () => _submit(rubrics),
+                          ),
                       ],
                     );
                   },
@@ -381,6 +415,9 @@ class _RubricScoreCard extends StatelessWidget {
   final CamporeeRubric rubric;
   final TextEditingController controller;
   final double awarded;
+
+  /// `false` antes de que empiece el evento: el criterio solo se lee.
+  final bool enabled;
   final ValueChanged<String> onChanged;
   final ValueChanged<double> onStep;
 
@@ -388,6 +425,7 @@ class _RubricScoreCard extends StatelessWidget {
     required this.rubric,
     required this.controller,
     required this.awarded,
+    required this.enabled,
     required this.onChanged,
     required this.onStep,
   });
@@ -430,67 +468,74 @@ class _RubricScoreCard extends StatelessWidget {
               ),
             ),
           ],
-          const SizedBox(height: 16),
-          Row(
-            children: [
-              _ScoreStepButton(
-                icon: HugeIcons.strokeRoundedMinusSign,
-                enabled: !atMin,
-                semanticLabel: 'camporees.judge.score_step_minus'.tr(
-                  namedArgs: {'title': rubric.title},
-                ),
-                onTap: () => onStep(-step),
-              ),
-              Expanded(
-                child: Semantics(
-                  textField: true,
-                  label: 'camporees.judge.score_field_semantics'.tr(
-                    namedArgs: {
-                      'title': rubric.title,
-                      'max': formatCamporeeScoreNumber(rubric.maxPoints),
-                    },
+          if (enabled) ...[
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                _ScoreStepButton(
+                  icon: HugeIcons.strokeRoundedMinusSign,
+                  enabled: !atMin,
+                  semanticLabel: 'camporees.judge.score_step_minus'.tr(
+                    namedArgs: {'title': rubric.title},
                   ),
-                  child: TextField(
-                    controller: controller,
-                    textAlign: TextAlign.center,
-                    keyboardType:
-                        const TextInputType.numberWithOptions(decimal: true),
-                    inputFormatters: [
-                      FilteringTextInputFormatter.allow(RegExp(r'[0-9\.,]')),
-                    ],
-                    style: TextStyle(
-                      color: overMax ? c.error : c.text,
-                      fontSize: SacFontSize.displayLarge,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: -0.8,
-                      height: 1.1,
+                  onTap: () => onStep(-step),
+                ),
+                Expanded(
+                  child: Semantics(
+                    textField: true,
+                    label: 'camporees.judge.score_field_semantics'.tr(
+                      namedArgs: {
+                        'title': rubric.title,
+                        'max': formatCamporeeScoreNumber(rubric.maxPoints),
+                      },
                     ),
-                    decoration: const InputDecoration(
-                      border: InputBorder.none,
-                      isDense: true,
-                      contentPadding: EdgeInsets.symmetric(vertical: 4),
+                    child: TextField(
+                      controller: controller,
+                      textAlign: TextAlign.center,
+                      // Typing replaces the value instead of leaving "095".
+                      onTap: () => controller.selection = TextSelection(
+                        baseOffset: 0,
+                        extentOffset: controller.text.length,
+                      ),
+                      keyboardType:
+                          const TextInputType.numberWithOptions(decimal: true),
+                      inputFormatters: [
+                        FilteringTextInputFormatter.allow(RegExp(r'[0-9\.,]')),
+                      ],
+                      style: TextStyle(
+                        color: overMax ? c.error : c.text,
+                        fontSize: SacFontSize.displayLarge,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: -0.8,
+                        height: 1.1,
+                      ),
+                      decoration: const InputDecoration(
+                        border: InputBorder.none,
+                        isDense: true,
+                        contentPadding: EdgeInsets.symmetric(vertical: 4),
+                      ),
+                      onChanged: onChanged,
                     ),
-                    onChanged: onChanged,
                   ),
                 ),
-              ),
-              _ScoreStepButton(
-                icon: HugeIcons.strokeRoundedAdd01,
-                enabled: !atMax,
-                semanticLabel: 'camporees.judge.score_step_plus'.tr(
-                  namedArgs: {'title': rubric.title},
+                _ScoreStepButton(
+                  icon: HugeIcons.strokeRoundedAdd01,
+                  enabled: !atMax,
+                  semanticLabel: 'camporees.judge.score_step_plus'.tr(
+                    namedArgs: {'title': rubric.title},
+                  ),
+                  onTap: () => onStep(step),
                 ),
-                onTap: () => onStep(step),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          SacProgressBar(
-            progress: progress,
-            height: 6,
-            color: overMax ? c.error : scheme.primary,
-            fillDuration: SacMotion.press,
-          ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            SacProgressBar(
+              progress: progress,
+              height: 6,
+              color: overMax ? c.error : scheme.primary,
+              fillDuration: SacMotion.press,
+            ),
+          ],
           const SizedBox(height: 8),
           Text(
             'camporees.judge.max_points_hint'.tr(
@@ -701,7 +746,7 @@ class _OfficialScoreView extends StatelessWidget {
                     if (submittedAt != null) ...[
                       const SizedBox(height: 4),
                       Text(
-                        _formatScoreDate(submittedAt),
+                        formatCamporeeScoreDateTime(submittedAt),
                         style: TextStyle(
                           color: c.textSecondary,
                           fontSize: SacFontSize.bodyMedium,
@@ -798,14 +843,6 @@ class _OfficialScoreView extends StatelessWidget {
       ],
     );
   }
-}
-
-String _formatScoreDate(DateTime value) {
-  final day = value.day.toString().padLeft(2, '0');
-  final month = value.month.toString().padLeft(2, '0');
-  final hour = value.hour.toString().padLeft(2, '0');
-  final minute = value.minute.toString().padLeft(2, '0');
-  return '$day/$month/${value.year} $hour:$minute';
 }
 
 double _stepFor(double maxPoints) {

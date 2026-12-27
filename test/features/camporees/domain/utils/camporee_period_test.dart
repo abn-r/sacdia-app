@@ -48,11 +48,29 @@ void main() {
 
     expect(
       currentCamporees(items, today).map((item) => item.camporeeId),
-      [1, 2],
+      [2, 1],
     );
     expect(
       historicalCamporees(items, today).map((item) => item.camporeeId),
       [3, 4],
+    );
+  });
+
+  test('el camporee más próximo va primero, no el último creado', () {
+    final april = _camporee(
+      id: 76,
+      start: DateTime(2027, 4, 9),
+      end: DateTime(2027, 4, 11),
+    );
+    final march = _camporee(
+      id: 75,
+      start: DateTime(2027, 3, 12),
+      end: DateTime(2027, 3, 14),
+    );
+
+    expect(
+      currentCamporees([april, march], today).map((item) => item.camporeeId),
+      [75, 76],
     );
   });
 

@@ -365,6 +365,9 @@ class _CamporeeCard extends StatelessWidget {
                         value: cost == 0
                             ? 'camporees.common.free'.tr()
                             : SacMoney.format(cost),
+                        sub: cost == 0
+                            ? null
+                            : 'camporees.common.per_member_unit'.tr(),
                         emphasis: true,
                         valueColor: cost == 0 ? c.onSuccessContainer : null,
                         end: true,

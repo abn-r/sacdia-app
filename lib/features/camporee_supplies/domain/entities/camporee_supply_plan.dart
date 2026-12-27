@@ -97,7 +97,7 @@ class CamporeeSupplyLine extends Equatable {
       );
 
   @override
-  List<Object?> get props => [lineId, qty];
+  List<Object?> get props => [lineId, qty, deliveredQty];
 }
 
 class CamporeeSupplyPayment extends Equatable {
@@ -116,6 +116,10 @@ class CamporeeSupplyPayment extends Equatable {
     required this.status,
     this.parentId,
   });
+
+  bool get isRefund => kind == 'REFUND';
+
+  int get signedCentavos => isRefund ? -totalCentavos : totalCentavos;
 
   @override
   List<Object?> get props => [paymentId, status];
@@ -145,8 +149,14 @@ class CamporeeSupplyPlan extends Equatable {
   bool get isDraft => status == 'DRAFT';
   bool get isSubmitted => status == 'SUBMITTED';
 
+  /// What is still open: positive is owed by the section, negative is money
+  /// it gets back. Zero once every folio is settled.
+  int get outstandingCentavos => payments
+      .where((payment) => payment.status == 'ISSUED')
+      .fold(0, (sum, payment) => sum + payment.signedCentavos);
+
   @override
-  List<Object?> get props => [planId, status, netCentavos];
+  List<Object?> get props => [planId, status, netCentavos, lines, payments];
 }
 
 class CamporeeSupplyCatalog extends Equatable {

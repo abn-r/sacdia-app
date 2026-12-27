@@ -93,7 +93,8 @@ class _CamporeeSectionRegistrationSheetState
     final cost = widget.camporee.registrationCost;
     final costLabel = cost == null || cost == 0
         ? 'camporees.common.free'.tr()
-        : SacMoney.format(cost);
+        : tr('camporees.common.per_member',
+            namedArgs: {'cost': SacMoney.format(cost)});
 
     return PopScope(
       canPop: !_isSubmitting,
@@ -220,14 +221,16 @@ class _CamporeeSectionRegistrationSheetState
                     'camporees.section_registration.submitting'.tr(),
               ),
               const SizedBox(height: 8),
-              SacButton.ghost(
-                text: 'common.cancel'.tr(),
-                onPressed: _isSubmitting
-                    ? null
-                    : () => Navigator.of(context).maybePop(),
-                textColor: colors.text,
-                labelMaxLines: 2,
-                labelOverflow: TextOverflow.visible,
+              Center(
+                child: SacButton.ghost(
+                  text: 'common.cancel'.tr(),
+                  onPressed: _isSubmitting
+                      ? null
+                      : () => Navigator.of(context).maybePop(),
+                  textColor: colors.text,
+                  labelMaxLines: 2,
+                  labelOverflow: TextOverflow.visible,
+                ),
               ),
             ],
           ),
