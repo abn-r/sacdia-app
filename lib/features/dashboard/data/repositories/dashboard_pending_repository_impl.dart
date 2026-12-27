@@ -1,6 +1,6 @@
 import 'package:dartz/dartz.dart';
 
-import '../../../../core/errors/exceptions.dart';
+import '../../../../core/errors/failure_from.dart';
 import '../../../../core/errors/failures.dart';
 import '../../../../core/network/cancel_token_adapter.dart';
 import '../../../../core/usecases/cancellation_token.dart';
@@ -22,12 +22,8 @@ class DashboardPendingRepositoryImpl implements DashboardPendingRepository {
         cancelToken: cancelToken.asDioCancelToken(),
       );
       return Right(pending);
-    } on AuthException catch (e) {
-      return Left(AuthFailure(message: e.message, code: e.code));
-    } on ServerException catch (e) {
-      return Left(ServerFailure(message: e.message, code: e.code));
     } catch (e) {
-      return Left(UnexpectedFailure(message: e.toString()));
+      return Left(failureFrom(e));
     }
   }
 }

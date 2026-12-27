@@ -180,6 +180,22 @@ void main() {
       expect(find.text('Solicitudes de membresía'), findsNothing);
     });
 
+    testWidgets('asks again when the home shows up again', (tester) async {
+      final repository =
+          await _pumpCard(tester, Right(_pending(const [_folder])));
+      expect(repository.calls, 1);
+
+      final context = tester.element(find.text('Pendientes'));
+      GoRouter.of(context).push(RouteNames.homeEvidences);
+      await tester.pumpAndSettle();
+      expect(repository.calls, 1);
+
+      GoRouter.of(tester.element(find.text('evidences screen'))).pop();
+      await tester.pumpAndSettle();
+      expect(find.text('Pendientes'), findsOneWidget);
+      expect(repository.calls, 2);
+    });
+
     testWidgets('header is a button that reports its expanded state',
         (tester) async {
       final handle = tester.ensureSemantics();
@@ -205,7 +221,7 @@ void main() {
       (daysLeft: -2, text: 'Venció hace 2 días'),
     ]) {
       testWidgets(
-        'monthly report badge reads "${badgeCase.text}" '
+        'monthly report subtitle reads "${badgeCase.text}" '
         'for days_left=${badgeCase.daysLeft}',
         (tester) async {
           await _pumpCard(
@@ -217,6 +233,8 @@ void main() {
                   count: 1,
                   severity: PendingSeverity.warning,
                   reportStatus: PendingReportStatus.missing,
+                  periodMonth: 11,
+                  periodYear: 2026,
                   daysLeft: badgeCase.daysLeft,
                 ),
               ]),
@@ -225,7 +243,7 @@ void main() {
           await tester.tap(find.text('Pendientes'));
           await tester.pumpAndSettle();
 
-          expect(find.text(badgeCase.text), findsOneWidget);
+          expect(find.text('Noviembre · ${badgeCase.text}'), findsOneWidget);
         },
       );
     }

@@ -2,6 +2,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hugeicons/hugeicons.dart';
+import 'package:sacdia_app/core/utils/club_monogram.dart';
 import 'package:sacdia_app/core/errors/forbidden.dart';
 import 'package:sacdia_app/core/animations/motion_tokens.dart';
 import 'package:sacdia_app/core/theme/app_theme.dart';
@@ -312,7 +313,8 @@ class _ClubCard extends StatelessWidget {
         'coordinator.clubs.field_id_label'
             .tr(namedArgs: {'id': '${club.localFieldId}'}),
     ];
-    return parts.join(' · ');
+    // A district can carry the name of its local field: say it once.
+    return parts.toSet().join(' · ');
   }
 
   @override
@@ -325,8 +327,6 @@ class _ClubCard extends StatelessWidget {
       for (final s in club.sections)
         if (s.displayName.trim().isNotEmpty) s.displayName.trim(),
     }.toList();
-    final name = club.name.trim();
-    final initial = name.isEmpty ? '?' : name[0].toUpperCase();
 
     return SacCard(
       animate: animate,
@@ -346,7 +346,7 @@ class _ClubCard extends StatelessWidget {
             alignment: Alignment.center,
             child: ExcludeSemantics(
               child: Text(
-                initial,
+                clubMonogram(club.name),
                 style: textTheme.titleMedium?.copyWith(
                   fontWeight: FontWeight.w700,
                   color: accent.dark,

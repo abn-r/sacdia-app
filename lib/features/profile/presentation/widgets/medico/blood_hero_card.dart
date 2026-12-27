@@ -164,6 +164,7 @@ class BloodHeroCard extends StatelessWidget {
 
   Widget _gota(Color ink) {
     return Container(
+      alignment: Alignment.center,
       width: 56,
       height: 56,
       decoration: BoxDecoration(

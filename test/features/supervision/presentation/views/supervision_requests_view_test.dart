@@ -1,10 +1,11 @@
-/// Widget tests for the territorial transfer / role-assignment requests view
-/// and its review flow (decision sheet with an optional comment).
+/// Widget tests for the territorial transfer requests view and its review
+/// flow (decision sheet with an optional comment).
 library;
 
 import 'dart:async';
 
 import 'package:dartz/dartz.dart';
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -18,6 +19,8 @@ import 'package:sacdia_app/core/widgets/sac_move_box.dart';
 import 'package:sacdia_app/core/widgets/sac_sheet_header.dart';
 import 'package:sacdia_app/core/widgets/sac_skeleton.dart';
 import 'package:sacdia_app/core/widgets/sac_value_row.dart';
+import 'package:sacdia_app/features/supervision/data/datasources/supervision_requests_remote_data_source.dart';
+import 'package:sacdia_app/features/supervision/data/repositories/supervision_requests_repository_impl.dart';
 import 'package:sacdia_app/features/supervision/domain/entities/supervision_pending_counts.dart';
 import 'package:sacdia_app/features/supervision/domain/entities/supervision_request.dart';
 import 'package:sacdia_app/features/supervision/domain/repositories/supervision_requests_repository.dart';
@@ -33,8 +36,6 @@ import 'supervision_view_test_harness.dart';
 typedef _ListResult = Either<Failure, List<SupervisionRequest>>;
 typedef _ItemResult = Either<Failure, SupervisionRequest>;
 
-const _transfer = SupervisionRequestKind.transfer;
-const _assignment = SupervisionRequestKind.assignment;
 const _pending = SupervisionRequestStatus.pending;
 const _approved = SupervisionRequestStatus.approved;
 const _rejected = SupervisionRequestStatus.rejected;
@@ -44,7 +45,6 @@ const _reviewerCaps = [kSupervisionAppView, kReviewCap];
 const _counts = SupervisionPendingCounts(
   territoryLevel: 'union',
   transfers: 3,
-  roleAssignments: 2,
 );
 
 const _boom = ServerFailure(message: 'boom');
@@ -62,13 +62,13 @@ SupervisionRequest _tr(
   String? toClub = 'Club Destino',
   String? toSection = 'Aventureros',
   String? reason,
+  List<String> fromRoles = const [],
   DateTime? createdAt,
   DateTime? reviewedAt,
   String? reviewerName,
   String? reviewComment,
 }) =>
     SupervisionRequest(
-      kind: _transfer,
       id: id,
       status: status,
       personName: 'Persona $id',
@@ -78,105 +78,53 @@ SupervisionRequest _tr(
       toClubName: toClub,
       toSectionLabel: toSection,
       reason: reason,
+      fromRoles: fromRoles,
       createdAt: createdAt,
       reviewedAt: reviewedAt,
       reviewerName: reviewerName,
       reviewComment: reviewComment,
     );
-
-SupervisionRequest _as(
-  String id, {
-  SupervisionRequestStatus status = _pending,
-  String? roleName = 'Consejero',
-  String? clubName = 'Club Cargo',
-  String? sectionLabel = 'Aventureros',
-  String? requestedBy,
-  DateTime? createdAt,
-  DateTime? reviewedAt,
-  String? reviewerName,
-  String? reviewComment,
-}) =>
-    SupervisionRequest(
-      kind: _assignment,
-      id: id,
-      status: status,
-      personName: 'Persona $id',
-      personId: 'p$id',
-      roleName: roleName,
-      clubName: clubName,
-      sectionLabel: sectionLabel,
-      requestedByName: requestedBy,
-      createdAt: createdAt,
-      reviewedAt: reviewedAt,
-      reviewerName: reviewerName,
-      reviewComment: reviewComment,
-    );
-
-class _Query {
-  _Query(this.kind, this.status);
-  final SupervisionRequestKind kind;
-  final SupervisionRequestStatus status;
-
-  @override
-  String toString() => '(${kind.name}, ${status.name})';
-}
 
 class _FakeRepo implements SupervisionRequestsRepository {
-  final queries = <_Query>[];
-  final reviews = <({
-    SupervisionRequestKind kind,
-    String id,
-    bool approve,
-    String? comment,
-  })>[];
+  final queries = <SupervisionRequestStatus>[];
+  final reviews = <({String id, bool approve, String? comment})>[];
 
-  Future<_ListResult> Function(_Query query) onList =
+  Future<_ListResult> Function(SupervisionRequestStatus status) onList =
       (_) async => const Right([]);
-  Future<_ItemResult> Function(
-      SupervisionRequestKind kind, String id, bool approve)? onReview;
+  Future<_ItemResult> Function(String id, bool approve)? onReview;
 
-  /// Pending requests keyed by kind; everything else is empty.
   void serve({
     List<SupervisionRequest> transfers = const [],
-    List<SupervisionRequest> assignments = const [],
     List<SupervisionRequest> approved = const [],
     List<SupervisionRequest> rejected = const [],
   }) {
-    onList = (q) async => Right(switch (q.status) {
-          _pending => q.kind == _transfer ? transfers : assignments,
-          _approved => approved.where((r) => r.kind == q.kind).toList(),
-          _rejected => rejected.where((r) => r.kind == q.kind).toList(),
+    onList = (status) async => Right(switch (status) {
+          _pending => transfers,
+          _approved => approved,
+          _rejected => rejected,
           _ => const <SupervisionRequest>[],
         });
   }
 
   @override
   Future<_ListResult> getRequests({
-    required SupervisionRequestKind kind,
     required SupervisionRequestStatus status,
     RequestCancelToken? cancelToken,
   }) {
-    final query = _Query(kind, status);
-    queries.add(query);
-    return onList(query);
+    queries.add(status);
+    return onList(status);
   }
 
   @override
   Future<_ItemResult> review({
-    required SupervisionRequestKind kind,
     required String requestId,
     required bool approve,
     String? comment,
   }) {
-    reviews
-        .add((kind: kind, id: requestId, approve: approve, comment: comment));
+    reviews.add((id: requestId, approve: approve, comment: comment));
     final handler = onReview ??
-        (k, id, ok) async => Right(
-              k == _transfer
-                  ? _tr(id, status: ok ? _approved : _rejected)
-                  : _as(id, status: ok ? _approved : _rejected),
-            );
-    return handler(kind, requestId, approve);
+        (id, ok) async => Right(_tr(id, status: ok ? _approved : _rejected));
+    return handler(requestId, approve);
   }
 }
 
@@ -258,8 +206,8 @@ Finder _confirm(String text) => _barButton(text).last;
 
 String _date(DateTime when) => intl.DateFormat.yMMMd('es').format(when);
 
-/// The action of the request sheet footer: «Aprobar traslado» / «Aprobar
-/// asignación» on top, «Rechazar» under it.
+/// The action of the request sheet footer: «Aprobar traslado» on top,
+/// «Rechazar» under it.
 Finder _footer(String action) => action == 'Aprobar'
     ? find.byWidgetPredicate(
         (w) => w is SacButton && w.text.startsWith('Aprobar '))
@@ -295,14 +243,6 @@ Future<void> _pullToRefresh(WidgetTester tester, Finder onItem) async {
   await tester.pumpAndSettle();
 }
 
-/// The segments share the width: at large text scales their labels wrap.
-Future<void> _tapChip(WidgetTester tester, String label) async {
-  await tester.ensureVisible(_chip(label));
-  await tester.pumpAndSettle();
-  await tester.tap(_chip(label));
-  await tester.pumpAndSettle();
-}
-
 double _top(WidgetTester tester, String text) =>
     tester.getTopLeft(find.text(text)).dy;
 
@@ -313,35 +253,32 @@ void main() {
     testWidgets('opens on pending transfers', (tester) async {
       final env = await _pump(tester);
 
-      expect(env.repo.queries.map((q) => '$q'), ['(transfer, pending)']);
-      expect(_chipWidget(tester, 'Traslados').selected, isTrue);
-      expect(_chipWidget(tester, 'Cargos').selected, isFalse);
+      expect(env.repo.queries, [_pending]);
+      expect(_chipWidget(tester, 'Por revisar').selected, isTrue);
       expect(_chipWidget(tester, 'Resueltas').selected, isFalse);
     });
 
-    testWidgets('kind chips carry the pending counts', (tester) async {
+    testWidgets('the transfers chip carries the pending count', (tester) async {
       await _pump(tester);
 
-      expect(_chipWidget(tester, 'Traslados').count, 3);
-      expect(_chipWidget(tester, 'Cargos').count, 2);
+      expect(_chipWidget(tester, 'Por revisar').count, 3);
       expect(_chipWidget(tester, 'Resueltas').count, isNull);
     });
 
-    testWidgets('kind chips carry no count while the counts load', (
+    testWidgets('no count while the counts load', (
       tester,
     ) async {
       final gate = Completer<SupervisionPendingCounts>();
       await _pump(tester, counts: (_) => gate.future, settle: false);
 
-      expect(_chipWidget(tester, 'Traslados').count, isNull);
-      expect(_chipWidget(tester, 'Cargos').count, isNull);
+      expect(_chipWidget(tester, 'Por revisar').count, isNull);
 
       gate.complete(_counts);
       await tester.pumpAndSettle();
-      expect(_chipWidget(tester, 'Traslados').count, 3);
+      expect(_chipWidget(tester, 'Por revisar').count, 3);
     });
 
-    testWidgets('kind chips carry no count when the counts fail', (
+    testWidgets('no count when the counts fail', (
       tester,
     ) async {
       final repo = _FakeRepo()..serve(transfers: [_tr('t1')]);
@@ -351,27 +288,9 @@ void main() {
         counts: (_) => throw const SupervisionLoadException('boom'),
       );
 
-      expect(_chipWidget(tester, 'Traslados').count, isNull);
-      expect(_chipWidget(tester, 'Cargos').count, isNull);
+      expect(_chipWidget(tester, 'Por revisar').count, isNull);
       // The list is not affected by the failed counts.
       expect(find.text('Persona t1'), findsOneWidget);
-    });
-
-    testWidgets('switching the kind queries the assignments', (tester) async {
-      final repo = _FakeRepo()
-        ..serve(transfers: [_tr('t1')], assignments: [_as('a1')]);
-      await _pump(tester, repo: repo);
-      expect(find.text('Persona t1'), findsOneWidget);
-
-      await tester.tap(_chip('Cargos'));
-      await tester.pumpAndSettle();
-
-      expect(repo.queries.last.kind, _assignment);
-      expect(repo.queries.last.status, _pending);
-      expect(find.text('Persona a1'), findsOneWidget);
-      expect(find.text('Persona t1'), findsNothing);
-      expect(_chipWidget(tester, 'Cargos').selected, isTrue);
-      expect(_chipWidget(tester, 'Traslados').selected, isFalse);
     });
 
     testWidgets(
@@ -394,9 +313,7 @@ void main() {
       await tester.tap(_chip('Resueltas'));
       await tester.pumpAndSettle();
 
-      final decided = repo.queries.map((q) => '$q').toList();
-      expect(decided,
-          containsAll(['(transfer, approved)', '(transfer, rejected)']));
+      expect(repo.queries, containsAll([_approved, _rejected]));
       expect(find.text('Persona p1'), findsNothing);
       expect(_chipWidget(tester, 'Resueltas').selected, isTrue);
       final order = [
@@ -407,39 +324,52 @@ void main() {
       expect(order[0], lessThan(order[1]));
       expect(order[1], lessThan(order[2]));
 
-      await tester.tap(_chip('Traslados'));
+      await tester.tap(_chip('Por revisar'));
       await tester.pumpAndSettle();
       expect(find.text('Persona p1'), findsOneWidget);
       expect(find.text('Persona new'), findsNothing);
       expect(_chipWidget(tester, 'Resueltas').selected, isFalse);
     });
 
-    testWidgets('"Resueltas" lists both kinds, whatever segment was open', (
+    testWidgets('no «Cargos» and «Resueltas» queries only transfers', (
       tester,
     ) async {
-      final repo = _FakeRepo()
-        ..serve(approved: [
-          _as('a1', status: _approved),
-          _tr('t1', status: _approved),
-        ]);
-      await _pump(tester, repo: repo);
+      final requested = <String>[];
+      final dio = Dio()
+        ..interceptors.add(InterceptorsWrapper(onRequest: (options, handler) {
+          requested.add('${options.path}?${options.queryParameters['status']}');
+          handler.resolve(Response<Object>(
+              requestOptions: options, statusCode: 200, data: const []));
+        }));
+      await pumpSupervisionView(
+        tester,
+        home: const SupervisionRequestsView(),
+        user: supervisionUser(capabilities: _reviewerCaps),
+        overrides: [
+          supervisionRequestsRepositoryProvider.overrideWithValue(
+            SupervisionRequestsRepositoryImpl(
+              remoteDataSource: SupervisionRequestsRemoteDataSourceImpl(
+                dio: dio,
+                baseUrl: 'https://api.test',
+              ),
+            ),
+          ),
+          supervisionPendingCountsProvider.overrideWith((ref) async => _counts),
+        ],
+      );
+      expect(find.textContaining('Cargos'), findsNothing);
+      requested.clear();
 
-      await tester.tap(_chip('Cargos'));
-      await tester.pumpAndSettle();
       await tester.tap(_chip('Resueltas'));
       await tester.pumpAndSettle();
 
       expect(
-        repo.queries.map((q) => '$q'),
-        containsAll([
-          '(assignment, approved)',
-          '(assignment, rejected)',
-          '(transfer, approved)',
-          '(transfer, rejected)',
+        requested,
+        unorderedEquals([
+          'https://api.test/requests/transfers?approved',
+          'https://api.test/requests/transfers?rejected',
         ]),
       );
-      expect(find.text('Persona a1'), findsOneWidget);
-      expect(find.text('Persona t1'), findsOneWidget);
     });
   });
 
@@ -468,31 +398,6 @@ void main() {
       await _pump(tester, repo: repo);
 
       expect(find.text('club sin nombre › club sin nombre'), findsOneWidget);
-    });
-
-    testWidgets('an assignment reads "Cargo en Club"', (tester) async {
-      final repo = _FakeRepo()..serve(assignments: [_as('a1')]);
-      await _pump(tester, repo: repo);
-      await tester.tap(_chip('Cargos'));
-      await tester.pumpAndSettle();
-
-      expect(find.text('Consejero en Club Cargo'), findsOneWidget);
-    });
-
-    testWidgets('an assignment with a missing role or club falls back', (
-      tester,
-    ) async {
-      final repo = _FakeRepo()
-        ..serve(assignments: [
-          _as('a1', roleName: null, clubName: null, sectionLabel: null),
-          _as('a2', sectionLabel: null),
-        ]);
-      await _pump(tester, repo: repo);
-      await tester.tap(_chip('Cargos'));
-      await tester.pumpAndSettle();
-
-      expect(find.text('Cargo en club sin nombre'), findsOneWidget);
-      expect(find.text('Consejero en Club Cargo'), findsOneWidget);
     });
 
     testWidgets('decided cards carry the result as a chip', (tester) async {
@@ -590,7 +495,7 @@ void main() {
       tester,
     ) async {
       final repo = _FakeRepo()
-        ..onList = (q) async => q.status == _rejected
+        ..onList = (status) async => status == _rejected
             ? const Left(_boom)
             : Right([_tr('a1', status: _approved)]);
       await _pump(tester, repo: repo);
@@ -613,7 +518,7 @@ void main() {
       expect(_barButton('Reintentar'), findsNothing);
     });
 
-    testWidgets('empty states: one per kind while pending, one when resolved',
+    testWidgets('empty states: one while pending, one when resolved',
         (tester) async {
       await _pump(tester);
 
@@ -621,18 +526,13 @@ void main() {
       expect(find.text('Cuando un club lo solicite, aparecerá aquí.'),
           findsOneWidget);
 
-      await tester.tap(_chip('Cargos'));
-      await tester.pumpAndSettle();
-      expect(find.text('Sin asignaciones por revisar'), findsOneWidget);
-      expect(find.text('Sin traslados por revisar'), findsNothing);
-
       await tester.tap(_chip('Resueltas'));
       await tester.pumpAndSettle();
       expect(find.text('Sin solicitudes resueltas'), findsOneWidget);
       expect(find.text('Aquí verás las solicitudes aprobadas y rechazadas.'),
           findsOneWidget);
 
-      await tester.tap(_chip('Traslados'));
+      await tester.tap(_chip('Por revisar'));
       await tester.pumpAndSettle();
       expect(find.text('Sin traslados por revisar'), findsOneWidget);
     });
@@ -672,6 +572,22 @@ void main() {
       expect(_rowLabel('Cargo'), findsNothing);
     });
 
+    testWidgets('warns which role the section loses while it is pending', (
+      tester,
+    ) async {
+      final repo = _FakeRepo()
+        ..serve(transfers: [
+          _tr('t1', fromRoles: ['director']),
+        ]);
+      await _pump(tester, repo: repo);
+      await _openSheet(tester, 'Persona t1');
+
+      expect(
+        find.textContaining('tiene un cargo en la sección que deja: Director'),
+        findsOneWidget,
+      );
+    });
+
     testWidgets('blank optional parts are absent', (tester) async {
       final repo = _FakeRepo()
         ..serve(transfers: [
@@ -685,33 +601,6 @@ void main() {
       expect(find.text('CAMBIO A'), findsNothing);
       expect(find.text('Club Destino'), findsOneWidget);
       expect(find.text('Solicitud de traslado'), findsOneWidget);
-    });
-
-    testWidgets('a pending assignment shows role, club, requester, date', (
-      tester,
-    ) async {
-      final created = DateTime(2026, 2, 10);
-      final repo = _FakeRepo()
-        ..serve(assignments: [
-          _as('a1', requestedBy: 'Luis Director', createdAt: created),
-        ]);
-      await _pump(tester, repo: repo);
-      await tester.tap(_chip('Cargos'));
-      await tester.pumpAndSettle();
-      await _openSheet(tester, 'Persona a1');
-
-      expect(
-        find.text(
-            'Solicitud de cargo · ${intl.DateFormat.MMMd('es').format(created)}'),
-        findsOneWidget,
-      );
-      expect(_row('Cargo', 'Consejero'), findsOneWidget);
-      expect(_row('Club', 'Club Cargo (Aventureros)'), findsOneWidget);
-      expect(_row('Solicitó', 'Luis Director'), findsOneWidget);
-      expect(_row('Fecha', _date(created)), findsOneWidget);
-      expect(_rowLabel('Origen'), findsNothing);
-      expect(_rowLabel('Destino'), findsNothing);
-      expect(find.text('REVISIÓN'), findsNothing);
     });
 
     testWidgets('a decided request adds the review group', (tester) async {
@@ -818,7 +707,6 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(repo.reviews, hasLength(1));
-      expect(repo.reviews.single.kind, _transfer);
       expect(repo.reviews.single.id, 't1');
       expect(repo.reviews.single.approve, isTrue);
       expect(repo.reviews.single.comment, isNull);
@@ -839,34 +727,15 @@ void main() {
       expect(repo.reviews.single.comment, 'Todo en orden');
     });
 
-    testWidgets('an assignment uses its own title and kind', (tester) async {
-      final repo = _FakeRepo()..serve(assignments: [_as('a1')]);
-      await _pump(tester, repo: repo);
-      await tester.tap(_chip('Cargos'));
-      await tester.pumpAndSettle();
-      await _openSheet(tester, 'Persona a1');
-
-      await tester.tap(_footer('Aprobar'));
-      await tester.pumpAndSettle();
-      expect(find.text('Aprobar asignación'), findsNWidgets(2));
-      expect(
-          find.text('Consejero en Club Cargo (Aventureros)'), findsOneWidget);
-      await tester.tap(_confirm('Aprobar'));
-      await tester.pumpAndSettle();
-
-      expect(repo.reviews.single.kind, _assignment);
-      expect(repo.reviews.single.id, 'a1');
-    });
-
     testWidgets('the approved request leaves the pending list', (tester) async {
       final repo = _FakeRepo();
       var approvedT1 = false;
-      repo.onList = (q) async => Right(
-            q.status == _pending
+      repo.onList = (status) async => Right(
+            status == _pending
                 ? [if (!approvedT1) _tr('t1'), _tr('t2')]
                 : const [],
           );
-      repo.onReview = (k, id, ok) async {
+      repo.onReview = (id, ok) async {
         approvedT1 = true;
         return Right(_tr(id, status: _approved));
       };
@@ -901,7 +770,7 @@ void main() {
       final gate = Completer<_ItemResult>();
       final repo = _FakeRepo()
         ..serve(transfers: [_tr('t1')])
-        ..onReview = (_, __, ___) => gate.future;
+        ..onReview = (_, __) => gate.future;
       await _pump(tester, repo: repo);
       await _openSheet(tester, 'Persona t1');
 
@@ -979,19 +848,6 @@ void main() {
 
       expect(repo.reviews.single.comment, hasLength(500));
     });
-
-    testWidgets('an assignment rejection uses its own title', (tester) async {
-      final repo = _FakeRepo()..serve(assignments: [_as('a1')]);
-      await _pump(tester, repo: repo);
-      await tester.tap(_chip('Cargos'));
-      await tester.pumpAndSettle();
-      await _openSheet(tester, 'Persona a1');
-
-      await tester.tap(_barButton('Rechazar'));
-      await tester.pumpAndSettle();
-
-      expect(find.text('Rechazar asignación'), findsOneWidget);
-    });
   });
 
   group('failures', () {
@@ -1001,8 +857,8 @@ void main() {
       final repo = _FakeRepo();
       repo.onList =
           (_) async => Right(repo.queries.length == 1 ? [_tr('t1')] : const []);
-      repo.onReview = (_, __, ___) async =>
-          Left(_coded('REQUEST_TRANSFER_ALREADY_REVIEWED'));
+      repo.onReview =
+          (_, __) async => Left(_coded('REQUEST_TRANSFER_ALREADY_REVIEWED'));
       await _pump(tester, repo: repo);
       await _openSheet(tester, 'Persona t1');
 
@@ -1014,17 +870,15 @@ void main() {
       expect(find.text('Sin traslados por revisar'), findsOneWidget);
     });
 
-    testWidgets('REQUEST_ASSIGNMENT_NOT_FOUND closes the sheet too', (
+    testWidgets('REQUEST_TRANSFER_NOT_FOUND closes the sheet too', (
       tester,
     ) async {
       final repo = _FakeRepo()
-        ..serve(assignments: [_as('a1')])
+        ..serve(transfers: [_tr('t1')])
         ..onReview =
-            (_, __, ___) async => Left(_coded('REQUEST_ASSIGNMENT_NOT_FOUND'));
+            (_, __) async => Left(_coded('REQUEST_TRANSFER_NOT_FOUND'));
       await _pump(tester, repo: repo);
-      await tester.tap(_chip('Cargos'));
-      await tester.pumpAndSettle();
-      await _openSheet(tester, 'Persona a1');
+      await _openSheet(tester, 'Persona t1');
 
       await _review(tester, 'Rechazar', comment: 'Sin aval');
 
@@ -1032,45 +886,12 @@ void main() {
       expect(find.text('Esta solicitud ya fue resuelta.'), findsOneWidget);
     });
 
-    testWidgets(
-        'REQUEST_ROLE_SLOT_LIMIT_REACHED shows the translated error inline '
-        'and keeps the sheet usable', (tester) async {
-      final repo = _FakeRepo()
-        ..serve(assignments: [_as('a1')])
-        ..onReview = (_, __, ___) async =>
-            Left(_coded('REQUEST_ROLE_SLOT_LIMIT_REACHED'));
-      await _pump(tester, repo: repo);
-      await tester.tap(_chip('Cargos'));
-      await tester.pumpAndSettle();
-      await _openSheet(tester, 'Persona a1');
-
-      await _review(tester, 'Aprobar');
-
-      expect(
-        find.text('El club ya tiene ocupados todos los puestos de ese cargo.'),
-        findsOneWidget,
-      );
-      expect(find.text('server says no'), findsNothing);
-      expect(_sheetOpen, findsOneWidget);
-      expect(find.text('Solicitud aprobada'), findsNothing);
-      final approve = tester.widget<SacButton>(_footer('Aprobar'));
-      expect(approve.isEnabled, isTrue);
-      expect(approve.isLoading, isFalse);
-      expect(
-          tester.widget<SacButton>(_barButton('Rechazar')).isEnabled, isTrue);
-
-      // Usable again: a second tap reaches the decision sheet.
-      await tester.tap(_footer('Aprobar'));
-      await tester.pumpAndSettle();
-      expect(find.text('Aprobar asignación'), findsNWidgets(2));
-    });
-
     testWidgets('an unknown code shows the server message inline', (
       tester,
     ) async {
       final repo = _FakeRepo()
         ..serve(transfers: [_tr('t1')])
-        ..onReview = (_, __, ___) async => Left(_coded('SOMETHING_ELSE'));
+        ..onReview = (_, __) async => Left(_coded('SOMETHING_ELSE'));
       await _pump(tester, repo: repo);
       await _openSheet(tester, 'Persona t1');
 
@@ -1086,7 +907,7 @@ void main() {
     ) async {
       final repo = _FakeRepo()
         ..serve(transfers: [_tr('t1')])
-        ..onReview = (_, __, ___) async => const Left(_boom);
+        ..onReview = (_, __) async => const Left(_boom);
       await _pump(tester, repo: repo);
       await _openSheet(tester, 'Persona t1');
 
@@ -1099,7 +920,7 @@ void main() {
     testWidgets('the inline error clears on the next attempt', (tester) async {
       final repo = _FakeRepo()..serve(transfers: [_tr('t1')]);
       var fail = true;
-      repo.onReview = (_, id, __) async => fail
+      repo.onReview = (id, _) async => fail
           ? Left(_coded('SOMETHING_ELSE'))
           : Right(_tr(id, status: _approved));
       await _pump(tester, repo: repo);
@@ -1140,9 +961,7 @@ void main() {
 
       await _pullToRefresh(tester, find.text('Persona a1'));
 
-      final refetched = repo.queries.skip(before).map((q) => '$q');
-      expect(refetched,
-          containsAll(['(transfer, approved)', '(transfer, rejected)']));
+      expect(repo.queries.skip(before), containsAll([_approved, _rejected]));
     });
   });
 
@@ -1160,18 +979,7 @@ void main() {
       toSection: 'Aventureros',
       reason: 'Se muda de ciudad por motivos de trabajo de sus padres',
     );
-    final longAssignment = _as(
-      'a1',
-      roleName: 'Subdirector de la sección de Guías Mayores',
-      clubName: 'Club Conquistadores de la Región Metropolitana Norte',
-      requestedBy: 'Elena de la Cruz Envía Márquez',
-    );
-
-    _FakeRepo repo() => _FakeRepo()
-      ..serve(
-        transfers: [longTransfer],
-        assignments: [longAssignment],
-      );
+    _FakeRepo repo() => _FakeRepo()..serve(transfers: [longTransfer]);
 
     for (final scale in [1.0, 2.0]) {
       group('text scale $scale', () {
@@ -1182,16 +990,6 @@ void main() {
 
           expectNoLayoutException(tester);
           expect(find.text('Persona t1'), findsOneWidget);
-        });
-
-        testWidgets('320 wide: assignment list does not overflow', (
-          tester,
-        ) async {
-          await _pump(tester, repo: repo(), size: narrow, textScale: scale);
-          await _tapChip(tester, 'Cargos');
-
-          expectNoLayoutException(tester);
-          expect(find.text('Persona a1'), findsOneWidget);
         });
 
         testWidgets('320 wide: decision sheet does not overflow', (
@@ -1220,17 +1018,6 @@ void main() {
     ) async {
       await _pump(tester, repo: repo(), size: narrow);
       await _openSheet(tester, 'Persona t1');
-
-      expectNoLayoutException(tester);
-      expect(_sheetOpen, findsOneWidget);
-    });
-
-    testWidgets('320 wide, text scale 1.0: assignment sheet does not overflow',
-        (tester) async {
-      await _pump(tester, repo: repo(), size: narrow);
-      await tester.tap(_chip('Cargos'));
-      await tester.pumpAndSettle();
-      await _openSheet(tester, 'Persona a1');
 
       expectNoLayoutException(tester);
       expect(_sheetOpen, findsOneWidget);

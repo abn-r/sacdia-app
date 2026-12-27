@@ -2,6 +2,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hugeicons/hugeicons.dart';
+import 'package:sacdia_app/core/utils/club_monogram.dart';
 import 'package:sacdia_app/core/animations/page_transitions.dart';
 import 'package:sacdia_app/core/errors/forbidden.dart';
 import 'package:sacdia_app/core/theme/app_theme.dart';
@@ -327,11 +328,11 @@ class _ClubRow extends StatelessWidget {
     );
     // Without a known club-type logo the tile shows the monogram.
     final hasLogo = clubLogoAssetFromName(club.sectionName) != null;
-    final monogram = SacMemberAvatar.initialsOf(club.clubName);
+    final clubName = club.clubName.trim();
     return SacListRow(
       leading: ClubTypeTile(
         clubTypeName: club.sectionName,
-        initials: hasLogo || monogram.isEmpty ? null : monogram,
+        initials: hasLogo || clubName.isEmpty ? null : clubMonogram(clubName),
       ),
       title: title,
       subtitle: club.sectionName,

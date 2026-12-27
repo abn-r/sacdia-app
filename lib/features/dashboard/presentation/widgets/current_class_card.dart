@@ -118,7 +118,7 @@ class CurrentClassCard extends ConsumerWidget {
     final ClassTone? tone =
         classColor != null ? ClassTone.of(context, classColor) : null;
 
-    final int progressPercentage = (progress * 100).toInt();
+    final int progressPercentage = (progress * 100).round();
     final bool isComplete = progress >= 1.0;
     final bool isExpired =
         initialIsExpired || (classState?.value?.isExpired ?? false);

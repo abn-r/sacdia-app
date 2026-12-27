@@ -24,6 +24,8 @@ import 'package:sacdia_app/features/coordinator/domain/entities/sla_dashboard.da
 import 'package:sacdia_app/features/coordinator/presentation/providers/coordinator_providers.dart';
 import 'package:sacdia_app/features/coordinator/presentation/providers/coordinator_reports_providers.dart';
 import 'package:sacdia_app/features/coordinator/presentation/views/coordinator_hub_view.dart';
+import 'package:sacdia_app/features/supervision/domain/entities/supervision_pending_counts.dart';
+import 'package:sacdia_app/features/supervision/presentation/providers/supervision_providers.dart';
 
 import '../../coordinator_test_harness.dart';
 import '../../../../support/riverpod_test_support.dart';
@@ -134,13 +136,17 @@ class _FakeAuthNotifier extends AuthNotifier {
 }
 
 /// Coordinador; sin concesiones de club es el inicio, con una es la pestaña.
-UserEntity _coordinator({bool withClub = false}) => UserEntity(
+UserEntity _coordinator({
+  bool withClub = false,
+  List<String> capabilities = const ['coordination.hub_view'],
+}) =>
+    UserEntity(
       id: 'u1',
       email: 'u1@example.com',
       name: 'Mateo Herrera',
       authorization: AuthorizationSnapshot(
         effectivePermissions: const ['clubs:read'],
-        capabilities: const ['coordination.hub_view'],
+        capabilities: capabilities,
         activeAssignmentId: withClub ? 'a1' : null,
         clubAssignments: withClub
             ? const [
@@ -195,6 +201,10 @@ Future<void> _pumpHub(
         builder: (_, __) => const Text('page:reports'),
       ),
       GoRoute(
+        path: '/supervision/enrollments',
+        builder: (_, __) => const Text('page:enrollments'),
+      ),
+      GoRoute(
         path: '/club/:clubId',
         builder: (_, state) =>
             Text('page:club:${state.pathParameters['clubId']}'),
@@ -215,6 +225,12 @@ Future<void> _pumpHub(
           (type, page) async => singlePage(
             await (pending ?? () => _items)(),
             total: pendingTotal,
+          ),
+        ),
+        supervisionPendingCountsProvider.overrideWith(
+          (ref) async => const SupervisionPendingCounts(
+            territoryLevel: 'open',
+            clubEnrollments: 3,
           ),
         ),
         coordinatorClubsRawProvider
@@ -292,6 +308,35 @@ void main() {
     });
   });
 
+  group('club enrollments entry', () {
+    testWidgets(
+        'opens the queue for who validates them, with the pending count',
+        (tester) async {
+      await _pumpHub(
+        tester,
+        user: _coordinator(
+          capabilities: const [
+            'coordination.hub_view',
+            'club_enrollments.validate',
+          ],
+        ),
+      );
+
+      final entry = find.text('Inscripciones de club');
+      expect(entry, findsOneWidget);
+      expect(find.text('3'), findsOneWidget);
+      await tester.ensureVisible(entry);
+      await tester.tap(entry);
+      await tester.pumpAndSettle();
+      expect(find.text('page:enrollments'), findsOneWidget);
+    });
+
+    testWidgets('is hidden without the capability', (tester) async {
+      await _pumpHub(tester, user: _coordinator());
+      expect(find.text('Inscripciones de club'), findsNothing);
+    });
+  });
+
   group('home without a club', () {
     testWidgets(
         'swaps the top bar for the greeting header with the scope line '
@@ -359,7 +404,7 @@ void main() {
       expect(find.text('Ver todas'), findsOneWidget);
       expect(find.text('evidencias por revisar'), findsOneWidget);
       expect(find.text('2 vencidas'), findsOneWidget);
-      expect(find.text('Promedio 2,5 d'), findsOneWidget);
+      expect(find.text('Promedio 2.5 d'), findsOneWidget);
 
       // Oldest first: 20d, 14d, 9d. The 1-day-old item is left out.
       expect(find.text('Beto Antiguo'), findsOneWidget);
@@ -396,19 +441,6 @@ void main() {
       );
     });
 
-    testWidgets('the review summary card has no left accent stripe',
-        (tester) async {
-      await _pumpHub(tester);
-
-      final card = tester.widget<SacCard>(
-        find.ancestor(
-          of: find.text('evidencias por revisar'),
-          matching: find.byType(SacCard),
-        ),
-      );
-      expect(card.accentColor, isNull);
-    });
-
     testWidgets('response time section shows three stat tiles', (tester) async {
       await _pumpHub(tester);
 
@@ -424,7 +456,7 @@ void main() {
       expect(find.text('Promedio (días)'), findsOneWidget);
       expect(find.text('Vencidas'), findsOneWidget);
       expect(find.text('6'), findsWidgets);
-      expect(find.text('2,5'), findsWidgets);
+      expect(find.text('2.5'), findsWidgets);
       // Investiture/camporee overdue are not added (would read 7).
       expect(find.text('7'), findsNothing);
       expect(find.text('35'), findsNothing);

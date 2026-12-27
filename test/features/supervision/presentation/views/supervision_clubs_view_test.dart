@@ -201,7 +201,7 @@ void main() {
         ['Conquistadores', 'Aventureros'],
       );
       expect(find.byType(SupervisionMonogram), findsOneWidget);
-      expect(find.text('CL'), findsOneWidget);
+      expect(find.text('OR'), findsOneWidget);
       expect(find.text('Inactivo'), findsNothing);
     });
 
@@ -324,8 +324,9 @@ void main() {
       final gate = Completer<SupervisionClubPage>();
       final repo = FakeClubsRepo()
         ..onClubs = (call) async => call.page == 1
-            ? Right(
-                clubPage([clubItem(1), clubItem(2)], total: 3, hasMore: true))
+            ? Right(clubPage(
+                [clubItem(1, name: 'Orión'), clubItem(2, name: 'Sirio')],
+                total: 3, hasMore: true))
             : Right(await gate.future);
       // The footer spinner never settles while page 2 is pending.
       await _pump(tester, repo: repo, settle: false);
@@ -338,7 +339,7 @@ void main() {
         findsNothing,
       );
 
-      gate.complete(clubPage([clubItem(3)], page: 2, total: 3));
+      gate.complete(clubPage([clubItem(3, name: 'Vega')], page: 2, total: 3));
       await tester.pumpAndSettle();
       expect(
         find.descendant(of: section, matching: find.text('3')),

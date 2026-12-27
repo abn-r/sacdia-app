@@ -14,6 +14,7 @@ import '../../domain/entities/sla_dashboard.dart';
 import '../../domain/entities/evidence_review_item.dart';
 import '../../domain/repositories/coordinator_repository.dart';
 import '../widgets/evidence_age.dart' show kEvidenceOverdueDays;
+import 'package:sacdia_app/core/utils/search_text.dart';
 
 // ── Load errors ───────────────────────────────────────────────────────────────
 
@@ -101,11 +102,11 @@ final coordinatorClubsRawProvider =
 final coordinatorClubsProvider =
     Provider.autoDispose<AsyncValue<List<CoordinatorClub>>>((ref) {
   final rawAsync = ref.watch(coordinatorClubsRawProvider);
-  final query = ref.watch(coordinatorClubSearchProvider).trim().toLowerCase();
+  final query = ref.watch(coordinatorClubSearchProvider).trim();
 
   return rawAsync.whenData((clubs) {
     if (query.isEmpty) return clubs;
-    return clubs.where((c) => c.name.toLowerCase().contains(query)).toList();
+    return clubs.where((c) => matchesSearch(c.name, query)).toList();
   });
 });
 

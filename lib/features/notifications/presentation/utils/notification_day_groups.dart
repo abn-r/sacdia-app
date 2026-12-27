@@ -1,6 +1,7 @@
 import 'package:easy_localization/easy_localization.dart';
 
 import '../../domain/entities/notification_item.dart';
+import '../../domain/notification_time.dart';
 
 /// Which day bucket an inbox group covers.
 enum NotificationDayBucket { today, yesterday, thisWeek, month }
@@ -83,17 +84,10 @@ String notificationGroupedTime(
   DateTime? now,
 }) {
   final local = item.createdAt.toLocal();
-  final current = now ?? DateTime.now();
   switch (bucket) {
     case NotificationDayBucket.today:
-      final diff = current.difference(item.createdAt);
-      if (diff.inMinutes < 1) return 'notifications.inbox.time_now'.tr();
-      if (diff.inMinutes < 60) {
-        return 'notifications.inbox.time_minutes'
-            .tr(namedArgs: {'n': '${diff.inMinutes}'});
-      }
-      return 'notifications.inbox.time_hours'
-          .tr(namedArgs: {'n': '${diff.inHours}'});
+      return notificationRelativePhrase(item.createdAt, now: now) ??
+          DateFormat.Hm().format(local);
     case NotificationDayBucket.yesterday:
       return DateFormat.Hm().format(local);
     case NotificationDayBucket.thisWeek:

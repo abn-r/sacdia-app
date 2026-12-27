@@ -112,6 +112,7 @@ class _InfoItemWidget extends StatelessWidget {
           children: [
             // ícono en contenedor neutro — estilo iOS SF Symbol container
             Container(
+              alignment: Alignment.center,
               width: 32,
               height: 32,
               decoration: BoxDecoration(

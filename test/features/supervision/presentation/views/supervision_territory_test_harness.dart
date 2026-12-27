@@ -221,14 +221,12 @@ SupervisionClubOverview clubOverview({
   double? attendance = 87.5,
   int activeMembers = 40,
   int invested = 6,
-  int pending = 2,
   List<SupervisionClubEvent> events = const [],
 }) =>
     SupervisionClubOverview(
       attendanceAverage: attendance,
       activeMembers: activeMembers,
       investedThisYear: invested,
-      pendingRequests: pending,
       upcomingEvents: events,
     );
 

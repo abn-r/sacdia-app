@@ -96,17 +96,19 @@ class ClassHeroCard extends ConsumerWidget {
     final completed = loaded?.completedRequirementsForInvestiture ?? 0;
     final hasCounts = loaded != null && total > 0;
 
+    // Rounded like the server does: the profile and the class list show the
+    // same percentage.
     final double progress;
     final int percent;
     if (hasCounts) {
       progress = (completed / total).clamp(0.0, 1.0);
-      percent = (completed * 100 ~/ total).clamp(0, 100);
+      percent = (progress * 100).round();
     } else if (loaded != null) {
       progress = loaded.completionRatio;
       percent = loaded.completionPercent;
     } else {
       progress = fallbackProgress.clamp(0.0, 1.0);
-      percent = (progress * 100).floor();
+      percent = (progress * 100).round();
     }
 
     final isExpired = initialIsExpired || (loaded?.isExpired ?? false);

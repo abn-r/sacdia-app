@@ -183,10 +183,11 @@ class _SectionRankingHeader extends StatelessWidget {
             null, (best, value) => best == null || value > best ? value : best);
 
     return Semantics(
-      label: tr('rankings.section_ranking.header_semantics', namedArgs: {
-        'count': members.length.toString(),
-        'year': yearName,
-      }),
+      label: 'rankings.section_ranking.header_semantics'.plural(
+        members.length,
+        name: 'count',
+        namedArgs: {'year': yearName},
+      ),
       child: SacCard(
         margin: const EdgeInsets.fromLTRB(16, 14, 16, 8),
         padding: const EdgeInsets.all(18),
@@ -199,6 +200,7 @@ class _SectionRankingHeader extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Container(
+                  alignment: Alignment.center,
                   width: 44,
                   height: 44,
                   decoration: BoxDecoration(

@@ -153,7 +153,7 @@ void main() {
           _req(3, 'Primeros auxilios', RequirementStatus.pendiente, order: 3),
         ],
       ]);
-      // fallback says 90 % but the loaded class says 2/3 -> 66 %.
+      // fallback says 90 % but the loaded class says 2/3 -> 67 %.
       await _pump(
         tester,
         loader: () async => cwp,
@@ -163,7 +163,7 @@ void main() {
       expect(find.text('Mi clase'), findsOneWidget);
       expect(find.text('Amigo'), findsOneWidget);
       expect(find.text('2 de 3 requisitos'), findsOneWidget);
-      expect(find.text('66%'), findsOneWidget);
+      expect(find.text('67%'), findsOneWidget);
       expect(find.text('90%'), findsNothing);
       expect(
         tester.widget<SacProgressBar>(find.byType(SacProgressBar)).progress,

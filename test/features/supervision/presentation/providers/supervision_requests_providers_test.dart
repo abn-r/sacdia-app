@@ -13,7 +13,6 @@ import 'package:sacdia_app/features/supervision/presentation/providers/supervisi
 import '../../../../support/riverpod_test_support.dart';
 
 const _listed = SupervisionRequest(
-  kind: SupervisionRequestKind.transfer,
   id: 'T1',
   status: SupervisionRequestStatus.pending,
   personName: 'Ana Lopez',
@@ -23,7 +22,6 @@ const _listed = SupervisionRequest(
 );
 
 const _reviewed = SupervisionRequest(
-  kind: SupervisionRequestKind.transfer,
   id: 'T1',
   status: SupervisionRequestStatus.approved,
   personName: 'Ana Lopez',
@@ -40,7 +38,6 @@ class _FakeRepo implements SupervisionRequestsRepository {
 
   @override
   Future<Either<Failure, List<SupervisionRequest>>> getRequests({
-    required SupervisionRequestKind kind,
     required SupervisionRequestStatus status,
     RequestCancelToken? cancelToken,
   }) async {
@@ -50,7 +47,6 @@ class _FakeRepo implements SupervisionRequestsRepository {
 
   @override
   Future<Either<Failure, SupervisionRequest>> review({
-    required SupervisionRequestKind kind,
     required String requestId,
     required bool approve,
     String? comment,
@@ -74,7 +70,6 @@ class _CountsRepo implements SupervisionRepository {
 }
 
 const _query = SupervisionRequestsQuery(
-  kind: SupervisionRequestKind.transfer,
   status: SupervisionRequestStatus.pending,
 );
 
@@ -184,9 +179,9 @@ void main() {
     final repo = _FakeRepo(
       listResult: const Right([_listed]),
       reviewResult: const Left(ServerFailure(
-          message: 'slots full',
+          message: 'role taken',
           code: 409,
-          errorCode: 'REQUEST_ROLE_SLOT_LIMIT_REACHED')),
+          errorCode: 'CLUB_ROLE_EXCLUSIVE_CONFLICT')),
     );
     final c = createTestContainer(overrides: [
       supervisionRequestsRepositoryProvider.overrideWithValue(repo),
@@ -198,8 +193,8 @@ void main() {
     final result = await c
         .read(supervisionRequestReviewerProvider)
         .review(_listed, approve: true);
-    expect(result.errorCode, 'REQUEST_ROLE_SLOT_LIMIT_REACHED');
-    expect(result.errorMessage, 'slots full');
+    expect(result.errorCode, 'CLUB_ROLE_EXCLUSIVE_CONFLICT');
+    expect(result.errorMessage, 'role taken');
     expect(repo.listCalls, 1);
   });
 }

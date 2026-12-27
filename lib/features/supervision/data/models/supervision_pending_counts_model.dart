@@ -7,7 +7,6 @@ class SupervisionPendingCountsModel extends SupervisionPendingCounts {
     super.annualFolders,
     super.unionCamporeeRegistrations,
     super.transfers,
-    super.roleAssignments,
   });
 
   /// Tolerant parser: missing keys, wrong types or a missing `counts` object
@@ -24,7 +23,6 @@ class SupervisionPendingCountsModel extends SupervisionPendingCounts {
       unionCamporeeRegistrations:
           _count(counts['union_camporee_registrations']),
       transfers: _count(counts['transfers']),
-      roleAssignments: _count(counts['role_assignments']),
     );
   }
 

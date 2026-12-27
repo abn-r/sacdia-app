@@ -28,15 +28,14 @@ const double _kMaxContentWidth = 640;
 /// request sheet and the chip says only «Rechazada».
 const int _kChipReasonMaxLength = 28;
 
-/// The three views of the screen: what waits, by kind, and what is resolved.
-enum _RequestsSegment { transfers, assignments, resolved }
+/// The two views of the screen: what waits and what is resolved.
+enum _RequestsSegment { toReview, resolved }
 
-/// Transfer and role-assignment requests of the territory.
+/// Transfer requests of the territory.
 ///
-/// Opens on the transfers that wait for a review; «Cargos» shows the role
-/// assignments and «Resueltas» the approved and rejected ones of both kinds.
-/// A row opens the request in a sheet, where an actor holding
-/// `requests.review_territory` approves or rejects it.
+/// Opens on the transfers that wait for a review; «Resueltas» shows the
+/// approved and rejected ones. A row opens the request in a sheet, where an
+/// actor holding `requests.review_territory` approves or rejects it.
 class SupervisionRequestsView extends ConsumerStatefulWidget {
   const SupervisionRequestsView({super.key});
 
@@ -47,32 +46,17 @@ class SupervisionRequestsView extends ConsumerStatefulWidget {
 
 class _SupervisionRequestsViewState
     extends ConsumerState<SupervisionRequestsView> {
-  _RequestsSegment _segment = _RequestsSegment.transfers;
+  _RequestsSegment _segment = _RequestsSegment.toReview;
 
   bool get _decided => _segment == _RequestsSegment.resolved;
 
-  SupervisionRequestKind get _kind => _segment == _RequestsSegment.assignments
-      ? SupervisionRequestKind.assignment
-      : SupervisionRequestKind.transfer;
-
   List<SupervisionRequestsQuery> get _queries => _decided
-      ? [
-          for (final kind in SupervisionRequestKind.values) ...[
-            SupervisionRequestsQuery(
-              kind: kind,
-              status: SupervisionRequestStatus.approved,
-            ),
-            SupervisionRequestsQuery(
-              kind: kind,
-              status: SupervisionRequestStatus.rejected,
-            ),
-          ],
+      ? const [
+          SupervisionRequestsQuery(status: SupervisionRequestStatus.approved),
+          SupervisionRequestsQuery(status: SupervisionRequestStatus.rejected),
         ]
-      : [
-          SupervisionRequestsQuery(
-            kind: _kind,
-            status: SupervisionRequestStatus.pending,
-          ),
+      : const [
+          SupervisionRequestsQuery(status: SupervisionRequestStatus.pending),
         ];
 
   Future<void> _refresh() async {
@@ -89,7 +73,7 @@ class _SupervisionRequestsViewState
   }
 
   /// One async value for the list on screen: the resolved segment merges the
-  /// approved and the rejected requests of both kinds, newest decision first.
+  /// approved and the rejected requests, newest decision first.
   AsyncValue<List<SupervisionRequest>> _watchRequests() {
     final parts = [
       for (final query in _queries)
@@ -143,7 +127,7 @@ class _SupervisionRequestsViewState
       data: (items) => items.isEmpty
           ? SliverFillRemaining(
               hasScrollBody: false,
-              child: _EmptyRequests(kind: _kind, decided: _decided),
+              child: _EmptyRequests(decided: _decided),
             )
           : SliverPadding(
               padding: const EdgeInsets.only(bottom: 32),
@@ -156,7 +140,7 @@ class _SupervisionRequestsViewState
                   children: [
                     for (final request in items)
                       _RequestRow(
-                        key: ValueKey('${request.kind.name}-${request.id}'),
+                        key: ValueKey(request.id),
                         request: request,
                         onTap: () =>
                             showSupervisionRequestSheet(context, request),
@@ -196,14 +180,9 @@ class _SupervisionRequestsViewState
                           setState(() => _segment = segment),
                       segments: [
                         SupervisionSegment(
-                          value: _RequestsSegment.transfers,
-                          label: 'supervision.requests.kind_transfers'.tr(),
+                          value: _RequestsSegment.toReview,
+                          label: 'supervision.requests.group_to_review'.tr(),
                           count: pendingCounts?.transfers,
-                        ),
-                        SupervisionSegment(
-                          value: _RequestsSegment.assignments,
-                          label: 'supervision.requests.kind_assignments'.tr(),
-                          count: pendingCounts?.roleAssignments,
                         ),
                         SupervisionSegment(
                           value: _RequestsSegment.resolved,
@@ -237,8 +216,8 @@ class _SupervisionRequestsViewState
 
 // ── Rows ────────────────────────────────────────────────────────────────────
 
-/// A request: the person, the move or the role in one line, and (resolved)
-/// the result as a chip.
+/// A request: the person, the move in one line, and (resolved) the result as a
+/// chip.
 class _RequestRow extends StatelessWidget {
   const _RequestRow({super.key, required this.request, required this.onTap});
 
@@ -283,20 +262,12 @@ class _RequestRow extends StatelessWidget {
   }
 }
 
-/// «Orión › Vega» for a transfer, «Subdirectora en Orión» for an assignment.
+/// «Orión › Vega».
 String _routeLine(SupervisionRequest request) {
   final unknown = 'supervision.requests.unknown_club'.tr();
   String name(String? value) =>
       value == null || value.trim().isEmpty ? unknown : value.trim();
-  switch (request.kind) {
-    case SupervisionRequestKind.transfer:
-      return '${name(request.fromClubName)} › ${name(request.toClubName)}';
-    case SupervisionRequestKind.assignment:
-      return 'supervision.requests.assignment_summary'.tr(args: [
-        request.roleName ?? 'supervision.requests.unknown_role'.tr(),
-        name(request.clubName),
-      ]);
-  }
+  return '${name(request.fromClubName)} › ${name(request.toClubName)}';
 }
 
 /// «Aprobada» or «Rechazada»; a short rejection reason replaces the second.
@@ -326,22 +297,21 @@ class _ResultChip extends StatelessWidget {
 }
 
 class _EmptyRequests extends StatelessWidget {
-  const _EmptyRequests({required this.kind, required this.decided});
+  const _EmptyRequests({required this.decided});
 
-  final SupervisionRequestKind kind;
   final bool decided;
 
   @override
   Widget build(BuildContext context) {
-    final kindKey =
-        kind == SupervisionRequestKind.transfer ? 'transfers' : 'assignments';
-    final stateKey = decided ? 'decided' : 'pending';
     return SacEmptyState(
       title: (decided
               ? 'supervision.requests.empty_decided_title'
-              : 'supervision.requests.empty_${stateKey}_${kindKey}_title')
+              : 'supervision.requests.empty_pending_transfers_title')
           .tr(),
-      body: 'supervision.requests.empty_${stateKey}_body'.tr(),
+      body: (decided
+              ? 'supervision.requests.empty_decided_body'
+              : 'supervision.requests.empty_pending_body')
+          .tr(),
     );
   }
 }

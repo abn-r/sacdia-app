@@ -48,7 +48,6 @@ void main() {
           requestOptions: o, statusCode: 200, data: [_transfer, 'junk']));
     });
     final result = await ds.getRequests(
-      kind: SupervisionRequestKind.transfer,
       status: SupervisionRequestStatus.pending,
     );
     expect(captured.uri.toString(),
@@ -57,24 +56,22 @@ void main() {
     expect(result.first.id, 'T1');
   });
 
-  test('list: {data: [...]} for assignments and no status when unknown',
-      () async {
+  test('list: {data: [...]} and no status when unknown', () async {
     late RequestOptions captured;
     final ds = _ds((o, h) {
       captured = o;
       h.resolve(Response<Object>(requestOptions: o, statusCode: 200, data: {
         'data': [
-          {'request_id': 'A1', 'status': 'approved'}
+          {'transfer_request_id': 'T2', 'status': 'approved'}
         ]
       }));
     });
     final result = await ds.getRequests(
-      kind: SupervisionRequestKind.assignment,
       status: SupervisionRequestStatus.unknown,
     );
-    expect(captured.uri.toString(),
-        'https://api.test/api/v1/requests/assignments');
-    expect(result.single.kind, SupervisionRequestKind.assignment);
+    expect(
+        captured.uri.toString(), 'https://api.test/api/v1/requests/transfers');
+    expect(result.single.id, 'T2');
   });
 
   test('review: body omits blank comment, 201 accepted', () async {
@@ -87,7 +84,6 @@ void main() {
           data: {..._transfer, 'status': 'approved'}));
     });
     final r = await ds.review(
-      kind: SupervisionRequestKind.transfer,
       requestId: 'T1',
       approve: true,
       comment: '   ',
@@ -109,7 +105,6 @@ void main() {
           data: {..._transfer, 'status': 'rejected'}));
     });
     await ds.review(
-      kind: SupervisionRequestKind.transfer,
       requestId: 'T1',
       approve: false,
       comment: '   ',
@@ -117,29 +112,26 @@ void main() {
     expect(captured.data, {'action': 'rejected', 'comment': ''});
   });
 
-  test('review: rejects with trimmed comment on assignments', () async {
+  test('review: rejects with trimmed comment', () async {
     late RequestOptions captured;
     final ds = _ds((o, h) {
       captured = o;
       h.resolve(Response<Object>(
           requestOptions: o,
           statusCode: 200,
-          data: {'request_id': 'A1', 'status': 'rejected'}));
+          data: {..._transfer, 'status': 'rejected'}));
     });
     await ds.review(
-      kind: SupervisionRequestKind.assignment,
-      requestId: 'A1',
+      requestId: 'T1',
       approve: false,
       comment: ' no ',
     );
-    expect(captured.uri.path, '/api/v1/requests/assignments/A1/review');
+    expect(captured.uri.path, '/api/v1/requests/transfers/T1/review');
     expect(captured.data, {'action': 'rejected', 'comment': 'no'});
   });
 
   for (final code in const [
     'REQUEST_TRANSFER_ALREADY_REVIEWED',
-    'REQUEST_ASSIGNMENT_ALREADY_REVIEWED',
-    'REQUEST_ROLE_SLOT_LIMIT_REACHED',
     'CLUB_ROLE_EXCLUSIVE_CONFLICT',
     'REQUEST_TRANSFER_NOT_FOUND',
   ]) {
@@ -152,10 +144,7 @@ void main() {
         'message': 'msg $code'
       });
       await expectLater(
-        ds.review(
-            kind: SupervisionRequestKind.transfer,
-            requestId: 'T1',
-            approve: true),
+        ds.review(requestId: 'T1', approve: true),
         throwsA(isA<ServerException>()
             .having((e) => e.errorCode, 'errorCode', code)
             .having((e) => e.message, 'message', 'msg $code')
@@ -167,9 +156,7 @@ void main() {
   test('403 maps to forbidden', () async {
     final ds = _returning(403, {'code': 'GUARD_PERMISSION_DENIED'});
     await expectLater(
-      ds.getRequests(
-          kind: SupervisionRequestKind.transfer,
-          status: SupervisionRequestStatus.pending),
+      ds.getRequests(status: SupervisionRequestStatus.pending),
       throwsA(isA<AuthException>()
           .having((e) => e.errorCode, 'errorCode', 'GUARD_PERMISSION_DENIED')
           .having((e) => isForbiddenFailure(e), 'forbidden', isTrue)),
@@ -182,11 +169,7 @@ void main() {
       'code': 'REQUEST_TRANSFER_ALREADY_REVIEWED',
       'message': 'already'
     }));
-    (await conflict.review(
-            kind: SupervisionRequestKind.transfer,
-            requestId: 'T1',
-            approve: true))
-        .fold((f) {
+    (await conflict.review(requestId: 'T1', approve: true)).fold((f) {
       expect(f, isA<ServerFailure>());
       expect(f.errorCode, 'REQUEST_TRANSFER_ALREADY_REVIEWED');
       expect(f.message, 'already');
@@ -195,9 +178,7 @@ void main() {
     final forbidden = SupervisionRequestsRepositoryImpl(
         remoteDataSource:
             _returning(403, {'code': 'ADMIN_USER_SCOPE_MISSING'}));
-    (await forbidden.getRequests(
-            kind: SupervisionRequestKind.assignment,
-            status: SupervisionRequestStatus.pending))
+    (await forbidden.getRequests(status: SupervisionRequestStatus.pending))
         .fold((f) {
       expect(f, isA<AuthFailure>());
       expect(isForbiddenFailure(f), isTrue);
@@ -205,9 +186,8 @@ void main() {
 
     final ok = SupervisionRequestsRepositoryImpl(
         remoteDataSource: _returning(200, [_transfer]));
-    final right = await ok.getRequests(
-        kind: SupervisionRequestKind.transfer,
-        status: SupervisionRequestStatus.pending);
+    final right =
+        await ok.getRequests(status: SupervisionRequestStatus.pending);
     expect(right.isRight(), isTrue);
   });
 }

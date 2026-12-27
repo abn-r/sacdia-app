@@ -82,8 +82,8 @@ class SupervisionOperationsModel {
 
     int n(Map<String, dynamic>? m, String k) => _int(m?[k]) ?? 0;
 
-    final pendingTotal = n(queues, 'role_assignments_pending') +
-        n(queues, 'transfers_pending') +
+    // Role requests stay out: no screen opens them.
+    final pendingTotal = n(queues, 'transfers_pending') +
         n(queues, 'class_validations_pending') +
         n(queues, 'honors_review_pending') +
         n(queues, 'annual_folders_pending_union');

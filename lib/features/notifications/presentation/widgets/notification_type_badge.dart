@@ -92,6 +92,7 @@ NotificationVisualConfig notificationVisualConfig({
   if (normalizedSource.startsWith('validation:') ||
       normalizedSource.startsWith('requests:') ||
       normalizedSource.startsWith('membership_requests:') ||
+      normalizedSource == 'family:consent_form_uploaded' ||
       normalizedSource.startsWith('investiture:')) {
     return toned('notifications.types.review',
         HugeIcons.strokeRoundedDocumentValidation, AppColors.colorViajero);

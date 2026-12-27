@@ -2,18 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart' as intl;
 
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/utils/club_monogram.dart';
 import '../../../../core/theme/sac_colors.dart';
 import '../../../../core/theme/club_type.dart';
 import '../../../../core/widgets/sac_tone.dart';
-
-/// Letters of a club name for its tile: the first two of the first word
-/// («Pléyades» reads «PL», «Estrella del Mar» reads «ES»).
-String supervisionMonogramLetters(String name) {
-  final word = name.trim().split(RegExp(r'\s+')).first;
-  if (word.isEmpty) return '·';
-  final runes = word.runes.take(2).toList();
-  return String.fromCharCodes(runes).toUpperCase();
-}
 
 /// Initials of a person: first letter of the first two words («MH»).
 String supervisionInitials(String fullName) {
@@ -59,7 +51,7 @@ class SupervisionMonogram extends StatelessWidget {
             borderRadius: BorderRadius.circular(AppTheme.radiusXS),
           ),
           child: Text(
-            supervisionMonogramLetters(name),
+            clubMonogram(name),
             maxLines: 1,
             style: TextStyle(
               fontSize: SacFontSize.bodyMedium,

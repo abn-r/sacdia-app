@@ -184,8 +184,8 @@ class _BreakdownBody extends StatelessWidget {
     ];
     if (cb.totalCamporees != null) {
       lines.add(
-        tr('rankings.breakdown.camporee_total',
-            namedArgs: {'total': cb.totalCamporees.toString()}),
+        'rankings.breakdown.camporee_total'
+            .plural(cb.totalCamporees!, name: 'total'),
       );
     }
     return lines;
@@ -214,114 +214,93 @@ class _BreakdownHero extends StatelessWidget {
     final hasComposite = breakdown.compositeScorePct != null;
 
     return Container(
+      width: double.infinity,
       constraints: const BoxConstraints(minHeight: 100),
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       decoration: BoxDecoration(
         color: AppColors.darkSurface,
         borderRadius: BorderRadius.circular(AppTheme.radiusMD),
       ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(AppTheme.radiusMD),
-        child: IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Container(width: 4, color: tierColor),
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.all(20),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(
-                            child: Text(
-                              breakdown.memberName,
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .titleMedium
-                                  ?.copyWith(
-                                    color: Colors.white,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                          if (breakdown.awardedCategory != null)
-                            _CategoryPill(
-                              name: breakdown.awardedCategory!.name,
-                              color: tierColor,
-                            ),
-                        ],
-                      ),
-                      if (breakdown.rankPosition != null ||
-                          breakdown.sectionName != null) ...[
-                        const SizedBox(height: 10),
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          children: [
-                            if (breakdown.rankPosition != null)
-                              _MetaPill(
-                                label: tr(
-                                  'rankings.breakdown.rank_position',
-                                  namedArgs: {
-                                    'position':
-                                        breakdown.rankPosition.toString(),
-                                  },
-                                ),
-                              ),
-                            if (breakdown.sectionName != null)
-                              _MetaPill(
-                                label: tr(
-                                  'rankings.breakdown.section_name',
-                                  namedArgs: {'name': breakdown.sectionName!},
-                                ),
-                              ),
-                          ],
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Text(
+                    breakdown.memberName,
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w600,
                         ),
-                      ],
-                      const SizedBox(height: 12),
-                      if (hasComposite) ...[
-                        Text(
-                          _formatScore(breakdown.compositeScorePct!),
-                          style: Theme.of(context)
-                              .textTheme
-                              .displayLarge
-                              ?.copyWith(
-                                color: AppColors.accent,
-                                fontWeight: FontWeight.w700,
-                                fontSize: SacFontSize.displayLarge,
-                              ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          tr('rankings.breakdown.composite_score'),
-                          style:
-                              Theme.of(context).textTheme.bodySmall?.copyWith(
-                                    color: Colors.white.withValues(alpha: 0.6),
-                                    fontSize: SacFontSize.bodySmall,
-                                  ),
-                        ),
-                      ] else
-                        Text(
-                          tr('rankings.my_ranking.pending'),
-                          style:
-                              Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                    color: Colors.white.withValues(alpha: 0.6),
-                                  ),
-                        ),
-                    ],
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
                 ),
+                if (breakdown.awardedCategory != null)
+                  _CategoryPill(
+                    name: breakdown.awardedCategory!.name,
+                    color: tierColor,
+                  ),
+              ],
+            ),
+            if (breakdown.rankPosition != null ||
+                breakdown.sectionName != null) ...[
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  if (breakdown.rankPosition != null)
+                    _MetaPill(
+                      label: tr(
+                        'rankings.breakdown.rank_position',
+                        namedArgs: {
+                          'position': breakdown.rankPosition.toString(),
+                        },
+                      ),
+                    ),
+                  if (breakdown.sectionName != null)
+                    _MetaPill(
+                      label: tr(
+                        'rankings.breakdown.section_name',
+                        namedArgs: {'name': breakdown.sectionName!},
+                      ),
+                    ),
+                ],
               ),
             ],
-          ),
+            const SizedBox(height: 12),
+            if (hasComposite) ...[
+              Text(
+                _formatScore(breakdown.compositeScorePct!),
+                style: Theme.of(context).textTheme.displayLarge?.copyWith(
+                      color: context.sac.onWarningContainer,
+                      fontWeight: FontWeight.w700,
+                      fontSize: SacFontSize.displayLarge,
+                    ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                tr('rankings.breakdown.composite_score'),
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: Colors.white.withValues(alpha: 0.6),
+                      fontSize: SacFontSize.bodySmall,
+                    ),
+              ),
+            ] else
+              Text(
+                tr('rankings.my_ranking.pending'),
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: Colors.white.withValues(alpha: 0.6),
+                    ),
+              ),
+          ],
         ),
       ),
     );
@@ -372,6 +351,7 @@ class _BreakdownExplainerCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
+            alignment: Alignment.center,
             width: 40,
             height: 40,
             decoration: BoxDecoration(

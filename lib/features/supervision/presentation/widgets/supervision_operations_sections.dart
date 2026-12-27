@@ -57,7 +57,8 @@ class SupervisionOperationsReportsBox extends StatelessWidget {
       value: coverage == null ? '—' : supervisionPercent(coverage),
       caption: expected == 0
           ? 'supervision.operations.reports_not_expected'.tr(args: [month])
-          : 'supervision.operations.reports_box_caption'.tr(
+          : 'supervision.operations.reports_box_caption'.plural(
+              expected,
               args: [
                 supervisionCount(context, summary.reportsSubmitted),
                 supervisionCount(context, expected),

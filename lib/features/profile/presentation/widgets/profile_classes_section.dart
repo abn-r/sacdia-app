@@ -6,6 +6,7 @@ import 'package:hugeicons/hugeicons.dart';
 import 'package:sacdia_app/core/animations/motion_tokens.dart';
 import 'package:sacdia_app/core/config/route_access.dart';
 import 'package:sacdia_app/core/config/route_names.dart';
+import 'package:sacdia_app/core/config/route_reach.dart';
 import 'package:sacdia_app/core/theme/app_colors.dart';
 import 'package:sacdia_app/core/theme/sac_colors.dart';
 import 'package:sacdia_app/features/classes/domain/entities/progressive_class.dart';
@@ -63,7 +64,9 @@ class ProfileClassesSection extends ConsumerWidget {
                     ),
                     textAlign: TextAlign.center,
                   ),
-                  if (ref.watch(routeAccessProvider).canEnrollClass) ...[
+                  if (ref.watch(routeAccessProvider).canEnrollClass &&
+                      ref.watch(
+                          canReachRouteProvider(RouteNames.homeClasses))) ...[
                     const SizedBox(height: 16),
                     ProfileQuietAddChip(
                       semanticLabel:

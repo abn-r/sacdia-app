@@ -11,6 +11,15 @@ class NotificationAction {
   const NotificationAction({required this.labelKey, required this.route});
 }
 
+const Set<String> _guardianSources = {
+  'family:security',
+  'family:evidence_uploaded',
+  'family:consent_returned',
+  'family:consent_verified',
+  'family:age_nudge',
+  'family:majority:notice',
+};
+
 /// Resuelve la acción de una notificación del historial a partir de su
 /// `source`.
 ///
@@ -28,5 +37,39 @@ NotificationAction? notificationActionFor(String? source) {
     );
   }
 
+  // The review result of an honor: its screen says what to correct.
+  if (isHonorReviewedSource(normalized)) {
+    return const NotificationAction(
+      labelKey: 'notifications.inbox.detail_open_honors',
+      route: RouteNames.homeHonors,
+    );
+  }
+
+  // The answer to a club change: its screen keeps the state and the reason.
+  if (normalized == 'requests:transfer_approved' ||
+      normalized == 'requests:transfer_rejected') {
+    return const NotificationAction(
+      labelKey: 'notifications.inbox.detail_open_transfer',
+      route: RouteNames.transferRequests,
+    );
+  }
+
+  // Avisos al tutor sobre un menor: se resuelven en Mi familia. La bandeja no
+  // guarda de qué menor es el aviso.
+  if (_guardianSources.contains(normalized)) {
+    return const NotificationAction(
+      labelKey: 'notifications.inbox.detail_open_family',
+      route: RouteNames.family,
+    );
+  }
+
   return null;
+}
+
+/// Whether the notification tells the member how a reviewer decided one of
+/// their honors (`validation:honor_approved`, `validation:honor_rejected`).
+bool isHonorReviewedSource(String? source) {
+  final normalized = source?.trim().toLowerCase();
+  return normalized == 'validation:honor_approved' ||
+      normalized == 'validation:honor_rejected';
 }

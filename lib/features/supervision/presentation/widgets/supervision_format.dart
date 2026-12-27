@@ -1,18 +1,14 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/widgets.dart';
 import 'package:intl/intl.dart' as intl;
+import 'package:sacdia_app/core/utils/number_locale.dart';
 
 String? _localeTag(BuildContext context) =>
     Localizations.maybeLocaleOf(context)?.toLanguageTag();
 
-/// Locale for numbers. Spanish groups thousands the Mexican way ("1,240"),
-/// like money (`SacMoney`) and the annual folder: "1.240" reads as a decimal
-/// in Mexico. Other languages keep their own grouping.
-String? supervisionNumberLocale(BuildContext context) {
-  final locale = Localizations.maybeLocaleOf(context);
-  if (locale == null) return null;
-  return locale.languageCode == 'es' ? 'es_MX' : locale.toLanguageTag();
-}
+/// See [numberLocaleOf].
+String? supervisionNumberLocale(BuildContext context) =>
+    numberLocaleOf(context);
 
 /// Whole number with the locale's grouping ("1,240").
 String supervisionCount(BuildContext context, num value) =>
@@ -30,11 +26,11 @@ String supervisionPoints(BuildContext context, double value) {
   return format.format(value);
 }
 
-/// Percentage of a 0-100 value. It never rounds up to 100: "100%" means
-/// nothing is missing.
+/// Percentage of a 0-100 value, rounded like the web panel (4 of 6 is 67%). It
+/// never rounds up to 100: "100%" means nothing is missing.
 String supervisionPercent(double value) {
   final clamped = value.clamp(0, 100);
-  final shown = clamped >= 100 ? 100 : clamped.floor();
+  final shown = clamped >= 100 ? 100 : clamped.round().clamp(0, 99);
   return '$shown%';
 }
 

@@ -92,6 +92,7 @@ class MedicoSectionCard extends StatelessWidget {
             child: iconWidget,
           )
         : Container(
+            alignment: Alignment.center,
             width: dense ? 30 : MedicoTokens.sectionIconBox,
             height: dense ? 30 : MedicoTokens.sectionIconBox,
             decoration: BoxDecoration(

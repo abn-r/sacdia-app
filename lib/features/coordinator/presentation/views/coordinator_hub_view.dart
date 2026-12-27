@@ -1,14 +1,20 @@
+import 'dart:async';
+
+import 'package:sacdia_app/features/camporees/presentation/providers/camporees_providers.dart';
+import 'package:sacdia_app/features/camporees/presentation/widgets/camporee_judge_entry_card.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:intl/intl.dart' as intl;
+import 'package:sacdia_app/core/utils/club_monogram.dart';
 import 'package:sacdia_app/core/errors/forbidden.dart';
 import 'package:sacdia_app/core/animations/animated_counter.dart';
 import 'package:sacdia_app/core/config/route_names.dart';
 import 'package:sacdia_app/core/theme/sac_accent.dart';
 import 'package:sacdia_app/core/theme/sac_colors.dart';
+import 'package:sacdia_app/core/utils/icon_helper.dart' show HugeIconData;
 import 'package:sacdia_app/core/utils/relative_time.dart';
 import 'package:sacdia_app/core/utils/responsive.dart';
 import 'package:sacdia_app/core/widgets/instructor_avatar.dart';
@@ -35,6 +41,9 @@ import 'package:sacdia_app/features/coordinator/presentation/providers/coordinat
 import 'package:sacdia_app/features/coordinator/presentation/providers/coordinator_reports_providers.dart';
 import 'package:sacdia_app/features/coordinator/presentation/views/coordinator_reports_view.dart';
 import 'package:sacdia_app/core/theme/app_theme.dart';
+import 'package:sacdia_app/features/supervision/presentation/providers/supervision_providers.dart';
+import 'package:sacdia_app/core/utils/number_locale.dart';
+import 'package:sacdia_app/features/notifications/presentation/providers/unread_notifications_count_provider.dart';
 
 /// `when` that keeps showing stale data while a refresh/invalidation reloads,
 /// so pull-to-refresh does not flash skeletons. After an error (no value) the
@@ -68,6 +77,7 @@ class CoordinatorHubView extends ConsumerWidget {
   const CoordinatorHubView({super.key});
 
   Future<void> _refresh(WidgetRef ref) async {
+    unawaited(ref.read(unreadNotificationsCountProvider.notifier).refresh());
     ref.invalidate(coordinatorScopeProvider);
     ref.invalidate(slaDashboardProvider);
     ref.invalidate(pendingEvidenceProvider);
@@ -75,6 +85,9 @@ class CoordinatorHubView extends ConsumerWidget {
     ref.invalidate(reportComplianceProvider);
     // Badge of the consent-forms entry (only read while the entry is shown).
     ref.invalidate(consentPendingCountProvider);
+    ref.invalidate(supervisionPendingCountsProvider);
+    // Only watched by the club-less home.
+    ref.invalidate(camporeeJudgeAssignmentsProvider);
 
     Future<void> settle(Future<Object?> future) async {
       try {
@@ -165,6 +178,15 @@ class CoordinatorHubView extends ConsumerWidget {
                   physics: const AlwaysScrollableScrollPhysics(),
                   slivers: [
                     if (header != null) SliverToBoxAdapter(child: header),
+                    // A coordinator without sections may still be a judge.
+                    if (isHome)
+                      SliverToBoxAdapter(
+                        child: CamporeeJudgeEntryCard(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: Responsive.horizontalPadding(context),
+                          ),
+                        ),
+                      ),
                     SliverFillRemaining(
                       hasScrollBody: false,
                       child: Padding(
@@ -187,6 +209,11 @@ class CoordinatorHubView extends ConsumerWidget {
               onRefresh: () => _refresh(ref),
               children: [
                 const _ReviewSection(),
+                // With a club the dashboard quick access already offers it.
+                if (isHome)
+                  const CamporeeJudgeEntryCard(
+                    padding: EdgeInsets.only(top: 24),
+                  ),
                 // Consent forms of minors to verify: only for a coordinator
                 // role carrying `consent:verify` (what the server requires).
                 if (coordinatorRoleCanVerify(user)) ...const [
@@ -199,6 +226,12 @@ class CoordinatorHubView extends ConsumerWidget {
                     isActing: false)) ...const [
                   SizedBox(height: 24),
                   ServiceCredentialsReviewCard(),
+                ],
+                // Annual club enrollments of the assigned sections: the
+                // coordinator validates them, same queue as supervision.
+                if (hasCapability(user, 'club_enrollments.validate')) ...const [
+                  SizedBox(height: 24),
+                  _EnrollmentsSection(),
                 ],
                 const SizedBox(height: 24),
                 const _ResponseTimeSection(),
@@ -251,21 +284,71 @@ class _ConsentSection extends ConsumerWidget {
     if (scope == null || !scope.hasAssignedSections) {
       return const SizedBox.shrink();
     }
-    final c = context.sac;
-    final textTheme = Theme.of(context).textTheme;
     // Cheap: asks for a single form, only to read the total.
     final count = ref.watch(consentPendingCountProvider).value;
 
+    return _QueueEntryCard(
+      icon: HugeIcons.strokeRoundedFileVerified,
+      title: 'coordinator.nav.consent_title'.tr(),
+      subtitle: 'coordinator.nav.consent_subtitle'.tr(),
+      count: count,
+      // Back from the queue the total may have changed (forms were
+      // verified): read it again.
+      onTap: () async {
+        await context.push(RouteNames.coordinatorConsentReview);
+        if (context.mounted) ref.invalidate(consentPendingCountProvider);
+      },
+    );
+  }
+}
+
+/// Entry to the club enrollments queue, with the pending total as a badge.
+class _EnrollmentsSection extends ConsumerWidget {
+  const _EnrollmentsSection();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final count =
+        ref.watch(supervisionPendingCountsProvider).value?.clubEnrollments;
+    return _QueueEntryCard(
+      icon: HugeIcons.strokeRoundedUserAdd01,
+      title: 'supervision.hub.enrollments.title'.tr(),
+      subtitle: 'supervision.hub.enrollments.description'.tr(),
+      count: count,
+      onTap: () async {
+        await context.push(RouteNames.supervisionEnrollments);
+        if (context.mounted) ref.invalidate(supervisionPendingCountsProvider);
+      },
+    );
+  }
+}
+
+/// Card that opens a review queue; [count] shows as a badge when above zero.
+class _QueueEntryCard extends StatelessWidget {
+  const _QueueEntryCard({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.count,
+    required this.onTap,
+  });
+
+  final HugeIconData icon;
+  final String title;
+  final String subtitle;
+  final int? count;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.sac;
+    final textTheme = Theme.of(context).textTheme;
+    final count = this.count;
     return Semantics(
       container: true,
       child: SacCard(
         animate: true,
-        // Back from the queue the total may have changed (forms were
-        // verified): read it again.
-        onTap: () async {
-          await context.push(RouteNames.coordinatorConsentReview);
-          if (context.mounted) ref.invalidate(consentPendingCountProvider);
-        },
+        onTap: onTap,
         child: Row(
           children: [
             Container(
@@ -277,7 +360,7 @@ class _ConsentSection extends ConsumerWidget {
               ),
               alignment: Alignment.center,
               child: HugeIcon(
-                icon: HugeIcons.strokeRoundedFileVerified,
+                icon: icon,
                 size: 22,
                 color: c.onWarningContainer,
               ),
@@ -288,7 +371,7 @@ class _ConsentSection extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'coordinator.nav.consent_title'.tr(),
+                    title,
                     style: textTheme.titleSmall?.copyWith(
                       fontWeight: FontWeight.w600,
                       color: c.text,
@@ -296,7 +379,7 @@ class _ConsentSection extends ConsumerWidget {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    'coordinator.nav.consent_subtitle'.tr(),
+                    subtitle,
                     style:
                         textTheme.bodySmall?.copyWith(color: c.textSecondary),
                   ),
@@ -552,10 +635,10 @@ class _Chevron extends StatelessWidget {
   }
 }
 
-/// Days with at most one decimal, in the UI locale ("2,5" in es, "2.5" in en).
+/// Days with at most one decimal, in the UI locale ("2.5" in es, "2,5" in fr).
 String _formatDays(BuildContext context, double days) => intl.NumberFormat(
       '0.#',
-      Localizations.maybeLocaleOf(context)?.toString(),
+      numberLocaleOf(context),
     ).format((days * 10).round() / 10);
 
 // ── "Por revisar" ───────────────────────────────────────────────────────────
@@ -1031,8 +1114,6 @@ class _ClubRow extends StatelessWidget {
     final sectionTypes = <String>{
       for (final s in club.sections) s.displayName,
     }.toList();
-    final initial =
-        club.name.trim().isEmpty ? '?' : club.name.trim()[0].toUpperCase();
 
     return SacCard(
       animate: true,
@@ -1050,7 +1131,7 @@ class _ClubRow extends StatelessWidget {
             alignment: Alignment.center,
             child: ExcludeSemantics(
               child: Text(
-                initial,
+                clubMonogram(club.name),
                 style: textTheme.titleMedium?.copyWith(
                   fontWeight: FontWeight.w700,
                   color: accent.dark,

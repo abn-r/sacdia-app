@@ -144,7 +144,7 @@ class _ChangePasswordSheetState extends ConsumerState<ChangePasswordSheet> {
                       ),
                     AnimatedSize(
                       duration: SacMotion.reduceMotionOf(context)
-                          ? Duration.zero
+                          ? SacMotion.reducedSize
                           : SacMotion.standard,
                       curve: SacMotion.easeOut,
                       alignment: Alignment.topCenter,
@@ -194,11 +194,7 @@ class _RuleRow extends StatelessWidget {
           ),
         PasswordRule.letters => 'settings.password_sheet.rule_letters'.tr(),
         PasswordRule.number => 'settings.password_sheet.rule_number'.tr(),
-        PasswordRule.special => 'settings.password_sheet.rule_special'.tr(
-            namedArgs: {
-              'chars': Validators.newPasswordSpecialChars.split('').join(' '),
-            },
-          ),
+        PasswordRule.special => 'settings.password_sheet.rule_special'.tr(),
       };
 
   @override

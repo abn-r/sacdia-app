@@ -22,6 +22,7 @@ void main() {
       'user_id': 'U1',
       'status': 'approved',
       'reason': 'moved',
+      'from_roles': ['director', null],
       'review_comment': 'ok',
       'reviewed_at': '2026-01-02T10:00:00Z',
       'created_at': '2026-01-01T10:00:00Z',
@@ -38,8 +39,8 @@ void main() {
         'clubs': {'name': 'Club B'},
       },
     });
-    expect(m.kind, SupervisionRequestKind.transfer);
     expect(m.id, 'T1');
+    expect(m.fromRoles, ['director']);
     expect(m.status, SupervisionRequestStatus.approved);
     expect(m.personName, 'Ana Lopez');
     expect(m.personId, 'U1');
@@ -80,56 +81,8 @@ void main() {
     expect(empty.personName, '');
   });
 
-  test('assignment: full payload', () {
-    final m = SupervisionRequestModel.fromAssignmentJson({
-      'request_id': 'A1',
-      'user_id': 'U2',
-      'status': 'rejected',
-      'comment': 'no',
-      'reviewed_at': '2026-02-01T00:00:00Z',
-      'created_at': '2026-01-30T00:00:00Z',
-      'user': {'user_id': 'U2', 'name': 'Luis', 'paternal_last_name': 'Paz'},
-      'requester': {'name': 'Dir', 'paternal_last_name': 'Ector'},
-      'approver': {'name': 'Sup', 'paternal_last_name': 'Ervisor'},
-      'role': {'role_id': 3, 'role_name': 'Tesorero'},
-      'club_section': {
-        'club_types': {'name': 'Guías Mayores'},
-        'clubs': {'name': 'Club C'},
-      },
-    });
-    expect(m.kind, SupervisionRequestKind.assignment);
-    expect(m.id, 'A1');
-    expect(m.status, SupervisionRequestStatus.rejected);
-    expect(m.personName, 'Luis Paz');
-    expect(m.roleName, 'Tesorero');
-    expect(m.clubName, 'Club C');
-    expect(m.sectionLabel, 'Guías Mayores');
-    expect(m.requestedByName, 'Dir Ector');
-    expect(m.reviewerName, 'Sup Ervisor');
-    expect(m.reviewComment, 'no');
-  });
-
-  test('assignment: nulls and missing clubs', () {
-    final m = SupervisionRequestModel.fromAssignmentJson({
-      'request_id': 'A2',
-      'status': 'pending',
-      'approver': null,
-      'role': 5,
-      'club_section': {
-        'club_types': {'name': 'Aventureros'}
-      },
-    });
-    expect(m.roleName, isNull);
-    expect(m.clubName, isNull);
-    expect(m.sectionLabel, 'Aventureros');
-    expect(m.reviewerName, isNull);
-    expect(m.requestedByName, isNull);
-    expect(m.personName, '');
-  });
-
   test('fillMissingFrom keeps known names and takes review fields', () {
     const previous = SupervisionRequest(
-      kind: SupervisionRequestKind.transfer,
       id: 'T1',
       status: SupervisionRequestStatus.pending,
       personName: 'Ana',
@@ -138,7 +91,6 @@ void main() {
       toClubName: 'Club B',
     );
     const updated = SupervisionRequest(
-      kind: SupervisionRequestKind.transfer,
       id: 'T1',
       status: SupervisionRequestStatus.approved,
       personName: 'Ana',

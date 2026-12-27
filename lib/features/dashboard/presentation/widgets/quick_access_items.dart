@@ -9,6 +9,7 @@ import 'package:sacdia_app/core/theme/app_colors.dart';
 import 'package:sacdia_app/core/utils/icon_helper.dart';
 import 'package:sacdia_app/features/auth/domain/entities/user_entity.dart';
 import 'package:sacdia_app/features/auth/domain/utils/authorization_utils.dart';
+import 'package:sacdia_app/features/units/domain/unit_access.dart';
 import 'package:sacdia_app/features/auth/presentation/providers/auth_providers.dart';
 import 'package:sacdia_app/features/camporees/presentation/providers/camporees_providers.dart';
 import 'package:sacdia_app/features/units/presentation/providers/units_providers.dart';
@@ -42,8 +43,9 @@ class QuickAccessItem {
   });
 }
 
-/// Pantalla del catálogo que abre «Unidades» (`units:update`). Un líder de
-/// unidad sin ese permiso entra por otra vía: ver [leadsUnitInActiveSectionProvider].
+/// Pantalla de «Unidades». El catálogo solo pide `units:read`, que también
+/// tiene un miembro; el acceso se muestra a quien ve las unidades de su sección
+/// ([canSeeSectionUnits]) o dirige una ([leadsUnitInActiveSectionProvider]).
 const quickAccessUnitsScreenId = 'app-units';
 
 List<QuickAccessItem> _quickAccessItemsConfig = [
@@ -167,8 +169,8 @@ const _judgeQuickAccessItem = QuickAccessItem(
 /// - Sin autorización o sin superficie operativa del club (membresía
 ///   pendiente/inactiva) devuelve vacío.
 /// - [unitsViaLeadership]: el usuario lidera una unidad de la sección activa
-///   (ver [leadsUnitInActiveSectionProvider]); abre «Unidades» aunque el
-///   catálogo (`units:update`) no lo conceda.
+///   (ver [leadsUnitInActiveSectionProvider]); abre «Unidades» aunque no vea
+///   las demás unidades de la sección.
 /// - [showJudgeTile]: tiene una asignación de juez con captura oficial.
 List<QuickAccessItem> resolveQuickAccessItems({
   required UserEntity? user,
@@ -189,7 +191,9 @@ List<QuickAccessItem> resolveQuickAccessItems({
   final items = _quickAccessItemsConfig.where((item) {
     final screenId = item.screenId;
     if (screenId == null) return true;
-    if (screenId == quickAccessUnitsScreenId && unitsViaLeadership) return true;
+    if (screenId == quickAccessUnitsScreenId) {
+      return unitsViaLeadership || canSeeSectionUnits(user);
+    }
     return canViewScreen(
       item.ignoreSuperAdminBypass ? withoutSuperAdminBypass : subject,
       screenId,
@@ -211,8 +215,8 @@ List<QuickAccessItem> resolveQuickAccessItems({
 
 /// Accesos del launcher visibles para el usuario autenticado.
 ///
-/// Observa la sesión, el liderazgo de unidad (solo si el catálogo no concede
-/// «Unidades» y el usuario tiene `units:read`, falla cerrado mientras carga) y
+/// Observa la sesión, el liderazgo de unidad (solo si el usuario no ve ya las
+/// unidades de su sección y tiene `units:read`, falla cerrado mientras carga) y
 /// las asignaciones de juez de camporee. Vacío mientras la sesión carga.
 ///
 /// El teléfono vinculado comparte este inicio pero solo muestra los accesos que
@@ -225,9 +229,7 @@ final visibleQuickAccessItemsProvider =
   if (user?.authorization == null) return const [];
   final access = ref.watch(routeAccessProvider);
 
-  final subject = subjectFromUser(user);
-  final unitsViaCatalog = canViewScreen(subject, quickAccessUnitsScreenId);
-  final unitsViaLeadership = !unitsViaCatalog &&
+  final unitsViaLeadership = !canSeeSectionUnits(user) &&
       hasAnyPermission(user, const {'units:read'}) &&
       ref.watch(leadsUnitInActiveSectionProvider);
 

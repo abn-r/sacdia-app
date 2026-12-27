@@ -87,13 +87,16 @@ void main() {
     expect(find.text(SacAccent.coral.labelKey.tr()), findsWidgets);
   });
 
-  testWidgets('every accent of the catalog has a swatch', (tester) async {
+  testWidgets('every color of the catalog has one swatch', (tester) async {
     await pump(tester);
 
+    final classColors = <(Object?, Color)>{};
     for (final accent in SacAccent.catalog) {
+      final repeated = accent.family == AccentFamily.classLevel &&
+          !classColors.add((accent.club, accent.color));
       expect(
         find.byKey(ValueKey('accent-${accent.id}')),
-        findsOneWidget,
+        repeated ? findsNothing : findsOneWidget,
         reason: accent.id,
       );
     }

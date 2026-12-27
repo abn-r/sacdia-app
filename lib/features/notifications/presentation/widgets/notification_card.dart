@@ -9,6 +9,8 @@ import 'package:hugeicons/hugeicons.dart';
 
 import 'package:sacdia_app/core/theme/sac_accent.dart';
 import '../../../../core/config/dashboard_drill_in.dart';
+import '../../../../core/config/route_names.dart';
+import '../../../../core/config/route_reach.dart';
 import '../../../../core/notifications/enrollment_review_push_route.dart';
 import '../../../../core/notifications/finances_reminder_push_route.dart';
 import '../../../../core/notifications/insurance_reminder_push_route.dart';
@@ -16,6 +18,7 @@ import '../../../../core/notifications/section_reminder_route.dart';
 import '../../../../core/theme/sac_colors.dart';
 import '../../../../core/utils/icon_helper.dart';
 import '../../../investiture_requests/presentation/utils/investiture_notification_routes.dart';
+import '../../../auth/domain/entities/principal_info.dart';
 import '../../../auth/domain/entities/user_entity.dart';
 import '../../../auth/domain/utils/authorization_utils.dart';
 import '../../../auth/presentation/providers/acting_providers.dart';
@@ -53,7 +56,20 @@ class NotificationCard extends ConsumerWidget {
     this.timeLabel,
   });
 
-  Future<void> _showDetailsSheet(BuildContext context) {
+  /// The action of the detail, only when this session can open its screen: the
+  /// router sends the others back home without a word.
+  NotificationAction? _reachableAction(WidgetRef ref) {
+    final action = notificationActionFor(notification.source);
+    if (action == null) return null;
+    if (action.route == RouteNames.family &&
+        (ref.read(actingDependentProvider) != null ||
+            ref.read(authNotifierProvider).value?.mode != AccountMode.adult)) {
+      return null;
+    }
+    return ref.read(canReachRouteProvider(action.route)) ? action : null;
+  }
+
+  Future<void> _showDetailsSheet(BuildContext context, WidgetRef ref) {
     final c = context.sac;
     final visual = notificationVisualConfig(
       context: context,
@@ -61,7 +77,7 @@ class NotificationCard extends ConsumerWidget {
       targetType: notification.targetType,
     );
     final parsedBody = parseNotificationBody(notification.body);
-    final action = notificationActionFor(notification.source);
+    final action = _reachableAction(ref);
 
     return showSacSheet<void>(
       context: context,
@@ -206,7 +222,7 @@ class NotificationCard extends ConsumerWidget {
                                 unawaited(
                                     openDashboardDrillIn(router, action.route));
                               } else {
-                                router.go(action.route);
+                                unawaited(router.push<void>(action.route));
                               }
                             },
                             borderRadius: 16,
@@ -381,7 +397,7 @@ class NotificationCard extends ConsumerWidget {
       }
     }
 
-    await _showDetailsSheet(context);
+    await _showDetailsSheet(context, ref);
   }
 
   @override
@@ -490,17 +506,15 @@ String _previewBody(String body) {
 
   final section = parsed.section;
   if (section != null && section.isNotEmpty) {
-    return 'notifications.inbox.recognized_in'.tr(
-      namedArgs: {
-        'count': '${parsed.names.length}',
-        'section': section,
-      },
+    return 'notifications.inbox.recognized_in'.plural(
+      parsed.names.length,
+      name: 'count',
+      namedArgs: {'section': section},
     );
   }
 
-  return 'notifications.inbox.recognized_count'.tr(
-    namedArgs: {'count': '${parsed.names.length}'},
-  );
+  return 'notifications.inbox.recognized_count'
+      .plural(parsed.names.length, name: 'count');
 }
 
 class _NotificationBodyBlock extends StatelessWidget {
@@ -545,18 +559,16 @@ class _NotificationBodyBlock extends StatelessWidget {
     final metaParts = <String>[
       if (parsed.section != null && parsed.section!.isNotEmpty) parsed.section!,
       if (parsed.points != null)
-        'notifications.inbox.recognized_points'.tr(
-          namedArgs: {'points': '${parsed.points}'},
-        ),
+        'notifications.inbox.recognized_points'
+            .plural(parsed.points!, name: 'points'),
     ];
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'notifications.inbox.recognized_count'.tr(
-            namedArgs: {'count': '${parsed.names.length}'},
-          ),
+          'notifications.inbox.recognized_count'
+              .plural(parsed.names.length, name: 'count'),
           style: Theme.of(context).textTheme.titleMedium?.copyWith(
                 color: c.text,
                 fontWeight: FontWeight.w700,

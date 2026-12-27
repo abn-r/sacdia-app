@@ -209,6 +209,10 @@ class _ReportsContent extends ConsumerWidget {
           data: (compliance) => _PeriodBody(
             compliance: compliance,
             dueAt: _dueAtFor(year, period),
+            // `index` is 1-12, so this is the first day of the next month.
+            periodClosed: period != null &&
+                !year.asOf
+                    .isBefore(DateTime.utc(period.year, period.index + 1)),
             reportsAsync: reportsAsync,
             onRetryReports: () =>
                 ref.invalidate(coordinatorReportListProvider(listQuery)),
@@ -265,12 +269,14 @@ class _PeriodBody extends StatelessWidget {
   const _PeriodBody({
     required this.compliance,
     required this.dueAt,
+    required this.periodClosed,
     required this.reportsAsync,
     required this.onRetryReports,
   });
 
   final ReportCompliance compliance;
   final DateTime? dueAt;
+  final bool periodClosed;
   final AsyncValue<List<CoordinatorReport>> reportsAsync;
   final VoidCallback onRetryReports;
 
@@ -330,6 +336,7 @@ class _PeriodBody extends StatelessWidget {
               club: clubs[i],
               reports: reportsByClub[clubs[i].clubId] ?? const [],
               reportsLoading: reportsAsync.isLoading,
+              periodClosed: periodClosed,
               delay: _kStagger * (i < 8 ? i : 8),
             ),
           ],
@@ -398,9 +405,17 @@ class ComplianceStatTiles extends StatelessWidget {
 
 /// Status pill of a club / period. Icon + text, so meaning is not color-only.
 class ReportStatusBadge extends StatelessWidget {
-  const ReportStatusBadge({super.key, required this.status});
+  const ReportStatusBadge({
+    super.key,
+    required this.status,
+    this.periodClosed = false,
+  });
 
   final ReportComplianceStatus status;
+
+  /// The month already ended: a club with nothing expected did not owe a
+  /// report (it was not enrolled), it is not still in progress.
+  final bool periodClosed;
 
   @override
   Widget build(BuildContext context) {
@@ -420,7 +435,10 @@ class ReportStatusBadge extends StatelessWidget {
       ReportComplianceStatus.notDue => SacBadge(
           variant: SacBadgeVariant.neutral,
           icon: HugeIcons.strokeRoundedCalendar03,
-          label: 'coordinator.reports.status.not_due'.tr(),
+          label: (periodClosed
+                  ? 'coordinator.reports.status.not_expected'
+                  : 'coordinator.reports.status.not_due')
+              .tr(),
         ),
     };
   }
@@ -432,12 +450,14 @@ class ClubReportCard extends StatelessWidget {
     required this.club,
     required this.reports,
     required this.reportsLoading,
+    this.periodClosed = false,
     this.delay = Duration.zero,
   });
 
   final ClubReportCompliance club;
   final List<CoordinatorReport> reports;
   final bool reportsLoading;
+  final bool periodClosed;
   final Duration delay;
 
   @override
@@ -497,7 +517,10 @@ class ClubReportCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 8),
-              ReportStatusBadge(status: counts.status),
+              ReportStatusBadge(
+                status: counts.status,
+                periodClosed: periodClosed,
+              ),
             ],
           ),
           if (pdfs.isNotEmpty) ...[

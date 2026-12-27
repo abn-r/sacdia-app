@@ -34,7 +34,6 @@ const kCamporeeForbidden = AuthFailure(message: 'nope', code: 403);
 const kHubCounts = SupervisionPendingCounts(
   territoryLevel: 'union',
   transfers: 3,
-  roleAssignments: 2,
 );
 
 ServerFailure coded(String code, [String message = 'server says no']) =>

@@ -1,20 +1,18 @@
-import 'package:intl/intl.dart';
+import 'package:easy_localization/easy_localization.dart';
 
-/// Relative time for inbox/sheet. Null when the calendar date is clearer.
+/// Relative time in the last 24 hours. Null when the date is clearer.
 String? notificationRelativePhrase(DateTime date, {DateTime? now}) {
-  final current = now ?? DateTime.now();
-  final diff = current.difference(date);
+  final diff = (now ?? DateTime.now()).difference(date);
 
-  if (diff.inSeconds < 60) return 'ahora';
-  if (diff.inMinutes < 60) return 'hace ${diff.inMinutes} min';
-  if (diff.inHours < 24) return 'hace ${diff.inHours} hs';
-
-  final todayMidnight = DateTime(current.year, current.month, current.day);
-  final dateMidnight = DateTime(date.year, date.month, date.day);
-  final daysDiff = todayMidnight.difference(dateMidnight).inDays;
-
-  if (daysDiff == 1) return 'ayer';
-  if (daysDiff > 1 && daysDiff < 7) return 'hace $daysDiff días';
+  if (diff.inMinutes < 1) return 'notifications.inbox.time_now'.tr();
+  if (diff.inHours < 1) {
+    return 'notifications.inbox.time_minutes'
+        .tr(namedArgs: {'n': '${diff.inMinutes}'});
+  }
+  if (diff.inHours < 24) {
+    return 'notifications.inbox.time_hours'
+        .tr(namedArgs: {'n': '${diff.inHours}'});
+  }
   return null;
 }
 

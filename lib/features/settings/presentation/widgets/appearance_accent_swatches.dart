@@ -16,7 +16,7 @@ class AppearanceAccentSwatches extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.sac;
-    final selectedId = ref.watch(accentNotifierProvider).id;
+    final current = ref.watch(accentNotifierProvider);
     final notifier = ref.read(accentNotifierProvider.notifier);
 
     final groups = <(String, List<SacAccent>)>[
@@ -73,7 +73,7 @@ class AppearanceAccentSwatches extends ConsumerWidget {
                     _AccentSwatch(
                       key: ValueKey('accent-${accent.id}'),
                       accent: accent,
-                      selected: accent.id == selectedId,
+                      selected: _isSelected(accent, current),
                       onTap: () => notifier.setAccent(accent),
                     ),
                 ],
@@ -90,9 +90,25 @@ class AppearanceAccentSwatches extends ConsumerWidget {
           if (test(a)) a
       ];
 
-  static List<SacAccent> _classes(AccentClub club) => _where(
-        (a) => a.family == AccentFamily.classLevel && a.club == club,
-      );
+  /// Classes of [club], one per color: the three guide levels share the same
+  /// blue, and three equal circles would offer the same choice three times.
+  static List<SacAccent> _classes(AccentClub club) {
+    final seen = <Color>{};
+    return _where(
+      (a) =>
+          a.family == AccentFamily.classLevel &&
+          a.club == club &&
+          seen.add(a.color),
+    );
+  }
+
+  /// A saved accent whose twin is the one drawn still shows as selected.
+  static bool _isSelected(SacAccent shown, SacAccent current) =>
+      shown.id == current.id ||
+      (shown.family == AccentFamily.classLevel &&
+          current.family == AccentFamily.classLevel &&
+          shown.club == current.club &&
+          shown.color == current.color);
 }
 
 class _AccentSwatch extends StatelessWidget {

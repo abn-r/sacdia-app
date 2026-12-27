@@ -140,7 +140,6 @@ class SupervisionClubOverview extends Equatable {
     required this.attendanceAverage,
     required this.activeMembers,
     required this.investedThisYear,
-    required this.pendingRequests,
     required this.upcomingEvents,
   });
 
@@ -148,7 +147,6 @@ class SupervisionClubOverview extends Equatable {
   final double? attendanceAverage;
   final int activeMembers;
   final int investedThisYear;
-  final int pendingRequests;
   final List<SupervisionClubEvent> upcomingEvents;
 
   @override
@@ -156,7 +154,6 @@ class SupervisionClubOverview extends Equatable {
         attendanceAverage,
         activeMembers,
         investedThisYear,
-        pendingRequests,
         upcomingEvents,
       ];
 }
