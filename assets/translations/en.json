@@ -32,9 +32,12 @@
     "optional": "(optional)",
     "saving": "Saving…",
     "save_error_retry": "Failed to save. Please try again.",
-    "pending_changes_one": "{registered} saved · 1 pending",
-    "pending_changes_other": "{registered} saved · {pending} pending",
-    "no_pending_changes": "{count} saved",
+    "pending_changes_one": "1 change to save",
+    "pending_changes_other": "{pending} changes to save",
+    "no_pending_changes": {
+      "one": "{count} saved",
+      "other": "{count} saved"
+    },
     "months": {
       "january": "January",
       "february": "February",
@@ -55,6 +58,14 @@
       "title": "We couldn't load this information",
       "forbidden_title": "Access restricted",
       "forbidden_message": "Your account doesn't have permission to view this section. If you think this is a mistake, contact your administrator."
+    },
+    "edit_quantity": "Type the quantity",
+    "quantity_range": "Type a number from {min} to {max}",
+    "unsaved": {
+      "title": "You have unsaved changes",
+      "body": "If you leave now, they are lost.",
+      "leave": "Leave without saving",
+      "stay": "Keep editing"
     }
   },
   "welcome_carousel": {
@@ -111,7 +122,7 @@
     "s4_c08_d": "Club meetings, outings and activities.",
     "s4_c09_t": "Inventory",
     "s4_c09_d": "Uniforms, flags and gear under control.",
-    "s4_c10_t": "Ranking",
+    "s4_c10_t": "Annual progress",
     "s4_c10_d": "How the units and the club are doing this year.",
     "s4_c11_t": "Insurance",
     "s4_c11_d": "Every member’s coverage, up to date.",
@@ -165,7 +176,7 @@
     "honors": "Honors",
     "profile": "Profile",
     "settings": "Settings",
-    "ranking": "Ranking",
+    "ranking": "Annual progress",
     "my_unit": "My Unit",
     "members": "Members",
     "club": "Club",
@@ -288,7 +299,7 @@
       "rule_length": "At least {count} characters",
       "rule_letters": "An uppercase and a lowercase letter",
       "rule_number": "A number",
-      "rule_special": "A special character ({chars})",
+      "rule_special": "A symbol, such as - ! ? @",
       "rule_met": "Met",
       "rule_unmet": "Pending"
     },
@@ -367,8 +378,8 @@
     "forgot_password_unavailable": "Password recovery isn't available right now. Try again later or contact your club.",
     "forgot_password_title": "Reset password",
     "forgot_password_description": "Enter your email and we will send you a link to reset your password.",
-    "forgot_password_success_title": "Link sent",
-    "forgot_password_success_body": "Check your inbox at {email}",
+    "forgot_password_success_title": "Check your email",
+    "forgot_password_success_body": "If there is an account with {email}, you will get a link. Check your spam folder too.",
     "back_to_login": "Back to sign in",
     "forgot_password_button": "Send link",
     "register_success": "Account created.",
@@ -666,6 +677,7 @@
     "mr_declared_age_confirmation_required": "Confirm the declared age before approving this request.",
     "guard_permission_denied": "You do not have permission to do this.",
     "authorization_stale": "Your permissions could not be verified with the server yet. Connect to the internet and try again.",
+    "activity_attendance_not_open": "Attendance can be recorded from the day of the activity.",
     "file_required": "Select a file.",
     "file_type_invalid": "File type not allowed. Use JPG, PNG, WebP or PDF.",
     "file_too_large": "The file exceeds the 10 MB limit.",
@@ -703,6 +715,16 @@
     "mr_approve_permission_required": "You are not allowed to approve requests. You can only verify the consent.",
     "register_email_unavailable": "We couldn't create an account with this email. If you already have an account, sign in or reset your password.",
     "auth_post_registration_not_started": "Your account has not started its initial registration yet. Sign out and sign back in; if the problem continues, contact support.",
+    "post_reg_photo_required": "The profile photo is missing. Upload it to continue.",
+    "post_reg_personal_info_incomplete": "Personal details are missing: gender, date of birth or baptism.",
+    "post_reg_emergency_contact_required": "Add at least one emergency contact to continue.",
+    "post_reg_club_not_found": "That club is no longer available. Choose another one.",
+    "post_reg_club_location_mismatch": "The club does not belong to the chosen location. Choose the country, union, local field and club again.",
+    "post_reg_class_not_eligible": "There is no class for this age in the chosen club type. Choose another club type.",
+    "post_reg_age_above_club_type": "This age is above the limit for this club type. Choose the one for this age or the Master Guides section.",
+    "post_reg_no_active_year": "There is no active ecclesiastical year yet. Let your local field know.",
+    "class_already_enrolled": "There is already an active enrollment in this class for this year.",
+    "club_role_member_requires_guide_major_section": "A Master Guide can only be a member of a Master Guides section.",
     "post_reg_not_initiated": "Your account has not started its initial registration yet. Sign out and sign back in; if the problem continues, contact support.",
     "validation_honor_requirements_incomplete": "Some requirements are still incomplete.",
     "validation_honor_missing_evidence": "A requirement is missing its evidence.",
@@ -735,7 +757,9 @@
     "class_counselor_assistant_exists": "This class already has a sub-counselor. Remove or change them before assigning someone else.",
     "class_counselor_guide_major_required": "Only people taking or holding the Master Guide class can be counselors.",
     "class_evidence_max_files_reached": "You reached the maximum number of files for this requirement.",
-    "auth_mfa_locked": "Too many wrong codes. For your security, wait a few minutes before trying again."
+    "auth_mfa_locked": "Too many wrong codes. For your security, wait a few minutes before trying again.",
+    "user_birthday_required": "This person's date of birth is missing. Add it to their profile to give them a role.",
+    "user_health_other_text_required": "Write which allergy or medicine it is"
   },
   "honors": {
     "errors": {
@@ -764,6 +788,8 @@
       "search_hint": "Search honors...",
       "all_category": "All",
       "empty": "No honors in this category",
+      "no_results": "No results for \"{query}\"",
+      "empty_all": "No honors available",
       "error_load": "Error loading honors",
       "retry": "Retry",
       "scope_all": "All",
@@ -873,8 +899,9 @@
       "external_description": "Download the form, complete it, and upload the final file with general evidence.",
       "confirm_title": "Confirm work mode",
       "confirm_message": "Confirm that you want to save this work mode for the honor.",
-      "confirm_in_app_message": "You will complete this honor inside the app. This mode will be saved and sent to the system.",
-      "confirm_external_message": "You will complete this honor outside the app. This mode will be saved and sent to the system.",
+      "confirm_in_app_message": "You will complete this honor inside the app, requirement by requirement.",
+      "confirm_external_message": "You will complete this honor outside the app and upload the form and the evidence here.",
+      "change_note": "To change it later you will have to abandon the honor and enroll again.",
       "tab_how": "How to work on it",
       "choose_title": "How do you want to complete it?",
       "continue_in_app": "Continue inside the app",
@@ -921,7 +948,10 @@
       "response_required": "Write an answer to complete this item",
       "requires_demo": "Requires demonstration",
       "requirement_evidence_button": "Add requirement evidence",
-      "requirement_evidence_count": "{count} requirement evidence file(s)",
+      "requirement_evidence_count": {
+        "one": "{count} requirement evidence file",
+        "other": "{count} requirement evidence files"
+      },
       "requirement_evidence_uploading": "Uploading evidence...",
       "requirement_evidence_success": "Requirement evidence uploaded",
       "requirement_evidence_error": "Could not upload requirement evidence",
@@ -1080,9 +1110,6 @@
       "stats_error": "Could not load statistics",
       "honor_fallback": "Honor"
     },
-    "card": {
-      "completed_label": "Completed ✓"
-    },
     "category_chip": {},
     "choice_group": {
       "complete_n_of_m": "Complete {min} of {total}",
@@ -1142,7 +1169,6 @@
       "fetch_club_sections": "Error fetching club sections"
     },
     "list": {
-      "toggle_view": "Switch view",
       "title": "Activities",
       "add": "Add",
       "today_label": "Today",
@@ -1158,7 +1184,11 @@
       "no_club": "You will see your club's activities here once the club accepts you.",
       "pending_title": "Your request is under review",
       "pending_body": "You asked to join {club} ({type}). You will see its activities here once you are accepted.",
-      "pending_body_no_type": "You asked to join {club}. You will see its activities here once you are accepted."
+      "pending_body_no_type": "You asked to join {club}. You will see its activities here once you are accepted.",
+      "show_calendar": "Show the calendar",
+      "show_list": "Show the year as a list",
+      "acting_title": "Calendar not available here",
+      "acting_body": "The club calendar isn't shown while you view a minor's profile."
     },
     "detail": {
       "delete_title": "Delete activity",
@@ -1174,7 +1204,10 @@
       "relative_today": "today",
       "relative_yesterday": "yesterday",
       "relative_days": "{count} days ago",
-      "relative_weeks": "{count} weeks ago",
+      "relative_weeks": {
+        "one": "{count} week ago",
+        "other": "{count} weeks ago"
+      },
       "join_meeting": "Join meeting",
       "type_regular": "Regular",
       "type_special": "Special",
@@ -1348,11 +1381,20 @@
       "every_days": "Repeat every (days)",
       "until_label": "Repeat until",
       "preview_loading": "Calculating dates…",
-      "preview_title": "{count} sessions",
+      "preview_title": {
+        "one": "{count} session",
+        "other": "{count} sessions"
+      },
       "preview_more": "+{count} more",
       "date_required": "Set the date of the first session.",
-      "created": "Created {count} activities.",
-      "create_many": "Create {count} activities",
+      "created": {
+        "one": "Created {count} activity.",
+        "other": "Created {count} activities."
+      },
+      "create_many": {
+        "one": "Create {count} activity",
+        "other": "Create {count} activities"
+      },
       "badge": "Series",
       "view": "View series",
       "view_body": "Show every session in this series.",
@@ -1381,6 +1423,7 @@
       "registered": "Registered",
       "of_total": " of {total}",
       "missing": "{count} missing",
+      "opens_on": "Attendance opens on {date}, the day of the activity.",
       "empty_title": "Nobody registered yet",
       "empty_body": "Scan a QR or mark by hand to get started.",
       "scan_qr": "Scan QR",
@@ -1547,7 +1590,19 @@
         "optional": "Optional",
         "allergies_empty": "Allergies",
         "diseases_empty": "Diseases",
-        "medicines_empty": "Medications"
+        "medicines_empty": "Medications",
+        "allergies_count": {
+          "one": "{count} allergy",
+          "other": "{count} allergies"
+        },
+        "diseases_count": {
+          "one": "{count} condition",
+          "other": "{count} conditions"
+        },
+        "medicines_count": {
+          "one": "{count} medication",
+          "other": "{count} medications"
+        }
       },
       "validation": {
         "complete_required": "Complete the required fields to continue"
@@ -1636,12 +1691,14 @@
         "no_diseases_toggle_helper": "Enable to indicate you have no medical conditions",
         "no_diseases_confirm_title": "Discard selection?",
         "no_diseases_confirm_content": "Pending changes will be discarded.",
-        "no_diseases_destructive_content": "This will remove your {count} saved diseases. Continue?",
+        "no_diseases_destructive_content": {
+          "one": "This will remove your saved disease. Continue?",
+          "other": "This will remove your {count} saved diseases. Continue?"
+        },
         "none_active_caption": "Disable this option to add diseases",
         "empty_registered": "No diseases registered yet",
         "edit_chip_a11y": "Edit disease",
         "remove_selection": "Remove",
-        "year_suffix": "year",
         "delete_dialog_title": "Delete Disease",
         "delete_dialog_content": "Are you sure you want to delete \"{name}\"?",
         "delete_success": "Disease deleted",
@@ -1663,7 +1720,10 @@
         "no_medicines_toggle_helper": "Enable to indicate you take no medications",
         "no_medicines_confirm_title": "Discard selection?",
         "no_medicines_confirm_content": "Pending changes will be discarded.",
-        "no_medicines_destructive_content": "This will remove your {count} saved medications. Continue?",
+        "no_medicines_destructive_content": {
+          "one": "This will remove your saved medication. Continue?",
+          "other": "This will remove your {count} saved medications. Continue?"
+        },
         "none_active_caption": "Disable this option to add medications",
         "empty_registered": "No medications registered yet",
         "edit_chip_a11y": "Edit medication",
@@ -1673,7 +1733,13 @@
         "delete_success": "Medication deleted",
         "delete_error": "Error deleting: {error}",
         "save_success": "Medications saved",
-        "load_error": "Error: {error}"
+        "load_error": "Error: {error}",
+        "other_label": "Another medicine",
+        "other_helper": "Write it if it is not on the list",
+        "other_field": "Which medicine?",
+        "other_hint": "e.g. ivy leaf syrup",
+        "other_required": "Write which medicine it is",
+        "other_add": "Add “{text}”"
       },
       "allergies": {
         "title": "Allergies",
@@ -1689,7 +1755,10 @@
         "no_allergies_toggle_helper": "Enable to indicate you have no allergies",
         "no_allergies_confirm_title": "Discard selection?",
         "no_allergies_confirm_content": "Pending changes will be discarded.",
-        "no_allergies_destructive_content": "This will remove your {count} saved allergies. Continue?",
+        "no_allergies_destructive_content": {
+          "one": "This will remove your saved allergy. Continue?",
+          "other": "This will remove your {count} saved allergies. Continue?"
+        },
         "none_active_caption": "Disable this option to add allergies",
         "empty_registered": "No allergies registered yet",
         "edit_chip_a11y": "Edit allergy",
@@ -1699,7 +1768,13 @@
         "delete_success": "Allergy deleted",
         "delete_error": "Error deleting: {error}",
         "save_success": "Allergies saved",
-        "load_error": "Error: {error}"
+        "load_error": "Error: {error}",
+        "other_label": "Another allergy",
+        "other_helper": "Write it if it is not on the list",
+        "other_field": "Which allergy?",
+        "other_hint": "e.g. loquat, golden kiwi",
+        "other_required": "Write which allergy it is",
+        "other_add": "Add “{text}”"
       }
     },
     "allergies": {
@@ -1823,6 +1898,7 @@
     },
     "state": {
       "draft_message": "It is generated on {date} with whatever you have.",
+      "draft_overdue_message": "It was due on {date}. It will be delivered automatically very soon, with whatever you have.",
       "generated_title": "Generated",
       "generated_message": "It goes to the local field on its own.",
       "submitted_message": "The local field is reviewing it; we will tell you when it is approved.",
@@ -1838,6 +1914,7 @@
       "draft_done": "You filled in the month's data",
       "draft_current": "You are filling in the month's data",
       "generated_pending": "Generated on {date}",
+      "generated_overdue": "The cut-off was {date}: it will be generated very soon",
       "generated_on": "{date} · the PDF was built",
       "submitted_pending": "Delivered on its own when the month closes",
       "submitted_on": "Delivered {date} to the local field",
@@ -1955,10 +2032,19 @@
       "delete_confirm": "Are you sure you want to delete \"{name}\"? This action cannot be undone.",
       "member_of_month": "Miembro del Mes",
       "mom_history_subtitle": "See who received the section award.",
-      "points_with_tie": "{points} pts (tied)",
-      "points": "{points} pts",
-      "members_count": "{count} members",
-      "leader_label": "Leader: {name}",
+      "points_with_tie": {
+        "one": "{points} pt (tied)",
+        "other": "{points} pts (tied)"
+      },
+      "points": {
+        "one": "{points} pt",
+        "other": "{points} pts"
+      },
+      "members_count": {
+        "one": "{count} member",
+        "other": "{count} members"
+      },
+      "leader_label": "Captain: {name}",
       "manage_unit": "Manage unit {name}",
       "action_sheet_title": "Manage unit",
       "edit_action_title": "Edit details",
@@ -1971,7 +2057,8 @@
       "delete_sheet_cancel": "Keep unit",
       "empty_title": "No units",
       "empty_subtitle": "Contact your club director\nto have a unit assigned to you.",
-      "empty_subtitle_can_create": "Create the first unit for your club.",
+      "empty_subtitle_section": "Your section has no units yet.",
+      "empty_subtitle_can_create": "Create the first unit for this section.",
       "empty_action": "Create unit"
     },
     "detail": {
@@ -1981,7 +2068,7 @@
       "save_error": "Could not save this week's points.",
       "save_success": "Weekly points saved successfully",
       "members_count": "{count} members",
-      "leader_label": "Leader: {name}",
+      "leader_label": "Captain: {name}",
       "saved_today_banner": "The weekly sheet has already been saved",
       "points_total": "{total} / {max} pts",
       "category_points": "{points}/{max}",
@@ -2001,14 +2088,19 @@
       "points_history_screen_title": "Points this year",
       "points_history_empty": "No points recorded this year yet.",
       "points_history_no_year": "There is no active ecclesiastical year.",
-      "points_history_week": "Week {week}"
+      "points_history_week": "Week {week}",
+      "points_minus": "Remove one point",
+      "points_plus": "Add one point"
     },
     "member_of_month": {
       "history_title": "Miembro del Mes — Historial",
       "empty": "No member of the month data yet.",
       "no_more_records": "No hay mas registros",
       "tie_badge": "Tied",
-      "points": "{points} puntos"
+      "points": {
+        "one": "{points} point",
+        "other": "{points} points"
+      }
     },
     "form": {
       "club_context_error": "Could not get the club context.",
@@ -2036,7 +2128,10 @@
       "pick_member": "Choose member",
       "optional": "Optional",
       "add_members": "Add members",
-      "show_remaining": "Show the other {count}",
+      "show_remaining": {
+        "one": "Show the other one",
+        "other": "Show the other {count}"
+      },
       "remove_member": "Remove {name}",
       "captain_required": "Choose a captain for the unit",
       "secretary_required": "Choose a secretary for the unit",
@@ -2060,7 +2155,7 @@
       "error_title": "We couldn't load your coordination panel",
       "error_message": "Check your connection and try again.",
       "empty_title": "You don't have any sections assigned yet",
-      "empty_body": "When clubs are assigned to you to coordinate, they will show up here. If you think one is missing, contact your administrator.",
+      "empty_body": "When clubs are assigned to you to coordinate, they will show up here. If you lead a field, a union or a division, your work is in the web panel.",
       "section_error": "We couldn't load this section.",
       "scope": {
         "clubs_one": "{count} club",
@@ -2247,7 +2342,8 @@
         "submitted": "Delivered",
         "pending": "Pending",
         "overdue": "Overdue",
-        "not_due": "In progress"
+        "not_due": "In progress",
+        "not_expected": "No report due"
       },
       "errors": {
         "fetch_compliance": "Could not load report compliance",
@@ -2348,12 +2444,11 @@
     "list": {
       "empty": "You have no assigned classes",
       "title": "My classes",
-      "enroll_tooltip": "Enroll previous class",
+      "enroll_tooltip": "Enroll in a class",
       "error_loading": "Error loading classes",
       "certifications_chip_title": "Certifications",
       "certifications_chip_subtitle": "All certifications",
       "section_current": "Current class",
-      "enroll_cta": "Enroll in another class",
       "catalog_chip_title": "Classes by club",
       "catalog_chip_subtitle": "All clubs and ages",
       "section_explore": "Explore",
@@ -2361,8 +2456,17 @@
       "current_a11y": "{name}. {status}. {percent} percent"
     },
     "enroll_sheet": {
-      "title": "Enroll previous class",
-      "subtitle": "Select a class you have already completed"
+      "year_unknown": "We couldn't determine the current ecclesiastical year",
+      "year_label": "Ecclesiastical year:",
+      "load_error": "We couldn't load the classes",
+      "empty": "There are no classes in the catalog",
+      "pick": "Choose a class",
+      "submit": "Enroll",
+      "sign_in": "Sign in to enroll in a class",
+      "already_enrolled": "You are already enrolled in this class",
+      "success": "You enrolled in “{name}”",
+      "title": "Enroll in a class",
+      "subtitle": "The classes of your club come first"
     },
     "teaching_scope": {
       "context_error_title": "We could not resolve your section",
@@ -2561,7 +2665,9 @@
       "free": "Free",
       "adventurers": "Adventurers",
       "pathfinders": "Pathfinders",
-      "master_guides": "Master Guides"
+      "master_guides": "Master Guides",
+      "per_member_unit": "per member",
+      "per_member": "{cost} per member"
     },
     "list": {
       "title": "Camporees",
@@ -2751,16 +2857,34 @@
       "select_members_button": "Select members",
       "modify_selection_button": "Edit selection",
       "selection_title": "Selected members",
-      "selection_count": "{count} selected",
-      "selection_loading": "{count} members selected",
+      "selection_count": {
+        "one": "{count} selected",
+        "other": "{count} selected"
+      },
+      "selection_loading": {
+        "one": "{count} member selected",
+        "other": "{count} members selected"
+      },
       "selected_empty_title": "No members selected yet",
       "selected_empty_subtitle": "Open the club list to choose one or more attendees.",
-      "selected_more": "+ {count} more members",
-      "register_button_count": "Register {count} members",
-      "success_many": "{count} members registered successfully",
+      "selected_more": {
+        "one": "+ {count} more member",
+        "other": "+ {count} more members"
+      },
+      "register_button_count": {
+        "one": "Register {count} member",
+        "other": "Register {count} members"
+      },
+      "success_many": {
+        "one": "{count} member registered successfully",
+        "other": "{count} members registered successfully"
+      },
       "partial_success": "{success} registered; {failed} could not be registered.",
       "already_selected": "The selected members were already enrolled.",
-      "already_registered_hint": "{count} members already appear enrolled or under validation.",
+      "already_registered_hint": {
+        "one": "{count} member already appears enrolled or under validation.",
+        "other": "{count} members already appear enrolled or under validation."
+      },
       "picker_title": "Select members",
       "picker_subtitle": "Choose attendees from the active club. Already enrolled members are marked.",
       "search_hint": "Search by name...",
@@ -2820,6 +2944,12 @@
       },
       "score_row_semantics": "Enter score for {club} in {event}",
       "score_row_action": "Score",
+      "opens_at": "Opens {date}",
+      "opens_at_notice": "Scoring opens when the event starts: {date}. Until then you can review the criteria.",
+      "official_row_action": "View score",
+      "official_row_semantics": "View score for {club} in {event}",
+      "rubric_row_action": "View criteria",
+      "rubric_row_semantics": "View criteria for {club} in {event}",
       "no_primary_assignments": "You do not have primary judge evaluations.",
       "no_primary_assignments_hint": "Assistant judges can support evaluation, but only the primary judge submits the official score.",
       "assignments_error": "Could not load your assignments.",
@@ -2844,7 +2974,10 @@
       "score_saved": "Official score submitted.",
       "score_save_failed": "Could not submit the score.",
       "no_rubrics": "This event has no active rubrics.",
-      "rubrics_error": "Could not load rubrics."
+      "rubrics_error": "Could not load rubrics.",
+      "confirm_title": "Submit the official score?",
+      "confirm_body": "You are about to record {total} of {maxTotal} points. The club will see it as its official result.",
+      "confirm_action": "Submit"
     },
     "section_registration": {
       "semantics": "Section registration status",
@@ -2965,6 +3098,8 @@
       "amount_hint": "0",
       "amount_required": "Enter the amount",
       "amount_invalid": "Invalid amount",
+      "amount_helper": "Whole pesos, no cents.",
+      "amount_whole_only": "Enter the amount in whole pesos, without cents.",
       "category_label": "Category",
       "category_hint": "Select a category",
       "category_required": "Select a category",
@@ -3176,11 +3311,20 @@
       "assigned_role": "Role assigned: {role}",
       "assign_error": "Error assigning role. Please try again.",
       "title": "Assign Role",
+      "current_roles_title": "Roles in this section",
+      "remove_action": "Remove",
+      "remove_semantics": "Remove the role {role}",
+      "remove_title": "Remove the role {role}?",
+      "remove_message": "{name} will no longer hold this role. If it is all they have in the section, they will no longer appear in the member list.",
+      "remove_confirm": "Remove role",
+      "removed_role": "Role removed: {role}",
+      "remove_error": "The role couldn't be removed. Please try again.",
       "current_role": "Current role: {role}",
       "save_button": "Save Role",
       "blocked_guide_major_required": "Requires being enrolled or invested as a Master Guide",
       "blocked_member_in_guide_major_section": "A Master Guide cannot be a member in this section",
-      "consent_not_verified": "You can't assign a role to this minor yet: their guardian's consent isn't verified."
+      "consent_not_verified": "You can't assign a role to this minor yet: their guardian's consent isn't verified.",
+      "blocked_birthday_required": "Their date of birth is missing. Add it to their profile to give them a role."
     },
     "filter_bar": {
       "search_hint": "Search by name...",
@@ -3197,6 +3341,8 @@
       }
     },
     "requests": {
+      "group_transfers": "Club transfers",
+      "transfer_from": "Coming from {club}",
       "group_ready": "Ready to approve",
       "group_review": "Review the guardian's form",
       "group_waiting": "Waiting for the guardian",
@@ -3223,7 +3369,12 @@
       "guardian_primary": "Primary guardian",
       "guardian": "Guardian",
       "custody": "Club custody",
-      "view_profile": "View profile"
+      "view_profile": "View profile",
+      "status_no_form": "Form missing",
+      "add_form": "Upload form",
+      "member_form_uploaded": "Already a member · form to review",
+      "member_no_form": "Already a member · form missing",
+      "member_consent_only": "Already a member · the guardian's form is not verified yet"
     },
     "join_request": {
       "reject": "Reject",
@@ -3262,7 +3413,10 @@
       "blocked": "Not eligible",
       "submit_button": "Enroll for {period}",
       "submit_button_no_period": "Enroll selected",
-      "success": "{count} enrolled",
+      "success": {
+        "one": "{count} enrolled",
+        "other": "{count} enrolled"
+      },
       "success_partial": "{enrolled} enrolled. {blocked} blocked. {failed} failed.",
       "empty_title": "No one pending enrollment",
       "empty_subtitle": "Everyone in this section is already enrolled this year.",
@@ -3342,7 +3496,15 @@
       "kind_rejected": "Blocked",
       "kind_pending": "Pending",
       "panel_missing_msg_verify_only": "Once it is uploaded you can review and verify it here.",
-      "evidence_row_title": "Consent form"
+      "evidence_row_title": "Consent form",
+      "return_action": "Return form",
+      "return_title": "Return the form?",
+      "return_message": "The guardian of {name} will get your reason and must upload another form.",
+      "return_reason_label": "Reason (required)",
+      "return_reason_hint": "E.g. The guardian's signature is not visible",
+      "return_confirm": "Return form",
+      "returned_toast": "Form returned. We notified the guardian.",
+      "verified_member_toast": "Consent for {name} verified."
     },
     "create_minor": {
       "entry": "Register a minor",
@@ -3484,7 +3646,8 @@
         "chip_missing": "No certificate",
         "notice_missing": "They do not have an approved counseling certificate yet",
         "reason_missing": "Counseling certificate missing"
-      }
+      },
+      "birthday_missing": "Date of birth missing"
     }
   },
   "certifications": {
@@ -3903,7 +4066,7 @@
       "select_date": "Select date",
       "categories_error": "Could not load categories",
       "evidence_hint": "Add 1 to 3 clear photos of the item.",
-      "evidence_count": "{count}/3 evidences",
+      "evidence_count": "{count}/3 photos",
       "evidence_required": "Add at least one item photo",
       "evidence_limit": "You can attach up to 3 photos",
       "evidence_pick_error": "Could not select the photo",
@@ -3961,6 +4124,7 @@
       "get_members": "Error loading the club's insurance"
     },
     "status": {
+      "expired": "Expired",
       "covered": "Insured",
       "in_order": "In an order",
       "in_review": "In review",
@@ -4324,6 +4488,14 @@
     }
   },
   "notifications": {
+    "foreground": {
+      "fallback_title": "New notification",
+      "now": "Now · {source}",
+      "view": "View",
+      "open_semantic": "View notification: {title}",
+      "achievement_title": "New achievement unlocked",
+      "achievement_view": "View achievement"
+    },
     "errors": {
       "no_permission": "You do not have permission to view notifications",
       "get_history": "Error fetching notification history",
@@ -4349,9 +4521,21 @@
       "detail_sent_by": "Sent by",
       "detail_accept": "Accept",
       "detail_open_reports": "Go to Reports",
-      "recognized_count": "{count} recognized",
-      "recognized_in": "{count} recognized in {section}",
-      "recognized_points": "{points} points",
+      "detail_open_transfer": "See my club change",
+      "detail_open_honors": "See my honors",
+      "detail_open_family": "Go to My family",
+      "recognized_count": {
+        "one": "{count} recognized",
+        "other": "{count} recognized"
+      },
+      "recognized_in": {
+        "one": "{count} recognized in {section}",
+        "other": "{count} recognized in {section}"
+      },
+      "recognized_points": {
+        "one": "{points} point",
+        "other": "{points} points"
+      },
       "type_direct": "Direct",
       "type_broadcast": "Broadcast",
       "type_club": "Club",
@@ -4383,10 +4567,16 @@
       "team": "Team",
       "field": "Field",
       "notice": "Notice"
+    },
+    "permission": {
+      "title": "Hear about it in time",
+      "body": "We will let you know when your honors are approved, when there are new activities or when your club needs something from you. Your phone will ask for permission.",
+      "continue": "Continue"
     }
   },
   "achievements": {
     "errors": {
+      "load_mine": "We couldn't load your achievements",
       "fetch_achievements": "Failed to fetch achievements catalog",
       "fetch_user_achievements": "Failed to fetch user achievements",
       "fetch_categories": "Failed to fetch achievement categories"
@@ -4409,7 +4599,10 @@
       "detail_progress": "Progress",
       "detail_collection": "Collection",
       "detail_streak": "Streak",
-      "detail_points": "{points} points",
+      "detail_points": {
+        "one": "{points} point",
+        "other": "{points} points"
+      },
       "detail_locked": "Locked",
       "detail_locked_requires": "Earn “{name}” first.",
       "detail_locked_generic": "Earn another achievement first.",
@@ -4805,8 +4998,8 @@
       "action_manage": "Manage",
       "blood_type": "Blood type",
       "blood_type_unset": "No blood type on file",
-      "blood_type_select_title": "Select your blood type",
-      "blood_type_select_subtitle": "This shows on your digital credential and is useful in case of emergency.",
+      "blood_type_select_title": "Select the blood type",
+      "blood_type_select_subtitle": "This shows on the digital credential and is useful in case of emergency.",
       "blood_type_updated": "Blood type updated to {value}",
       "blood_type_update_failed": "Could not update blood type",
       "severity": {
@@ -4876,7 +5069,8 @@
       "empty": {
         "add_contact_cta": "Add first one",
         "no_blood": "No blood type registered · tap to complete"
-      }
+      },
+      "blood_type_unknown": "I don't know, leave it for later"
     },
     "settings": {
       "change_password_dialog_title": "Change password",
@@ -5053,13 +5247,13 @@
       "get_summary": "Error fetching dashboard summary",
       "get_pending": "Error fetching the dashboard pending items"
     },
-    "load_null_error": "Could not load the dashboard",
+    "load_null_error": "We couldn't load your home",
     "guardian_no_club": {
       "title": "Your account is ready",
       "subtitle": "You are set up as a guardian without a club of your own. From My family you can view and manage your dependents and act on their behalf.",
       "family_action": "Go to My family"
     },
-    "load_error": "Error loading the dashboard",
+    "load_error": "We couldn't load your home",
     "pending_state": {
       "title": "Request sent",
       "body": "Your request to join the club has been sent. The club director will review it soon. In the meantime, you can record your personal formation from your profile.",
@@ -5102,6 +5296,7 @@
       "evidence_folder": "Annual Evidence Folder",
       "camporees": "Camporees",
       "camporee_judge": "Score camporee",
+      "camporee_judge_subtitle": "Score the sections assigned to you",
       "finances": "Finances",
       "units": "Units",
       "grouped_class": "Group Class",
@@ -5111,8 +5306,8 @@
       "resources": "Resources",
       "reports": "Reports",
       "club_rankings": "Annual progress",
-      "my_ranking": "My ranking",
-      "section_ranking": "Section ranking",
+      "my_ranking": "My annual progress",
+      "section_ranking": "Section progress",
       "materials": "Orders",
       "authorizations": "Authorizations",
       "group_club": "Club",
@@ -5212,7 +5407,8 @@
       "free_insurance_count": {
         "one": "{} insurance to pass on",
         "other": "{} insurances to pass on"
-      }
+      },
+      "offline": "We could not check your pending tasks."
     }
   },
   "domain": {
@@ -5258,6 +5454,7 @@
   },
   "core": {
     "validators": {
+      "field_required": "Enter your {field}",
       "email_required": "Email is required",
       "email_invalid": "Please enter a valid email",
       "password_required": "Password is required",
@@ -5266,8 +5463,7 @@
       "password_uppercase": "Password must include at least one uppercase letter",
       "password_lowercase": "Password must include at least one lowercase letter",
       "password_number": "Password must include at least one number",
-      "password_special": "Password must include at least one special character (@ $ ! % * ? &)",
-      "password_first_char": "Password must start with a letter, a number or a special character (@ $ ! % * ? &)",
+      "password_special": "Password must include at least one symbol, such as - ! ? @",
       "confirm_password_required": "Please confirm your password",
       "passwords_mismatch": "Passwords do not match",
       "name_required": "Name is required",
@@ -5333,7 +5529,10 @@
         "one": "1 file uploaded",
         "other": "{} files uploaded"
       },
-      "done_body": "They are saved. Continue to send them for review.",
+      "done_body": {
+        "one": "It is saved. Continue to send it for review.",
+        "other": "They are saved. Continue to send them for review."
+      },
       "failed_body": "Check your connection and try again.",
       "partial_title": {
         "one": "1 file didn't upload",
@@ -5621,9 +5820,9 @@
   },
   "rankings": {
     "my_ranking": {
-      "title": "My ranking",
+      "title": "My annual progress",
       "composite_score": "Composite score",
-      "pending": "Ranking pending",
+      "pending": "Progress pending",
       "rank_of": "#{position} of {total}",
       "rank_position": "#{position}",
       "section_label": "Section: {name}",
@@ -5632,7 +5831,7 @@
       "nudge_camporee": "Participate in upcoming camporees to earn points."
     },
     "section_ranking": {
-      "title": "Section ranking",
+      "title": "Section progress",
       "subtitle": "Progress record",
       "subtitle_with_year": "Progress record — {year}",
       "invalid_section": "Invalid section",
@@ -5645,7 +5844,10 @@
       "score_unavailable": "score unavailable",
       "section_unknown": "Unnamed section",
       "member_semantics": "Position {position}, {name}, section {section}, score {score}",
-      "header_semantics": "{count} ranked members for {year}"
+      "header_semantics": {
+        "one": "{count} ranked member for {year}",
+        "other": "{count} ranked members for {year}"
+      }
     },
     "annual_progress": {
       "title": "Annual progress",
@@ -5654,7 +5856,7 @@
       "components_title": "Where your points come from",
       "component_points": "{earned} / {max} pts",
       "pending": {
-        "empty": "There are no critical pending items for this ranking.",
+        "empty": "There are no critical pending items for annual progress.",
         "group_title": "To deliver",
         "overdue_since": "Overdue since {date}",
         "due_delivery": "To deliver · due {date}",
@@ -5716,7 +5918,7 @@
     "club_rankings": {
       "title": "Annual progress",
       "header_title": "Clubs by local field",
-      "header_body": "Compares clubs in your local field by club type during {year}. This is an institutional ranking; it does not replace member of the month.",
+      "header_body": "Compares clubs in your local field by club type during {year}. Annual progress is institutional; it does not replace member of the month.",
       "clubs_ranked": "Ranked clubs",
       "best_score": "Best score",
       "score": "Score",
@@ -5727,22 +5929,22 @@
       "no_award_yet": "No category yet",
       "club_semantics": "Position {position}, club {club}, score {score}",
       "errors": {
-        "get_rankings": "We could not load club rankings"
+        "get_rankings": "We could not load the annual progress of the clubs"
       }
     },
     "empty_state": {
-      "unavailable_title": "Ranking unavailable",
-      "unavailable_subtitle": "Your director can enable ranking visibility when ready.",
+      "unavailable_title": "Annual progress unavailable",
+      "unavailable_subtitle": "Your director can make annual progress visible when ready.",
       "no_data_title": "No data yet",
-      "no_data_subtitle": "Your ranking is calculated automatically. Check back later.",
-      "not_configured_title": "Ranking not configured yet",
-      "not_configured_subtitle": "Your local field hasn't set up the annual ranking for this year yet. Check back later.",
+      "no_data_subtitle": "Your annual progress is calculated automatically. Check back later.",
+      "not_configured_title": "Annual progress not set up yet",
+      "not_configured_subtitle": "Your local field hasn't set up annual progress for this year yet. Check back later.",
       "network_error_title": "No connection",
-      "network_error_subtitle": "We could not load your ranking.",
-      "no_members_title": "No rankings yet",
-      "no_members_subtitle": "Rankings are calculated automatically every 24 h. Classes and camporees for the year must already be recorded.",
+      "network_error_subtitle": "We could not load your annual progress.",
+      "no_members_title": "No annual progress yet",
+      "no_members_subtitle": "Annual progress is calculated automatically every 24 h. Classes and camporees for the year must already be recorded.",
       "unauthorized_title": "Access restricted",
-      "unauthorized_subtitle": "You do not have permission to view this section's ranking. Ask your director.",
+      "unauthorized_subtitle": "You do not have permission to view this section's annual progress. Ask your director.",
       "retry": "Retry"
     },
     "signals": {
@@ -5764,7 +5966,10 @@
       "investiture_status": "Status: {status}",
       "camporee_participated": "Participated in camporee",
       "camporee_not_participated": "Did not participate in camporee",
-      "camporee_total": "{total} camporee(s) available",
+      "camporee_total": {
+        "one": "{total} camporee available",
+        "other": "{total} camporees available"
+      },
       "weight_pct": "{pct}%",
       "overview_title": "How it is calculated",
       "formula_hint": "The score combines class, investiture, and camporees using the weights configured for the year.",
@@ -5849,7 +6054,10 @@
       "eligible_hint_camporee": "Only active members with valid insurance who are not already registered are shown.",
       "no_eligible": "No eligible members",
       "unavailable": "Payment orders are not enabled in your local field",
-      "total_label": "Total ({count} selected)",
+      "total_label": {
+        "one": "Total ({count} selected)",
+        "other": "Total ({count} selected)"
+      },
       "submit": "Issue order",
       "success": "Order issued successfully",
       "held_title": "Already in an order",
@@ -5985,7 +6193,10 @@
       "qty": "Quantity",
       "continue": "Review order",
       "no_lines": "Add at least one item",
-      "lines_count": "{count} item(s)"
+      "lines_count": {
+        "one": "{count} item",
+        "other": "{count} items"
+      }
     },
     "review": {
       "title": "Review order",
@@ -6070,6 +6281,7 @@
       "qty": "Quantity",
       "add": "Add",
       "add_item": "Add supply",
+      "update_qty": "Update quantity",
       "add_hint": "Choose day, slot, and product",
       "save": "Save",
       "submit": "Submit plan",
@@ -6080,6 +6292,8 @@
       "payment_title": "Payment order",
       "payment_due": "Amount due",
       "payment_estimated": "Estimated",
+      "payment_done": "Paid",
+      "payment_refund_due": "To be refunded",
       "payment_pending_folio": "The folio is issued when you submit the plan.",
       "day_index": "Day {day}",
       "day_empty": "No supplies this day",
@@ -6143,12 +6357,16 @@
       "low_stock": "Low stock",
       "out_of_stock": "Out of stock",
       "empty": "No materials found",
-      "load_more": "Load more"
+      "load_more": "Load more",
+      "empty_hint": "Your local field has not published materials in this list yet. Ask your field when they will be available.",
+      "no_results": "No results for \"{query}\"",
+      "no_matches": "Nothing matches these filters",
+      "no_results_hint": "Try another word or remove the filters."
     },
     "history": {
       "title": "Orders",
       "empty_title": "No orders",
-      "empty_subtitle": "Orders you place will show up here.",
+      "empty_subtitle": "Your section's orders will show up here.",
       "error_title": "Couldn't load order history",
       "no_folio": "No folio",
       "group_cancelled": "Cancelled",
@@ -6207,7 +6425,7 @@
       "order_sent": "Order sent",
       "order_sent_folio": "Order {folio} sent",
       "view_order": "View order",
-      "pickup_detail": "No cost · we tell you when it is ready",
+      "pickup_detail": "No cost · you will see here when it is ready",
       "ship_detail": "{cost} · the local field arranges the details after approval",
       "free": "No cost",
       "confirm_total": "Confirm order · {total}"
@@ -6216,6 +6434,9 @@
       "default_name": "Receipt"
     },
     "order": {
+      "line_partial": "{available} of {qty} × {price}",
+      "requested_by": "Ordered by {name}",
+      "requester_unknown": "Whoever placed the order",
       "title": "Order details",
       "products": "Products",
       "totals": "Totals",
@@ -6279,6 +6500,9 @@
       "source_file": "Choose a file"
     },
     "state": {
+      "approved_message_other": "{name} has to pay {total} and upload the receipt.",
+      "hint_approved_current_other": "Payment and receipt are missing",
+      "receipt_rejected_message_other": "{name} has to upload a new one.",
       "hint_paid_next": "We validate your payment and prepare the order",
       "reviewing_payment_message": "The local field is checking your receipt; it usually takes 1 or 2 days.",
       "panel_hint": "Shows every state",
@@ -6289,7 +6513,7 @@
       "hint_review_done": "The local field reviewed your order",
       "step_of": "Step {current} of {total}",
       "hint_delivered_pickup": "You pick it up at the local field",
-      "reviewing_payment": "Reviewing your payment",
+      "reviewing_payment": "Payment under review",
       "sheet_title": "Order states",
       "kind_pending": "Pending",
       "delivered": "Delivered",
@@ -6302,7 +6526,7 @@
       "cancelled_message": "This order was cancelled.",
       "kind_done": "Done",
       "hint_approved_current": "Pay and upload your receipt",
-      "review_message": "The local field is reviewing your order. We will let you know when it is approved.",
+      "review_message": "The local field is reviewing your order. You will see the approval here.",
       "hint_delivered_ship": "We ship it to the club",
       "step_paid": "Paid: being prepared",
       "review_short": "In review",
@@ -6637,6 +6861,31 @@
     }
   },
   "master_honors": {
+    "profile": {
+      "section": "Master honors",
+      "count_one": "Master honor",
+      "count_other": "Master honors",
+      "empty": "You have no master honors yet",
+      "load_error": "We couldn't load your master honors",
+      "awarded_on": "Awarded: {date}",
+      "revoked_on": "Revoked: {date}",
+      "recovered_on": "Recovered: {date}",
+      "current": "Valid"
+    },
+    "change": {
+      "awarded_title_one": "A new master honor for your sash!",
+      "awarded_title_other": "New master honors for your sash!",
+      "recovered_title_one": "Master honor valid again",
+      "recovered_title_other": "Master honors valid again",
+      "not_current_title_one": "This master honor needs review",
+      "not_current_title_other": "Master honors to review",
+      "awarded_body_one": "Your sash now has “{name}”.",
+      "awarded_body_other": "Your sash now has:",
+      "recovered_body_one": "“{name}” counts towards your progress again.",
+      "recovered_body_other": "These master honors count towards your progress again:",
+      "not_current_body_one": "“{name}” needs changes to be valid again.",
+      "not_current_body_other": "These master honors need changes to be valid again."
+    },
     "load_error_title": "We couldn't load the master honors",
     "load_error_body": "Please try again in a few seconds.",
     "title": "Master honors",
@@ -6735,7 +6984,7 @@
       "send_cta": "Send for authorization ({count})",
       "send_closed": "Sending closed",
       "footer_pastor": "District pastor: {name}",
-      "footer_pastor_generic": "The district pastor will review them.",
+      "footer_pastor_generic": "Your district has no assigned pastor: the Field will review them.",
       "remove_action": "Withdraw",
       "remove_title": "Withdraw from the request",
       "remove_body": "{name} is no longer awaiting authorization. No email is sent.",
@@ -6753,14 +7002,17 @@
       "sheet": {
         "present_title": "Send {count} for authorization",
         "reviewer": "{name} will review them.",
-        "reviewer_generic": "The district pastor will review them.",
+        "reviewer_generic": "Your district has no assigned pastor: the Field will review them.",
         "progress_locked": "While they wait, their progress is locked.",
         "date_label": "Investiture date",
         "window_hint": "Within the Field window ({start} – {end})",
         "people_label": "People",
         "confirm_present": "Send",
         "change_date_title": "Change date",
-        "people": "{count} people selected",
+        "people": {
+          "one": "{count} person selected",
+          "other": "{count} people selected"
+        },
         "previous_date": "The request's current date: {date}.",
         "window_range": "You can choose a date between {start} and {end}.",
         "date_required": "Choose the investiture date to continue.",
@@ -6770,9 +7022,11 @@
         "sent_on": "sent on {date}",
         "change_date": "Change date",
         "authorizer": "Authorized by",
-        "authorizer_generic": "The district pastor",
+        "authorizer_generic": "The Field (your district has no assigned pastor)",
         "remove": "Withdraw from the request"
-      }
+      },
+      "rejected_before": "Rejected before",
+      "rejected_on": "Rejected on {date}"
     },
     "pastor": {
       "one": "Pr. {name}",
@@ -7008,6 +7262,7 @@
       "pending": "Consent pending",
       "verified": "Consent verified",
       "missing": "Signed form missing",
+      "returned": "Form returned",
       "in_review": "Form in review",
       "step": "Step {step} of {total} · See every state",
       "all_states": "Shows every state",
@@ -7072,6 +7327,7 @@
       "primary": "Primary",
       "custodian": "Club custody",
       "consent_pending": "There is no verified signed form yet. The club director will verify it.",
+      "consent_returned": "The club returned it: “{reason}”. Upload a new one.",
       "consent_form_uploaded": "Signed form uploaded. Waiting for the director's verification.",
       "consent_verified": "The director verified the consent.",
       "invite": "Invite another guardian",
@@ -7092,7 +7348,7 @@
       "removed": "Guardian removed",
       "left": "You stopped managing {name}'s profile.",
       "form_title": "Consent form",
-      "form_hint": "Print and sign the club form, then upload it here as a photo or PDF. The club director will verify it.",
+      "form_hint": "Ask your club for the printed form, sign it and upload it here as a photo or PDF. The club director will verify it.",
       "form_view": "View uploaded form",
       "form_uploaded_toast": "Form uploaded. Waiting for the director's verification.",
       "code_subtitle": "Whoever gets it enters it in My family → I have a code."
@@ -7105,7 +7361,7 @@
     },
     "link": {
       "title": "Link code",
-      "intro": "Enter the code shared with you by the other guardian or the club director.",
+      "intro": "Enter the code shared with you by another guardian, the club director or the teen.",
       "code_label": "Code",
       "code_hint": "XXXX-XXXX",
       "code_required": "Enter the code",
@@ -7153,7 +7409,7 @@
         "email_hint": "{name}'s email address",
         "password_label": "Password",
         "confirm_label": "Confirm password",
-        "password_policy": "At least 12 characters, with an uppercase letter, a lowercase letter, a number and a symbol (@ $ ! % * ? &).",
+        "password_policy": "At least 12 characters, with an uppercase letter, a lowercase letter, a number and a symbol (for example - ! ? @).",
         "password_note": "You choose the password and give it to {name}. You can change it whenever you want.",
         "activate": "Turn on access",
         "result_title": "Access turned on",
@@ -7280,7 +7536,7 @@
       "add_title": "Register a minor",
       "add_subtitle": "Under 13, in your care",
       "code_title": "I have a code",
-      "code_subtitle": "Shared by another guardian or the director",
+      "code_subtitle": "Shared by another guardian, the director or the teen",
       "spots_left": {
         "one": "{} spot left",
         "other": "{} spots left"
@@ -7619,8 +7875,8 @@
         "short": "Folders"
       },
       "requests": {
-        "title": "Transfers and assignments",
-        "description": "Review transfers and roles between clubs",
+        "title": "Transfers",
+        "description": "Review transfers between clubs",
         "pending": "{} to review",
         "short": "Transfers"
       },
@@ -7700,55 +7956,38 @@
       "reject_heading": "Reject {}'s enrollment"
     },
     "requests": {
-      "title": "Transfers and assignments",
-      "kind_transfers": "Transfers",
-      "kind_assignments": "Roles",
+      "title": "Transfers",
       "filter_decided": "Resolved",
       "transfer_summary": "From {} to {}",
-      "assignment_summary": "{} at {}",
       "unknown_club": "unnamed club",
-      "unknown_role": "Role",
       "approved": "Approved",
-      "approved_by": "Approved by {}",
       "rejected": "Rejected",
-      "rejected_by": "Rejected by {}",
       "empty_pending_transfers_title": "No transfers to review",
-      "empty_pending_assignments_title": "No assignments to review",
       "empty_pending_body": "When a club requests one, it will show up here.",
       "empty_decided_body": "Approved and rejected requests will show up here.",
       "error_title": "Requests could not be loaded",
       "error_message": "Check your connection and try again.",
       "sheet_transfer": "Transfer request",
-      "sheet_assignment": "Role request",
-      "request_title": "Request",
-      "from": "From",
-      "to": "To",
-      "reason": "Reason",
-      "role": "Role",
-      "club": "Club",
-      "requested_by": "Requested by",
-      "created_at": "Date",
       "review_title": "Review",
       "reviewed_by": "Reviewed by",
       "reviewed_at": "Resolved",
       "review_comment": "Comment",
       "approve_transfer_title": "Approve transfer",
       "reject_transfer_title": "Reject transfer",
-      "approve_assignment_title": "Approve assignment",
-      "reject_assignment_title": "Reject assignment",
       "comment_label": "Comment (optional)",
       "comment_hint_approve": "Add a note if needed",
       "comment_hint_reject": "Explain the reason to the requester",
       "approved_toast": "Request approved",
       "rejected_toast": "Request rejected",
       "error_already_reviewed": "This request was already resolved.",
-      "error_slot_limit": "The club has already filled every slot for that role.",
       "group_to_review": "To review",
       "group_resolved": "Recently resolved",
       "empty_decided_title": "No resolved requests",
+      "from_roles_notice": "{name} holds a role in the section they are leaving: {roles}. If you approve, the role moves with them and becomes vacant there.",
       "move_title": "Club change",
       "move_to": "Change to",
-      "reason_of": "{}'s reason"
+      "reason_of": "{}'s reason",
+      "comment_label_required": "Reason (required)"
     },
     "folders": {
       "title": "Annual folders",
@@ -7905,7 +8144,10 @@
       "honors_approved": "Approved honors",
       "classes_sheet_title": "Enrollments by class",
       "reports_box_title": "Reports for {}",
-      "reports_box_caption": "{} of {} sections",
+      "reports_box_caption": {
+        "one": "{} of {} section",
+        "other": "{} of {} sections"
+      },
       "legend_delivered": "Delivered {}",
       "legend_undelivered": "Not delivered {}",
       "figure_clubs": "Operating clubs",
@@ -7947,7 +8189,6 @@
       "year_title": "In numbers",
       "active_members": "Active members",
       "invested": "Invested this year",
-      "pending_requests": "Pending role requests",
       "attendance": "Average attendance",
       "overview_unavailable": "Could not load the club figures. Pull down to try again.",
       "sections_title": "Sections",
@@ -7961,7 +8202,6 @@
       "events_title": "Upcoming activities",
       "inactive_title": "Inactive club",
       "inactive_body": "It has no active sections this year. The local field reactivates it from the web panel.",
-      "pending_roles": "Roles to approve",
       "facts_title": "Club details"
     },
     "reports": {
