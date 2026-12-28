@@ -17,6 +17,7 @@ import '../../features/monthly_reports/presentation/providers/monthly_reports_pr
 import '../../features/notifications/presentation/providers/notifications_providers.dart';
 import '../../features/notifications/presentation/providers/unread_notifications_count_provider.dart';
 import '../../features/post_registration/presentation/providers/post_registration_providers.dart';
+import '../../features/profile/presentation/providers/profile_providers.dart';
 import '../../features/rankings/presentation/providers/annual_ranking_progress_provider.dart';
 import '../../features/rankings/presentation/providers/club_ranking_provider.dart';
 import '../../features/rankings/presentation/providers/member_breakdown_provider.dart';
@@ -81,6 +82,8 @@ final Map<String, ProviderOrFamily> profileScopedKeepAliveEntries = {
   'monthlyReportPdfProvider': monthlyReportPdfProvider,
   // Post-registro (el keepAlive se llama dentro del notifier)
   'CompletionStatusNotifier': completionStatusProvider,
+  // Perfil (el keepAlive se llama dentro del notifier)
+  'ProfileNotifier': profileNotifierProvider,
   // Rankings: la respuesta depende de quién pregunta (RBAC del servidor)
   'annualRankingProgressProvider': annualRankingProgressProvider,
   'clubRankingsProvider': clubRankingsProvider,

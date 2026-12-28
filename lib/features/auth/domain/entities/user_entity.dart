@@ -101,6 +101,9 @@ class UserEntity extends Equatable {
     this.onboardingMode = OnboardingMode.club,
   });
 
+  /// Género que mandó `/auth/me`. Nulo en una sesión restaurada sin red.
+  String? get gender => metadata?['gender'] as String?;
+
   /// Copia con otro [principal]. Todo lo demás se conserva.
   UserEntity withPrincipal(PrincipalInfo? newPrincipal) => UserEntity(
         id: id,

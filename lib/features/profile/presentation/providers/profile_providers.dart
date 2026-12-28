@@ -60,6 +60,10 @@ class ProfileNotifier extends AsyncNotifier<UserDetail?> {
     );
     if (userId == null) return null;
 
+    // Ninguna pantalla fija lo observa: quien lo lee con `ref.read` (tarjeta
+    // virtual) lo perdería a media petición, y cada visita volvería a pedirlo.
+    final link = ref.keepAlive();
+
     // Obtener el perfil completo del usuario
     final result = await ref.read(getUserProfileProvider)(
       GetUserProfileParams(userId: userId),
@@ -67,7 +71,11 @@ class ProfileNotifier extends AsyncNotifier<UserDetail?> {
     );
 
     return result.fold(
-      (failure) => null,
+      (failure) {
+        // Sin perfil no hay nada que conservar: la siguiente visita reintenta.
+        link.close();
+        return null;
+      },
       (profile) => profile,
     );
   }

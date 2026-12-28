@@ -23,6 +23,18 @@ class _NullProfileNotifier extends ProfileNotifier {
   Future<UserDetail?> build() async => null;
 }
 
+class _CountingProfileNotifier extends ProfileNotifier {
+  _CountingProfileNotifier(this.onLoad);
+
+  final void Function() onLoad;
+
+  @override
+  Future<UserDetail?> build() async {
+    onLoad();
+    return null;
+  }
+}
+
 UserEntity _user({
   required List<AuthorizationGrant> assignments,
   String? activeAssignmentId = 'a-1',
@@ -138,6 +150,29 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(BottomSheet), findsOneWidget);
       handle.dispose();
+    });
+
+    testWidgets('never loads the profile, not even when the sheet opens',
+        (tester) async {
+      var profileLoads = 0;
+      final user = _user(assignments: const [_active, _other]);
+      await tester.pumpWidget(
+        testProviderScope(
+          overrides: [
+            authNotifierProvider.overrideWith(() => _FakeAuthNotifier(user)),
+            profileNotifierProvider.overrideWith(
+              () => _CountingProfileNotifier(() => profileLoads++),
+            ),
+          ],
+          child: const MaterialApp(home: Scaffold(body: DashboardClubLine())),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('ACV · Aventureros'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(BottomSheet), findsOneWidget);
+      expect(profileLoads, 0);
     });
 
     testWidgets('a second assignment that is not usable gives no chevron',

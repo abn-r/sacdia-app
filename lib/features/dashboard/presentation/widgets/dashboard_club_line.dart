@@ -6,6 +6,7 @@ import 'package:sacdia_app/core/config/route_access.dart';
 import 'package:sacdia_app/core/theme/club_type.dart';
 import 'package:sacdia_app/core/theme/sac_colors.dart';
 import 'package:sacdia_app/core/theme/sac_font_size.dart';
+import 'package:sacdia_app/core/utils/extensions.dart';
 import 'package:sacdia_app/core/widgets/sac_pressable.dart';
 import 'package:sacdia_app/core/widgets/section_switcher_sheet.dart';
 
@@ -26,6 +27,16 @@ class DashboardClubLine extends ConsumerWidget {
   /// Nombre del club según el resumen del dashboard (opcional).
   final String? clubName;
 
+  /// El perfil, si ya se cargó, tiene la última edición; si no, basta lo que
+  /// trajo `/auth/me`: observarlo aquí volvía a pedir `/auth/me` en cada
+  /// arranque.
+  static String? _userGender(WidgetRef ref) {
+    final edited = ref.exists(profileNotifierProvider)
+        ? ref.read(profileNotifierProvider).currentValue?.gender
+        : null;
+    return edited ?? ref.read(authNotifierProvider).value?.gender;
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final authorization = ref.watch(
@@ -36,9 +47,6 @@ class DashboardClubLine extends ConsumerWidget {
 
     final assignments = visibleClubAssignments(
       authorization?.clubAssignments ?? const [],
-    );
-    final userGender = ref.watch(
-      profileNotifierProvider.select((v) => v.value?.gender),
     );
     // El teléfono vinculado no cambia de club: sin chevron ni selector.
     final hasMultiple = ref.watch(routeAccessProvider).canSwitchClubContext &&
@@ -116,7 +124,7 @@ class DashboardClubLine extends ConsumerWidget {
               ref: ref,
               assignments: assignments,
               activeAssignmentId: authorization?.activeAssignmentId,
-              userGender: userGender,
+              userGender: _userGender(ref),
             );
           },
           child: ExcludeSemantics(child: line),
