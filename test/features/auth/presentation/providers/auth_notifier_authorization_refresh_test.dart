@@ -183,13 +183,30 @@ void main() {
       final notifier = c.read(authNotifierProvider.notifier);
       final calls = repo.meCalls;
 
+      // La carga inicial ya trajo una respuesta fresca y abre la ventana.
       await notifier.refreshAuthorization();
       await notifier.refreshAuthorization();
-      await notifier.refreshAuthorization();
-      expect(repo.meCalls - calls, 1);
+      expect(repo.meCalls - calls, 0);
 
       await notifier.refreshAuthorization(minInterval: Duration.zero);
-      expect(repo.meCalls - calls, 2);
+      expect(repo.meCalls - calls, 1);
+    });
+
+    test('a session restored offline asks again on the first resume', () async {
+      final storage = FakeSecureStorage();
+      await storage.write(AppConstants.cachedUserId, 'adult-1');
+      final repo = _Repo(const Left(NetworkFailure(message: 'offline')));
+      final c = await build(repo, storage: storage);
+      expect(c.read(authNotifierProvider).value!.authorizationStale, isTrue);
+      final calls = repo.meCalls;
+
+      repo.me = Right(_me());
+      expect(
+        await c.read(authNotifierProvider.notifier).refreshAuthorization(),
+        isTrue,
+      );
+      expect(repo.meCalls - calls, 1);
+      expect(c.read(authNotifierProvider).value!.authorizationStale, isFalse);
     });
 
     test('a failure leaves the state alone', () async {
@@ -208,20 +225,21 @@ void main() {
     });
 
     test('a failed fetch does not consume the minimum interval', () async {
-      final repo = _Repo(Right(_me()));
-      final c = await build(repo);
+      final storage = FakeSecureStorage();
+      await storage.write(AppConstants.cachedUserId, 'adult-1');
+      final repo = _Repo(const Left(NetworkFailure(message: 'offline')));
+      final c = await build(repo, storage: storage);
       final notifier = c.read(authNotifierProvider.notifier);
       final calls = repo.meCalls;
 
       // Sin red: cada `resumed` vuelve a intentarlo, nada lo bloquea 30 s.
-      repo.me = const Left(NetworkFailure(message: 'offline'));
       expect(await notifier.refreshAuthorization(), isFalse);
       expect(await notifier.refreshAuthorization(), isFalse);
       expect(repo.meCalls - calls, 2);
 
       // La primera respuesta fresca abre la ventana.
       repo.me = Right(_me());
-      expect(await notifier.refreshAuthorization(), isFalse);
+      expect(await notifier.refreshAuthorization(), isTrue);
       expect(repo.meCalls - calls, 3);
       expect(await notifier.refreshAuthorization(), isFalse);
       expect(repo.meCalls - calls, 3, reason: 'throttled after a success');

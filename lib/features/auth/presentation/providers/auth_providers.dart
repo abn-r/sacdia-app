@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:dartz/dartz.dart' show Right;
+import 'package:dartz/dartz.dart' show Either, Right;
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -623,6 +623,9 @@ class AuthNotifier extends AsyncNotifier<UserEntity?> {
           // Mientras se actúa: ni caché del usuario ni FCM (FP-49); ambos
           // son del tutor y `_cacheUser` ya lo respeta.
           _cacheUser(user);
+          // Esta respuesta es fresca: un `resumed` inmediato (el diálogo de
+          // permisos de iOS lo provoca al arrancar) no vuelve a pedirla.
+          _lastAuthorizationRefresh = DateTime.now();
           // User already authenticated on startup — register FCM token.
           _registerPush(user);
           ref.read(unreadNotificationsCountProvider.notifier).refresh();
@@ -1568,6 +1571,36 @@ class AuthNotifier extends AsyncNotifier<UserEntity?> {
   /// negadas no debe provocar una tormenta de `/auth/me`.
   static const Duration scopeDeniedRefreshInterval = Duration(seconds: 20);
 
+  /// `/auth/me` en vuelo de un refresco, y la generación de sesión en que
+  /// salió.
+  Future<Either<Failure, UserEntity?>>? _refreshInFlight;
+  int? _refreshInFlightGeneration;
+
+  /// Pide `/auth/me` para un refresco. Al volver al frente una cuenta limitada
+  /// lanza a la vez [refreshSupervision] y [refreshAuthorization]: con [join]
+  /// el segundo espera la misma respuesta en vez de pedir otra. Sin [join]
+  /// (push) siempre sale una petición nueva, porque la que vuela puede ser
+  /// anterior al cambio que anuncia.
+  Future<Either<Failure, UserEntity?>> _refreshCurrentUser({
+    required bool join,
+  }) {
+    final inFlight = _refreshInFlight;
+    if (join &&
+        inFlight != null &&
+        _refreshInFlightGeneration == _session.generation) {
+      return inFlight;
+    }
+    final request = ref.read(getCurrentUserProvider)(NoParams());
+    _refreshInFlight = request;
+    _refreshInFlightGeneration = _session.generation;
+    void release() {
+      if (identical(_refreshInFlight, request)) _refreshInFlight = null;
+    }
+
+    request.then((_) => release(), onError: (_) => release());
+    return request;
+  }
+
   DateTime? _lastSupervisionRefresh;
   bool _refreshingSupervision = false;
 
@@ -1599,7 +1632,7 @@ class AuthNotifier extends AsyncNotifier<UserEntity?> {
     _refreshingSupervision = true;
     try {
       final generation = _session.generation;
-      final result = await ref.read(getCurrentUserProvider)(NoParams());
+      final result = await _refreshCurrentUser(join: true);
       // El perfil o la sesión cambiaron mientras volaba: la respuesta es vieja.
       // Si se empezó a actuar por un menor, la respuesta es la del tutor y no
       // debe publicarse ni cachearse como la del perfil activo.
@@ -1665,7 +1698,9 @@ class AuthNotifier extends AsyncNotifier<UserEntity?> {
     _refreshingAuthorization = true;
     try {
       final generation = _session.generation;
-      final result = await ref.read(getCurrentUserProvider)(NoParams());
+      final result = await _refreshCurrentUser(
+        join: minInterval != Duration.zero,
+      );
       // El perfil o la sesión cambiaron mientras volaba: la respuesta es vieja.
       // Si se empezó a actuar por un menor, la respuesta es la del tutor y no
       // debe publicarse ni cachearse como la del perfil activo.

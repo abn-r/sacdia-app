@@ -13,6 +13,8 @@ import '../../data/models/relationship_type_model.dart';
 import '../../../auth/domain/entities/principal_info.dart';
 import '../../../auth/presentation/providers/auth_providers.dart';
 import '../../../profile/presentation/widgets/blood_type_selector.dart';
+import '../../../../core/constants/app_constants.dart';
+import '../../../../providers/catalogs_provider.dart';
 import '../../../../providers/dio_provider.dart';
 import '../../../../providers/storage_provider.dart';
 import '../../../../core/utils/app_logger.dart';
@@ -202,7 +204,13 @@ final relationshipTypesProvider =
   final cancelToken = CancelToken();
   ref.onDispose(() => cancelToken.cancel());
   final dataSource = ref.watch(personalInfoDataSourceProvider);
-  return await dataSource.getRelationshipTypes(cancelToken: cancelToken);
+  return getCachedCatalog(
+    storage: ref.watch(localStorageProvider),
+    cacheKey: AppConstants.catalogRelationshipTypesCacheKey,
+    fromJson: RelationshipTypeModel.fromJson,
+    toJson: (model) => model.toJson(),
+    fetcher: () => dataSource.getRelationshipTypes(cancelToken: cancelToken),
+  );
 });
 
 /// Provider de catálogo de alergias
@@ -211,7 +219,13 @@ final allergiesCatalogProvider =
   final cancelToken = CancelToken();
   ref.onDispose(() => cancelToken.cancel());
   final dataSource = ref.watch(personalInfoDataSourceProvider);
-  return await dataSource.getAllergiesCatalog(cancelToken: cancelToken);
+  return getCachedCatalog(
+    storage: ref.watch(localStorageProvider),
+    cacheKey: AppConstants.catalogAllergiesCacheKey,
+    fromJson: AllergyModel.fromJson,
+    toJson: (model) => model.toJson(),
+    fetcher: () => dataSource.getAllergiesCatalog(cancelToken: cancelToken),
+  );
 });
 
 /// Provider de catálogo de enfermedades
@@ -220,7 +234,13 @@ final diseasesCatalogProvider =
   final cancelToken = CancelToken();
   ref.onDispose(() => cancelToken.cancel());
   final dataSource = ref.watch(personalInfoDataSourceProvider);
-  return await dataSource.getDiseasesCatalog(cancelToken: cancelToken);
+  return getCachedCatalog(
+    storage: ref.watch(localStorageProvider),
+    cacheKey: AppConstants.catalogDiseasesCacheKey,
+    fromJson: DiseaseModel.fromJson,
+    toJson: (model) => model.toJson(),
+    fetcher: () => dataSource.getDiseasesCatalog(cancelToken: cancelToken),
+  );
 });
 
 /// Provider de alergias seleccionadas
@@ -410,7 +430,13 @@ final medicinesCatalogProvider =
   final cancelToken = CancelToken();
   ref.onDispose(() => cancelToken.cancel());
   final dataSource = ref.watch(personalInfoDataSourceProvider);
-  return await dataSource.getMedicinesCatalog(cancelToken: cancelToken);
+  return getCachedCatalog(
+    storage: ref.watch(localStorageProvider),
+    cacheKey: AppConstants.catalogMedicinesCacheKey,
+    fromJson: MedicineModel.fromJson,
+    toJson: (model) => model.toJson(),
+    fetcher: () => dataSource.getMedicinesCatalog(cancelToken: cancelToken),
+  );
 });
 
 /// Provider de medicamentos seleccionados

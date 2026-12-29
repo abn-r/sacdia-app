@@ -97,7 +97,9 @@ Future<void> _saveCachedList<T>({
   );
 }
 
-Future<List<T>> _getCachedOrFresh<T>({
+/// Catálogo guardado en disco por 24 h; vencido, ausente o tras forzar la
+/// sincronización, lo pide con [fetcher]. Solo para listas iguales para todos.
+Future<List<T>> getCachedCatalog<T>({
   required LocalStorage storage,
   required String cacheKey,
   required Future<List<T>> Function() fetcher,
@@ -144,7 +146,7 @@ final clubTypesProvider =
   final dataSource = ref.watch(catalogsDataSourceProvider);
   final storage = ref.watch(localStorageProvider);
 
-  return _getCachedOrFresh(
+  return getCachedCatalog(
     storage: storage,
     cacheKey: AppConstants.catalogClubTypesCacheKey,
     fromJson: ClubTypeModel.fromJson,
@@ -162,7 +164,7 @@ final activityTypesProvider =
   final dataSource = ref.watch(catalogsDataSourceProvider);
   final storage = ref.watch(localStorageProvider);
 
-  return _getCachedOrFresh(
+  return getCachedCatalog(
     storage: storage,
     cacheKey: AppConstants.catalogActivityTypesCacheKey,
     fromJson: ActivityTypeModel.fromJson,
@@ -180,7 +182,7 @@ final districtsProvider = FutureProvider.autoDispose
   final dataSource = ref.watch(catalogsDataSourceProvider);
   final storage = ref.watch(localStorageProvider);
 
-  return _getCachedOrFresh(
+  return getCachedCatalog(
     storage: storage,
     cacheKey: _districtsCacheKey(localFieldId),
     fromJson: DistrictModel.fromJson,
@@ -201,7 +203,7 @@ final churchesProvider = FutureProvider.autoDispose
   final dataSource = ref.watch(catalogsDataSourceProvider);
   final storage = ref.watch(localStorageProvider);
 
-  return _getCachedOrFresh(
+  return getCachedCatalog(
     storage: storage,
     cacheKey: _churchesCacheKey(districtId),
     fromJson: ChurchModel.fromJson,
@@ -222,7 +224,7 @@ final ecclesiasticalYearsProvider = FutureProvider.autoDispose
   final dataSource = ref.watch(catalogsDataSourceProvider);
   final storage = ref.watch(localStorageProvider);
 
-  return _getCachedOrFresh(
+  return getCachedCatalog(
     storage: storage,
     cacheKey: _ecclesiasticalYearsCacheKey(activeOnly),
     fromJson: EcclesiasticalYearModel.fromJson,

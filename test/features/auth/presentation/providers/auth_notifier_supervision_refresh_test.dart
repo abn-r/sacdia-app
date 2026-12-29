@@ -132,6 +132,50 @@ void main() {
       expect(identical(c.read(authNotifierProvider).value, before), isTrue);
     });
 
+    test('a resume asks /auth/me once for a limited account', () async {
+      final repo = _Repo(Right(_me(
+        kind: PrincipalKind.supervisedUser,
+        status: SupervisionStatus.pendingGuardian,
+      )));
+      final c = await build(repo);
+      final notifier = c.read(authNotifierProvider.notifier);
+      final calls = repo.meCalls;
+
+      repo.me = Right(_me(
+        kind: PrincipalKind.supervisedUser,
+        status: SupervisionStatus.active,
+      ));
+      // Lo que lanza `resumed`, en el mismo orden y sin esperar.
+      final supervision = notifier.refreshSupervision();
+      final authorization = notifier.refreshAuthorization(
+        minInterval: const Duration(microseconds: 1), // ya vencido
+      );
+
+      expect(await supervision, isTrue);
+      await authorization;
+      expect(repo.meCalls - calls, 1);
+      expect(
+        c.read(authNotifierProvider).value!.mode,
+        AccountMode.teenSupervised,
+      );
+    });
+
+    test('a push never settles for the answer already in flight', () async {
+      final repo = _Repo(Right(_me(
+        kind: PrincipalKind.supervisedUser,
+        status: SupervisionStatus.pendingGuardian,
+      )));
+      final c = await build(repo);
+      final notifier = c.read(authNotifierProvider.notifier);
+      final calls = repo.meCalls;
+
+      final supervision = notifier.refreshSupervision();
+      final push = notifier.refreshAuthorization(minInterval: Duration.zero);
+      await Future.wait([supervision, push]);
+
+      expect(repo.meCalls - calls, 2);
+    });
+
     test('an adult never triggers a request', () async {
       final repo = _Repo(Right(_me(kind: PrincipalKind.user, id: 'adult-1')));
       final c = await build(repo);

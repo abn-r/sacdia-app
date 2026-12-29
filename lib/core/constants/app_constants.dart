@@ -56,6 +56,11 @@ class AppConstants {
   static const int sendTimeout = 15;
 
   // Cache keys for SharedPreferences-backed local cache
+  static const String catalogRelationshipTypesCacheKey =
+      'catalog_relationship_types';
+  static const String catalogAllergiesCacheKey = 'catalog_allergies';
+  static const String catalogDiseasesCacheKey = 'catalog_diseases';
+  static const String catalogMedicinesCacheKey = 'catalog_medicines';
   static const String catalogClubTypesCacheKey = 'catalog_club_types';
   static const String catalogActivityTypesCacheKey = 'catalog_activity_types';
   static const String catalogDistrictsCacheKey = 'catalog_districts';
