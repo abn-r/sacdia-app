@@ -206,6 +206,15 @@ class UserEntity extends Equatable {
   /// tutor ni selector de perfiles.
   bool get isLimitedAccount => mode != AccountMode.adult;
 
+  /// Un adulto en su propia sesión, sin actuar por un menor. Es a quien el
+  /// servidor deja usar las rutas que no declaran un alcance; a cualquier otra
+  /// sesión le responde 403 (`PRINCIPAL_SCOPE_DENIED` o
+  /// `ACTING_FOR_SCOPE_DENIED`).
+  bool get isOwnAdultSession =>
+      !isLimitedAccount &&
+      actingFor == null &&
+      principal?.kind != PrincipalKind.guardianActing;
+
   /// Se puede identificar a esta cuenta en analítica: solo si el servidor lo
   /// dijo explícitamente (`analytics_anonymous == false`) y es un adulto
   /// conocido. Un principal ausente cuenta como `user` (servidor antiguo).
