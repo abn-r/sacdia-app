@@ -1,9 +1,8 @@
 import 'package:dio/dio.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../../../core/config/route_access.dart';
-import '../../../../core/config/route_names.dart';
 import '../../../../core/providers/keep_alive_during.dart';
+import '../../../auth/domain/entities/user_entity.dart';
 import '../../../auth/presentation/providers/auth_providers.dart';
 import '../../../../providers/dio_provider.dart';
 import '../../data/datasources/certifications_remote_data_source.dart';
@@ -79,20 +78,24 @@ final certificationDetailProvider = FutureProvider.autoDispose
   );
 });
 
+/// Usuario de la sesión y si el servidor le responde sus certificaciones. Al
+/// resto (adolescente, teléfono vinculado, tutor actuando...) le da 403, y ese
+/// 403 hace que la app vuelva a pedir `/auth/me`: por eso ni se pregunta.
+({String? userId, bool allowed}) _certificationSession(UserEntity? user) =>
+    (userId: user?.id, allowed: user?.isOwnAdultSession ?? false);
+
 /// Provider para las certificaciones en las que el usuario autenticado está inscrito.
 final userCertificationsProvider =
     FutureProvider.autoDispose<List<UserCertification>>((ref) async {
-  // Sesión que no puede abrir Certificaciones (teléfono vinculado): ni se pide.
-  if (!ref.watch(routeAccessProvider).canOpen(RouteNames.homeCertifications)) {
-    return const [];
-  }
-  final userId = await ref.watch(
-    authNotifierProvider.selectAsync((user) => user?.id),
+  final session = await ref.watch(
+    authNotifierProvider.selectAsync(_certificationSession),
   );
+  final userId = session.userId;
 
   if (userId == null) {
     throw Exception(tr('errors.user_not_authenticated'));
   }
+  if (!session.allowed) return const [];
 
   final repository = ref.read(certificationsRepositoryProvider);
   final cancelToken = CancelToken();
@@ -174,13 +177,11 @@ final certificationEligibilityProvider = FutureProvider.autoDispose
 final certificationsAccessProvider =
     FutureProvider.autoDispose<bool>((ref) async {
   ref.keepAlive();
-  if (!ref.watch(routeAccessProvider).canOpen(RouteNames.homeCertifications)) {
-    return false;
-  }
-  final userId = await ref.watch(
-    authNotifierProvider.selectAsync((user) => user?.id),
+  final session = await ref.watch(
+    authNotifierProvider.selectAsync(_certificationSession),
   );
-  if (userId == null) return false;
+  final userId = session.userId;
+  if (userId == null || !session.allowed) return false;
 
   try {
     final enrollments = await ref.watch(userCertificationsProvider.future);

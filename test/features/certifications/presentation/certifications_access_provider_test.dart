@@ -1,10 +1,16 @@
 import 'package:dartz/dartz.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sacdia_app/core/errors/failures.dart';
+import 'package:sacdia_app/core/usecases/cancellation_token.dart';
+import 'package:sacdia_app/features/auth/domain/entities/acting_for_info.dart';
+import 'package:sacdia_app/features/auth/domain/entities/principal_info.dart';
+import 'package:sacdia_app/features/auth/domain/entities/user_entity.dart';
 import 'package:sacdia_app/features/auth/presentation/providers/auth_providers.dart';
 import 'package:sacdia_app/features/certifications/domain/entities/certification.dart';
 import 'package:sacdia_app/features/certifications/domain/entities/certification_eligibility.dart';
 import 'package:sacdia_app/features/certifications/domain/entities/certification_status.dart';
+import 'package:sacdia_app/features/certifications/domain/entities/user_certification.dart';
 import 'package:sacdia_app/features/certifications/presentation/providers/certifications_providers.dart';
 
 import '../../../support/l10n_test_support.dart';
@@ -42,6 +48,84 @@ Future<bool> _access(FakeCertificationsRepository repo) async {
   ]);
   return container.read(certificationsAccessProvider.future);
 }
+
+/// Counts every call, to prove that a restricted session asks nothing.
+class _CountingRepository extends FakeCertificationsRepository {
+  int calls = 0;
+
+  @override
+  Future<Either<Failure, List<Certification>>> getCertifications({
+    RequestCancelToken? cancelToken,
+  }) {
+    calls++;
+    return super.getCertifications(cancelToken: cancelToken);
+  }
+
+  @override
+  Future<Either<Failure, List<UserCertification>>> getUserCertifications(
+    String userId, {
+    RequestCancelToken? cancelToken,
+  }) {
+    calls++;
+    return super.getUserCertifications(userId, cancelToken: cancelToken);
+  }
+
+  @override
+  Future<Either<Failure, CertificationEligibility>> getEligibility(
+    String userId,
+    int certificationId, {
+    RequestCancelToken? cancelToken,
+  }) {
+    calls++;
+    return super.getEligibility(
+      userId,
+      certificationId,
+      cancelToken: cancelToken,
+    );
+  }
+}
+
+class _SessionAuth extends AuthNotifier {
+  _SessionAuth(this._user);
+
+  final UserEntity _user;
+
+  @override
+  Future<UserEntity?> build() async => _user;
+
+  void become(UserEntity user) => state = AsyncData(user);
+}
+
+UserEntity _session(PrincipalKind kind, {SupervisionStatus? supervision}) =>
+    UserEntity(
+      id: 'user-1',
+      principal: PrincipalInfo(
+        kind: kind,
+        supervision:
+            supervision == null ? null : SupervisionInfo(status: supervision),
+      ),
+    );
+
+/// Sessions the server answers with 403 on every `users/:id/certifications`.
+final _restrictedSessions = <String, UserEntity>{
+  'a teen with a verified guardian': _session(
+    PrincipalKind.supervisedUser,
+    supervision: SupervisionStatus.active,
+  ),
+  'a teen without a guardian': _session(
+    PrincipalKind.supervisedUser,
+    supervision: SupervisionStatus.pendingGuardian,
+  ),
+  'a linked device': _session(PrincipalKind.linkedDevice),
+  'an account without birth date': _session(PrincipalKind.ageUnknownUser),
+  'a released adult': _session(PrincipalKind.releasedUser),
+  'an unknown principal': _session(PrincipalKind.unknown),
+  'a guardian acting for a minor': _session(PrincipalKind.guardianActing),
+  'a session acting for a minor': const UserEntity(
+    id: 'user-1',
+    actingFor: ActingForInfo(actorUserId: 'g-1', dependentUserId: 'user-1'),
+  ),
+};
 
 /// Who sees certifications in Mis clases, Explorar and the profile: someone
 /// already enrolled, or eligible for at least one published certification.
@@ -111,5 +195,50 @@ void main() {
       };
 
     expect(await _access(repo), isTrue);
+  });
+
+  group('sessions the server rejects ask nothing', () {
+    _restrictedSessions.forEach((name, user) {
+      test(name, () async {
+        final repo = _CountingRepository()
+          ..catalog = [_published]
+          ..enrollments = [sampleEnrollment()]
+          ..eligibility = {7: _eligible(true)};
+        final container = createTestContainer(overrides: [
+          authNotifierProvider.overrideWith(() => _SessionAuth(user)),
+          certificationsRepositoryProvider.overrideWithValue(repo),
+        ]);
+
+        expect(
+          await container.read(certificationsAccessProvider.future),
+          isFalse,
+        );
+        expect(
+          await container.read(userCertificationsProvider.future),
+          isEmpty,
+        );
+        expect(repo.calls, 0);
+      });
+    });
+  });
+
+  test('a teen who becomes an adult is checked again', () async {
+    final repo = _CountingRepository()
+      ..catalog = [_published]
+      ..eligibility = {7: _eligible(true)};
+    final auth = _SessionAuth(_session(
+      PrincipalKind.supervisedUser,
+      supervision: SupervisionStatus.active,
+    ));
+    final container = createTestContainer(overrides: [
+      authNotifierProvider.overrideWith(() => auth),
+      certificationsRepositoryProvider.overrideWithValue(repo),
+    ]);
+    expect(await container.read(certificationsAccessProvider.future), isFalse);
+
+    auth.become(_session(PrincipalKind.user));
+    await container.pump();
+
+    expect(await container.read(certificationsAccessProvider.future), isTrue);
   });
 }
