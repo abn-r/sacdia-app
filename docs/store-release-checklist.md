@@ -13,6 +13,9 @@ Se desbloquea cuando el MVP sea aprobado y se asigne el recurso.
 - [ ] Restaurar en `ios/Runner/Runner.debug.entitlements` los dos permisos que un
       Apple ID gratuito no puede firmar: `aps-environment` = `development` y
       `com.apple.developer.applesignin` = `[Default]`
+- [ ] Quitar `RUNNER_ENTITLEMENTS` de `ios/Flutter/Secrets.xcconfig` en cada
+      máquina que lo tenga, para que Release y Profile vuelvan a firmar con
+      `Runner.entitlements`
 - [ ] Revisar que `DEVELOPMENT_TEAM` en el proyecto de Xcode sea el Team ID de la
       cuenta de pago
 - [ ] Generar certificados y provisioning profiles de distribución
