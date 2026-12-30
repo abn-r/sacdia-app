@@ -4,9 +4,9 @@ import 'package:equatable/equatable.dart';
 /// Default badge image shown for locked achievements or when the admin has not
 /// yet uploaded a custom badge for an achievement.
 ///
-/// Hosted in the public R2 bucket under achievements/achievements_default.png.
+/// Served by the catalog CDN from achievements/achievements_default.png.
 const String kDefaultLockedAchievementBadgeUrl =
-    'https://pub-c8aa231ae66c46ff96fc5e811994d9d2.r2.dev/achievements/achievements_default.png';
+    'https://cdn.sacdia.com/achievements/achievements_default.png';
 
 /// Tipos de logro
 enum AchievementType {
