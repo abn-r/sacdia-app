@@ -42,6 +42,27 @@ flutter build appbundle --release \
 Firma Android: ver `android/KEYSTORE.md`. El CI produce el AAB firmado cuando
 los secrets `ANDROID_KEYSTORE_*` están configurados.
 
+### iPhone físico sin Apple Developer Program
+
+Release y Profile firman con `Runner/Runner.entitlements` (push y Sign in with
+Apple), que un Apple ID gratuito no puede firmar. Para instalar un build release
+en un iPhone propio, agrega a `ios/Flutter/Secrets.xcconfig` (local, fuera de
+git):
+
+```
+RUNNER_ENTITLEMENTS = Runner/Runner.debug.entitlements
+```
+
+y corre:
+
+```bash
+flutter run --release -d <device-id> --dart-define=API_BASE_URL=https://<host>/api/v1
+```
+
+La app queda instalada y abre sin cable, sin push ni Sign in with Apple. El
+perfil gratuito caduca a los 7 días (se reinstala con el mismo comando) y el
+iPhone debe tener el Modo de desarrollador activo.
+
 ## Calidad
 
 ```bash

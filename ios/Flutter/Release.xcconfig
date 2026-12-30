@@ -1,5 +1,8 @@
 #include? "Pods/Target Support Files/Pods-Runner/Pods-Runner.release.xcconfig"
 #include "Generated.xcconfig"
+// Entitlements de Runner en este modo. Secrets.xcconfig (local, fuera de git)
+// puede cambiarlos para firmar con un Apple ID gratuito; ver README.
+RUNNER_ENTITLEMENTS = Runner/Runner.entitlements
 #include? "Secrets.xcconfig"
 
 CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES
