@@ -179,11 +179,22 @@ void main() {
     return slides.isEmpty ? null : slides.first;
   }
 
-  Future<void> tapDay(WidgetTester tester, int offset) async {
-    final day = today.add(Duration(days: offset));
+  /// Moves one day forward (1) or back (-1) and returns the key of the list
+  /// that is sliding in. The strip only holds the current year: on 31 December
+  /// there is no later day and on 1 January no earlier one, so the move then
+  /// starts on the other side and ends on today.
+  Future<Key> tapNextDay(WidgetTester tester, int step) async {
+    var day = DateTime(today.year, today.month, today.day + step);
+    if (day.year != today.year) {
+      final start = DateTime(today.year, today.month, today.day - step);
+      await tester.tap(find.text('${start.day}').first);
+      await tester.pumpAndSettle();
+      day = today;
+    }
     await tester.tap(find.text('${day.day}').first);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 60));
+    return day == today ? cardKeyFor(day) : emptyKeyFor(day);
   }
 
   testWidgets('does not add an entrance scale to an activity card',
@@ -245,11 +256,8 @@ void main() {
     await pumpActivitiesList(tester);
     final modeSwitcher = activitiesSwitcher();
 
-    await tapDay(tester, 1);
-    expect(
-      tester.widget<AnimatedSwitcher>(modeSwitcher).child?.key,
-      emptyKeyFor(today.add(const Duration(days: 1))),
-    );
+    final key = await tapNextDay(tester, 1);
+    expect(tester.widget<AnimatedSwitcher>(modeSwitcher).child?.key, key);
     expect(tester.widget<AnimatedSwitcher>(modeSwitcher).duration,
         SacMotion.slide);
     expect(slideDx(modeSwitcher), greaterThan(0));
@@ -263,11 +271,8 @@ void main() {
     await pumpActivitiesList(tester);
     final modeSwitcher = activitiesSwitcher();
 
-    await tapDay(tester, -1);
-    expect(
-      tester.widget<AnimatedSwitcher>(modeSwitcher).child?.key,
-      emptyKeyFor(today.subtract(const Duration(days: 1))),
-    );
+    final key = await tapNextDay(tester, -1);
+    expect(tester.widget<AnimatedSwitcher>(modeSwitcher).child?.key, key);
     expect(slideDx(modeSwitcher), lessThan(0));
   });
 
@@ -276,7 +281,7 @@ void main() {
     await pumpActivitiesList(tester, reduceMotion: true);
     final modeSwitcher = activitiesSwitcher();
 
-    await tapDay(tester, 1);
+    await tapNextDay(tester, 1);
     expect(
       find.descendant(of: modeSwitcher, matching: find.byType(SlideTransition)),
       findsNothing,
@@ -288,7 +293,7 @@ void main() {
   testWidgets('M2: the mode toggle keeps the plain fade, no slide',
       (tester) async {
     await pumpActivitiesList(tester);
-    await tapDay(tester, 1);
+    await tapNextDay(tester, 1);
     await tester.pumpAndSettle();
 
     final toggle = find.byWidgetPredicate(
