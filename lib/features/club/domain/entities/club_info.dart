@@ -11,14 +11,20 @@ class ClubInfo extends Equatable {
   /// ¿Club activo?
   final bool active;
 
+  /// Ubicación del club (puede faltar).
+  final double? lat;
+  final double? long;
+
   const ClubInfo({
     required this.id,
     required this.name,
     required this.active,
+    this.lat,
+    this.long,
   });
 
   @override
-  List<Object?> get props => [id, name, active];
+  List<Object?> get props => [id, name, active, lat, long];
 }
 
 /// Entidad de dominio para una sección de club
@@ -35,9 +41,6 @@ class ClubSection extends Equatable {
 
   /// Nombre legible del tipo (ej: 'Conquistadores').
   final String clubTypeName;
-
-  /// Nombre propio de la sección.
-  final String? name;
 
   /// Teléfono de contacto.
   final String? phone;
@@ -68,7 +71,6 @@ class ClubSection extends Equatable {
     required this.mainClubId,
     required this.clubTypeId,
     required this.clubTypeName,
-    this.name,
     this.phone,
     this.email,
     this.website,
@@ -85,7 +87,6 @@ class ClubSection extends Equatable {
         mainClubId,
         clubTypeId,
         clubTypeName,
-        name,
         phone,
         email,
         website,
@@ -95,4 +96,14 @@ class ClubSection extends Equatable {
         long,
         active,
       ];
+}
+
+/// Canonical section label: `{club.name} · {club_types.name}`.
+String clubSectionDisplayLabel(String? clubName, String? clubTypeName) {
+  final club = clubName?.trim() ?? '';
+  final type = clubTypeName?.trim() ?? '';
+  if (club.isNotEmpty && type.isNotEmpty) {
+    return '$club · $type';
+  }
+  return club.isNotEmpty ? club : type;
 }

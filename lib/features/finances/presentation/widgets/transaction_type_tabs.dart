@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/sac_colors.dart';
 import '../../domain/entities/transaction.dart';
+import 'package:sacdia_app/core/theme/app_theme.dart';
 
 /// Segmented tab control for filtering transactions by type:
 /// Todo / Ingresos / Egresos.
@@ -28,41 +29,51 @@ class TransactionTypeTabs extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final containerColor =
-        isDark ? const Color(0xFF1A1A1A) : const Color(0xFFF1F5F9);
-    final activeColor =
-        isDark ? const Color(0xFF333333) : const Color(0xFFE2E8F0);
+    final containerColor = isDark ? context.sac.surface : context.sac.ink100;
+    final activeColor = context.sac.ink200;
 
     return Container(
       margin: const EdgeInsets.fromLTRB(16, 0, 16, 8),
       padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(
         color: containerColor,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(AppTheme.radiusMD),
       ),
       child: Row(
         children: [
           for (final (label, type) in _tabs)
             Expanded(
-              child: GestureDetector(
+              child: Semantics(
+                button: true,
+                selected: selected == type,
+                label: label,
+                excludeSemantics: true,
                 onTap: () => onChanged(type),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 180),
-                  padding: const EdgeInsets.symmetric(vertical: 9),
-                  decoration: BoxDecoration(
-                    color: selected == type ? activeColor : Colors.transparent,
-                    borderRadius: BorderRadius.circular(11),
-                  ),
-                  child: Text(
-                    label,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight:
-                          selected == type ? FontWeight.w600 : FontWeight.w400,
-                      color: selected == type
-                          ? context.sac.text
-                          : context.sac.textSecondary,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => onChanged(type),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 180),
+                    constraints: const BoxConstraints(minHeight: 44),
+                    alignment: Alignment.center,
+                    padding: const EdgeInsets.symmetric(vertical: 9),
+                    decoration: BoxDecoration(
+                      color:
+                          selected == type ? activeColor : Colors.transparent,
+                      borderRadius: BorderRadius.circular(AppTheme.radiusSM),
+                    ),
+                    child: Text(
+                      label,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: SacFontSize.bodyMedium,
+                        fontWeight: selected == type
+                            ? FontWeight.w600
+                            : FontWeight.w400,
+                        color: selected == type
+                            ? context.sac.text
+                            : context.sac.textSecondary,
+                      ),
                     ),
                   ),
                 ),

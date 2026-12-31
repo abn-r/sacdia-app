@@ -1,8 +1,11 @@
 import 'package:easy_localization/easy_localization.dart';
+import 'package:sacdia_app/core/errors/user_error_message.dart';
 import 'package:flutter/material.dart';
+import 'package:sacdia_app/core/widgets/sac_pressable.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sacdia_app/core/theme/app_colors.dart';
+import 'package:sacdia_app/core/theme/sac_accent.dart';
 import 'package:sacdia_app/core/theme/sac_colors.dart';
 import 'package:sacdia_app/core/utils/responsive.dart';
 import 'package:sacdia_app/core/widgets/sac_button.dart';
@@ -12,12 +15,12 @@ import 'package:sacdia_app/core/widgets/sac_loading.dart';
 
 import '../../../../core/utils/extensions.dart';
 import '../../../auth/presentation/providers/auth_providers.dart';
-import '../../../auth/presentation/providers/logout_cleanup.dart';
 import '../../../dashboard/presentation/providers/dashboard_providers.dart';
 import '../widgets/club_context_card.dart';
 import '../widgets/dashboard_card.dart';
 import '../widgets/recent_activity_list.dart';
 import '../widgets/resources_section.dart';
+import 'package:sacdia_app/core/theme/app_theme.dart';
 
 class HomeView extends ConsumerWidget {
   const HomeView({super.key});
@@ -25,7 +28,7 @@ class HomeView extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final dashboardState = ref.watch(dashboardNotifierProvider);
-    final user = ref.watch(authNotifierProvider).valueOrNull;
+    final user = ref.watch(authNotifierProvider.select((v) => v.value));
     final hPad = Responsive.horizontalPadding(context);
 
     final c = context.sac;
@@ -56,9 +59,9 @@ class HomeView extends ConsumerWidget {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    error.toString(),
+                    userErrorMessage(error),
                     style: TextStyle(
-                      fontSize: 14,
+                      fontSize: SacFontSize.titleSmall,
                       color: c.textSecondary,
                     ),
                     textAlign: TextAlign.center,
@@ -75,7 +78,7 @@ class HomeView extends ConsumerWidget {
             ),
           ),
           data: (dashboard) => RefreshIndicator(
-            color: AppColors.primary,
+            color: SacAccent.of(context).color,
             onRefresh: () async =>
                 ref.read(dashboardNotifierProvider.notifier).refresh(),
             child: SingleChildScrollView(
@@ -101,9 +104,9 @@ class HomeView extends ConsumerWidget {
                             ),
                             if (user != null)
                               Text(
-                                user.name ?? user.email,
+                                user.name ?? user.email ?? '',
                                 style: TextStyle(
-                                  fontSize: 15,
+                                  fontSize: SacFontSize.titleMedium,
                                   color: c.textSecondary,
                                 ),
                                 maxLines: 1,
@@ -112,13 +115,17 @@ class HomeView extends ConsumerWidget {
                           ],
                         ),
                       ),
-                      IconButton(
-                        icon: HugeIcon(
-                          icon: HugeIcons.strokeRoundedLogout01,
-                          color: c.textTertiary,
-                          size: 24,
+                      SacPressable(
+                        listenOnly: true,
+                        child: IconButton(
+                          enableFeedback: false,
+                          icon: HugeIcon(
+                            icon: HugeIcons.strokeRoundedLogout01,
+                            color: c.textTertiary,
+                            size: 24,
+                          ),
+                          onPressed: () => _handleLogout(context, ref),
                         ),
-                        onPressed: () => _handleLogout(context, ref),
                       ),
                     ],
                   ),
@@ -130,7 +137,7 @@ class HomeView extends ConsumerWidget {
                       title: tr('home.honors_completed_title'),
                       value: dashboard.honorsCompleted.toString(),
                       icon: HugeIcons.strokeRoundedTaskDone01,
-                      color: AppColors.primary,
+                      color: SacAccent.of(context).color,
                     ),
                     const SizedBox(height: 20),
                     Row(
@@ -138,7 +145,7 @@ class HomeView extends ConsumerWidget {
                         HugeIcon(
                           icon: HugeIcons.strokeRoundedClock05,
                           size: 20,
-                          color: AppColors.primary,
+                          color: SacAccent.of(context).color,
                         ),
                         const SizedBox(width: 8),
                         Text(
@@ -165,7 +172,7 @@ class HomeView extends ConsumerWidget {
                             child: Text(
                               tr('home.no_upcoming_activities'),
                               style: TextStyle(
-                                fontSize: 14,
+                                fontSize: SacFontSize.titleSmall,
                                 color: c.textSecondary,
                               ),
                             ),
@@ -195,11 +202,10 @@ class HomeView extends ConsumerWidget {
 
     if (confirmed == true) {
       final success = await ref.read(authNotifierProvider.notifier).signOut();
-      if (success) clearUserStateOnLogout(ref);
       if (success && context.mounted) {
         context.showSnackBar(tr('home.logout_success'));
       } else if (!success && context.mounted) {
-        context.showSnackBar(tr('home.logout_error'));
+        context.showSnackBar(tr('home.logout_error'), isError: true);
       }
     }
   }

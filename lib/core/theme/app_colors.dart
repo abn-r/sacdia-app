@@ -11,7 +11,8 @@ class AppColors {
   // COLORES PRINCIPALES
   // ═══════════════════════════════════════════════════════════
 
-  /// SACDIA Red - Botones principales, AppBar, enlaces, navegación
+  /// Coral fijo. El acento vivo del sistema es [SacAccent] (azul del icono
+  /// por defecto). Este valor sigue siendo el rojo de Conquistadores.
   static const Color primary = Color(0xFFF06151);
 
   /// Red 100 - Badges, chips, fondos de selección, hover
@@ -73,29 +74,29 @@ class AppColors {
   static const Color lightSurface = Color(0xFFFFFFFF);
 
   /// Secciones alternas, fondos secundarios
-  static const Color lightSurfaceVariant = Color(0xFFF8FAFC);
+  static const Color lightSurfaceVariant = Color(0xFFF7F8FA);
 
   /// Bordes de cards, dividers
-  static const Color lightBorder = Color(0xFFE2E8F0);
+  static const Color lightBorder = Color(0xFFE3E5EA);
 
   /// Bordes muy sutiles, separadores internos
-  static const Color lightBorderLight = Color(0xFFF1F5F9);
+  static const Color lightBorderLight = Color(0xFFF2F4F7);
 
   /// Divider (alias para compatibilidad)
-  static const Color lightDivider = Color(0xFFE2E8F0);
+  static const Color lightDivider = Color(0xFFE3E5EA);
 
   // ═══════════════════════════════════════════════════════════
   // TEXTO - LIGHT MODE
   // ═══════════════════════════════════════════════════════════
 
   /// Títulos, texto principal
-  static const Color lightText = Color(0xFF0F172A);
+  static const Color lightText = Color(0xFF131316);
 
   /// Subtítulos, descripciones
-  static const Color lightTextSecondary = Color(0xFF64748B);
+  static const Color lightTextSecondary = Color(0xFF6B7280);
 
   /// Placeholders, hints, metadata
-  static const Color lightTextTertiary = Color(0xFF94A3B8);
+  static const Color lightTextTertiary = Color(0xFF9AA0AB);
 
   // ═══════════════════════════════════════════════════════════
   // SUPERFICIES Y FONDOS - DARK MODE
@@ -117,6 +118,12 @@ class AppColors {
   /// Divider dark (alias)
   static const Color darkDivider = Color(0xFF303030);
 
+  /// Base de los skeletons de carga — dark
+  static const Color darkSkeleton = Color(0xFF2A2A2A);
+
+  /// Brillo de los skeletons de carga — dark
+  static const Color darkSkeletonHighlight = Color(0xFF3A3A3A);
+
   // ═══════════════════════════════════════════════════════════
   // TEXTO - DARK MODE
   // ═══════════════════════════════════════════════════════════
@@ -125,10 +132,10 @@ class AppColors {
   static const Color darkText = Color(0xFFF2F2F2);
 
   /// Texto secundario dark — gris neutro, sin tinte azul
-  static const Color darkTextSecondary = Color(0xFF8C8C8C);
+  static const Color darkTextSecondary = Color(0xFFA3A3A3);
 
   /// Texto terciario dark — gris más oscuro para hints/metadata
-  static const Color darkTextTertiary = Color(0xFF5C5C5C);
+  static const Color darkTextTertiary = Color(0xFF858585);
 
   // ═══════════════════════════════════════════════════════════
   // COLORES DE ESTADO (alias semánticos)
@@ -146,8 +153,7 @@ class AppColors {
   static const Color coral50 = Color(0xFFFFF1EE);
   static const Color coral100 = Color(0xFFFFE3DD);
   static const Color coral200 = Color(0xFFFFC9BE);
-  static const Color coral500 =
-      Color(0xFFEF6B5C); // primary (same hue as AppColors.primary)
+  static const Color coral500 = primary;
   static const Color coral600 = Color(0xFFDD5A4B);
   static const Color coral700 = Color(0xFFB8453A);
 
@@ -172,19 +178,41 @@ class AppColors {
   static const Color pendingBg = Color(0xFFF2F4F7);
   static const Color pendingDark = Color(0xFF6B7280);
 
-  // Neutrals warm low-saturation ink scale
+  /// Tinta casi negra para texto/iconos sobre fondos de MARCA (coral, amarillo).
+  /// Independiente del tema: el fondo de marca es igual en light y dark.
+  /// Para texto sobre superficies neutras usar `context.sac.ink900`.
+  static const Color inkOnBrand = Color(0xFF131316);
+
+  // Neutrals warm low-saturation ink scale — LIGHT ONLY.
+  // Deprecated: no adaptan a tema oscuro. Usar `context.sac.inkNNN`,
+  // `context.sac.paper`, `context.sac.canvas` (ver lib/core/theme/sac_colors.dart).
+  static const String _inkDeprecation =
+      'Light-only. Usar context.sac.inkNNN / paper / canvas (SacColors).';
+  @Deprecated(_inkDeprecation)
   static const Color ink900 = Color(0xFF131316);
+  @Deprecated(_inkDeprecation)
   static const Color ink800 = Color(0xFF20232A);
+  @Deprecated(_inkDeprecation)
   static const Color ink700 = Color(0xFF2C313B);
+  @Deprecated(_inkDeprecation)
   static const Color ink600 = Color(0xFF4B5260);
+  @Deprecated(_inkDeprecation)
   static const Color ink500 = Color(0xFF6B7280);
+  @Deprecated(_inkDeprecation)
   static const Color ink400 = Color(0xFF9AA0AB);
+  @Deprecated(_inkDeprecation)
   static const Color ink300 = Color(0xFFC7CBD2);
+  @Deprecated(_inkDeprecation)
   static const Color ink200 = Color(0xFFE3E5EA);
+  @Deprecated(_inkDeprecation)
   static const Color ink150 = Color(0xFFECEEF2);
+  @Deprecated(_inkDeprecation)
   static const Color ink100 = Color(0xFFF2F4F7);
+  @Deprecated(_inkDeprecation)
   static const Color ink50 = Color(0xFFF7F8FA);
+  @Deprecated(_inkDeprecation)
   static const Color paper = Color(0xFFFFFFFF);
+  @Deprecated(_inkDeprecation)
   static const Color canvas = Color(0xFFFAFAFB);
 
   // ═══════════════════════════════════════════════════════════
@@ -204,14 +232,34 @@ class AppColors {
   static const Color statusInfoTextDark = Color(0xFF60A5FA);
 
   // ═══════════════════════════════════════════════════════════
-  // COLORES DE LOGIN — usados exclusivamente en LoginView
+  // COLORES DE LOGIN — extraídos de assets/img/logo-sacdia.png
+  // No sustituyen AppColors.primary (coral) del resto de la app.
   // ═══════════════════════════════════════════════════════════
 
-  /// Fondo scaffold de la pantalla de login (#4FBF9F)
-  static const Color loginScaffoldGreen = Color(0xFF4FBF9F);
+  /// Azul eléctrico del icono — CTA de login/splash
+  static const Color loginBrandBlue = Color(0xFF0B84F0);
 
-  /// Color del botón primario en la pantalla de login (#43A78A)
-  static const Color loginButtonGreen = Color(0xFF43A78A);
+  /// Azul más profundo del icono — pressed / énfasis
+  static const Color loginBrandBlueDark = Color(0xFF0666C9);
+
+  /// Azul claro para texto/enlaces sobre fondo oscuro (AA sobre #000/#1A1A1A)
+  static const Color loginBrandBlueOnDark = Color(0xFF5AAEFF);
+
+  /// Oro de la carpeta del icono — acento de marca en auth
+  static const Color loginBrandGold = Color(0xFFF0B000);
+
+  // ═══════════════════════════════════════════════════════════
+  // RECONOCIMIENTO — miembro del mes, primeros lugares
+  // ═══════════════════════════════════════════════════════════
+
+  /// Oro de reconocimiento: iconos, bordes y cifras destacadas
+  static const Color gold = Color(0xFFD4A017);
+
+  /// Oro oscuro: texto sobre fondos dorados claros
+  static const Color goldDark = Color(0xFFB8860B);
+
+  /// Oro claro: degradados y fondos suaves
+  static const Color goldLight = Color(0xFFF5C842);
 
   // ═══════════════════════════════════════════════════════════
   // COLORES DE CLASES (tradición scout - NO cambiar)
@@ -242,15 +290,26 @@ class AppColors {
   // COLORES DE CATEGORÍAS DE HONORES
   // ═══════════════════════════════════════════════════════════
 
-  static const Color catAdra = Color.fromARGB(255, 70, 16, 150);
-  static const Color catagropecuarias = Color(0xFF8BC34A);
-  static const Color catCienciasSalud = Color(0xFF0288D1);
-  static const Color catDomesticas = Color(0xFFFF8F00);
-  static const Color catHabilidadesManuales = Color(0xFF6D4C41);
-  static const Color catMisioneras = Color(0xFF7B1FA2);
-  static const Color catNaturaleza = Color(0xFF2E7D32);
-  static const Color catProfesionales = Color(0xFF37474F);
-  static const Color catRecreativas = Color(0xFFE91E63);
+  static const Color catAgropecuarias = Color(0xFF592F1B);
+  static const Color catAgropecuariasBorde = Color(0xFFDFBC2B);
+  static const Color catRecreativas = Color(0xFF047648);
+  static const Color catRecreativasBorde = Color(0xFFEEF1F0);
+  static const Color catProfesionales = Color(0xFFCD2233);
+  static const Color catProfesionalesBorde = Color(0xFF3F3232);
+  static const Color catAdra = Color(0xFF514082);
+  static const Color catAdraBorde = Color(0xFFA4A3C9);
+  static const Color catHabilidadesManuales = Color(0xFF248ABA);
+  static const Color catHabilidadesManualesBorde = Color(0xFFE1CD4D);
+  static const Color catDomesticas = Color(0xFFF49D14);
+  static const Color catDomesticasBorde = Color(0xFF145089);
+  static const Color catMisioneras = Color(0xFF083F75);
+  static const Color catMisionerasBorde = Color(0xFFD8CB54);
+  static const Color catDoctrinales = Color(0xFF68C2AF);
+  static const Color catDoctrinalesBorde = Color(0xFFCFCF2A);
+  static const Color catNaturaleza = Color(0xFFF5F7F8);
+  static const Color catNaturalezaBorde = Color(0xFFC08659);
+  static const Color catCienciasSalud = Color(0xFF6D4280);
+  static const Color catCienciasSaludBorde = Color(0xFFDDE03B);
 
   // ═══════════════════════════════════════════════════════════
   // HELPER: Resolución de color por nombre de clase progresiva

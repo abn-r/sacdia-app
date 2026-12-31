@@ -1,43 +1,73 @@
-import 'dart:math' as math;
-
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:hugeicons/hugeicons.dart';
+import 'package:sacdia_app/core/widgets/sac_loading.dart';
+import 'package:sacdia_app/core/animations/motion_tokens.dart';
 import 'package:sacdia_app/core/theme/sac_colors.dart';
+import 'package:sacdia_app/core/widgets/sac_network_image.dart';
 
 import '../../domain/entities/achievement.dart'
     show AchievementTier, kDefaultLockedAchievementBadgeUrl;
 import '../../domain/entities/user_achievement.dart';
+import '../theme/achievement_tokens.dart';
 
-/// Devuelve el color del tier de un logro.
+/// Color metálico del tier (glow, borde de badge, fill de progreso).
 Color achievementTierColor(AchievementTier tier) => switch (tier) {
-      AchievementTier.bronze => const Color(0xFFCD7F32),
-      AchievementTier.silver => const Color(0xFFC0C0C0),
-      AchievementTier.gold => const Color(0xFFFFD700),
-      AchievementTier.platinum => const Color(0xFFE5E4E2),
-      AchievementTier.diamond => const Color(0xFFB9F2FF),
+      AchievementTier.bronze => AchievementTokens.tierBronze,
+      AchievementTier.silver => AchievementTokens.tierSilver,
+      AchievementTier.gold => AchievementTokens.tierGold,
+      AchievementTier.platinum => AchievementTokens.tierPlatinum,
+      AchievementTier.diamond => AchievementTokens.tierDiamond,
       AchievementTier.unknown => Colors.grey,
     };
 
-/// Badge visual de logro con soporte para tres estados:
-/// LOCKED, IN_PROGRESS y UNLOCKED.
+/// Tinta legible del tier para chips/labels (plata/oro/platino claros fallan en UI).
+Color achievementTierInkColor(AchievementTier tier) => switch (tier) {
+      AchievementTier.bronze => AchievementTokens.inkBronze,
+      AchievementTier.silver => AchievementTokens.inkSilver,
+      AchievementTier.gold => AchievementTokens.inkGold,
+      AchievementTier.platinum => AchievementTokens.inkPlatinum,
+      AchievementTier.diamond => AchievementTokens.inkDiamond,
+      AchievementTier.unknown => AchievementTokens.inkUnknown,
+    };
+
+/// Fondo de chip de tier con contraste suficiente sobre surface clara/oscura.
+Color achievementTierChipBackground(
+    AchievementTier tier, Brightness brightness) {
+  final isDark = brightness == Brightness.dark;
+  return switch (tier) {
+    AchievementTier.bronze => isDark
+        ? AchievementTokens.tierBronze.withValues(alpha: 0.28)
+        : AchievementTokens.chipLightBronze,
+    AchievementTier.silver => isDark
+        ? AchievementTokens.chipDarkSilver.withValues(alpha: 0.32)
+        : AchievementTokens.chipLightSilver,
+    AchievementTier.gold => isDark
+        ? AchievementTokens.tierGold.withValues(alpha: 0.28)
+        : AchievementTokens.chipLightGold,
+    AchievementTier.platinum => isDark
+        ? AchievementTokens.chipDarkPlatinum.withValues(alpha: 0.30)
+        : AchievementTokens.chipLightPlatinum,
+    AchievementTier.diamond => isDark
+        ? AchievementTokens.tierDiamond.withValues(alpha: 0.28)
+        : AchievementTokens.chipLightDiamond,
+    AchievementTier.unknown => isDark
+        ? Colors.grey.withValues(alpha: 0.28)
+        : AchievementTokens.chipLightUnknown,
+  };
+}
+
+/// Imagen del logro, sin aro alrededor.
 ///
-/// Especificaciones:
-/// - LOCKED: imagen en escala de grises, borde gris, sin glow.
-///   Si secret && !completed: muestra "???" en lugar de la imagen.
-/// - IN_PROGRESS: escala de grises + [SacProgressRing] alrededor del borde.
-/// - UNLOCKED: imagen a color, borde del tier (3px), glow via [BoxShadow].
-///   PLATINUM: shimmer animado ciclando [tierColor, white, tierColor].
-///   DIAMOND: shimmer + pulso de escala periódico en ícono de estrella.
+/// - LOCKED e IN_PROGRESS: imagen en escala de grises.
+///   Si es secreto y no está desbloqueado, muestra "???".
+/// - UNLOCKED: imagen a color.
+///   PLATINUM: shimmer. DIAMOND: shimmer y estrella.
 class AchievementBadge extends StatefulWidget {
   final String? badgeImageUrl;
   final AchievementTier tier;
   final AchievementVisualState visualState;
   final bool isSecret;
   final double size;
-
-  /// Progreso de 0.0 a 1.0 para el estado IN_PROGRESS
-  final double progress;
 
   const AchievementBadge({
     super.key,
@@ -46,7 +76,6 @@ class AchievementBadge extends StatefulWidget {
     required this.visualState,
     this.isSecret = false,
     this.size = 64,
-    this.progress = 0.0,
   });
 
   @override
@@ -57,6 +86,7 @@ class _AchievementBadgeState extends State<AchievementBadge>
     with TickerProviderStateMixin {
   late final AnimationController _shimmerController;
   late final AnimationController _pulseController;
+  late bool _reduceMotion;
 
   @override
   void initState() {
@@ -71,8 +101,13 @@ class _AchievementBadgeState extends State<AchievementBadge>
       vsync: this,
       duration: const Duration(milliseconds: 1200),
     );
+  }
 
-    _startAnimationsIfNeeded();
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _reduceMotion = SacMotion.reduceMotionOf(context);
+    _synchronizeAnimations();
   }
 
   @override
@@ -80,26 +115,41 @@ class _AchievementBadgeState extends State<AchievementBadge>
     super.didUpdateWidget(oldWidget);
     if (oldWidget.visualState != widget.visualState ||
         oldWidget.tier != widget.tier) {
-      _startAnimationsIfNeeded();
+      _reduceMotion = SacMotion.reduceMotionOf(context);
+      _synchronizeAnimations();
     }
   }
 
-  void _startAnimationsIfNeeded() {
-    if (widget.visualState == AchievementVisualState.unlocked) {
-      if (widget.tier == AchievementTier.platinum ||
-          widget.tier == AchievementTier.diamond) {
-        _shimmerController.repeat(reverse: true);
-      } else {
-        _shimmerController.stop();
-      }
+  void _synchronizeAnimations() {
+    if (_reduceMotion) {
+      _shimmerController
+        ..stop()
+        ..value = 0;
+      _pulseController
+        ..stop()
+        ..value = 0;
+      return;
+    }
 
-      if (widget.tier == AchievementTier.diamond) {
-        _pulseController.repeat(reverse: true);
-      } else {
-        _pulseController.stop();
+    final isUnlocked = widget.visualState == AchievementVisualState.unlocked;
+    final shimmerEligible = isUnlocked &&
+        (widget.tier == AchievementTier.platinum ||
+            widget.tier == AchievementTier.diamond);
+    final pulseEligible = isUnlocked && widget.tier == AchievementTier.diamond;
+
+    if (shimmerEligible) {
+      if (!_shimmerController.isAnimating) {
+        _shimmerController.repeat(reverse: true);
       }
     } else {
       _shimmerController.stop();
+    }
+
+    if (pulseEligible) {
+      if (!_pulseController.isAnimating) {
+        _pulseController.repeat(reverse: true);
+      }
+    } else {
       _pulseController.stop();
     }
   }
@@ -118,22 +168,8 @@ class _AchievementBadgeState extends State<AchievementBadge>
         widget.visualState == AchievementVisualState.inProgress;
     final isLocked = widget.visualState == AchievementVisualState.locked;
     final tierColor = achievementTierColor(widget.tier);
+    final imageCacheSize = (widget.size * 3).round();
     final showSecret = widget.isSecret && !isUnlocked;
-
-    // Border color and width
-    final borderColor = isUnlocked ? tierColor : context.sac.border;
-    final borderWidth = isUnlocked ? 3.0 : 1.5;
-
-    // Glow shadow only for unlocked
-    final boxShadow = isUnlocked
-        ? [
-            BoxShadow(
-              color: tierColor.withValues(alpha: 0.4),
-              blurRadius: 12,
-              spreadRadius: 2,
-            ),
-          ]
-        : <BoxShadow>[];
 
     Widget imageContent;
 
@@ -167,11 +203,14 @@ class _AchievementBadgeState extends State<AchievementBadge>
               : kDefaultLockedAchievementBadgeUrl)
           : kDefaultLockedAchievementBadgeUrl;
 
-      imageContent = CachedNetworkImage(
+      imageContent = SacNetworkImage(
         imageUrl: effectiveUrl,
         width: widget.size,
         height: widget.size,
-        fit: BoxFit.cover,
+        // Solo el alto: fijar ancho y alto decodifica la imagen a la fuerza en
+        // un cuadrado y deforma cualquier arte que no lo sea.
+        memCacheHeight: imageCacheSize,
+        fit: BoxFit.contain,
         placeholder: (context, url) => Container(
           width: widget.size,
           height: widget.size,
@@ -180,7 +219,7 @@ class _AchievementBadgeState extends State<AchievementBadge>
             child: SizedBox(
               width: widget.size * 0.4,
               height: widget.size * 0.4,
-              child: const CircularProgressIndicator(strokeWidth: 2),
+              child: const FittedBox(child: SacLoadingSmall()),
             ),
           ),
         ),
@@ -189,13 +228,32 @@ class _AchievementBadgeState extends State<AchievementBadge>
       );
     }
 
-    // Apply grayscale for locked and in-progress states
+    // Escala de grises. Matriz, no BlendMode.saturation: ese modo se salía
+    // del badge y pintaba de gris toda la grilla.
     if (isLocked || isInProgress) {
       imageContent = ColorFiltered(
-        colorFilter: const ColorFilter.mode(
-          Colors.grey,
-          BlendMode.saturation,
-        ),
+        colorFilter: const ColorFilter.matrix(<double>[
+          0.2126,
+          0.7152,
+          0.0722,
+          0,
+          0,
+          0.2126,
+          0.7152,
+          0.0722,
+          0,
+          0,
+          0.2126,
+          0.7152,
+          0.0722,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+        ]),
         child: imageContent,
       );
     }
@@ -232,15 +290,12 @@ class _AchievementBadgeState extends State<AchievementBadge>
       );
     }
 
-    Widget badge = Container(
-      width: widget.size,
-      height: widget.size,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        border: Border.all(color: borderColor, width: borderWidth),
-        boxShadow: boxShadow,
+    Widget badge = ClipRect(
+      child: SizedBox(
+        width: widget.size,
+        height: widget.size,
+        child: imageContent,
       ),
-      child: ClipOval(child: imageContent),
     );
 
     // Diamond: add sparkle star overlay on top
@@ -256,6 +311,7 @@ class _AchievementBadgeState extends State<AchievementBadge>
               return Transform.scale(
                 scale: scale,
                 child: Container(
+                  alignment: Alignment.center,
                   width: widget.size * 0.28,
                   height: widget.size * 0.28,
                   decoration: BoxDecoration(
@@ -275,29 +331,6 @@ class _AchievementBadgeState extends State<AchievementBadge>
       );
     }
 
-    // IN_PROGRESS: circular progress overlay around the badge
-    if (isInProgress) {
-      badge = SizedBox(
-        width: widget.size + 8,
-        height: widget.size + 8,
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            // Progress arc (drawn with CustomPaint)
-            CustomPaint(
-              size: Size(widget.size + 8, widget.size + 8),
-              painter: _ProgressArcPainter(
-                progress: widget.progress.clamp(0.0, 1.0),
-                color: Colors.amber.shade600,
-                trackColor: context.sac.border,
-              ),
-            ),
-            badge,
-          ],
-        ),
-      );
-    }
-
     return badge;
   }
 }
@@ -310,6 +343,7 @@ class _FallbackBadgeIcon extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
+      alignment: Alignment.center,
       width: size,
       height: size,
       color: context.sac.surfaceVariant,
@@ -320,56 +354,4 @@ class _FallbackBadgeIcon extends StatelessWidget {
       ),
     );
   }
-}
-
-/// Painter para el arco de progreso alrededor del badge
-class _ProgressArcPainter extends CustomPainter {
-  final double progress;
-  final Color color;
-  final Color trackColor;
-
-  _ProgressArcPainter({
-    required this.progress,
-    required this.color,
-    required this.trackColor,
-  });
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final center = Offset(size.width / 2, size.height / 2);
-    final radius = (size.width - 4) / 2;
-    final rect = Rect.fromCircle(center: center, radius: radius);
-
-    // Track (full circle, theme-aware)
-    final trackPaint = Paint()
-      ..color = trackColor
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 3.0
-      ..strokeCap = StrokeCap.round;
-    canvas.drawCircle(center, radius, trackPaint);
-
-    // Progress arc
-    if (progress > 0) {
-      final sweepAngle = 2 * math.pi * progress;
-      final progressPaint = Paint()
-        ..color = color
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 3.0
-        ..strokeCap = StrokeCap.round;
-
-      canvas.drawArc(
-        rect,
-        -math.pi / 2,
-        sweepAngle,
-        false,
-        progressPaint,
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(_ProgressArcPainter oldDelegate) =>
-      oldDelegate.progress != progress ||
-      oldDelegate.color != color ||
-      oldDelegate.trackColor != trackColor;
 }

@@ -1,28 +1,97 @@
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:sacdia_app/core/theme/app_colors.dart';
 import 'package:sacdia_app/core/theme/sac_colors.dart';
-import 'package:sacdia_app/features/honors/domain/utils/honor_category_colors.dart';
+import 'package:sacdia_app/features/honors/presentation/theme/honor_category_palette.dart';
 import 'package:go_router/go_router.dart';
 import 'package:sacdia_app/core/config/route_names.dart';
-import 'package:sacdia_app/core/widgets/sac_button.dart';
+import 'package:sacdia_app/core/config/route_reach.dart';
+import 'package:sacdia_app/core/widgets/sac_network_image.dart';
 import 'package:sacdia_app/features/honors/domain/entities/user_honor.dart';
 import 'package:sacdia_app/features/honors/presentation/providers/honors_providers.dart';
+import 'package:sacdia_app/features/master_honors/presentation/widgets/master_honor_history_section.dart';
+import 'package:sacdia_app/features/honors/presentation/utils/user_honor_presentation_extensions.dart';
+import '../utils/profile_honor_navigation.dart';
+import 'profile_quiet_add_chip.dart';
+import 'package:sacdia_app/core/theme/app_theme.dart';
 
-const Map<String, IconData> _categoryIcons = {
-  'ADRA': Icons.volunteer_activism,
-  'Actividades Agropecuarias': Icons.agriculture,
-  'Ciencias de la Salud': Icons.medical_services,
-  'Artes Domésticas': Icons.home,
-  'Artes y Actividades Manuales': Icons.handyman,
-  'Crecimiento Espiritual, Actividades Misioneras y Herencia': Icons.public,
-  'Estudio de la Naturaleza': Icons.forest,
-  'Actividades Vocacionales': Icons.work,
-  'Actividades Recreativas': Icons.sports_handball,
+const Map<String, List<List<dynamic>>> _categoryIcons = {
+  'ADRA': HugeIcons.strokeRoundedCharity,
+  'Actividades Agropecuarias': HugeIcons.strokeRoundedPlant03,
+  'Ciencias de la Salud': HugeIcons.strokeRoundedFirstAidKit,
+  'Artes Domésticas': HugeIcons.strokeRoundedHome01,
+  'Artes y Actividades Manuales': HugeIcons.strokeRoundedTools,
+  'Crecimiento Espiritual, Actividades Misioneras y Herencia':
+      HugeIcons.strokeRoundedGlobe02,
+  'Estudio de la Naturaleza': HugeIcons.strokeRoundedTree01,
+  'Actividades Vocacionales': HugeIcons.strokeRoundedBriefcase01,
+  'Actividades Recreativas': HugeIcons.strokeRoundedFootball,
 };
+
+bool _isLightColor(Color color) => color.computeLuminance() > 0.78;
+
+Color _paintColorForCategory(Color categoryColor, Color categoryAccentColor) {
+  return _isLightColor(categoryColor) ? categoryAccentColor : categoryColor;
+}
+
+Color _foregroundColorForPaint(BuildContext context, Color color) {
+  return _isLightColor(color) ? context.sac.text : Colors.white;
+}
+
+Color _categoryTextColor(BuildContext context, Color color) {
+  return _isLightColor(color) ? context.sac.text : color;
+}
+
+final _profileHonorsByCategoryProvider =
+    Provider.autoDispose<AsyncValue<List<_HonorCategoryGroup>>>((ref) {
+  final userHonorsAsync = ref.watch(sectionScopedUserHonorsProvider);
+  return userHonorsAsync.whenData(_groupUserHonorsByCategory);
+});
+
+List<_HonorCategoryGroup> _groupUserHonorsByCategory(
+  List<UserHonor> userHonors,
+) {
+  final byCategory = <String, List<UserHonor>>{};
+  final categoryIds = <String, int?>{};
+
+  for (final userHonor in userHonors) {
+    final key = userHonor.honorCategoryName?.trim().isNotEmpty == true
+        ? userHonor.honorCategoryName!.trim()
+        : '';
+    byCategory.putIfAbsent(key, () => []).add(userHonor);
+    categoryIds.putIfAbsent(key, () => userHonor.honorCategoryId);
+  }
+
+  final sortedKeys = byCategory.keys.toList()
+    ..sort((a, b) {
+      if (a.isEmpty) return 1;
+      if (b.isEmpty) return -1;
+      return a.compareTo(b);
+    });
+
+  return [
+    for (final key in sortedKeys)
+      _HonorCategoryGroup(
+        categoryName: key.isEmpty ? null : key,
+        categoryId: categoryIds[key],
+        userHonors: byCategory[key]!,
+      ),
+  ];
+}
+
+class _HonorCategoryGroup {
+  final String? categoryName;
+  final int? categoryId;
+  final List<UserHonor> userHonors;
+
+  const _HonorCategoryGroup({
+    required this.categoryName,
+    required this.categoryId,
+    required this.userHonors,
+  });
+}
 
 /// Section of the profile view that shows the user's earned / in-progress
 /// specialities grouped by category.
@@ -37,7 +106,7 @@ class ProfileHonorsSection extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final userHonorsAsync = ref.watch(userHonorsProvider);
+    final userHonorsAsync = ref.watch(_profileHonorsByCategoryProvider);
 
     return AnimatedSwitcher(
       duration: const Duration(milliseconds: 300),
@@ -49,78 +118,71 @@ class ProfileHonorsSection extends ConsumerWidget {
           child: Center(
             child: Text(
               'profile.honors_section.error_load'.tr(),
-              style: TextStyle(color: AppColors.error, fontSize: 14),
+              style: TextStyle(
+                  color: AppColors.error, fontSize: SacFontSize.titleSmall),
             ),
           ),
         ),
-        data: (userHonors) {
-          if (userHonors.isEmpty) {
-            return Padding(
+        data: (groups) {
+          if (groups.isEmpty) {
+            return Column(
               key: const ValueKey('honors-data'),
-              padding: const EdgeInsets.symmetric(vertical: 32, horizontal: 20),
-              child: Column(
-                children: [
-                  HugeIcon(
-                    icon: HugeIcons.strokeRoundedAward01,
-                    size: 48,
-                    color: context.sac.textTertiary,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Full width so the empty state centres like «Mis clases»
+                // (the outer column is start-aligned for the master honors).
+                Container(
+                  width: double.infinity,
+                  padding:
+                      const EdgeInsets.symmetric(vertical: 32, horizontal: 20),
+                  child: Column(
+                    children: [
+                      HugeIcon(
+                        icon: HugeIcons.strokeRoundedMedal02,
+                        size: 48,
+                        color: context.sac.textTertiary,
+                      ),
+                      const SizedBox(height: 12),
+                      Text(
+                        'profile.honors_section.no_honors'.tr(),
+                        style: TextStyle(
+                          fontSize: SacFontSize.titleMedium,
+                          color: context.sac.textSecondary,
+                        ),
+                        textAlign: TextAlign.center,
+                      ),
+                      if (ref.watch(
+                          canReachRouteProvider(RouteNames.homeHonors))) ...[
+                        const SizedBox(height: 16),
+                        ProfileQuietAddChip(
+                          semanticLabel:
+                              'profile.honors_section.add_honor'.tr(),
+                          onTap: () {
+                            context.push(RouteNames.homeHonors);
+                          },
+                        ),
+                      ],
+                    ],
                   ),
-                  const SizedBox(height: 12),
-                  Text(
-                    'profile.honors_section.no_honors'.tr(),
-                    style: TextStyle(
-                      fontSize: 15,
-                      color: context.sac.textSecondary,
-                    ),
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 20),
-                  SacButton.outline(
-                    text: 'profile.honors_section.add_honor'.tr(),
-                    icon: HugeIcons.strokeRoundedAdd01,
-                    onPressed: () {
-                      context.push(RouteNames.homeHonors);
-                    },
-                  ),
-                ],
-              ),
+                ),
+                const MasterHonorHistorySection(),
+              ],
             );
           }
-
-          // Group userHonors by the category name embedded in the response.
-          final Map<String, List<UserHonor>> byCategory = {};
-          for (final uh in userHonors) {
-            final key = uh.honorCategoryName ??
-                'profile.honors_section.sin_categoria'.tr();
-            byCategory.putIfAbsent(key, () => []).add(uh);
-          }
-
-          // Sort category names alphabetically A→Z.
-          final sortedEntries = byCategory.entries.toList()
-            ..sort((a, b) => a.key.compareTo(b.key));
 
           return Column(
             key: const ValueKey('honors-data'),
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              ...sortedEntries.map((entry) {
+              ...groups.map((group) {
                 return _CategorySection(
-                  categoryName: entry.key,
-                  categoryId: entry.value.first.honorCategoryId,
-                  userHonors: entry.value,
+                  categoryName: group.categoryName ??
+                      'profile.honors_section.sin_categoria'.tr(),
+                  categoryId: group.categoryId,
+                  userHonors: group.userHonors,
                 );
               }),
-              Padding(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-                child: SacButton.outline(
-                  text: 'profile.honors_section.add_honor'.tr(),
-                  icon: HugeIcons.strokeRoundedAdd01,
-                  onPressed: () {
-                    context.push(RouteNames.homeHonors);
-                  },
-                ),
-              ),
+              const MasterHonorHistorySection(),
             ],
           );
         },
@@ -148,40 +210,50 @@ class _CategorySection extends StatelessWidget {
       categoryId: categoryId,
       categoryName: categoryName,
     );
-    final categoryIcon = _categoryIcons[categoryName] ?? Icons.star;
+    final categoryAccentColor = getCategoryAccentColor(
+      categoryId: categoryId,
+      categoryName: categoryName,
+    );
+    final categoryPaintColor =
+        _paintColorForCategory(categoryColor, categoryAccentColor);
+    final categoryForegroundColor =
+        _foregroundColorForPaint(context, categoryPaintColor);
+    final categoryTextColor = _categoryTextColor(context, categoryPaintColor);
+    final categoryIcon =
+        _categoryIcons[categoryName] ?? HugeIcons.strokeRoundedStar;
 
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 10),
+      padding: const EdgeInsets.symmetric(vertical: 2),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // Category header banner
           Container(
-            decoration: BoxDecoration(
-              border: Border(
-                top: BorderSide(
-                  color: categoryColor.withAlpha(80),
-                  width: 1.5,
-                ),
-                bottom: BorderSide(
-                  color: categoryColor.withAlpha(80),
-                  width: 1.5,
-                ),
-              ),
-              color: categoryColor.withAlpha(10),
-            ),
+            // decoration: BoxDecoration(
+            //   border: Border(
+            //     top: BorderSide(
+            //       color: categoryColor.withAlpha(80),
+            //       width: 1.5,
+            //     ),
+            //     bottom: BorderSide(
+            //       color: categoryColor.withAlpha(80),
+            //       width: 1.5,
+            //     ),
+            //   ),
+            //   color: categoryColor.withAlpha(10),
+            // ),
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             child: Row(
               children: [
                 Container(
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
-                    color: categoryColor,
-                    borderRadius: BorderRadius.circular(8),
+                    color: categoryPaintColor,
+                    borderRadius: BorderRadius.circular(AppTheme.radiusXS),
                   ),
-                  child: Icon(
-                    categoryIcon,
-                    color: Colors.white,
+                  child: HugeIcon(
+                    icon: categoryIcon,
+                    color: categoryForegroundColor,
                     size: 22,
                   ),
                 ),
@@ -191,8 +263,8 @@ class _CategorySection extends StatelessWidget {
                     categoryName,
                     style: TextStyle(
                       fontWeight: FontWeight.bold,
-                      fontSize: 17,
-                      color: categoryColor,
+                      fontSize: SacFontSize.titleLarge,
+                      color: categoryTextColor,
                     ),
                   ),
                 ),
@@ -201,18 +273,18 @@ class _CategorySection extends StatelessWidget {
                   padding:
                       const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                   decoration: BoxDecoration(
-                    color: categoryColor.withAlpha(20),
-                    borderRadius: BorderRadius.circular(20),
+                    color: categoryPaintColor.withAlpha(20),
+                    borderRadius: BorderRadius.circular(AppTheme.radiusLG),
                     border: Border.all(
-                      color: categoryColor.withAlpha(60),
+                      color: categoryPaintColor.withAlpha(60),
                     ),
                   ),
                   child: Text(
                     '${userHonors.length}',
                     style: TextStyle(
-                      fontSize: 13,
+                      fontSize: SacFontSize.bodyMedium,
                       fontWeight: FontWeight.w700,
-                      color: categoryColor,
+                      color: categoryTextColor,
                     ),
                   ),
                 ),
@@ -228,18 +300,18 @@ class _CategorySection extends StatelessWidget {
             // height is required.
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
             gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: 3,
-              childAspectRatio: 0.78,
+              childAspectRatio: 0.70,
               crossAxisSpacing: 10,
-              mainAxisSpacing: 10,
+              mainAxisSpacing: 2,
             ),
             itemCount: userHonors.length,
             itemBuilder: (context, index) {
               return _HonorGridItem(
                 userHonor: userHonors[index],
-                categoryColor: categoryColor,
+                categoryColor: categoryPaintColor,
               );
             },
           ),
@@ -263,78 +335,148 @@ class _HonorGridItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final name = userHonor.honorName ?? '';
+    final destination = profileHonorDestinationPath(userHonor);
     final initials = name
         .split(' ')
         .take(2)
         .map((w) => w.isNotEmpty ? w[0].toUpperCase() : '')
         .join('');
 
-    final isCompleted = userHonor.validate;
     final imageUrl = userHonor.honorImageUrl;
 
-    return GestureDetector(
-      onTap: () => context.push(
-        RouteNames.honorDetailPath(
-          userHonor.honorId.toString(),
+    return Semantics(
+      button: true,
+      label: '$name, ${userHonor.statusLabel}',
+      child: GestureDetector(
+        onTap: () => context.push(destination),
+        child: Column(
+          children: [
+            SizedBox(
+              height: 96,
+              width: double.infinity,
+              child: imageUrl != null && imageUrl.isNotEmpty
+                  ? SacNetworkImage(
+                      imageUrl: imageUrl,
+                      fit: BoxFit.contain,
+                      // Height only: fixing both sides decodes the patch into
+                      // a forced square and flattens the oval ones.
+                      memCacheHeight: 288,
+                      errorWidget: (_, __, ___) => _InitialsBox(
+                        initials: initials,
+                        categoryColor: categoryColor,
+                      ),
+                    )
+                  : _InitialsBox(
+                      initials: initials,
+                      categoryColor: categoryColor,
+                    ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              name,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: SacFontSize.labelSmall,
+                fontWeight: FontWeight.w600,
+                color: context.sac.text,
+                height: 1.2,
+              ),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+            const SizedBox(height: 6),
+            ExcludeSemantics(
+              child: _HonorStatusCaption(userHonor: userHonor),
+            ),
+          ],
         ),
       ),
-      child: Column(
-        children: [
-          Expanded(
-            child: AspectRatio(
-              aspectRatio: 1.0,
-              child: Stack(
-                children: [
-                  imageUrl != null && imageUrl.isNotEmpty
-                      ? CachedNetworkImage(
-                          imageUrl: imageUrl,
-                          fit: BoxFit.contain,
-                          errorWidget: (_, __, ___) => _InitialsBox(
-                            initials: initials,
-                            categoryColor: categoryColor,
-                          ),
-                        )
-                      : _InitialsBox(
-                          initials: initials,
-                          categoryColor: categoryColor,
-                        ),
-                  if (isCompleted)
-                    Positioned(
-                      top: 2,
-                      right: 2,
-                      child: Container(
-                        padding: const EdgeInsets.all(3),
-                        decoration: const BoxDecoration(
-                          color: AppColors.secondary,
-                          shape: BoxShape.circle,
-                        ),
-                        child: const Icon(
-                          Icons.check,
-                          color: Colors.white,
-                          size: 10,
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 5),
-          Text(
-            name,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-              color: context.sac.text,
-              height: 1.2,
-            ),
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-          ),
-        ],
+    );
+  }
+}
+
+class _HonorStatusCaption extends StatelessWidget {
+  final UserHonor userHonor;
+
+  const _HonorStatusCaption({required this.userHonor});
+
+  @override
+  Widget build(BuildContext context) {
+    final meta = _HonorStatusCaptionMeta.fromUserHonor(
+      userHonor,
+      context.sac,
+    );
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+      decoration: BoxDecoration(
+        color: meta.background,
+        borderRadius: BorderRadius.circular(AppTheme.radiusLG),
+      ),
+      child: Text(
+        meta.label,
+        textAlign: TextAlign.center,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(
+          fontSize: SacFontSize.caption,
+          fontWeight: FontWeight.w600,
+          height: 1.2,
+          color: meta.foreground,
+        ),
       ),
     );
+  }
+}
+
+class _HonorStatusCaptionMeta {
+  final String label;
+  final Color background;
+  final Color foreground;
+
+  const _HonorStatusCaptionMeta({
+    required this.label,
+    required this.background,
+    required this.foreground,
+  });
+
+  factory _HonorStatusCaptionMeta.fromUserHonor(
+    UserHonor userHonor,
+    SacColors c,
+  ) {
+    switch (userHonor.displayStatus) {
+      case 'validado':
+        return _HonorStatusCaptionMeta(
+          label: 'profile.honors_section.status_validated'.tr(),
+          background: c.successContainer,
+          foreground: c.onSuccessContainer,
+        );
+      case 'enviado':
+        return _HonorStatusCaptionMeta(
+          label: 'profile.honors_section.status_submitted'.tr(),
+          background: c.infoContainer,
+          foreground: c.onInfoContainer,
+        );
+      case 'rechazado':
+        return _HonorStatusCaptionMeta(
+          label: 'profile.honors_section.status_rejected'.tr(),
+          background: c.errorContainer,
+          foreground: c.onErrorContainer,
+        );
+      case 'en_progreso':
+        return _HonorStatusCaptionMeta(
+          label: 'profile.honors_section.status_in_progress'.tr(),
+          background: c.warningContainer,
+          foreground: c.onWarningContainer,
+        );
+      case 'inscrito':
+      default:
+        return _HonorStatusCaptionMeta(
+          label: 'profile.honors_section.status_enrolled'.tr(),
+          background: c.surfaceVariant,
+          foreground: c.textSecondary,
+        );
+    }
   }
 }
 
@@ -361,7 +503,7 @@ class _InitialsBox extends StatelessWidget {
         child: Text(
           initials,
           style: TextStyle(
-            fontSize: 22,
+            fontSize: SacFontSize.headlineLarge,
             fontWeight: FontWeight.bold,
             color: categoryColor,
           ),
@@ -389,7 +531,7 @@ class _HonorsSkeleton extends StatelessWidget {
             height: 52,
             decoration: BoxDecoration(
               color: skeletonColor,
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(AppTheme.radiusXS),
             ),
           ),
           const SizedBox(height: 10),
@@ -405,7 +547,8 @@ class _HonorsSkeleton extends StatelessWidget {
                           height: 90,
                           decoration: BoxDecoration(
                             color: skeletonColor,
-                            borderRadius: BorderRadius.circular(10),
+                            borderRadius:
+                                BorderRadius.circular(AppTheme.radiusXS),
                           ),
                         ),
                       ),
@@ -417,7 +560,7 @@ class _HonorsSkeleton extends StatelessWidget {
             height: 52,
             decoration: BoxDecoration(
               color: skeletonColor,
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(AppTheme.radiusXS),
             ),
           ),
           const SizedBox(height: 10),
@@ -433,7 +576,8 @@ class _HonorsSkeleton extends StatelessWidget {
                           height: 90,
                           decoration: BoxDecoration(
                             color: skeletonColor,
-                            borderRadius: BorderRadius.circular(10),
+                            borderRadius:
+                                BorderRadius.circular(AppTheme.radiusXS),
                           ),
                         ),
                       ),

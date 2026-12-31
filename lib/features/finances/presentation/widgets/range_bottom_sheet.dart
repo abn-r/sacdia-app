@@ -1,9 +1,14 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
-import '../../../../core/theme/app_colors.dart';
+import '../../../../core/animations/motion_tokens.dart';
+import 'package:sacdia_app/core/theme/sac_accent.dart';
 import '../../../../core/theme/sac_colors.dart';
+import 'package:sacdia_app/core/widgets/sac_button.dart';
+import 'package:sacdia_app/core/widgets/sac_pressable.dart';
 import '../../domain/entities/transaction_filter.dart';
+import 'package:sacdia_app/core/widgets/sac_date_picker.dart';
+import 'package:sacdia_app/core/theme/app_theme.dart';
 
 export '../../domain/entities/transaction_filter.dart' show DateRangePreset;
 
@@ -64,7 +69,8 @@ class _RangeBottomSheetState extends State<RangeBottomSheet> {
     return Container(
       decoration: BoxDecoration(
         color: context.sac.surface,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        borderRadius: const BorderRadius.vertical(
+            top: Radius.circular(AppTheme.radiusXL)),
       ),
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
       child: Column(
@@ -77,7 +83,7 @@ class _RangeBottomSheetState extends State<RangeBottomSheet> {
             child: Text(
               'finances.widgets.range_title'.tr(),
               style: TextStyle(
-                fontSize: 16,
+                fontSize: SacFontSize.titleMedium,
                 fontWeight: FontWeight.w700,
                 color: context.sac.text,
               ),
@@ -109,7 +115,10 @@ class _RangeBottomSheetState extends State<RangeBottomSheet> {
             ),
           ),
           AnimatedSize(
-            duration: const Duration(milliseconds: 200),
+            duration: SacMotion.reduceMotionOf(context)
+                ? SacMotion.reducedSize
+                : SacMotion.standard,
+            curve: SacMotion.easeInOut,
             child: _selectedPreset == DateRangePreset.custom
                 ? _CustomDateFields(
                     startDate: _customStart,
@@ -142,22 +151,25 @@ class _RangeOption extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 2),
-      child: Row(
-        children: [
-          Radio<DateRangePreset>(
-            value: preset,
-            activeColor: AppColors.primary,
-          ),
-          const SizedBox(width: 12),
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.w500,
-              color: context.sac.text,
+      child: SacPressable(
+        listenOnly: true,
+        child: Row(
+          children: [
+            Radio<DateRangePreset>(
+              value: preset,
+              activeColor: SacAccent.of(context).color,
             ),
-          ),
-        ],
+            const SizedBox(width: 12),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: SacFontSize.titleMedium,
+                fontWeight: FontWeight.w500,
+                color: context.sac.text,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -184,7 +196,7 @@ class _CustomDateFields extends StatelessWidget {
     required ValueChanged<DateTime> onChanged,
   }) async {
     final now = DateTime.now();
-    final picked = await showDatePicker(
+    final picked = await showSacDatePicker(
       context: context,
       initialDate: initial ?? now,
       firstDate: DateTime(2020),
@@ -241,8 +253,7 @@ class _DateField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final formatted =
-        date != null ? DateFormat('d MMM yy', 'es').format(date!) : '—';
+    final formatted = date != null ? DateFormat('d MMM yy').format(date!) : '—';
 
     return GestureDetector(
       onTap: onTap,
@@ -250,7 +261,7 @@ class _DateField extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         decoration: BoxDecoration(
           color: context.sac.surfaceVariant,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(AppTheme.radiusSM),
           border: Border.all(color: context.sac.border),
         ),
         child: Column(
@@ -259,7 +270,7 @@ class _DateField extends StatelessWidget {
             Text(
               label,
               style: TextStyle(
-                fontSize: 11,
+                fontSize: SacFontSize.labelSmall,
                 fontWeight: FontWeight.w500,
                 color: context.sac.textTertiary,
               ),
@@ -268,7 +279,7 @@ class _DateField extends StatelessWidget {
             Text(
               formatted,
               style: TextStyle(
-                fontSize: 13,
+                fontSize: SacFontSize.bodyMedium,
                 fontWeight: FontWeight.w600,
                 color: context.sac.text,
               ),
@@ -291,7 +302,7 @@ class _DragHandle extends StatelessWidget {
         height: 4,
         decoration: BoxDecoration(
           color: context.sac.border,
-          borderRadius: BorderRadius.circular(2),
+          borderRadius: BorderRadius.circular(AppTheme.radiusHairline),
         ),
       ),
     );
@@ -305,26 +316,10 @@ class _BottomSheetApplyButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: double.infinity,
-      child: FilledButton(
-        onPressed: onApply,
-        style: FilledButton.styleFrom(
-          backgroundColor: AppColors.primary,
-          padding: const EdgeInsets.symmetric(vertical: 16),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
-          ),
-        ),
-        child: Text(
-          'finances.widgets.apply'.tr(),
-          style: const TextStyle(
-            fontSize: 15,
-            fontWeight: FontWeight.w600,
-            color: Colors.white,
-          ),
-        ),
-      ),
+    return SacButton.primary(
+      text: 'finances.widgets.apply'.tr(),
+      onPressed: onApply,
+      borderRadius: 14,
     );
   }
 }

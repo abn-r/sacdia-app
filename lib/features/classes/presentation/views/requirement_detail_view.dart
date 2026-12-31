@@ -1,40 +1,61 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:hugeicons/hugeicons.dart';
 
-import '../../../../core/theme/app_colors.dart';
+import '../../../../core/config/route_names.dart';
+import '../../../../core/errors/exceptions.dart';
+import '../../../../core/theme/app_theme.dart';
+import '../../../../core/theme/sac_colors.dart';
 import '../../../../core/widgets/evidence_staging/evidence_staging_manager.dart';
 import '../../../../core/widgets/evidence_staging/staged_file.dart';
-import '../../../../core/widgets/sac_loading.dart';
-import '../../../auth/presentation/providers/auth_providers.dart';
+import '../../../../core/widgets/evidence_staging/evidence_footer_bar.dart';
+import '../../../../core/widgets/evidence_staging/evidence_footer_presence.dart';
+import '../../../../core/widgets/sac_button.dart';
+import '../../../../core/widgets/sac_dialog.dart';
+import '../../../../core/widgets/sac_pressable.dart';
+import '../../../../core/widgets/sac_snack_bar.dart';
+import '../../../../core/widgets/sac_top_bar.dart';
+import '../../../../core/widgets/status_progress/status_progress.dart';
 import '../../domain/entities/class_requirement.dart';
 import '../providers/classes_providers.dart';
-import '../utils/status_meta.dart';
-import '../widgets/requirement_status_badge.dart';
-import '../sheets/requirement_status_history_sheet.dart';
+import '../widgets/linked_honor_card.dart';
+import '../widgets/requirement_status_panel.dart';
 
-/// Vista de detalle de un requerimiento de clase progresiva — rediseño handoff
-/// (Variante E).
+/// Detail of one requirement of a class: its state in a card (tap it for every
+/// state), the local field's note when it was sent back, its description and
+/// the evidence files. Pending and sent-back requirements end the file grid
+/// with an "Add" tile and show a fixed bar with one action, "Send N files".
+/// A requirement linked to an honor shows that honor instead of the files.
 ///
-/// Para estados [RequirementStatus.observado] y [RequirementStatus.rechazado]
-/// muestra:
-///   - BannerEstado con icono + headline + subtext.
-///   - ObservationCard con avatar del instructor + comentario en burbuja.
-///   - Lista de archivos adjuntos con badges "En revisión" / "Rechazado".
-///   - EmptyFileSlot (botón dashed) para subir archivos.
-///   - BigCTA "Reenviar archivos corregidos" (coral).
-///
-/// Para [RequirementStatus.pendiente] o [RequirementStatus.validado] mantiene
-/// el flujo original de EvidenceStagingManager.
+/// Opened by the member from their own class (`Navigator.push`) and by the
+/// coach from the member's progress (route
+/// `/home/grouped-class/class/:classId/member/:userId/requirement/:requirementId`,
+/// through [RequirementDetailRouteView]).
 class RequirementDetailView extends ConsumerStatefulWidget {
   final ClassRequirement requirement;
   final int classId;
+  final int? enrollmentId;
+  final String? targetUserId;
+
+  /// Name of the member when a coach is looking, for the subtitle.
+  final String? memberName;
+  final bool isClassExpired;
+
+  /// La clase ya está investida: el progreso queda en solo lectura.
+  final bool isClassInvested;
 
   const RequirementDetailView({
     super.key,
     required this.requirement,
     required this.classId,
+    this.enrollmentId,
+    this.targetUserId,
+    this.memberName,
+    this.isClassExpired = false,
+    this.isClassInvested = false,
   });
 
   @override
@@ -43,98 +64,81 @@ class RequirementDetailView extends ConsumerStatefulWidget {
 }
 
 class _RequirementDetailViewState extends ConsumerState<RequirementDetailView> {
+  final _stagingManagerKey = GlobalKey<EvidenceStagingManagerState>();
+
   bool _hasUnsavedFiles = false;
 
-  ClassRequirement _liveRequirement(AsyncValue<dynamic> classAsync) {
-    return classAsync.whenData((classWithProgress) {
-          for (final module in classWithProgress.modules) {
-            for (final req in module.requirements) {
-              if (req.id == widget.requirement.id) return req;
-            }
-          }
-          return widget.requirement;
-        }).valueOrNull ??
-        widget.requirement;
-  }
+  ClassProgressQuery get _progressQuery => ClassProgressQuery(
+        classId: widget.classId,
+        enrollmentId: widget.enrollmentId,
+        targetUserId: widget.targetUserId,
+      );
 
-  String _resolveModuleName(int moduleId) {
-    final classAsync = ref.read(classWithProgressProvider(widget.classId));
-    return classAsync.whenData((cp) {
-          for (final m in cp.modules) {
-            if (m.id == moduleId) return m.name;
-          }
-          return 'módulo';
-        }).valueOrNull ??
-        'módulo';
-  }
-
-  String _resolveUserInitials() {
-    final user = ref.read(authNotifierProvider).valueOrNull;
-    if (user?.name == null || user!.name!.isEmpty) return 'NN';
-    final parts = user.name!.trim().split(RegExp(r'\s+'));
-    if (parts.length >= 2) {
-      return '${parts.first[0]}${parts[1][0]}'.toUpperCase();
+  /// The requirement as the server has it now; the one given is the fallback
+  /// while the class reloads.
+  ClassRequirement _liveRequirement() {
+    final classWithProgress =
+        ref.watch(classWithProgressProvider(_progressQuery)).value;
+    for (final requirement in classWithProgress?.allRequirements ?? const []) {
+      if (requirement.id == widget.requirement.id) return requirement;
     }
-    return parts.first
-        .substring(0, parts.first.length.clamp(0, 2))
-        .toUpperCase();
+    return widget.requirement;
   }
 
-  String _sanitize(String text, int maxLen) {
-    final raw = text
-        .toLowerCase()
-        .replaceAll(RegExp(r'[^a-z0-9]+'), '_')
-        .replaceAll(RegExp(r'_+'), '_')
-        .replaceAll(RegExp(r'^_|_$'), '');
-    return raw.substring(0, raw.length.clamp(0, maxLen));
-  }
-
-  String _buildFileNameWithIndex(
-      ClassRequirement req, String originalName, int index) {
+  String _buildFileNameWithIndex(String originalName, int index) {
     final ext = originalName.contains('.')
         ? originalName.split('.').last.toLowerCase()
         : 'bin';
-    final moduleName = _resolveModuleName(req.moduleId);
-    final sectionName = _sanitize(req.name, 30);
-    final initials = _resolveUserInitials();
-    return 'evidencia_${index}_${_sanitize(moduleName, 20)}_${sectionName}_$initials.$ext';
+    final displayIndex = index.toString().padLeft(2, '0');
+    return 'Evidencia $displayIndex.$ext';
   }
 
   void _showErrorSnackbar(BuildContext context, String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Row(
-          children: [
-            const Icon(Icons.error_outline_rounded,
-                color: Colors.white, size: 18),
-            const SizedBox(width: 8),
-            Expanded(child: Text(message)),
-          ],
-        ),
-        backgroundColor: AppColors.rejectedColor,
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      ),
-    );
+    SacSnackBar.show(context, message, isError: true);
+  }
+
+  bool _canSubmitFromStagingManager({
+    required ClassRequirement requirement,
+    required bool canModify,
+  }) {
+    final stagingState = _stagingManagerKey.currentState;
+    if (stagingState != null) return stagingState.canSubmitForActionBar;
+
+    return canModify &&
+        requirement.files.isNotEmpty &&
+        requirement.files.length <= requirement.maxFiles;
   }
 
   @override
   Widget build(BuildContext context) {
+    final c = context.sac;
     final notifierState =
-        ref.watch(requirementNotifierProvider(widget.classId));
-    final classAsync = ref.watch(classWithProgressProvider(widget.classId));
-    final requirement = _liveRequirement(classAsync);
-    final canModify = requirement.canUpload;
+        ref.watch(requirementNotifierProvider(_progressQuery));
+    final classAsync = ref.watch(classWithProgressProvider(_progressQuery));
+    final requirement = _liveRequirement();
+    final isClassExpired =
+        widget.isClassExpired || (classAsync.value?.isExpired ?? false);
+    final isClassInvested =
+        widget.isClassInvested || (classAsync.value?.isInvested ?? false);
+    // El backend bloquea el progreso de una clase vencida o investida.
+    final isReadOnly = isClassExpired || isClassInvested;
+    final canModify = requirement.canUploadForClass(isClassExpired: isReadOnly);
     final isLoading = notifierState.isLoading;
-
-    // Find module index for eyebrow "X / Y"
-    final moduleIndex = _resolveModuleIndex(classAsync, requirement);
-    final moduleTotal = _resolveModuleTotal(classAsync, requirement);
-    final moduleName = _resolveModuleName(requirement.moduleId);
+    // The app bar truncates long titles, so without a description the full
+    // requirement text is shown here instead.
+    final rawDescription = requirement.description?.trim() ?? '';
+    final description =
+        rawDescription.isNotEmpty ? rawDescription : requirement.name.trim();
+    final linkedHonorId = requirement.linkedHonorId;
+    final isHonorLinked = linkedHonorId != null;
+    final isOwn = widget.targetUserId == null;
+    final isSentBack = requirement.status == RequirementStatus.rechazado ||
+        requirement.status == RequirementStatus.observado;
+    final memberName = widget.memberName?.trim() ?? '';
 
     ref.listen(
-      requirementNotifierProvider(widget.classId),
+      requirementNotifierProvider(_progressQuery),
       (prev, next) {
         if (next.errorMessage != null && next.errorMessage!.isNotEmpty) {
           _showErrorSnackbar(context, next.errorMessage!);
@@ -146,1038 +150,302 @@ class _RequirementDetailViewState extends ConsumerState<RequirementDetailView> {
       canPop: !_hasUnsavedFiles,
       onPopInvokedWithResult: (didPop, result) async {
         if (didPop) return;
-        final confirm = await showDialog<bool>(
-          context: context,
-          builder: (ctx) => AlertDialog(
-            title: Text('classes.requirement_detail.unsaved_files_title'.tr()),
-            content: Text(
-              'classes.requirement_detail.unsaved_files_body'.tr(),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(ctx, false),
-                child: Text('classes.requirement_detail.stay_button'.tr()),
-              ),
-              TextButton(
-                onPressed: () => Navigator.pop(ctx, true),
-                style: TextButton.styleFrom(
-                    foregroundColor: AppColors.rejectedColor),
-                child: Text('classes.requirement_detail.leave_button'.tr()),
-              ),
-            ],
-          ),
+        final confirm = await SacDialog.show(
+          context,
+          title: 'classes.requirement_detail.unsaved_files_title'.tr(),
+          content: 'classes.requirement_detail.unsaved_files_body'.tr(),
+          confirmIsDestructive: true,
+          cancelLabel: 'classes.requirement_detail.stay_button'.tr(),
+          confirmLabel: 'classes.requirement_detail.leave_button'.tr(),
         );
         if (confirm == true && context.mounted) {
           Navigator.pop(context);
         }
       },
       child: Scaffold(
-        backgroundColor: AppColors.canvas,
-        body: SafeArea(
-          child: Stack(
-            children: [
-              Column(
-                children: [
-                  // NavBar
-                  _ReqNavBar(
-                    onBack: isLoading ? null : () => Navigator.pop(context),
-                    onMore: () => showRequirementStatusHistorySheet(
-                      context,
-                      requirement: requirement,
-                    ),
-                  ),
-
-                  Expanded(
-                    child: SingleChildScrollView(
-                      physics: const BouncingScrollPhysics(),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            // Eyebrow + title
-                            Text(
-                              '${moduleName.toUpperCase()} · ${_fmt2(moduleIndex)} / ${_fmt2(moduleTotal)}',
-                              style: const TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w700,
-                                color: AppColors.ink400,
-                                letterSpacing: 0.88,
-                              ),
-                            ),
-                            const SizedBox(height: 6),
-                            Text(
-                              requirement.name,
-                              style: const TextStyle(
-                                fontSize: 20,
-                                fontWeight: FontWeight.w700,
-                                color: AppColors.ink900,
-                                letterSpacing: -0.2,
-                                height: 1.25,
-                              ),
-                            ),
-
-                            const SizedBox(height: 16),
-
-                            // Status banner (observed / rejected only)
-                            if (requirement.status ==
-                                    RequirementStatus.observado ||
-                                requirement.status ==
-                                    RequirementStatus.rechazado)
-                              _BannerEstado(status: requirement.status),
-
-                            // Observation card (observed / rejected)
-                            if ((requirement.status ==
-                                        RequirementStatus.observado ||
-                                    requirement.status ==
-                                        RequirementStatus.rechazado) &&
-                                _hasInstructorComment(requirement))
-                              _ObservationCard(
-                                requirement: requirement,
-                              ),
-
-                            // Description (for all states when available)
-                            if (requirement.description != null &&
-                                requirement.description!.isNotEmpty &&
-                                requirement.status !=
-                                    RequirementStatus.observado &&
-                                requirement.status !=
-                                    RequirementStatus.rechazado) ...[
-                              _DescriptionCard(text: requirement.description!),
-                              const SizedBox(height: 16),
-                            ],
-
-                            // Status chip (for pending/sent/validated —
-                            // open history sheet)
-                            if (requirement.status !=
-                                    RequirementStatus.observado &&
-                                requirement.status !=
-                                    RequirementStatus.rechazado) ...[
-                              Padding(
-                                padding: const EdgeInsets.only(bottom: 16),
-                                child: _StatusChip(
-                                  requirement: requirement,
-                                  onTap: () =>
-                                      showRequirementStatusHistorySheet(
-                                    context,
-                                    requirement: requirement,
-                                  ),
-                                ),
-                              ),
-                            ],
-
-                            // Files section header
-                            Padding(
-                              padding:
-                                  const EdgeInsets.only(left: 4, bottom: 10),
-                              child: Row(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
-                                children: [
-                                  const Text(
-                                    'ARCHIVOS ADJUNTOS',
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w700,
-                                      color: AppColors.ink400,
-                                      letterSpacing: 1.32,
-                                    ),
-                                  ),
-                                  Text(
-                                    '${requirement.files.length}/${requirement.maxFiles}',
-                                    style: const TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w700,
-                                      color: AppColors.ink800,
-                                      fontFeatures: [
-                                        FontFeature.tabularFigures()
-                                      ],
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-
-                            // For observed/rejected: custom file rows + empty slot + bigCTA
-                            if (requirement.status ==
-                                    RequirementStatus.observado ||
-                                requirement.status ==
-                                    RequirementStatus.rechazado) ...[
-                              _FileRowsList(
-                                requirement: requirement,
-                                canModify: canModify,
-                                onUploadTap: canModify
-                                    ? () => _triggerFilePicker(requirement)
-                                    : null,
-                              ),
-
-                              const SizedBox(height: 8),
-
-                              // BigCTA
-                              if (canModify)
-                                _BigCTA(
-                                  onTap: () => _handleSubmit(requirement),
-                                  isLoading: isLoading,
-                                ),
-                            ] else ...[
-                              // Original EvidenceStagingManager for pending/sent/validated
-                              EvidenceStagingManager(
-                                embeddedMode: true,
-                                existingFiles: requirement.files
-                                    .map(StagedFile.fromRequirementEvidence)
-                                    .toList(),
-                                maxFiles: requirement.maxFiles,
-                                isLoading: notifierState.isLoading,
-                                onUpload: (xFile, mimeType, onProgress) async {
-                                  final success = await ref
-                                      .read(requirementNotifierProvider(
-                                              widget.classId)
-                                          .notifier)
-                                      .uploadFile(
-                                        requirementId: requirement.id,
-                                        pickedFile: xFile,
-                                        mimeType: mimeType,
-                                        onProgress: onProgress,
-                                        skipInvalidation: true,
-                                      );
-                                  if (!success) {
-                                    throw Exception(
-                                        tr('classes.errors.upload_failed'));
-                                  }
-                                },
-                                onDeleteRemote: (fileId) async {
-                                  await ref
-                                      .read(requirementNotifierProvider(
-                                              widget.classId)
-                                          .notifier)
-                                      .deleteFile(
-                                        requirementId: requirement.id,
-                                        fileId: fileId,
-                                      );
-                                },
-                                onSubmit: () async {
-                                  final success = await ref
-                                      .read(requirementNotifierProvider(
-                                              widget.classId)
-                                          .notifier)
-                                      .submit(requirement.id);
-                                  if (success && mounted) {
-                                    // ignore: use_build_context_synchronously
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      SnackBar(
-                                        content: Row(
-                                          children: [
-                                            const Icon(
-                                                Icons.check_circle_rounded,
-                                                color: Colors.white,
-                                                size: 18),
-                                            const SizedBox(width: 8),
-                                            Expanded(
-                                              child: Text(
-                                                  'classes.requirement_detail.submit_success'
-                                                      .tr()),
-                                            ),
-                                          ],
-                                        ),
-                                        backgroundColor:
-                                            AppColors.validatedColor,
-                                        behavior: SnackBarBehavior.floating,
-                                        shape: RoundedRectangleBorder(
-                                            borderRadius:
-                                                BorderRadius.circular(12)),
-                                      ),
-                                    );
-                                    // ignore: use_build_context_synchronously
-                                    Navigator.pop(context);
-                                  }
-                                },
-                                fileNameBuilder: (originalName, index) =>
-                                    _buildFileNameWithIndex(
-                                        requirement, originalName, index),
-                                canModify: canModify,
-                                onLocalFilesChanged: (hasLocal) =>
-                                    setState(() => _hasUnsavedFiles = hasLocal),
-                              ),
-                            ],
-
-                            const SizedBox(height: 24),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-
-              // Loading overlay
-              if (isLoading)
-                Container(
-                  color: Colors.black.withValues(alpha: 0.35),
-                  child: const Center(child: SacLoading()),
+        extendBodyBehindAppBar: true,
+        backgroundColor: c.background,
+        appBar: SacTopBar(
+          title: requirement.name,
+          subtitle: memberName.isEmpty
+              ? 'classes.grouped.req.subtitle'
+                  .tr(namedArgs: {'max': '${requirement.maxFiles}'})
+              : 'classes.grouped.req.subtitle_member'.tr(namedArgs: {
+                  'member': memberName,
+                  'max': '${requirement.maxFiles}',
+                }),
+          backgroundColor: c.background,
+          frosted: true,
+          actions: [
+            SacPressable(
+              listenOnly: true,
+              child: IconButton(
+                enableFeedback: false,
+                tooltip: 'classes.grouped.req.sheet_title'.tr(),
+                onPressed: () => showRequirementStatesSheet(
+                  context,
+                  requirement: requirement,
+                  isReadOnly: isReadOnly,
                 ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  // ── Helpers ────────────────────────────────────────────────────────────────
-
-  bool _hasInstructorComment(ClassRequirement req) {
-    return (req.observationComment != null &&
-            req.observationComment!.isNotEmpty) ||
-        (req.rejectionReason != null && req.rejectionReason!.isNotEmpty);
-  }
-
-  int _resolveModuleIndex(
-      AsyncValue<dynamic> classAsync, ClassRequirement req) {
-    return classAsync.whenData((cp) {
-          for (final m in cp.modules) {
-            for (int i = 0; i < m.requirements.length; i++) {
-              if (m.requirements[i].id == req.id) return i + 1;
-            }
-          }
-          return 1;
-        }).valueOrNull ??
-        1;
-  }
-
-  int _resolveModuleTotal(
-      AsyncValue<dynamic> classAsync, ClassRequirement req) {
-    return classAsync.whenData((cp) {
-          for (final m in cp.modules) {
-            if (m.id == req.moduleId) return m.requirements.length;
-          }
-          return 1;
-        }).valueOrNull ??
-        1;
-  }
-
-  String _fmt2(int n) => n.toString().padLeft(2, '0');
-
-  void _triggerFilePicker(ClassRequirement req) {
-    // File picking is handled by EvidenceStagingManager; for observed/rejected
-    // we open it via the notifier directly. For now just navigate up to the
-    // EvidenceStagingManager path by toggling back to it — this is a placeholder
-    // that product can wire to a custom picker when needed.
-    // No-op in current implementation.
-  }
-
-  Future<void> _handleSubmit(ClassRequirement req) async {
-    final success = await ref
-        .read(requirementNotifierProvider(widget.classId).notifier)
-        .submit(req.id);
-    if (success && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Row(
-            children: [
-              const Icon(Icons.check_circle_rounded,
-                  color: Colors.white, size: 18),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text('classes.requirement_detail.submit_success'.tr()),
-              ),
-            ],
-          ),
-          backgroundColor: AppColors.validatedColor,
-          behavior: SnackBarBehavior.floating,
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        ),
-      );
-      // ignore: use_build_context_synchronously
-      Navigator.pop(context);
-    }
-  }
-}
-
-// ── NavBar ─────────────────────────────────────────────────────────────────────
-
-class _ReqNavBar extends StatelessWidget {
-  final VoidCallback? onBack;
-  final VoidCallback onMore;
-
-  const _ReqNavBar({required this.onBack, required this.onMore});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      height: 50,
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
-      color: AppColors.canvas,
-      child: Row(
-        children: [
-          SizedBox(
-            width: 36,
-            height: 36,
-            child: InkWell(
-              borderRadius: BorderRadius.circular(12),
-              onTap: onBack,
-              child: Center(
-                child: HugeIcon(
-                  icon: HugeIcons.strokeRoundedArrowLeft01,
-                  size: 20,
-                  color: AppColors.ink800,
-                ),
-              ),
-            ),
-          ),
-          const Expanded(
-            child: Text(
-              'Requerimiento',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 17,
-                fontWeight: FontWeight.w600,
-                color: AppColors.ink900,
-              ),
-            ),
-          ),
-          SizedBox(
-            width: 36,
-            height: 36,
-            child: InkWell(
-              borderRadius: BorderRadius.circular(12),
-              onTap: onMore,
-              child: Center(
-                child: HugeIcon(
+                icon: HugeIcon(
                   icon: HugeIcons.strokeRoundedMoreHorizontal,
                   size: 20,
-                  color: AppColors.ink600,
+                  color: c.textSecondary,
                 ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// ── BannerEstado ───────────────────────────────────────────────────────────────
-
-class _BannerEstado extends StatelessWidget {
-  final RequirementStatus status;
-
-  const _BannerEstado({required this.status});
-
-  @override
-  Widget build(BuildContext context) {
-    final isObserved = status == RequirementStatus.observado;
-    final bg = isObserved ? AppColors.observedBg : AppColors.rejectedBg;
-    final borderColor =
-        isObserved ? const Color(0xFFFBE7C2) : const Color(0xFFFBC8D0);
-    final iconColor =
-        isObserved ? AppColors.observedDark : AppColors.rejectedDark;
-    final titleColor =
-        isObserved ? const Color(0xFF5C4317) : AppColors.rejectedDark;
-    final headline =
-        isObserved ? 'Requiere correcciones' : 'Documento rechazado';
-    final subtext = isObserved
-        ? 'Tu instructor solicitó cambios antes de validar'
-        : 'Tu instructor pidió que reenvíes este archivo';
-
-    return Container(
-      margin: const EdgeInsets.only(bottom: 14),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: borderColor),
-      ),
-      child: Row(
-        children: [
-          // Icon bubble
-          Container(
-            width: 36,
-            height: 36,
-            decoration: const BoxDecoration(
-              color: AppColors.paper,
-              shape: BoxShape.circle,
-            ),
-            child: Center(
-              child: HugeIcon(
-                icon: isObserved
-                    ? HugeIcons.strokeRoundedInformationCircle
-                    : HugeIcons.strokeRoundedCancel01,
-                size: 18,
-                color: iconColor,
-              ),
-            ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  headline,
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    color: titleColor,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  subtext,
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: iconColor,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// ── ObservationCard ────────────────────────────────────────────────────────────
-
-class _ObservationCard extends StatelessWidget {
-  final ClassRequirement requirement;
-
-  const _ObservationCard({required this.requirement});
-
-  @override
-  Widget build(BuildContext context) {
-    final isObserved = requirement.status == RequirementStatus.observado;
-    final instructorName = (isObserved
-            ? requirement.observedByName
-            : requirement.rejectedByName) ??
-        'Instructor';
-    final comment = (isObserved
-            ? requirement.observationComment
-            : requirement.rejectionReason) ??
-        '';
-    final timestamp =
-        isObserved ? requirement.observedAt : requirement.rejectedAt;
-
-    final initials = _initials(instructorName);
-    final avatarBg = isObserved ? AppColors.coral100 : AppColors.rejectedBg;
-    final avatarText = isObserved ? AppColors.coral700 : AppColors.rejectedDark;
-
-    return Container(
-      margin: const EdgeInsets.only(bottom: 18),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: AppColors.paper,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.ink150),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Header: avatar + name + timestamp
-          Row(
-            children: [
-              Container(
-                width: 36,
-                height: 36,
-                decoration: BoxDecoration(
-                  color: avatarBg,
-                  shape: BoxShape.circle,
-                ),
-                child: Center(
-                  child: Text(
-                    initials,
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: avatarText,
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      instructorName,
-                      style: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.ink800,
-                      ),
-                    ),
-                    Text(
-                      timestamp != null
-                          ? 'Instructor · ${_timeAgo(timestamp)}'
-                          : 'Instructor',
-                      style: const TextStyle(
-                        fontSize: 11,
-                        color: AppColors.ink400,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-
-          const SizedBox(height: 10),
-
-          // Comment bubble
-          if (comment.isNotEmpty)
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: AppColors.canvas,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Text(
-                '"$comment"',
-                style: const TextStyle(
-                  fontSize: 13.5,
-                  color: AppColors.ink700,
-                  fontStyle: FontStyle.italic,
-                  height: 1.45,
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-
-  String _initials(String name) {
-    final parts = name.trim().split(RegExp(r'\s+'));
-    if (parts.length >= 2) {
-      return '${parts.first[0]}${parts[1][0]}'.toUpperCase();
-    }
-    return name.substring(0, name.length.clamp(0, 2)).toUpperCase();
-  }
-
-  String _timeAgo(DateTime dt) {
-    final now = DateTime.now();
-    final diff = now.difference(dt);
-    if (diff.inDays >= 1) {
-      return 'hace ${diff.inDays} día${diff.inDays == 1 ? '' : 's'}';
-    }
-    if (diff.inHours >= 1) {
-      return 'hace ${diff.inHours} hora${diff.inHours == 1 ? '' : 's'}';
-    }
-    if (diff.inMinutes >= 1) {
-      return 'hace ${diff.inMinutes} minuto${diff.inMinutes == 1 ? '' : 's'}';
-    }
-    return 'hace un momento';
-  }
-}
-
-// ── FileRowsList ───────────────────────────────────────────────────────────────
-
-class _FileRowsList extends StatelessWidget {
-  final ClassRequirement requirement;
-  final bool canModify;
-  final VoidCallback? onUploadTap;
-
-  const _FileRowsList({
-    required this.requirement,
-    required this.canModify,
-    this.onUploadTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final isObserved = requirement.status == RequirementStatus.observado;
-
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        ...requirement.files.map((file) => _FileRow(
-              fileName: file.fileName,
-              uploadedAt: file.uploadedAt,
-              isObservedContext: isObserved,
-            )),
-
-        // Empty file slot if canModify
-        if (canModify) _EmptyFileSlot(onTap: onUploadTap ?? () {}),
-      ],
-    );
-  }
-}
-
-class _FileRow extends StatelessWidget {
-  final String fileName;
-  final DateTime uploadedAt;
-  final bool isObservedContext;
-
-  const _FileRow({
-    required this.fileName,
-    required this.uploadedAt,
-    required this.isObservedContext,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    // In observed context, files show "En revisión" badge (sentBg/sentDark).
-    // In rejected context, files show "Rechazado" badge (observedBg/observedDark).
-    // Note: the handoff uses "observedBg" yellow for rejected file icon bg — we
-    // follow the reference exactly.
-    final iconBg = isObservedContext ? AppColors.sentBg : AppColors.observedBg;
-    final iconColor =
-        isObservedContext ? AppColors.sentDark : AppColors.observedDark;
-    final badgeLabel = isObservedContext ? 'En revisión' : 'Rechazado';
-    final badgeBg = isObservedContext ? AppColors.sentBg : AppColors.observedBg;
-    final badgeColor =
-        isObservedContext ? AppColors.sentDark : AppColors.observedDark;
-
-    return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: AppColors.paper,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.ink150),
-      ),
-      child: Row(
-        children: [
-          // Icon square
-          Container(
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(
-              color: iconBg,
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Center(
-              child: HugeIcon(
-                icon: HugeIcons.strokeRoundedFile01,
-                size: 18,
-                color: iconColor,
-              ),
-            ),
-          ),
-
-          const SizedBox(width: 12),
-
-          // Filename + meta
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  fileName,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.ink800,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Row(
-                  children: [
-                    Text(
-                      _timeAgo(uploadedAt),
-                      style: const TextStyle(
-                        fontSize: 11,
-                        color: AppColors.ink400,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-
-          const SizedBox(width: 8),
-
-          // Badge pill
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-            decoration: BoxDecoration(
-              color: badgeBg,
-              borderRadius: BorderRadius.circular(999),
-            ),
-            child: Text(
-              badgeLabel,
-              style: TextStyle(
-                fontSize: 10.5,
-                fontWeight: FontWeight.w700,
-                color: badgeColor,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  String _timeAgo(DateTime dt) {
-    final now = DateTime.now();
-    final diff = now.difference(dt);
-    if (diff.inDays >= 1) {
-      return 'Hace ${diff.inDays} día${diff.inDays == 1 ? '' : 's'}';
-    }
-    if (diff.inHours >= 1) {
-      return 'Hace ${diff.inHours} hora${diff.inHours == 1 ? '' : 's'}';
-    }
-    return 'Hace un momento';
-  }
-}
-
-class _EmptyFileSlot extends StatelessWidget {
-  final VoidCallback onTap;
-
-  const _EmptyFileSlot({required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    return CustomPaint(
-      painter: _DashedBorderPainter(
-        color: AppColors.ink300,
-        strokeWidth: 1.5,
-        radius: 12,
-        dashLength: 6,
-        gapLength: 4,
-      ),
-      child: Material(
-        color: AppColors.paper,
-        borderRadius: BorderRadius.circular(12),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(12),
-          child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Row(
-              children: [
-                Container(
-                  width: 36,
-                  height: 36,
-                  decoration: BoxDecoration(
-                    color: AppColors.ink100,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Center(
-                    child: HugeIcon(
-                      icon: HugeIcons.strokeRoundedAdd01,
-                      size: 18,
-                      color: AppColors.ink400,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                const Text(
-                  'Subir archivo',
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.ink500,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _DashedBorderPainter extends CustomPainter {
-  final Color color;
-  final double strokeWidth;
-  final double radius;
-  final double dashLength;
-  final double gapLength;
-
-  const _DashedBorderPainter({
-    required this.color,
-    required this.strokeWidth,
-    required this.radius,
-    required this.dashLength,
-    required this.gapLength,
-  });
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = color
-      ..strokeWidth = strokeWidth
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round;
-
-    final rrect = RRect.fromRectAndRadius(
-      Rect.fromLTWH(
-        strokeWidth / 2,
-        strokeWidth / 2,
-        size.width - strokeWidth,
-        size.height - strokeWidth,
-      ),
-      Radius.circular(radius),
-    );
-
-    final path = Path()..addRRect(rrect);
-    final metrics = path.computeMetrics();
-
-    for (final metric in metrics) {
-      double distance = 0;
-      while (distance < metric.length) {
-        final end = (distance + dashLength).clamp(0, metric.length);
-        canvas.drawPath(
-          metric.extractPath(distance, end.toDouble()),
-          paint,
-        );
-        distance += dashLength + gapLength;
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(_DashedBorderPainter old) =>
-      old.color != color ||
-      old.strokeWidth != strokeWidth ||
-      old.radius != radius ||
-      old.dashLength != dashLength ||
-      old.gapLength != gapLength;
-}
-
-// ── BigCTA ─────────────────────────────────────────────────────────────────────
-
-class _BigCTA extends StatelessWidget {
-  final VoidCallback onTap;
-  final bool isLoading;
-
-  const _BigCTA({required this.onTap, this.isLoading = false});
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: isLoading ? null : onTap,
-      child: Container(
-        width: double.infinity,
-        padding: const EdgeInsets.symmetric(vertical: 14),
-        margin: const EdgeInsets.only(top: 8),
-        decoration: BoxDecoration(
-          color: isLoading
-              ? AppColors.coral500.withValues(alpha: 0.6)
-              : AppColors.coral500,
-          borderRadius: BorderRadius.circular(14),
-          boxShadow: [
-            BoxShadow(
-              color: AppColors.coral500.withValues(alpha: 0.5),
-              blurRadius: 18,
-              offset: const Offset(0, 8),
-              spreadRadius: -6,
-            ),
-          ],
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            if (isLoading)
-              const SizedBox(
-                width: 16,
-                height: 16,
-                child: CircularProgressIndicator(
-                  color: Colors.white,
-                  strokeWidth: 2,
-                ),
-              )
-            else
-              HugeIcon(
-                icon: HugeIcons.strokeRoundedUpload01,
-                size: 16,
-                color: Colors.white,
-              ),
-            const SizedBox(width: 8),
-            const Text(
-              'Reenviar archivos corregidos',
-              style: TextStyle(
-                fontSize: 14.5,
-                fontWeight: FontWeight.w700,
-                color: Colors.white,
               ),
             ),
           ],
         ),
+        bottomNavigationBar: isHonorLinked
+            ? (isOwn
+                ? EvidenceFooterBar(
+                    child: SacButton.primary(
+                      key: const ValueKey('requirement-go-honor'),
+                      text: 'classes.requirement_detail.honor_go'.tr(),
+                      icon: HugeIcons.strokeRoundedArrowRight01,
+                      onPressed: () => context
+                          .push(RouteNames.honorDetailPath('$linkedHonorId')),
+                    ),
+                  )
+                : null)
+            : EvidenceFooterPresence(
+                visible: canModify,
+                child: EvidenceStagingActionBar(
+                  isResend: isSentBack,
+                  fileCount:
+                      _stagingManagerKey.currentState?.fileCountForActionBar ??
+                          requirement.files.length,
+                  onSubmit: () =>
+                      _stagingManagerKey.currentState?.submitForValidation(),
+                  canSubmit: _canSubmitFromStagingManager(
+                    requirement: requirement,
+                    canModify: canModify,
+                  ),
+                  isLoading: isLoading ||
+                      (_stagingManagerKey.currentState?.isLoadingForActionBar ??
+                          false),
+                ),
+              ),
+        body: SacFrostedVeil(
+          child: Builder(
+            builder: (context) => Stack(
+              children: [
+                SingleChildScrollView(
+                  padding:
+                      EdgeInsets.only(top: SacTopBar.frostedInset(context)),
+                  physics: const BouncingScrollPhysics(),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (isReadOnly)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+                          child: _ClosedBanner(isExpired: isClassExpired),
+                        ),
+                      Padding(
+                        padding:
+                            EdgeInsets.fromLTRB(20, isReadOnly ? 12 : 8, 20, 0),
+                        child: RequirementStatusPanel(
+                          requirement: requirement,
+                          isReadOnly: isReadOnly,
+                        ),
+                      ),
+                      if (description.isNotEmpty ||
+                          (canModify && !isHonorLinked))
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              if (description.isNotEmpty)
+                                Text(
+                                  description,
+                                  key:
+                                      const ValueKey('requirement-description'),
+                                  style: TextStyle(
+                                    fontSize: SacFontSize.titleMedium,
+                                    height: 1.45,
+                                    color: c.text,
+                                  ),
+                                ),
+                              if (canModify && !isHonorLinked) ...[
+                                if (description.isNotEmpty)
+                                  const SizedBox(height: 6),
+                                Text(
+                                  'classes.grouped.req.files_hint'.tr(
+                                    namedArgs: {
+                                      'max': '${requirement.maxFiles}'
+                                    },
+                                  ),
+                                  key: const ValueKey('requirement-files-hint'),
+                                  style: TextStyle(
+                                    fontSize: SacFontSize.bodySmall,
+                                    height: 1.4,
+                                    color: c.textSecondary,
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                      if (isHonorLinked)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+                          child: LinkedHonorCard(
+                            honorId: linkedHonorId,
+                            honorName: requirement.linkedHonorName,
+                            isCompleted: requirement.linkedHonorCompleted ??
+                                requirement.status ==
+                                    RequirementStatus.validado,
+                            isOwn: isOwn,
+                          ),
+                        )
+                      else ...[
+                        const SizedBox(height: 24),
+                        EvidenceStagingManager(
+                          key: _stagingManagerKey,
+                          embeddedMode: true,
+                          showActionBar: false,
+                          existingFiles: requirement.files
+                              .map(StagedFile.fromRequirementEvidence)
+                              .toList(),
+                          maxFiles: requirement.maxFiles,
+                          isLoading: isLoading,
+                          onUpload: (xFile, mimeType, onProgress) async {
+                            if (isReadOnly) {
+                              throw AppException(
+                                message: tr('classes.errors.progress_locked'),
+                              );
+                            }
+                            final success = await ref
+                                .read(
+                                    requirementNotifierProvider(_progressQuery)
+                                        .notifier)
+                                .uploadFile(
+                                  requirementId: requirement.id,
+                                  pickedFile: xFile,
+                                  mimeType: mimeType,
+                                  onProgress: onProgress,
+                                  skipInvalidation: true,
+                                );
+                            if (!success) {
+                              throw AppException(
+                                message: _uploadErrorMessage(
+                                  ref.read(
+                                    requirementNotifierProvider(_progressQuery),
+                                  ),
+                                  requirement,
+                                ),
+                              );
+                            }
+                          },
+                          onDeleteRemote: (fileId) async {
+                            if (isReadOnly) return;
+                            await ref
+                                .read(
+                                    requirementNotifierProvider(_progressQuery)
+                                        .notifier)
+                                .deleteFile(
+                                  requirementId: requirement.id,
+                                  fileId: fileId,
+                                );
+                          },
+                          onSubmit: () async {
+                            if (isReadOnly) return;
+                            final success = await ref
+                                .read(
+                                    requirementNotifierProvider(_progressQuery)
+                                        .notifier)
+                                .submit(requirement.id);
+                            if (!success) return;
+                            if (!context.mounted) return;
+                            HapticFeedback.mediumImpact();
+                            SacSnackBar.show(
+                              context,
+                              'classes.requirement_detail.submit_success'.tr(),
+                              isSuccess: true,
+                            );
+                            // Stay on the screen: the live requirement turns
+                            // "Enviado" and the panel, grid and footer animate
+                            // into the read-only state.
+                          },
+                          fileNameBuilder: _buildFileNameWithIndex,
+                          sectionTitle: 'classes.grouped.req.files'.tr(),
+                          isResend: isSentBack,
+                          canModify: canModify,
+                          onLocalFilesChanged: (hasLocal) {
+                            if (_hasUnsavedFiles != hasLocal) {
+                              setState(() => _hasUnsavedFiles = hasLocal);
+                            }
+                          },
+                          onActionStateChanged: () {
+                            if (mounted) setState(() {});
+                          },
+                        ),
+                      ],
+                      const SizedBox(height: 16),
+                    ],
+                  ),
+                ),
+
+                // Block taps while deleting or sending; the action bar shows
+                // the progress. No dimming over the whole screen.
+                if (isLoading)
+                  const Positioned.fill(
+                    child: AbsorbPointer(child: SizedBox.expand()),
+                  ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
 }
 
-// ── Description card (for non-observed/rejected states) ───────────────────────
+/// Mensaje que se muestra junto al archivo que no se pudo subir. Solo se lee
+/// el `code` de negocio; el texto del backend sirve de respaldo.
+String _uploadErrorMessage(
+  RequirementOperationState state,
+  ClassRequirement requirement,
+) {
+  switch (state.errorCode) {
+    case 'CLASS_PROGRESS_LOCKED':
+      return tr('classes.errors.progress_locked');
+    case 'CLASS_EVIDENCE_MAX_FILES_REACHED':
+      return tr(
+        'classes.errors.max_files_reached',
+        namedArgs: {'max': '${requirement.maxFiles}'},
+      );
+  }
+  final message = state.errorMessage?.trim();
+  return (message == null || message.isEmpty)
+      ? tr('classes.errors.upload_failed')
+      : message;
+}
 
-class _DescriptionCard extends StatelessWidget {
-  final String text;
+/// Aviso de clase cerrada (vencida o investida): el progreso es de solo
+/// lectura y la app no deja subir ni enviar evidencias.
+class _ClosedBanner extends StatelessWidget {
+  final bool isExpired;
 
-  const _DescriptionCard({required this.text});
+  const _ClosedBanner({required this.isExpired});
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.paper,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.ink150),
-      ),
+    final c = context.sac;
+    final ink = isExpired ? c.onErrorContainer : c.onInfoContainer;
+    return SacSummaryBox(
+      color: isExpired ? c.errorContainer : c.infoContainer,
       child: Text(
-        text,
-        style: const TextStyle(
-          fontSize: 13.5,
-          color: AppColors.ink700,
-          height: 1.5,
-        ),
-      ),
-    );
-  }
-}
-
-// ── Status chip (for pending/sent/validated) ──────────────────────────────────
-
-class _StatusChip extends StatelessWidget {
-  final ClassRequirement requirement;
-  final VoidCallback onTap;
-
-  const _StatusChip({required this.requirement, required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    final meta = StatusMeta.of(requirement.status);
-
-    return Semantics(
-      button: true,
-      label: 'Estado: ${meta.label}. Toca para ver historial.',
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-          decoration: BoxDecoration(
-            color: meta.bg,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(
-              color: meta.color.withValues(alpha: 0.4),
-              width: 1,
-            ),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              RequirementStatusBadge(status: requirement.status),
-              const Spacer(),
-              HugeIcon(
-                icon: HugeIcons.strokeRoundedInformationCircle,
-                size: 15,
-                color: AppColors.ink400,
-              ),
-              const SizedBox(width: 2),
-            ],
-          ),
+        isExpired
+            ? 'classes.requirement_detail.expired_banner'.tr()
+            : 'classes.requirement_detail.invested_banner'.tr(),
+        style: TextStyle(
+          fontSize: SacFontSize.bodySmall,
+          fontWeight: FontWeight.w600,
+          color: ink,
+          height: 1.35,
         ),
       ),
     );

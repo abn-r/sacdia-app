@@ -1,13 +1,18 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:sacdia_app/core/widgets/sac_pressable.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hugeicons/hugeicons.dart';
+import 'package:sacdia_app/core/widgets/sac_sheet.dart';
+import 'package:sacdia_app/core/widgets/sac_snack_bar.dart';
 
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
+import '../theme/club_type.dart';
 import '../theme/sac_colors.dart';
 import '../utils/role_utils.dart';
 import '../../features/auth/domain/entities/authorization_snapshot.dart';
+import '../../features/auth/domain/utils/authorization_utils.dart';
 import '../../features/auth/presentation/providers/auth_providers.dart';
 import '../../features/dashboard/presentation/providers/dashboard_providers.dart';
 
@@ -27,7 +32,7 @@ Future<void> showSectionSwitcher({
   required String? activeAssignmentId,
   required String? userGender,
 }) {
-  return showModalBottomSheet<void>(
+  return showSacSheet<void>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
@@ -45,33 +50,59 @@ Future<void> showSectionSwitcher({
 // Color helpers
 // ─────────────────────────────────────────────────────────────────────────────
 
-Color _sectionColor(String? clubTypeName) {
-  if (clubTypeName == null) return AppColors.primary;
-  final lower = clubTypeName.toLowerCase();
-  if (lower.contains('conquistador')) return AppColors.primary;
-  if (lower.contains('aventurer')) return AppColors.info;
-  if (lower.contains('guía') || lower.contains('guia')) {
-    return AppColors.secondary;
-  }
-  return AppColors.primary;
+String _normalizeClubTypeName(String? value) {
+  return (value ?? '')
+      .trim()
+      .toLowerCase()
+      .replaceAll('á', 'a')
+      .replaceAll('é', 'e')
+      .replaceAll('í', 'i')
+      .replaceAll('ó', 'o')
+      .replaceAll('ú', 'u')
+      .replaceAll('ü', 'u');
 }
 
-/// Returns (badgeBackground, badgeText) per section.
-(Color bg, Color fg) _sectionBadgeColors(String? clubTypeName) {
-  if (clubTypeName == null) {
-    return (AppColors.primaryLight, AppColors.primaryDark);
+int _clubTypeCycleRank(String? clubTypeName) {
+  final normalized = _normalizeClubTypeName(clubTypeName);
+
+  if (normalized.contains('aventurer') || normalized.contains('adventurer')) {
+    return 0;
   }
-  final lower = clubTypeName.toLowerCase();
-  if (lower.contains('conquistador')) {
-    return (AppColors.primaryLight, AppColors.primaryDark);
+  if (normalized.contains('conquistador') ||
+      normalized.contains('pathfinder')) {
+    return 1;
   }
-  if (lower.contains('aventurer')) {
-    return (const Color(0xFFE0F0FA), const Color(0xFF1A6B9C));
+  if (normalized.contains('guia') || normalized.contains('master guide')) {
+    return 2;
   }
-  if (lower.contains('guía') || lower.contains('guia')) {
-    return (AppColors.secondaryLight, AppColors.secondaryDark);
-  }
-  return (AppColors.primaryLight, AppColors.primaryDark);
+  return 3;
+}
+
+String _optionTitle(AuthorizationGrant grant) {
+  final clubName = grant.clubName?.trim() ?? '';
+  if (clubName.isNotEmpty) return clubName;
+  final typeName = grant.clubTypeName?.trim() ?? '';
+  if (typeName.isNotEmpty) return typeName;
+  return tr('core.section_switcher.default_club_name');
+}
+
+bool _shouldShowTypeBadge(AuthorizationGrant grant, String title) {
+  final typeName = grant.clubTypeName?.trim() ?? '';
+  if (typeName.isEmpty) return false;
+  return typeName.toLowerCase() != title.toLowerCase();
+}
+
+List<AuthorizationGrant> _sortAssignmentsByClubTypeCycle(
+  List<AuthorizationGrant> assignments,
+) {
+  final indexed = assignments.asMap().entries.toList();
+  indexed.sort((a, b) {
+    final rankCompare = _clubTypeCycleRank(a.value.clubTypeName)
+        .compareTo(_clubTypeCycleRank(b.value.clubTypeName));
+    if (rankCompare != 0) return rankCompare;
+    return a.key.compareTo(b.key);
+  });
+  return indexed.map((entry) => entry.value).toList();
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -117,11 +148,8 @@ class _SectionSwitcherSheetState extends ConsumerState<_SectionSwitcherSheet> {
 
     // Read the live active id at tap time — not the frozen constructor value —
     // so that "already active" detection is always correct.
-    final liveActiveId = ref
-        .read(authNotifierProvider)
-        .valueOrNull
-        ?.authorization
-        ?.activeAssignmentId;
+    final liveActiveId =
+        ref.read(authNotifierProvider).value?.authorization?.activeAssignmentId;
 
     // Already active — dismiss with no action.
     if (id == liveActiveId) {
@@ -152,16 +180,12 @@ class _SectionSwitcherSheetState extends ConsumerState<_SectionSwitcherSheet> {
       // directly guarantees the dashboard re-fetches with the new context.
       ref.invalidate(dashboardNotifierProvider);
 
-      messenger.showSnackBar(
-        SnackBar(content: Text(tr('core.section_switcher.switch_success'))),
-      );
+      SacSnackBar.showMessenger(
+          messenger, tr('core.section_switcher.switch_success'));
     } else {
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(tr('core.section_switcher.switch_error')),
-          backgroundColor: AppColors.error,
-        ),
-      );
+      SacSnackBar.showMessenger(
+          messenger, tr('core.section_switcher.switch_error'),
+          isError: true);
     }
   }
 
@@ -177,12 +201,15 @@ class _SectionSwitcherSheetState extends ConsumerState<_SectionSwitcherSheet> {
     // active context differed from the local snapshot captured at open-time.
     final liveActiveId = ref
         .watch(authNotifierProvider)
-        .valueOrNull
+        .value
         ?.authorization
         ?.activeAssignmentId;
 
-    // Show at most 3 assignments per spec.
-    final display = widget.assignments.take(3).toList();
+    // Show at most 3 assignments per spec, ordered by formation age cycle:
+    // Aventureros → Conquistadores → Guías Mayores.
+    final display = _sortAssignmentsByClubTypeCycle(
+      selectableClubAssignments(widget.assignments),
+    ).take(3).toList();
 
     return Container(
       decoration: BoxDecoration(
@@ -194,20 +221,7 @@ class _SectionSwitcherSheetState extends ConsumerState<_SectionSwitcherSheet> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          // ── Drag handle ──────────────────────────────────────────
-          Padding(
-            padding: const EdgeInsets.only(top: 12, bottom: 4),
-            child: Center(
-              child: Container(
-                width: 36,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: c.textTertiary.withValues(alpha: 0.3),
-                  borderRadius: BorderRadius.circular(AppTheme.radiusFull),
-                ),
-              ),
-            ),
-          ),
+          const SacSheetGrabber(),
 
           // ── Header ───────────────────────────────────────────────
           Padding(
@@ -283,10 +297,14 @@ class _OptionCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.sac;
-    final color = _sectionColor(grant.clubTypeName);
-    final (badgeBg, badgeFg) = _sectionBadgeColors(grant.clubTypeName);
+    final color = clubColorFromName(grant.clubTypeName);
+    final logoAsset = clubLogoAssetFromName(grant.clubTypeName);
+    final (badgeBg, badgeFg) = clubBadgeColorsFromName(grant.clubTypeName);
     final roleName = RoleUtils.translate(grant.roleName, gender: userGender);
     final isNonActive = !grant.isActive;
+    final title = _optionTitle(grant);
+    final typeLabel = grant.clubTypeName?.trim() ?? '';
+    final showTypeBadge = _shouldShowTypeBadge(grant, title);
 
     // Determine card decoration.
     final BoxDecoration decoration;
@@ -324,28 +342,40 @@ class _OptionCard extends StatelessWidget {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // Accent bar for inactive cards (same as SacCard pattern).
-                if (!isActive) Container(width: 4, color: color),
-
                 Expanded(
                   child: Padding(
                     padding: const EdgeInsets.all(14),
                     child: Row(
                       children: [
-                        // ── Icon container ──────────────────────────
+                        // ── Logo container ──────────────────────────
                         Container(
                           width: 40,
                           height: 40,
                           decoration: BoxDecoration(
                             color: color.withValues(alpha: 0.12),
-                            borderRadius: BorderRadius.circular(10),
+                            borderRadius:
+                                BorderRadius.circular(AppTheme.radiusXS),
                           ),
                           child: Center(
-                            child: HugeIcon(
-                              icon: HugeIcons.strokeRoundedUserGroup,
-                              color: color,
-                              size: 20,
-                            ),
+                            child: logoAsset != null
+                                ? Image.asset(
+                                    logoAsset,
+                                    width: 28,
+                                    height: 28,
+                                    fit: BoxFit.contain,
+                                    cacheWidth: 84,
+                                    cacheHeight: 84,
+                                    errorBuilder: (_, __, ___) => HugeIcon(
+                                      icon: HugeIcons.strokeRoundedUserGroup,
+                                      color: color,
+                                      size: 20,
+                                    ),
+                                  )
+                                : HugeIcon(
+                                    icon: HugeIcons.strokeRoundedUserGroup,
+                                    color: color,
+                                    size: 20,
+                                  ),
                           ),
                         ),
 
@@ -357,10 +387,8 @@ class _OptionCard extends StatelessWidget {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              // Row 1: club type name
                               Text(
-                                grant.clubTypeName ??
-                                    tr('core.section_switcher.default_club_name'),
+                                title,
                                 style: Theme.of(context)
                                     .textTheme
                                     .titleSmall
@@ -369,16 +397,16 @@ class _OptionCard extends StatelessWidget {
                                 overflow: TextOverflow.ellipsis,
                               ),
                               const SizedBox(height: 4),
-                              // Row 2: section badge + role text
                               Row(
                                 children: [
-                                  _SectionBadge(
-                                    label: grant.clubTypeName ??
-                                        tr('core.section_switcher.default_club_name'),
-                                    bg: badgeBg,
-                                    fg: badgeFg,
-                                  ),
-                                  const SizedBox(width: 8),
+                                  if (showTypeBadge) ...[
+                                    _SectionBadge(
+                                      label: typeLabel,
+                                      bg: badgeBg,
+                                      fg: badgeFg,
+                                    ),
+                                    const SizedBox(width: 8),
+                                  ],
                                   Flexible(
                                     child: Text(
                                       roleName,
@@ -414,14 +442,15 @@ class _OptionCard extends StatelessWidget {
                           )
                         else if (isActive)
                           Container(
+                            alignment: Alignment.center,
                             width: 24,
                             height: 24,
                             decoration: BoxDecoration(
                               color: color.withValues(alpha: 0.1),
                               shape: BoxShape.circle,
                             ),
-                            child: Icon(
-                              Icons.check_rounded,
+                            child: HugeIcon(
+                              icon: HugeIcons.strokeRoundedTick02,
                               size: 14,
                               color: color,
                             ),
@@ -442,7 +471,7 @@ class _OptionCard extends StatelessWidget {
       card = Material(
         color: Colors.transparent,
         borderRadius: BorderRadius.circular(AppTheme.radiusMD),
-        child: InkWell(
+        child: SacInkWell(
           onTap: onTap,
           borderRadius: BorderRadius.circular(AppTheme.radiusMD),
           child: card,
@@ -475,12 +504,12 @@ class _SectionBadge extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
       decoration: BoxDecoration(
         color: bg,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(AppTheme.radiusLG),
       ),
       child: Text(
         label,
         style: TextStyle(
-          fontSize: 10,
+          fontSize: SacFontSize.caption,
           fontWeight: FontWeight.w600,
           color: fg,
         ),
@@ -521,7 +550,7 @@ class _StatusLabel extends StatelessWidget {
     return Text(
       '· $label',
       style: TextStyle(
-        fontSize: 10,
+        fontSize: SacFontSize.caption,
         fontWeight: FontWeight.w500,
         color: color,
       ),

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/widgets/sac_skeleton.dart';
 
 /// Skeleton de contenido para pantallas de ranking.
 ///
@@ -9,9 +9,7 @@ import '../../../../core/theme/app_theme.dart';
 /// - [RankingSkeleton.myRanking] — layout de MyRankingScreen.
 /// - [RankingSkeleton.sectionList] — lista de sección.
 ///
-/// Usa animación de opacidad simple para el efecto shimmer.
-/// Respeta `MediaQuery.disableAnimations` para usuarios con
-/// `prefers-reduced-motion` activado en el dispositivo.
+/// Usa el `SacShimmer` compartido (respeta reduce motion).
 class RankingSkeleton extends StatefulWidget {
   final _SkeletonMode _mode;
   final int _rowCount;
@@ -27,6 +25,10 @@ class RankingSkeleton extends StatefulWidget {
   factory RankingSkeleton.myRanking() =>
       const RankingSkeleton._(mode: _SkeletonMode.myRanking);
 
+  /// Skeleton con la forma del scorecard de progreso anual.
+  factory RankingSkeleton.annualProgress() =>
+      const RankingSkeleton._(mode: _SkeletonMode.annualProgress);
+
   /// Skeleton con la forma de una lista de sección.
   factory RankingSkeleton.sectionList({int count = 8}) =>
       RankingSkeleton._(mode: _SkeletonMode.sectionList, rowCount: count);
@@ -35,67 +37,22 @@ class RankingSkeleton extends StatefulWidget {
   State<RankingSkeleton> createState() => _RankingSkeletonState();
 }
 
-enum _SkeletonMode { myRanking, sectionList }
+enum _SkeletonMode { myRanking, annualProgress, sectionList }
 
-class _RankingSkeletonState extends State<RankingSkeleton>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _controller;
-  late final Animation<double> _opacity;
-
-  @override
-  void initState() {
-    super.initState();
-
-    _controller = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 900),
-    );
-
-    _opacity = Tween<double>(begin: 0.4, end: 0.9).animate(
-      CurvedAnimation(parent: _controller, curve: Curves.easeInOut),
-    );
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final reduceMotion =
-        MediaQuery.maybeOf(context)?.disableAnimations ?? false;
-    if (reduceMotion) {
-      if (_controller.isAnimating) {
-        _controller.stop();
-        _controller.value = 0.9; // settle to high-opacity end state
-      }
-    } else {
-      if (!_controller.isAnimating) {
-        _controller.repeat(reverse: true);
-      }
-    }
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
+class _RankingSkeletonState extends State<RankingSkeleton> {
   @override
   Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: _opacity,
-      builder: (context, _) {
-        return Opacity(
-          opacity: _opacity.value,
-          child: _buildContent(),
-        );
-      },
-    );
+    // Un único SacShimmer sobre bloques SacSkeletonBox; el shimmer respeta
+    // reduce motion por su cuenta.
+    return SacShimmer(child: ExcludeSemantics(child: _buildContent()));
   }
 
   Widget _buildContent() {
     switch (widget._mode) {
       case _SkeletonMode.myRanking:
         return _buildMyRankingSkeleton();
+      case _SkeletonMode.annualProgress:
+        return _buildAnnualProgressSkeleton();
       case _SkeletonMode.sectionList:
         return _buildSectionListSkeleton();
     }
@@ -114,7 +71,6 @@ class _RankingSkeletonState extends State<RankingSkeleton>
             // Hero card oscura ~120dp.
             _ShimmerBox(
               height: 120,
-              color: AppColors.darkSurfaceVariant,
               borderRadius: AppTheme.radiusMD,
             ),
 
@@ -163,6 +119,42 @@ class _RankingSkeletonState extends State<RankingSkeleton>
     );
   }
 
+  Widget _buildAnnualProgressSkeleton() {
+    return SingleChildScrollView(
+      physics: const NeverScrollableScrollPhysics(),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Hero: club, medalla, rango y botón.
+            const Center(child: SacSkeletonBox(width: 180, height: 12)),
+            const SizedBox(height: 16),
+            const Center(
+              child: SacSkeletonBox(width: 158, height: 158, radius: 79),
+            ),
+            const SizedBox(height: 16),
+            const Center(child: SacSkeletonBox(width: 140, height: 28)),
+            const SizedBox(height: 10),
+            const Center(child: SacSkeletonBox(width: 220, height: 14)),
+            const SizedBox(height: 24),
+            // Bloques por eje.
+            Row(
+              children: const [
+                Expanded(child: SacSkeletonBox(height: 220, radius: 12)),
+                SizedBox(width: 8),
+                Expanded(child: SacSkeletonBox(height: 220, radius: 12)),
+              ],
+            ),
+            const SizedBox(height: 16),
+            // Pendientes.
+            _ShimmerBox(height: 128, borderRadius: AppTheme.radiusMD),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildSectionListSkeleton() {
     return ListView.builder(
       physics: const NeverScrollableScrollPhysics(),
@@ -175,16 +167,14 @@ class _RankingSkeletonState extends State<RankingSkeleton>
   }
 }
 
-/// Caja de shimmer con forma rectangular.
+/// Caja de skeleton con forma rectangular (ancho = fracción del disponible).
 class _ShimmerBox extends StatelessWidget {
   final double height;
-  final Color? color;
   final double borderRadius;
   final double widthFactor;
 
   const _ShimmerBox({
     required this.height,
-    this.color,
     this.borderRadius = 8,
     this.widthFactor = 1.0,
   });
@@ -193,13 +183,7 @@ class _ShimmerBox extends StatelessWidget {
   Widget build(BuildContext context) {
     return FractionallySizedBox(
       widthFactor: widthFactor,
-      child: Container(
-        height: height,
-        decoration: BoxDecoration(
-          color: color ?? AppColors.lightSurfaceVariant,
-          borderRadius: BorderRadius.circular(borderRadius),
-        ),
-      ),
+      child: SacSkeletonBox(height: height, radius: borderRadius),
     );
   }
 }
@@ -211,14 +195,7 @@ class _SectionRowSkeleton extends StatelessWidget {
     return Row(
       children: [
         // Círculo izquierdo (posición / avatar).
-        Container(
-          width: 32,
-          height: 32,
-          decoration: const BoxDecoration(
-            color: AppColors.lightSurfaceVariant,
-            shape: BoxShape.circle,
-          ),
-        ),
+        const SacSkeletonBox(width: 32, height: 32, radius: 16),
         const SizedBox(width: 12),
 
         // Barra central (nombre).

@@ -1,0 +1,688 @@
+import 'dart:async';
+
+import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:sacdia_app/core/animations/motion_tokens.dart';
+import 'package:sacdia_app/core/config/route_names.dart';
+import 'package:sacdia_app/core/theme/sac_colors.dart';
+import 'package:sacdia_app/core/widgets/sac_button.dart';
+import 'package:sacdia_app/core/widgets/sac_card.dart';
+import 'package:sacdia_app/core/widgets/sac_loading.dart';
+import 'package:sacdia_app/core/widgets/sac_snack_bar.dart';
+import 'package:sacdia_app/core/widgets/sac_top_bar.dart';
+import 'package:sacdia_app/core/widgets/status_progress/status_progress.dart';
+
+import '../../domain/entities/certificate_import_batch.dart';
+import '../../domain/entities/certificate_import_error_code.dart';
+import '../../domain/entities/certificate_import_item.dart';
+import '../../domain/entities/certificate_import_ocr_state.dart';
+import '../../domain/entities/certificate_import_payloads.dart';
+import '../../domain/entities/certificate_proof_target.dart';
+import '../../domain/usecases/add_certificate_import_item.dart';
+import '../../domain/usecases/remove_certificate_import_item.dart';
+import '../../domain/usecases/update_certificate_import_item.dart';
+import '../error/certificate_import_error_mapper.dart';
+import '../providers/certificate_import_providers.dart';
+import '../widgets/certificate_import_back_button.dart';
+import '../widgets/certificate_import_item_editor_sheet.dart';
+import '../widgets/certificate_proof_summary.dart';
+import '../widgets/certificate_proof_viewer.dart';
+import '../widgets/import_confirm_sheet.dart';
+import '../widgets/import_item_row.dart';
+import '../widgets/import_load_error_scaffold.dart';
+import '../widgets/import_review_dock.dart';
+import '../widgets/import_review_empty.dart';
+import '../widgets/import_review_summary.dart';
+import '../widgets/import_row_presence.dart';
+
+class CertificateImportReviewRouteView extends ConsumerWidget {
+  const CertificateImportReviewRouteView({
+    super.key,
+    required this.batchId,
+    this.localPath,
+  });
+
+  final String batchId;
+
+  /// Local file just uploaded, when arriving from the upload flow.
+  final String? localPath;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final batchAsync = ref.watch(certificateImportBatchProvider(batchId));
+    return batchAsync.when(
+      loading: () => const Scaffold(body: Center(child: SacLoading())),
+      error: (_, __) => ImportLoadErrorScaffold(
+        title: 'certificate_import.review.title'.tr(),
+        bodyKey: 'certificate_import.review.load_error',
+        fallbackLocation: RouteNames.certificateImportUpload,
+        onRetry: () => ref.invalidate(certificateImportBatchProvider(batchId)),
+      ),
+      data: (batch) => CertificateImportReviewView(
+        initialBatch: batch,
+        proofLocalPath: localPath,
+        onFetchBatch: () async {
+          final result =
+              await ref.read(getCertificateImportBatchProvider).call(batch.id);
+          return result.fold((failure) => throw failure, (next) => next);
+        },
+        onRetryRead: () async {
+          final result = await ref
+              .read(processCertificateImportOcrProvider)
+              .call(batch.id);
+          return result.fold((failure) => throw failure, (next) => next);
+        },
+        onChooseOtherFile: () => context.go(RouteNames.certificateImportUpload),
+        onUpdateItem: (item, previous) async {
+          final result =
+              await ref.read(updateCertificateImportItemProvider).call(
+                    UpdateCertificateImportItemParams(
+                      batchId: batch.id,
+                      itemId: item.id,
+                      payload: _payload(item, previous: previous),
+                    ),
+                  );
+          return result.fold((failure) => throw failure, (saved) => saved);
+        },
+        onAddItem: (item) async {
+          final result = await ref.read(addCertificateImportItemProvider).call(
+                AddCertificateImportItemParams(
+                  batchId: batch.id,
+                  payload: _payload(item),
+                ),
+              );
+          return result.fold((failure) => throw failure, (created) => created);
+        },
+        onRemoveItem: (item) async {
+          final result =
+              await ref.read(removeCertificateImportItemProvider).call(
+                    RemoveCertificateImportItemParams(
+                      batchId: batch.id,
+                      itemId: item.id,
+                    ),
+                  );
+          result.fold((failure) => throw failure, (_) {});
+        },
+        onSubmitBatch: () async {
+          final result = await ref
+              .read(submitCertificateImportBatchProvider)
+              .call(batch.id);
+          result.fold(
+            (failure) => throw failure,
+            (_) {
+              // The status screen reads the same provider this screen loaded
+              // before the member removed rows: drop the cached batch so it
+              // counts what was really sent. The entry list shows its status.
+              ref.invalidate(certificateImportBatchProvider(batch.id));
+              ref.invalidate(certificateImportBatchListProvider);
+              // Replace the review (already sent) with the status: back from
+              // there lands on "Carga por certificado", not on this review.
+              context.pushReplacement(
+                RouteNames.certificateImportStatusPath(batch.id),
+              );
+            },
+          );
+        },
+      ),
+    );
+  }
+
+  static CertificateImportItemUpdatePayload _payload(
+    CertificateImportItem item, {
+    CertificateImportItem? previous,
+  }) =>
+      CertificateImportItemUpdatePayload.fromItem(item, previous: previous);
+}
+
+class CertificateImportReviewView extends StatefulWidget {
+  const CertificateImportReviewView({
+    super.key,
+    required this.initialBatch,
+    this.proofLocalPath,
+    this.onUpdateItem,
+    this.onAddItem,
+    this.onRemoveItem,
+    this.onSubmitBatch,
+    this.onFetchBatch,
+    this.onRetryRead,
+    this.onChooseOtherFile,
+  });
+
+  final CertificateImportBatch initialBatch;
+
+  /// Local copy of the proof just uploaded: thumbnail and offline viewing.
+  final String? proofLocalPath;
+
+  /// Returns the row as the API saved it (with its catalog names).
+  final Future<CertificateImportItem> Function(
+    CertificateImportItem item,
+    CertificateImportItem previous,
+  )? onUpdateItem;
+  final Future<CertificateImportItem> Function(CertificateImportItem draft)?
+      onAddItem;
+  final Future<void> Function(CertificateImportItem item)? onRemoveItem;
+  final Future<void> Function()? onSubmitBatch;
+
+  /// Loads the batch again: polling while it is read, pull to refresh and
+  /// coming back to the app.
+  final Future<CertificateImportBatch> Function()? onFetchBatch;
+
+  /// Asks the API to read the proof again.
+  final Future<CertificateImportBatch> Function()? onRetryRead;
+  final VoidCallback? onChooseOtherFile;
+
+  @override
+  State<CertificateImportReviewView> createState() =>
+      _CertificateImportReviewViewState();
+}
+
+class _CertificateImportReviewViewState
+    extends State<CertificateImportReviewView> with WidgetsBindingObserver {
+  /// How often the batch is polled while it is still being read.
+  static const _pollEvery = Duration(seconds: 3);
+
+  late CertificateImportBatch _batch;
+  late List<CertificateImportItem> _items;
+  final _scroll = ScrollController();
+  final _rowKeys = <String, GlobalKey>{};
+  final _timers = <Timer>[];
+  Timer? _poll;
+  bool _fetching = false;
+  bool _submitting = false;
+  int _edits = 0;
+  String? _submitError;
+  final _arriving = <String>{};
+  final _leaving = <String>{};
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _batch = widget.initialBatch;
+    _items = List.of(_batch.activeItems);
+    _syncPolling();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _poll?.cancel();
+    for (final timer in _timers) {
+      timer.cancel();
+    }
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && _isReading) {
+      _refresh(quiet: true);
+    }
+  }
+
+  void _later(Duration delay, VoidCallback action) {
+    _timers.add(Timer(delay, () {
+      if (mounted) action();
+    }));
+  }
+
+  bool get _isReading =>
+      _batch.ocrState == CertificateImportOcrState.pending ||
+      _batch.ocrState == CertificateImportOcrState.running;
+
+  GlobalKey _rowKey(String id) => _rowKeys.putIfAbsent(id, GlobalKey.new);
+
+  void _syncPolling() {
+    if (_isReading && widget.onFetchBatch != null) {
+      _poll ??= Timer.periodic(_pollEvery, (_) => _refresh(quiet: true));
+    } else {
+      _poll?.cancel();
+      _poll = null;
+    }
+  }
+
+  /// Loads the latest batch. A result that arrives after the member edited a
+  /// row is dropped: the edit already holds the newer data.
+  Future<void> _refresh({bool quiet = false}) async {
+    final fetch = widget.onFetchBatch;
+    if (fetch == null || _fetching) return;
+    _fetching = true;
+    final edits = _edits;
+    try {
+      final next = await fetch();
+      if (mounted && edits == _edits) _applyBatch(next);
+    } catch (error) {
+      if (mounted && !quiet) {
+        SacSnackBar.show(
+          context,
+          CertificateImportErrorMapper.message(error),
+          isError: true,
+        );
+      }
+    } finally {
+      _fetching = false;
+    }
+  }
+
+  void _applyBatch(CertificateImportBatch next) {
+    setState(() {
+      _batch = next;
+      _items = List.of(next.activeItems);
+    });
+    _syncPolling();
+  }
+
+  Future<void> _retryRead() async {
+    final retry = widget.onRetryRead;
+    if (retry == null) return;
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final next = await retry();
+      if (mounted) _applyBatch(next);
+    } catch (error) {
+      SacSnackBar.showMessenger(
+        messenger,
+        CertificateImportErrorMapper.message(error),
+        isError: true,
+      );
+    }
+  }
+
+  List<CertificateImportItem> get _classes =>
+      _items.where((i) => i.type == CertificateImportItemType.clazz).toList();
+  int get _readyCount => _items.where((i) => i.isReadyToSend).length;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.sac;
+    final empty = _items.isEmpty;
+    final showGmNotice = _items.any((item) => item.isGuiaMayorBase);
+    final showInstitutionalNotice =
+        _items.any((item) => item.isInstitutionalClass);
+    final showPeriodNotice =
+        _items.any((item) => item.isPendingAdministrativePeriod);
+
+    return Scaffold(
+      extendBodyBehindAppBar: true,
+      backgroundColor: c.background,
+      appBar: SacTopBar(
+          title: 'certificate_import.review.title'.tr(),
+          leading: const CertificateImportBackButton(
+            fallbackLocation: RouteNames.certificateImportUpload,
+          ),
+          frosted: true),
+      body: SacFrostedVeil(
+        child: Builder(
+          builder: (context) => Stack(
+            children: [
+              RefreshIndicator(
+                edgeOffset: SacTopBar.frostedInset(context),
+                onRefresh: () => _refresh(),
+                child: SingleChildScrollView(
+                  controller: _scroll,
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: EdgeInsets.only(bottom: empty ? 24 : 190),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      SizedBox(height: SacTopBar.frostedInset(context)),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            if (!empty)
+                              ImportReviewSummary(
+                                total: _items.length,
+                                readyCount: _readyCount,
+                              ),
+                            if (_batch.files.isNotEmpty)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 12),
+                                child: CertificateProofSummary(
+                                  batchId: _batch.id,
+                                  files: _batch.files,
+                                  localPath: widget.proofLocalPath,
+                                ),
+                              ),
+                            if (!empty && _isReading)
+                              _InfoNotice(
+                                text: 'certificate_import.review.still_reading'
+                                    .tr(),
+                              ),
+                            for (final notice in [
+                              if (showGmNotice)
+                                'certificate_import.review.gm01_replace',
+                              if (showInstitutionalNotice)
+                                'certificate_import.review.institutional',
+                              if (showPeriodNotice)
+                                'certificate_import.review.period_pending',
+                            ])
+                              _InfoNotice(text: notice.tr()),
+                          ],
+                        ),
+                      ),
+                      if (empty)
+                        ImportReviewEmpty(
+                          kind: _emptyKind,
+                          error: _emptyKind == ImportReviewEmptyKind.failed
+                              ? CertificateImportErrorMapper.mapCode(
+                                  CertificateImportErrorCode.known(
+                                        _batch.ocrErrorCode,
+                                      ) ??
+                                      CertificateImportErrorCode.ocrFailed,
+                                )
+                              : null,
+                          onAdd: _openAddEditor,
+                          onRetryRead:
+                              widget.onRetryRead == null ? null : _retryRead,
+                          onChooseOtherFile: widget.onChooseOtherFile,
+                        )
+                      else
+                        ..._groups(),
+                      if (!empty)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+                          child: SacButton.outline(
+                            text: 'certificate_import.review.add_row'.tr(),
+                            onPressed: _openAddEditor,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+              if (!empty)
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  child: ImportReviewDock(
+                    total: _items.length,
+                    readyCount: _readyCount,
+                    isSending: _submitting,
+                    error: _submitError,
+                    onComplete: _completeNext,
+                    onSend: _confirmAndSubmit,
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  ImportReviewEmptyKind get _emptyKind {
+    if (!_batch.hasOcrState) return ImportReviewEmptyKind.empty;
+    final state = _batch.ocrState;
+    if (state == null) return ImportReviewEmptyKind.none;
+    if (state == CertificateImportOcrState.failed) {
+      return ImportReviewEmptyKind.failed;
+    }
+    return state.isTerminal
+        ? ImportReviewEmptyKind.empty
+        : ImportReviewEmptyKind.reading;
+  }
+
+  /// "Por completar" first, then "Listas". The OCR order (the document order)
+  /// is kept inside a group.
+  List<Widget> _groups() {
+    final pending = _items.where((i) => !i.isReadyToSend).toList();
+    final ready = _items.where((i) => i.isReadyToSend).toList();
+    return [
+      if (pending.isNotEmpty)
+        SacGroupedSection(
+          key: const ValueKey('review-group-pending'),
+          label: 'certificate_import.review.group_pending'.tr(),
+          children: [for (final item in pending) _row(item)],
+        ),
+      if (ready.isNotEmpty)
+        SacGroupedSection(
+          key: const ValueKey('review-group-ready'),
+          label: 'certificate_import.review.group_ready'.tr(),
+          children: [for (final item in ready) _row(item)],
+        ),
+    ];
+  }
+
+  Widget _row(CertificateImportItem item) {
+    final subtitle = importReviewSubtitle(item);
+    return ImportRowPresence(
+      key: ValueKey('row-${item.id}'),
+      visible: !_leaving.contains(item.id),
+      animateIn: _arriving.contains(item.id),
+      child: KeyedSubtree(
+        key: _rowKey(item.id),
+        child: ImportItemRow(
+          item: item,
+          subtitle: subtitle.text,
+          tone:
+              subtitle.attention ? ImportRowTone.warning : ImportRowTone.normal,
+          trailing: ImportReadyChip(ready: item.isReadyToSend),
+          onTap: () => _openEditor(item),
+        ),
+      ),
+    );
+  }
+
+  /// Page to name on the proof button; only when the row has a known one.
+  int? _proofPage(CertificateImportItem item) {
+    final target = CertificateProofTarget.resolve(_batch.files, item: item);
+    return target != null && target.page == item.sourcePage
+        ? target.page
+        : null;
+  }
+
+  void _openProof(CertificateImportItem item) {
+    final target = CertificateProofTarget.resolve(_batch.files, item: item);
+    if (target == null) return;
+    CertificateProofViewer.open(
+      context,
+      batchId: _batch.id,
+      file: target.file,
+      initialPage: target.page,
+      localPath: target.file.id == _batch.files.first.id
+          ? widget.proofLocalPath
+          : null,
+    );
+  }
+
+  /// Scrolls to the first incomplete row, then opens its editor (M16).
+  Future<void> _completeNext() async {
+    final next = _items.where((i) => !i.isReadyToSend);
+    if (next.isEmpty) return;
+    final item = next.first;
+    final rowContext = _rowKeys[item.id]?.currentContext;
+    if (rowContext != null) {
+      await Scrollable.ensureVisible(
+        rowContext,
+        alignment: 0.15,
+        duration:
+            SacMotion.reduceMotionOf(context) ? Duration.zero : SacMotion.modal,
+        curve: SacMotion.easeInOut,
+      );
+    }
+    if (mounted) await _openEditor(item);
+  }
+
+  Future<void> _openAddEditor() async {
+    final draft = CertificateImportItem(
+      id: 'new',
+      batchId: _batch.id,
+      type: CertificateImportItemType.honor,
+      status: CertificateImportItemStatus.needsReview,
+    );
+    await showCertificateImportItemEditor(
+      context,
+      item: draft,
+      isNew: true,
+      onSave: (updated) async {
+        if (widget.onAddItem == null) return;
+        final created = await widget.onAddItem!(updated);
+        _edits++;
+        if (!mounted) return;
+        setState(() {
+          _items = [..._items, created];
+          _arriving.add(created.id);
+        });
+        _later(SacMotion.standard, () => _arriving.remove(created.id));
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          final rowContext = _rowKeys[created.id]?.currentContext;
+          if (rowContext == null || !mounted) return;
+          Scrollable.ensureVisible(
+            rowContext,
+            duration: SacMotion.reduceMotionOf(rowContext)
+                ? Duration.zero
+                : SacMotion.modal,
+            curve: SacMotion.easeInOut,
+          );
+        });
+      },
+    );
+  }
+
+  Future<void> _openEditor(CertificateImportItem item) async {
+    await showCertificateImportItemEditor(
+      context,
+      item: item,
+      onViewProof: _batch.files.isEmpty ? null : () => _openProof(item),
+      proofPage: _proofPage(item),
+      onRemove: widget.onRemoveItem == null
+          ? null
+          : () {
+              Navigator.of(context).pop();
+              _removeItem(item);
+            },
+      onSave: (updated) async {
+        final saved = await widget.onUpdateItem?.call(updated, item) ?? updated;
+        _edits++;
+        if (!mounted) return;
+        setState(() {
+          _items = _items
+              .map((current) => current.id == saved.id ? saved : current)
+              .toList(growable: false);
+        });
+      },
+    );
+  }
+
+  /// "3 especialidades y 1 clase": only names the types that have rows.
+  String _summary() {
+    final honors = _items
+        .where((item) => item.type == CertificateImportItemType.honor)
+        .length;
+    final classes = _classes.length;
+    final parts = <String>[
+      if (honors > 0)
+        (honors == 1
+                ? 'certificate_import.review.honor_one'
+                : 'certificate_import.review.honor_other')
+            .tr(namedArgs: {'count': '$honors'}),
+      if (classes > 0)
+        (classes == 1
+                ? 'certificate_import.review.class_one'
+                : 'certificate_import.review.class_other')
+            .tr(namedArgs: {'count': '$classes'}),
+    ];
+    if (parts.isEmpty) return 'certificate_import.review.no_rows'.tr();
+    return parts.join(' ${'certificate_import.review.and'.tr()} ');
+  }
+
+  Future<void> _removeItem(CertificateImportItem item) async {
+    final isHonor = item.type == CertificateImportItemType.honor;
+    final confirmed = await showImportConfirmSheet(
+      context,
+      title: (isHonor
+              ? 'certificate_import.review.remove_honor_title'
+              : 'certificate_import.review.remove_class_title')
+          .tr(),
+      body: 'certificate_import.review.remove_body'.tr(),
+      confirmLabel: 'certificate_import.item.remove'.tr(),
+      cancelLabel: 'certificate_import.review.remove_keep'.tr(),
+      destructive: true,
+    );
+    if (confirmed != true || !mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await widget.onRemoveItem?.call(item);
+      if (!mounted) return;
+      _edits++;
+      // Fade and collapse first (M13), then drop the row from the list.
+      setState(() => _leaving.add(item.id));
+      _later(SacMotion.standard, () {
+        setState(() {
+          _items = _items.where((current) => current.id != item.id).toList();
+          _leaving.remove(item.id);
+          _rowKeys.remove(item.id);
+        });
+      });
+    } catch (error) {
+      SacSnackBar.showMessenger(
+        messenger,
+        CertificateImportErrorMapper.message(error),
+        isError: true,
+      );
+    }
+  }
+
+  /// The send confirmation, in a sheet with the accent color: what goes out
+  /// and that it cannot be edited while it is reviewed.
+  Future<void> _confirmAndSubmit() async {
+    final confirmed = await showImportConfirmSheet(
+      context,
+      title: 'certificate_import.review.submit_confirm_title'.tr(),
+      body: 'certificate_import.review.submit_confirm_body'
+          .tr(namedArgs: {'summary': _summary()}),
+      confirmLabel: 'certificate_import.review.submit'.tr(),
+      cancelLabel: 'certificate_import.review.submit_confirm_keep'.tr(),
+    );
+    if (confirmed == true && mounted) await _submit();
+  }
+
+  Future<void> _submit() async {
+    setState(() {
+      _submitting = true;
+      _submitError = null;
+    });
+    try {
+      await widget.onSubmitBatch?.call();
+    } catch (error) {
+      if (mounted) {
+        final info = CertificateImportErrorMapper.map(error);
+        setState(() {
+          _submitError = info.kind == CertificateImportErrorKind.unknown
+              ? 'certificate_import.review.submit_error'.tr()
+              : info.body;
+        });
+      }
+    } finally {
+      if (mounted) setState(() => _submitting = false);
+    }
+  }
+}
+
+class _InfoNotice extends StatelessWidget {
+  const _InfoNotice({required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.sac;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: SacCard(
+        child: Text(
+          text,
+          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                color: c.textSecondary,
+              ),
+        ),
+      ),
+    );
+  }
+}

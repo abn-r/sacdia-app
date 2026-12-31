@@ -1,7 +1,9 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import '../utils/award_tier_presentation_extensions.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import 'package:sacdia_app/core/theme/sac_colors.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../domain/entities/award_tier.dart';
 
@@ -72,113 +74,83 @@ class RankingHeroCard extends StatelessWidget {
     return Semantics(
       label: semanticLabel,
       child: Container(
+        width: double.infinity,
         constraints: const BoxConstraints(minHeight: 120),
         margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         decoration: BoxDecoration(
           color: AppColors.darkSurface,
           borderRadius: BorderRadius.circular(AppTheme.radiusMD),
         ),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(AppTheme.radiusMD),
-          child: IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                // Barra de acento lateral de 4px con color del tier.
-                Container(width: 4, color: tierColor),
-
-                // Contenido principal.
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.all(20),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        // Fila superior: pill de categoría + año eclesiástico.
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            if (awardedCategoryName != null)
-                              _CategoryPill(
-                                name: awardedCategoryName!,
-                                color: tierColor,
-                              )
-                            else
-                              const SizedBox.shrink(),
-                            Text(
-                              ecclesiasticalYearLabel,
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .labelSmall
-                                  ?.copyWith(
-                                    color: Colors.white.withValues(alpha: 0.6),
-                                  ),
-                            ),
-                          ],
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // Fila superior: pill de categoría + año eclesiástico.
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  if (awardedCategoryName != null)
+                    _CategoryPill(
+                      name: awardedCategoryName!,
+                      color: tierColor,
+                    )
+                  else
+                    const SizedBox.shrink(),
+                  Text(
+                    ecclesiasticalYearLabel,
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                          color: Colors.white.withValues(alpha: 0.6),
                         ),
-
-                        const SizedBox(height: 12),
-
-                        // Puntaje compuesto o mensaje pendiente.
-                        if (hasComposite) ...[
-                          Text(
-                            _formatScore(compositeScore!),
-                            style: Theme.of(context)
-                                .textTheme
-                                .displayLarge
-                                ?.copyWith(
-                                  color: AppColors.accent,
-                                  fontWeight: FontWeight.w700,
-                                  fontSize: 32,
-                                ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            tr('rankings.my_ranking.composite_score'),
-                            style: Theme.of(context)
-                                .textTheme
-                                .bodySmall
-                                ?.copyWith(
-                                  color: Colors.white.withValues(alpha: 0.6),
-                                  fontSize: 12,
-                                ),
-                          ),
-                        ] else ...[
-                          Text(
-                            tr('rankings.my_ranking.pending'),
-                            style: Theme.of(context)
-                                .textTheme
-                                .bodyMedium
-                                ?.copyWith(
-                                  color: Colors.white.withValues(alpha: 0.6),
-                                ),
-                          ),
-                        ],
-
-                        // Línea de posición (solo si rankPosition != null).
-                        if (hasRank) ...[
-                          const SizedBox(height: 8),
-                          Text(
-                            '$rankLine'
-                            '${sectionName != null ? ' · ${tr('rankings.my_ranking.section_label', namedArgs: {
-                                    'name': sectionName!
-                                  })}' : ''}',
-                            style: Theme.of(context)
-                                .textTheme
-                                .bodyMedium
-                                ?.copyWith(
-                                  color: Colors.white.withValues(alpha: 0.85),
-                                  fontSize: 14,
-                                ),
-                          ),
-                        ],
-                      ],
-                    ),
                   ),
+                ],
+              ),
+
+              const SizedBox(height: 12),
+
+              // Puntaje compuesto o mensaje pendiente.
+              if (hasComposite) ...[
+                Text(
+                  _formatScore(compositeScore!),
+                  style: Theme.of(context).textTheme.displayLarge?.copyWith(
+                        color: context.sac.onWarningContainer,
+                        fontWeight: FontWeight.w700,
+                        fontSize: SacFontSize.displayLarge,
+                      ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  tr('rankings.my_ranking.composite_score'),
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: Colors.white.withValues(alpha: 0.6),
+                        fontSize: SacFontSize.bodySmall,
+                      ),
+                ),
+              ] else ...[
+                Text(
+                  tr('rankings.my_ranking.pending'),
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: Colors.white.withValues(alpha: 0.6),
+                      ),
                 ),
               ],
-            ),
+
+              // Línea de posición (solo si rankPosition != null).
+              if (hasRank) ...[
+                const SizedBox(height: 8),
+                Text(
+                  '$rankLine'
+                  '${sectionName != null ? ' · ${tr('rankings.my_ranking.section_label', namedArgs: {
+                          'name': sectionName!
+                        })}' : ''}',
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: Colors.white.withValues(alpha: 0.85),
+                        fontSize: SacFontSize.titleSmall,
+                      ),
+                ),
+              ],
+            ],
           ),
         ),
       ),
@@ -201,14 +173,14 @@ class _CategoryPill extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
         decoration: BoxDecoration(
           color: color,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(AppTheme.radiusSM),
         ),
         child: Text(
           name.toUpperCase(),
           style: Theme.of(context).textTheme.labelSmall?.copyWith(
                 color: Colors.white,
                 fontWeight: FontWeight.w600,
-                fontSize: 10,
+                fontSize: SacFontSize.labelSmall,
               ),
           overflow: TextOverflow.ellipsis,
           maxLines: 1,

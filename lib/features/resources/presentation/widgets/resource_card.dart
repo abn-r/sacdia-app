@@ -1,29 +1,39 @@
+import 'dart:ui' show ImageFilter;
+
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hugeicons/hugeicons.dart';
+import 'package:sacdia_app/core/animations/motion_tokens.dart';
 import 'package:sacdia_app/core/theme/app_colors.dart';
 import 'package:sacdia_app/core/theme/app_theme.dart';
 import 'package:sacdia_app/core/theme/sac_colors.dart';
+import 'package:sacdia_app/core/widgets/sac_network_image.dart';
 import '../../domain/entities/resource.dart';
+import '../providers/resources_providers.dart';
+import '../utils/resource_format.dart';
+import '../utils/resource_preview.dart';
 
-/// Retorna el color asociado al tipo de recurso
-Color resourceTypeColor(String resourceType) {
+/// Color semántico por tipo de recurso.
+Color resourceTypeColor(BuildContext context, String resourceType) {
+  final c = context.sac;
+
   switch (resourceType) {
     case 'audio':
-      return AppColors.accent;
+      return c.warning;
     case 'image':
-      return AppColors.secondary;
+      return c.success;
     case 'video_link':
-      return const Color(0xFFE53935);
+      // Never the error red: video is not a failure state.
+      return c.ink700;
     case 'text':
-      return AppColors.info;
+      return c.info;
     case 'document':
     default:
-      return AppColors.primary;
+      return Theme.of(context).colorScheme.primary;
   }
 }
 
-/// Retorna el icono asociado al tipo de recurso
 List<List<dynamic>> resourceTypeIcon(String resourceType) {
   switch (resourceType) {
     case 'audio':
@@ -40,7 +50,6 @@ List<List<dynamic>> resourceTypeIcon(String resourceType) {
   }
 }
 
-/// Retorna la etiqueta corta del tipo de recurso
 String resourceTypeLabel(String resourceType) {
   switch (resourceType) {
     case 'audio':
@@ -57,18 +66,22 @@ String resourceTypeLabel(String resourceType) {
   }
 }
 
-/// Formatea el tamaño en bytes a string legible
-String _formatFileSize(int? bytes) {
-  if (bytes == null) return '';
-  if (bytes < 1024) return '$bytes B';
-  if (bytes < 1024 * 1024) {
-    return '${(bytes / 1024).toStringAsFixed(1)} KB';
-  }
-  return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
-}
+/// Type tag text for [resource]: PDFs are called out instead of "DOC".
+String resourceLabelFor(Resource resource) => resourceIsPdf(resource)
+    ? 'resources.type_label.pdf'.tr()
+    : resourceTypeLabel(resource.resourceType);
 
-/// Card de recurso que muestra título, tipo, tamaño y fecha
-class ResourceCard extends StatelessWidget {
+/// Two-column grid used by the library and its loading skeleton.
+const SliverGridDelegate resourceGridDelegate =
+    SliverGridDelegateWithMaxCrossAxisExtent(
+  maxCrossAxisExtent: 200,
+  mainAxisSpacing: 12,
+  crossAxisSpacing: 12,
+  childAspectRatio: 0.72,
+);
+
+/// Tile de recurso en grilla: preview + título.
+class ResourceCard extends ConsumerStatefulWidget {
   final Resource resource;
   final VoidCallback onTap;
 
@@ -79,131 +92,280 @@ class ResourceCard extends StatelessWidget {
   });
 
   @override
+  ConsumerState<ResourceCard> createState() => _ResourceCardState();
+}
+
+class _ResourceCardState extends ConsumerState<ResourceCard> {
+  bool _pressed = false;
+
+  void _setPressed(bool value) {
+    if (_pressed == value) return;
+    setState(() => _pressed = value);
+  }
+
+  @override
   Widget build(BuildContext context) {
     final c = context.sac;
-    final color = resourceTypeColor(resource.resourceType);
-    final icon = resourceTypeIcon(resource.resourceType);
-    final label = resourceTypeLabel(resource.resourceType);
-    final sizeStr = _formatFileSize(resource.fileSize);
+    final resource = widget.resource;
+    final sizeStr = formatResourceFileSize(resource.fileSize);
+    final reduce = SacMotion.reduceMotionOf(context);
+    final meta = [
+      if (resource.categoryName != null) resource.categoryName!,
+      if (sizeStr.isNotEmpty) sizeStr,
+    ].join(' · ');
 
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      decoration: BoxDecoration(
-        color: c.surface,
-        borderRadius: BorderRadius.circular(AppTheme.radiusMD),
-        border: Border.all(color: c.border, width: 1),
-        boxShadow: [
-          BoxShadow(
-            color: c.shadow,
-            blurRadius: 6,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(AppTheme.radiusMD),
-          child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Row(
+    final cachedSigned = resource.signedUrl;
+    final shouldFetch = resourceWantsSignedPreview(resource);
+    final fetched = shouldFetch
+        ? ref.watch(resourcePreviewSignedUrlProvider(resource.resourceId))
+        : null;
+    final imageUrl = (cachedSigned != null && cachedSigned.isNotEmpty)
+        ? cachedSigned
+        : fetched?.value;
+    final videoThumb = videoPreviewUrl(resource.externalUrl);
+
+    return Semantics(
+      button: true,
+      label: '${resource.title}, ${resourceLabelFor(resource)}',
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTapDown: (_) => _setPressed(true),
+        onTapUp: (_) => _setPressed(false),
+        onTapCancel: () => _setPressed(false),
+        onTap: widget.onTap,
+        child: AnimatedScale(
+          scale: (!reduce && _pressed) ? 0.97 : 1,
+          duration: SacMotion.press,
+          curve: SacMotion.easeOut,
+          child: Container(
+            decoration: BoxDecoration(
+              color: c.surface,
+              borderRadius: BorderRadius.circular(AppTheme.radiusMD),
+              border: Border.all(color: c.border),
+              boxShadow: [
+                BoxShadow(
+                  color: c.shadow,
+                  blurRadius: 8,
+                  offset: const Offset(0, 2),
+                ),
+              ],
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // ── Type icon ──────────────────────────────────────
-                Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                    color: color.withValues(alpha: 0.10),
-                    borderRadius: BorderRadius.circular(AppTheme.radiusSM),
-                  ),
-                  child: Stack(
-                    alignment: Alignment.center,
-                    children: [
-                      HugeIcon(
-                        icon: icon,
-                        size: 22,
-                        color: color,
-                      ),
-                      Positioned(
-                        right: 0,
-                        bottom: 0,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 3, vertical: 1),
-                          decoration: BoxDecoration(
-                            color: color,
-                            borderRadius:
-                                BorderRadius.circular(AppTheme.radiusXS),
-                          ),
-                          child: Text(
-                            label,
-                            style: const TextStyle(
-                              fontSize: 6,
-                              fontWeight: FontWeight.w700,
-                              color: Colors.white,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
+                Expanded(
+                  child: ResourcePreviewPane(
+                    resource: resource,
+                    imageUrl: imageUrl,
+                    videoThumbUrl: videoThumb,
+                    isImageLoading: fetched?.isLoading ?? false,
                   ),
                 ),
-                const SizedBox(width: 12),
-
-                // ── Content ────────────────────────────────────────
-                Expanded(
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(10, 10, 10, 10),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
                         resource.title,
                         style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
+                          fontSize: SacFontSize.bodyMedium,
+                          fontWeight: FontWeight.w700,
                           color: c.text,
-                          height: 1.3,
+                          height: 1.2,
+                          letterSpacing: -0.15,
                         ),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                       ),
-                      if (resource.categoryName != null) ...[
-                        const SizedBox(height: 3),
+                      if (meta.isNotEmpty) ...[
+                        const SizedBox(height: 4),
                         Text(
-                          resource.categoryName!,
+                          meta,
                           style: TextStyle(
-                            fontSize: 12,
-                            color: c.textSecondary,
+                            fontSize: SacFontSize.labelSmall,
                             fontWeight: FontWeight.w500,
+                            color: c.textTertiary,
+                            height: 1.2,
                           ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
                       ],
-                      if (sizeStr.isNotEmpty) ...[
-                        const SizedBox(height: 3),
-                        Text(
-                          sizeStr,
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: c.textTertiary,
-                            fontWeight: FontWeight.w400,
-                          ),
-                        ),
-                      ],
                     ],
                   ),
                 ),
-                const SizedBox(width: 8),
-
-                // ── Chevron ────────────────────────────────────────
-                HugeIcon(
-                  icon: HugeIcons.strokeRoundedArrowRight01,
-                  size: 18,
-                  color: c.textTertiary,
-                ),
               ],
             ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class ResourcePreviewPane extends StatelessWidget {
+  final Resource resource;
+  final String? imageUrl;
+  final String? videoThumbUrl;
+  final bool isImageLoading;
+  final bool showTypeBadge;
+  final int textMaxLines;
+
+  const ResourcePreviewPane({
+    super.key,
+    required this.resource,
+    required this.imageUrl,
+    required this.videoThumbUrl,
+    required this.isImageLoading,
+    this.showTypeBadge = true,
+    this.textMaxLines = 6,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.sac;
+    final color = resourceTypeColor(context, resource.resourceType);
+    final icon = resourceTypeIcon(resource.resourceType);
+
+    return ColoredBox(
+      color: color.withValues(alpha: 0.12),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          _previewBody(context, c, color, icon),
+          if (showTypeBadge)
+            Positioned(
+              top: 8,
+              left: 8,
+              child: _TypeBadge(
+                label: resourceLabelFor(resource),
+                icon: icon,
+              ),
+            ),
+          if (resource.resourceType == 'video_link')
+            Center(
+              child: Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: Colors.black.withValues(alpha: 0.55),
+                  shape: BoxShape.circle,
+                ),
+                alignment: Alignment.center,
+                child: const HugeIcon(
+                  icon: HugeIcons.strokeRoundedPlay,
+                  size: 18,
+                  color: Colors.white,
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _previewBody(
+    BuildContext context,
+    SacColors c,
+    Color color,
+    List<List<dynamic>> icon,
+  ) {
+    if (imageUrl != null && imageUrl!.isNotEmpty) {
+      return SacNetworkImage(
+        imageUrl: imageUrl!,
+        fit: BoxFit.cover,
+        memCacheWidth: 800,
+        placeholder: (_, __) => _TypeGlyph(color: color, icon: icon),
+        errorWidget: (_, __, ___) => _TypeGlyph(color: color, icon: icon),
+      );
+    }
+
+    if (resource.resourceType == 'video_link' &&
+        videoThumbUrl != null &&
+        videoThumbUrl!.isNotEmpty) {
+      return SacNetworkImage(
+        imageUrl: videoThumbUrl!,
+        fit: BoxFit.cover,
+        memCacheWidth: 800,
+        placeholder: (_, __) => _TypeGlyph(color: color, icon: icon),
+        errorWidget: (_, __, ___) => _TypeGlyph(color: color, icon: icon),
+      );
+    }
+
+    if (resource.resourceType == 'text' &&
+        resource.content != null &&
+        resource.content!.trim().isNotEmpty) {
+      return Padding(
+        padding: EdgeInsets.fromLTRB(12, showTypeBadge ? 36 : 16, 12, 12),
+        child: Text(
+          resource.content!.trim(),
+          maxLines: textMaxLines,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontSize: SacFontSize.bodyMedium,
+            height: 1.4,
+            color: c.textSecondary,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+      );
+    }
+
+    if (isImageLoading) {
+      return _TypeGlyph(color: color, icon: icon);
+    }
+
+    return _TypeGlyph(color: color, icon: icon);
+  }
+}
+
+class _TypeGlyph extends StatelessWidget {
+  final Color color;
+  final List<List<dynamic>> icon;
+
+  const _TypeGlyph({required this.color, required this.icon});
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(child: HugeIcon(icon: icon, size: 36, color: color));
+  }
+}
+
+/// Icon + label on a translucent dark pill. The fixed dark tint keeps white
+/// text readable over any cover; the blur is limited to the pill's own bounds.
+class _TypeBadge extends StatelessWidget {
+  final String label;
+  final List<List<dynamic>> icon;
+
+  const _TypeBadge({required this.label, required this.icon});
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(AppTheme.radiusFull),
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 6, sigmaY: 6),
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(6, 3, 8, 3),
+          color: AppColors.ink900.withValues(alpha: 0.66),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              HugeIcon(icon: icon, size: 12, color: Colors.white),
+              const SizedBox(width: 4),
+              Text(
+                label,
+                style: const TextStyle(
+                  fontSize: SacFontSize.caption,
+                  fontWeight: FontWeight.w700,
+                  color: Colors.white,
+                  height: 1.1,
+                  letterSpacing: 0.3,
+                ),
+              ),
+            ],
           ),
         ),
       ),

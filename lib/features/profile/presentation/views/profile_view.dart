@@ -1,210 +1,133 @@
-import 'package:cached_network_image/cached_network_image.dart';
+import '../../../majority_release/presentation/widgets/majority_notice_banner.dart';
 import 'package:easy_localization/easy_localization.dart';
+import 'package:sacdia_app/core/errors/user_error_message.dart';
 import 'package:flutter/material.dart';
+import 'package:sacdia_app/core/widgets/sac_pressable.dart';
+import 'package:sacdia_app/core/widgets/sac_profile_image.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:image_cropper/image_cropper.dart';
-import 'package:image_picker/image_picker.dart';
+import 'package:sacdia_app/core/animations/motion_tokens.dart';
 import 'package:sacdia_app/core/animations/staggered_list_animation.dart';
 import 'package:go_router/go_router.dart';
+import 'package:sacdia_app/core/config/route_access.dart';
 import 'package:sacdia_app/core/config/route_names.dart';
+import 'package:sacdia_app/core/config/route_reach.dart';
 import 'package:sacdia_app/core/theme/app_colors.dart';
+import 'package:sacdia_app/core/theme/sac_accent.dart';
 import 'package:sacdia_app/core/theme/sac_colors.dart';
-import 'package:sacdia_app/core/utils/app_logger.dart';
 import 'package:sacdia_app/core/utils/icon_helper.dart';
 import 'package:sacdia_app/core/utils/responsive.dart';
 import 'package:sacdia_app/core/utils/role_utils.dart';
 import 'package:sacdia_app/core/widgets/sac_button.dart';
 import 'package:sacdia_app/features/classes/presentation/providers/classes_providers.dart';
 import 'package:sacdia_app/features/honors/presentation/providers/honors_providers.dart';
-import 'package:sacdia_app/features/post_registration/presentation/providers/post_registration_providers.dart';
 
-import '../../../auth/domain/entities/user_entity.dart';
-import '../../../auth/domain/utils/authorization_utils.dart';
+import '../../../auth/presentation/providers/acting_providers.dart';
 import '../../../auth/presentation/providers/auth_providers.dart';
-import '../../../validation/presentation/widgets/eligibility_banner.dart';
+import '../../../family/presentation/widgets/family_profile_entry.dart';
+import '../../../service_credentials/presentation/widgets/service_credentials_entries.dart';
+import '../widgets/email_verification_prompt.dart';
+import '../../../teen/presentation/widgets/supervision_info_card.dart';
+import '../../../certifications/presentation/providers/certifications_providers.dart';
 import '../../domain/entities/user_detail.dart';
 import '../providers/profile_providers.dart';
+import '../utils/profile_context_resolver.dart';
 import '../../../achievements/presentation/widgets/achievement_profile_summary.dart';
 import '../widgets/class_status_circles.dart';
 import '../widgets/profile_classes_section.dart';
+import '../widgets/profile_certifications_section.dart';
 import '../widgets/profile_honors_section.dart';
+import '../widgets/profile_section_header_actions.dart';
 import '../widgets/setting_tile.dart';
 import '../../../virtual_card/presentation/views/virtual_card_view.dart';
 import 'edit_profile_view.dart';
 import 'medical_info_view.dart';
 import 'settings_view.dart';
-import 'package:sacdia_app/core/persona/widgets/more_sheet.dart';
+import 'package:sacdia_app/core/animations/page_transitions.dart';
+import 'package:sacdia_app/core/theme/app_theme.dart';
+import '../../../../core/utils/extensions.dart' show AsyncValueExtensions;
+import 'package:sacdia_app/core/widgets/sac_error_state.dart';
 
 // ─── Main screen ─────────────────────────────────────────────────────────────
 
-class ProfileView extends ConsumerStatefulWidget {
+class ProfileView extends ConsumerWidget {
   const ProfileView({super.key});
 
   @override
-  ConsumerState<ProfileView> createState() => _ProfileViewState();
-}
-
-class _ProfileViewState extends ConsumerState<ProfileView> {
-  static const _tag = 'ProfileView';
-  bool _isUploadingPhoto = false;
-
-  Future<void> _changePhoto() async {
-    final user = ref.read(authNotifierProvider).valueOrNull;
-    if (user == null) return;
-
-    try {
-      final XFile? photo = await ImagePicker().pickImage(
-        source: ImageSource.gallery,
-        imageQuality: 70,
-        maxWidth: 1024,
-        maxHeight: 1024,
-      );
-
-      if (photo == null) return;
-
-      final croppedFile = await ImageCropper().cropImage(
-        sourcePath: photo.path,
-        aspectRatio: const CropAspectRatio(ratioX: 1, ratioY: 1),
-        compressQuality: 70,
-        uiSettings: [
-          AndroidUiSettings(
-            toolbarTitle: 'profile.view.crop_photo_title'.tr(),
-            toolbarColor: AppColors.primary,
-            toolbarWidgetColor: Colors.white,
-            lockAspectRatio: true,
-            hideBottomControls: false,
-          ),
-          IOSUiSettings(
-            title: 'profile.view.crop_photo_title'.tr(),
-            aspectRatioLockEnabled: true,
-            resetAspectRatioEnabled: false,
-          ),
-        ],
-      );
-
-      if (croppedFile == null) return;
-
-      setState(() => _isUploadingPhoto = true);
-
-      try {
-        final success =
-            await ref.read(profilePhotoUploadNotifierProvider.notifier).upload(
-                  userId: user.id,
-                  filePath: croppedFile.path,
-                );
-
-        if (!mounted) return;
-
-        if (!success) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('profile.view.photo_upload_error'.tr()),
-              backgroundColor: AppColors.error,
-              behavior: SnackBarBehavior.floating,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(10),
-              ),
-            ),
-          );
-        } else {
-          ref.invalidate(profileNotifierProvider);
-          ref.invalidate(authNotifierProvider);
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('profile.view.photo_upload_success'.tr()),
-              backgroundColor: AppColors.secondary,
-              behavior: SnackBarBehavior.floating,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(10),
-              ),
-            ),
-          );
-        }
-      } finally {
-        if (mounted) {
-          setState(() => _isUploadingPhoto = false);
-        }
-      }
-    } catch (e) {
-      AppLogger.e('Error al cambiar foto de perfil', tag: _tag, error: e);
-      if (mounted) {
-        setState(() => _isUploadingPhoto = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('profile.view.photo_upload_error'.tr()),
-            backgroundColor: AppColors.error,
-            behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(10),
-            ),
-          ),
-        );
-      }
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final profileState = ref.watch(profileNotifierProvider);
+    // El teléfono vinculado ve este mismo perfil sin lo que no puede leer ni
+    // escribir (ver `RouteAccess`).
+    final access = ref.watch(routeAccessProvider);
     final hPad = Responsive.horizontalPadding(context);
 
     final c = context.sac;
 
     // Use cached data if available so the header shows immediately on re-visits.
-    final cachedProfile = profileState.valueOrNull;
+    // Only this user's: after a logout or a switch to a dependent the purge
+    // reloads the provider still holding the previous profile. The notifier's
+    // own reloads (saving, refreshing) keep the current profile on screen.
+    final userId = ref.watch(authNotifierProvider.select((v) => v.value?.id));
+    // previous-value-checked: kept only when it is this user's profile.
+    final previous = profileState.value;
+    final cachedProfile =
+        previous != null && previous.id.trim() == userId?.trim()
+            ? previous
+            : null;
     final isFirstLoad = cachedProfile == null && profileState.isLoading;
 
     return Scaffold(
       backgroundColor: c.background,
       body: SafeArea(
         child: profileState.when(
-          skipLoadingOnReload: true,
+          skipLoadingOnReload: cachedProfile != null,
           data: (profile) {
             if (profile == null) {
-              return Center(
-                child: Text(
-                  'profile.view.load_profile_error'.tr(),
-                  style: TextStyle(
-                    fontSize: 16,
-                    color: c.textSecondary,
-                  ),
-                ),
-              );
+              return const _ProfileLoadError();
             }
 
             final authUser = ref.watch(
-              authNotifierProvider.select((v) => v.valueOrNull),
+              authNotifierProvider.select((v) => v.value),
             );
 
-            final activeRoleName =
-                authUser?.authorization?.activeGrant?.roleName;
+            final activeGrant = authUser?.authorization?.activeGrant;
+            final activeRoleName = activeGrant?.roleName;
+            final resolvedClubType = resolveProfileClubType(
+              profileClubType: profile.clubType,
+              activeClubTypeName: activeGrant?.clubTypeName,
+            );
+            // Same rule as Mis clases: only for someone eligible for a
+            // certification or already enrolled in one.
+            final showCertifications =
+                ref.watch(certificationsAccessProvider).currentValue ?? false;
 
             return _ProfileScrollBody(
               profile: profile,
-              authUser: authUser,
               activeRoleName: activeRoleName,
-              isUploadingPhoto: _isUploadingPhoto,
+              resolvedClubType: resolvedClubType,
+              showCertifications: showCertifications,
+              access: access,
+              acting: ref.watch(actingDependentProvider) != null,
               hPad: hPad,
-              onChangePhoto: _isUploadingPhoto ? null : _changePhoto,
               onSettings: () => Navigator.push(
                 context,
-                MaterialPageRoute(builder: (_) => const SettingsView()),
+                SacSharedAxisRoute(builder: (_) => const SettingsView()),
               ),
               onQr: () => Navigator.push(
                 context,
-                MaterialPageRoute(builder: (_) => const VirtualCardView()),
+                SacSharedAxisRoute(builder: (_) => const VirtualCardView()),
               ),
-              // T-28: Más sheet entry point #2 — Profile tile
-              onMoreTap: () => showMoreSheet(context: context, ref: ref),
               onRefresh: () async {
                 await ref.read(profileNotifierProvider.notifier).refresh();
                 ref.invalidate(userClassesProvider);
                 ref.invalidate(userHonorsProvider);
+                ref.invalidate(userCertificationsProvider);
                 // userHonorStatsLocalProvider recomputes automatically when
                 // userHonorsProvider is invalidated.
               },
               onRefreshClasses: () => ref.invalidate(userClassesProvider),
+              onRefreshCertifications: () =>
+                  ref.invalidate(userCertificationsProvider),
               onRefreshHonors: () {
                 ref.invalidate(userHonorsProvider);
                 // userHonorStatsLocalProvider recomputes automatically.
@@ -217,51 +140,11 @@ class _ProfileViewState extends ConsumerState<ProfileView> {
             if (isFirstLoad) {
               return _ProfileFirstLoadSkeleton(hPad: hPad);
             }
-            // Should not reach here because skipLoadingOnReload: true keeps
-            // the previous data visible during background refreshes.
+            // Should not reach here: this user's profile stays visible during
+            // background reloads (skipLoadingOnReload).
             return const SizedBox.shrink();
           },
-          error: (error, stack) => Center(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const HugeIcon(
-                    icon: HugeIcons.strokeRoundedAlert02,
-                    size: 56,
-                    color: AppColors.error,
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    'profile.view.load_error'.tr(),
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w600,
-                          color: c.text,
-                        ),
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    error.toString(),
-                    style: TextStyle(
-                      fontSize: 14,
-                      color: c.textSecondary,
-                    ),
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 24),
-                  SacButton.primary(
-                    text: 'common.retry'.tr(),
-                    icon: HugeIcons.strokeRoundedRefresh,
-                    onPressed: () {
-                      ref.read(profileNotifierProvider.notifier).refresh();
-                    },
-                  ),
-                ],
-              ),
-            ),
-          ),
+          error: (error, stack) => _ProfileLoadError(error: error),
         ),
       ),
     );
@@ -270,41 +153,82 @@ class _ProfileViewState extends ConsumerState<ProfileView> {
 
 // ─── Private Widgets ────────────────────────────────────────────────────────
 
+/// The profile could not be read. Retrying never needs a restart, and Settings
+/// (with sign out) stays within reach.
+class _ProfileLoadError extends ConsumerWidget {
+  const _ProfileLoadError({this.error});
+
+  final Object? error;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => Column(
+        children: [
+          Expanded(
+            child: SacErrorState(
+              title: 'profile.view.load_error'.tr(),
+              message: error == null ? null : userErrorMessage(error),
+              onRetry: () => ref.invalidate(profileNotifierProvider),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 16),
+            child: SacButton.text(
+              text: 'nav.settings'.tr(),
+              icon: HugeIcons.strokeRoundedSettings01,
+              onPressed: () => Navigator.push(
+                context,
+                SacSharedAxisRoute(builder: (_) => const SettingsView()),
+              ),
+            ),
+          ),
+        ],
+      );
+}
+
 /// Scrollable body shared between the data and (cached) loading states.
 /// Extracted to avoid code duplication and keep [_ProfileViewState.build]
 /// focused on state routing.
 class _ProfileScrollBody extends StatelessWidget {
   final UserDetail profile;
-  final UserEntity? authUser;
 
   /// Raw club role name from the active grant (e.g. "director", "instructor").
   /// Null when the user has no active club assignment.
   final String? activeRoleName;
-  final bool isUploadingPhoto;
+
+  /// Club type resolved from the active grant first, then profile fallback.
+  final String? resolvedClubType;
+
+  /// Certifications are exclusive to invested Master Guides.
+  final bool showCertifications;
+
+  /// Qué puede leer y escribir esta sesión (el teléfono vinculado, menos).
+  final RouteAccess access;
+
+  /// Un tutor está viendo el perfil de un menor.
+  final bool acting;
+
   final double hPad;
-  final VoidCallback? onChangePhoto;
   final Future<void> Function() onRefresh;
   final VoidCallback onRefreshClasses;
+  final VoidCallback onRefreshCertifications;
   final VoidCallback onRefreshHonors;
   final VoidCallback onSettings;
   final VoidCallback onQr;
 
-  /// Callback to open the «Más» bottom sheet (T-28).
-  final VoidCallback? onMoreTap;
-
   const _ProfileScrollBody({
     required this.profile,
-    required this.authUser,
     required this.activeRoleName,
-    required this.isUploadingPhoto,
+    required this.resolvedClubType,
+    required this.showCertifications,
+    required this.access,
+    required this.acting,
     required this.hPad,
     required this.onRefresh,
     required this.onRefreshClasses,
+    required this.onRefreshCertifications,
     required this.onRefreshHonors,
     required this.onSettings,
     required this.onQr,
-    this.onChangePhoto,
-    this.onMoreTap,
   });
 
   @override
@@ -312,7 +236,7 @@ class _ProfileScrollBody extends StatelessWidget {
     final c = context.sac;
 
     return RefreshIndicator(
-      color: AppColors.primary,
+      color: SacAccent.of(context).color,
       onRefresh: onRefresh,
       child: SingleChildScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
@@ -322,52 +246,66 @@ class _ProfileScrollBody extends StatelessWidget {
             // ── App bar row (Instagram style) ──────────────────
             Padding(
               padding: EdgeInsets.only(
-                left: hPad,
+                left: hPad / 2,
                 right: hPad / 2,
                 top: 8,
                 bottom: 4,
               ),
               child: Row(
                 children: [
-                  const Spacer(),
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      HugeIcon(
-                        icon: HugeIcons.strokeRoundedLockKey,
+                  SacPressable(
+                    listenOnly: true,
+                    child: IconButton(
+                      enableFeedback: false,
+                      icon: HugeIcon(
+                        icon: HugeIcons.strokeRoundedQrCode,
                         color: c.text,
-                        size: 14,
+                        size: 24,
                       ),
-                      const SizedBox(width: 4),
-                      Text(
-                        'profile.view.user_profile'.tr(),
-                        style:
-                            Theme.of(context).textTheme.titleMedium?.copyWith(
-                                  fontWeight: FontWeight.w700,
-                                  color: c.text,
-                                ),
-                        overflow: TextOverflow.ellipsis,
+                      onPressed: onQr,
+                      tooltip: 'profile.view.qr_tooltip'.tr(),
+                    ),
+                  ),
+                  Expanded(
+                    child: Center(
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          HugeIcon(
+                            icon: HugeIcons.strokeRoundedLockKey,
+                            color: c.text,
+                            size: 14,
+                          ),
+                          const SizedBox(width: 4),
+                          Flexible(
+                            child: Text(
+                              'profile.view.user_profile'.tr(),
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .titleMedium
+                                  ?.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                    color: c.text,
+                                  ),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
                       ),
-                    ],
-                  ),
-                  const Spacer(),
-                  IconButton(
-                    icon: HugeIcon(
-                      icon: HugeIcons.strokeRoundedQrCode,
-                      color: c.text,
-                      size: 24,
                     ),
-                    onPressed: onQr,
-                    tooltip: 'profile.view.qr_tooltip'.tr(),
                   ),
-                  IconButton(
-                    icon: HugeIcon(
-                      icon: HugeIcons.strokeRoundedSettings01,
-                      color: c.text,
-                      size: 24,
+                  SacPressable(
+                    listenOnly: true,
+                    child: IconButton(
+                      enableFeedback: false,
+                      icon: HugeIcon(
+                        icon: HugeIcons.strokeRoundedSettings01,
+                        color: c.text,
+                        size: 24,
+                      ),
+                      onPressed: onSettings,
+                      tooltip: 'profile.view.settings_tooltip'.tr(),
                     ),
-                    onPressed: onSettings,
-                    tooltip: 'profile.view.settings_tooltip'.tr(),
                   ),
                 ],
               ),
@@ -383,107 +321,100 @@ class _ProfileScrollBody extends StatelessWidget {
                 clubRole: activeRoleName,
                 gender: profile.gender,
                 clubName: profile.clubName,
-                clubType: profile.clubType,
+                clubType: resolvedClubType,
                 currentClass: profile.currentClass,
-                isUploadingPhoto: isUploadingPhoto,
-                onEditPhoto: onChangePhoto,
-                onEditProfile: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) => const EditProfileView(),
-                    ),
-                  );
-                },
+                // Sin `PATCH /users/:id` (teléfono vinculado) no hay edición:
+                // ni toque en la foto ni la insignia del lápiz.
+                onEditProfile: access.canEditProfile
+                    ? () {
+                        Navigator.push(
+                          context,
+                          SacSharedAxisRoute(
+                            builder: (context) => const EditProfileView(),
+                          ),
+                        );
+                      }
+                    : null,
               ),
             ),
+
+            // ── 1b. Correo sin verificar: reenviar el enlace ──────
+            // (`POST /auth/verify-email/send` pide `self:password`.)
+            if (access.canEditProfile)
+              EmailVerificationPrompt(horizontalPadding: hPad),
 
             // ── 2. Información médica (inline entry) ──────────────
-            Padding(
-              padding: EdgeInsets.fromLTRB(hPad, 0, hPad, 0),
-              child: Container(
-                decoration: BoxDecoration(
-                  color: c.surface,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: c.border, width: 1),
-                ),
-                child: SettingTile(
-                  icon: HugeIcons.strokeRoundedFirstAidKit,
-                  title: 'profile.view.medical_info_title'.tr(),
-                  subtitle: 'profile.view.medical_info_subtitle'.tr(),
-                  iconColor: AppColors.error,
-                  onTap: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => const MedicalInfoView(),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-
-            // ── 3. Más opciones — sheet entry point #2 (T-28) ────────
-            if (onMoreTap != null) ...[
-              const SizedBox(height: 8),
+            // Alergias, enfermedades, medicinas y contactos están negados al
+            // teléfono vinculado.
+            if (access.canSeeMedicalInfo)
               Padding(
                 padding: EdgeInsets.fromLTRB(hPad, 0, hPad, 0),
                 child: Container(
                   decoration: BoxDecoration(
                     color: c.surface,
-                    borderRadius: BorderRadius.circular(14),
+                    borderRadius: BorderRadius.circular(AppTheme.radiusMD),
                     border: Border.all(color: c.border, width: 1),
                   ),
                   child: SettingTile(
-                    icon: HugeIcons.strokeRoundedMoreHorizontal,
-                    title: 'nav.more_options'.tr(),
-                    onTap: onMoreTap,
+                    icon: HugeIcons.strokeRoundedFirstAidKit,
+                    title: 'profile.view.medical_info_title'.tr(),
+                    subtitle: 'profile.view.medical_info_subtitle'.tr(),
+                    iconColor: SacAccent.of(context).color,
+                    titleColor: SacAccent.of(context).color,
+                    onTap: () => Navigator.push(
+                      context,
+                      SacSharedAxisRoute(
+                        builder: (_) => const MedicalInfoView(),
+                      ),
+                    ),
                   ),
                 ),
               ),
-            ],
+
+            // ── 2b. Mi familia / Cambiar de perfil (oculto al actuar por un
+            // menor: se gestiona desde el perfil propio del tutor) ──────────
+            const FamilyProfileEntry(),
+
+            // ── 2c. Adolescente con tutor: qué ve su tutor y qué no ────────
+            SupervisionInfoSlot(horizontalPadding: hPad),
+
+            // Fase 4: aviso de mayoría de edad próxima (adolescente supervisado).
+            MajorityNoticeSlot(horizontalPadding: hPad),
 
             const SizedBox(height: 20),
 
-            Padding(
-              padding: EdgeInsets.symmetric(horizontal: hPad),
-              child: StaggeredColumn(
-                initialDelay: const Duration(milliseconds: 100),
-                staggerDelay: const Duration(milliseconds: 65),
-                children: [
-                  // ── 4. Elegibilidad para investidura ─────────────
-                  // Only rendered for users with users:read_detail permission.
-                  // Regular members lack this permission and would receive a
-                  // 403 from GET /api/v1/validation/eligibility/{userId}.
-                  if (authUser != null &&
-                      hasAnyPermission(
-                          authUser, const {'users:read_detail'})) ...[
-                    EligibilityBanner(userId: authUser!.id),
+            // Progress circles only make sense inside a club. Pastors,
+            // coordinators and guardian-only adults have no club type.
+            if (resolvedClubType != null)
+              Padding(
+                padding: EdgeInsets.symmetric(horizontal: hPad),
+                child: StaggeredColumn(
+                  initialDelay: const Duration(milliseconds: 100),
+                  staggerDelay: SacMotion.stagger,
+                  children: [
+                    // ── 4. Clases Progresivas ─────────────────────────
+                    _SectionLabel(
+                        label: 'profile.view.section_progressive_classes'.tr()),
+                    const SizedBox(height: 8),
+                    Container(
+                      decoration: BoxDecoration(
+                        color: c.surface,
+                        borderRadius: BorderRadius.circular(AppTheme.radiusMD),
+                        border: Border.all(
+                          color: c.border,
+                          width: 1,
+                        ),
+                      ),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 16,
+                      ),
+                      child: ClassStatusCircles(clubType: resolvedClubType),
+                    ),
                     const SizedBox(height: 20),
                   ],
-
-                  // ── 5. Clases Progresivas ─────────────────────────
-                  _SectionLabel(
-                      label: 'profile.view.section_progressive_classes'.tr()),
-                  const SizedBox(height: 8),
-                  Container(
-                    decoration: BoxDecoration(
-                      color: c.surface,
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(
-                        color: c.border,
-                        width: 1,
-                      ),
-                    ),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 16,
-                    ),
-                    child: ClassStatusCircles(clubType: profile.clubType),
-                  ),
-                  const SizedBox(height: 20),
-                ],
+                ),
               ),
-            ),
 
             // ── 5. Clases del Usuario ────────────────────────────
             Padding(
@@ -493,32 +424,7 @@ class _ProfileScrollBody extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
                   _SectionLabel(label: 'profile.view.section_my_classes'.tr()),
-                  SizedBox(
-                    width: 32,
-                    height: 32,
-                    child: Material(
-                      color: c.surface,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8),
-                        side: BorderSide(color: c.border),
-                      ),
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(8),
-                        onTap: onRefreshClasses,
-                        child: Semantics(
-                          label: 'common.retry'.tr(),
-                          button: true,
-                          child: Center(
-                            child: HugeIcon(
-                              icon: HugeIcons.strokeRoundedRefresh,
-                              color: c.textTertiary,
-                              size: 16,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
+                  ProfileClassesHeaderActions(onRefresh: onRefreshClasses),
                 ],
               ),
             ),
@@ -528,6 +434,27 @@ class _ProfileScrollBody extends StatelessWidget {
 
             const SizedBox(height: 20),
 
+            if (showCertifications) ...[
+              // ── 5b. Certificaciones del Usuario ──────────────────
+              Padding(
+                padding: EdgeInsets.symmetric(horizontal: hPad),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    _SectionLabel(
+                        label: 'profile.view.section_my_certifications'.tr()),
+                    ProfileCertificationsHeaderActions(
+                      onRefresh: onRefreshCertifications,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 8),
+              const ProfileCertificationsSection(),
+              const SizedBox(height: 20),
+            ],
+
             // ── 6. Especialidades ─────────────────────────────────
             Padding(
               padding: EdgeInsets.symmetric(horizontal: hPad),
@@ -536,69 +463,7 @@ class _ProfileScrollBody extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
                   _SectionLabel(label: 'profile.view.section_honors'.tr()),
-                  Row(
-                    children: [
-                      // Add honor button
-                      SizedBox(
-                        width: 32,
-                        height: 32,
-                        child: Material(
-                          color: AppColors.info.withAlpha(20),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(8),
-                            side: BorderSide(
-                              color: AppColors.info.withAlpha(40),
-                            ),
-                          ),
-                          child: InkWell(
-                            borderRadius: BorderRadius.circular(8),
-                            onTap: () {
-                              context.push(RouteNames.homeHonors);
-                            },
-                            child: Semantics(
-                              label: 'profile.view.section_honors'.tr(),
-                              button: true,
-                              child: const Center(
-                                child: HugeIcon(
-                                  icon: HugeIcons.strokeRoundedAdd01,
-                                  color: AppColors.info,
-                                  size: 18,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      // Refresh button
-                      SizedBox(
-                        width: 32,
-                        height: 32,
-                        child: Material(
-                          color: c.surface,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(8),
-                            side: BorderSide(color: c.border),
-                          ),
-                          child: InkWell(
-                            borderRadius: BorderRadius.circular(8),
-                            onTap: onRefreshHonors,
-                            child: Semantics(
-                              label: 'common.retry'.tr(),
-                              button: true,
-                              child: Center(
-                                child: HugeIcon(
-                                  icon: HugeIcons.strokeRoundedRefresh,
-                                  color: c.textTertiary,
-                                  size: 16,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
+                  ProfileHonorsHeaderActions(onRefresh: onRefreshHonors),
                 ],
               ),
             ),
@@ -608,20 +473,63 @@ class _ProfileScrollBody extends StatelessWidget {
 
             const SizedBox(height: 20),
 
-            // ── 7. Logros ─────────────────────────────────────────
-            Padding(
-              padding: EdgeInsets.symmetric(horizontal: hPad),
-              child: _SectionLabel(
-                  label: 'profile.view.section_achievements'.tr()),
-            ),
-            const SizedBox(height: 8),
-            Padding(
-              padding: EdgeInsets.symmetric(horizontal: hPad),
-              child: const AchievementProfileSummary(),
-            ),
+            // ── 7. Logros: el tutor no los alcanza al ver a un menor ────
+            if (!acting) ...[
+              Padding(
+                padding: EdgeInsets.symmetric(horizontal: hPad),
+                child: _SectionLabel(
+                    label: 'profile.view.section_achievements'.tr()),
+              ),
+              const SizedBox(height: 8),
+              Padding(
+                padding: EdgeInsets.symmetric(horizontal: hPad),
+                child: const AchievementProfileSummary(),
+              ),
+            ],
+
+            // ── 7b. Constancias de servicio: mías y por revisar (con la
+            // capacidad) — ocultas al actuar por un menor. Trae su propio
+            // espacio superior (20) ─────────────────────────────────────────
+            ServiceCredentialsProfileEntry(horizontalPadding: hPad),
+
+            // ── 8. Carga por certificado (trae su espacio superior) ─
+            _CertificateImportEntry(horizontalPadding: hPad),
 
             const SizedBox(height: 32),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Hidden for an account without a club: the import screen sends it back home.
+class _CertificateImportEntry extends ConsumerWidget {
+  const _CertificateImportEntry({required this.horizontalPadding});
+
+  final double horizontalPadding;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (!ref.watch(canReachRouteProvider(RouteNames.certificateImportUpload))) {
+      return const SizedBox.shrink();
+    }
+    final c = context.sac;
+
+    return Padding(
+      padding: EdgeInsets.fromLTRB(horizontalPadding, 20, horizontalPadding, 0),
+      child: Container(
+        decoration: BoxDecoration(
+          color: c.surface,
+          borderRadius: BorderRadius.circular(AppTheme.radiusMD),
+          border: Border.all(color: c.border, width: 1),
+        ),
+        child: SettingTile(
+          icon: HugeIcons.strokeRoundedFileUpload,
+          title: 'profile.view.certificate_import_title'.tr(),
+          subtitle: 'profile.view.certificate_import_subtitle'.tr(),
+          iconColor: AppColors.secondary,
+          onTap: () => context.push(RouteNames.certificateImportUpload),
         ),
       ),
     );
@@ -656,7 +564,7 @@ class _ProfileFirstLoadSkeleton extends StatelessWidget {
               margin: const EdgeInsets.only(bottom: 20),
               decoration: BoxDecoration(
                 color: skeletonColor,
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(AppTheme.radiusMD),
               ),
             ),
 
@@ -666,7 +574,7 @@ class _ProfileFirstLoadSkeleton extends StatelessWidget {
               margin: const EdgeInsets.only(bottom: 20),
               decoration: BoxDecoration(
                 color: skeletonColor,
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(AppTheme.radiusMD),
               ),
             ),
 
@@ -682,7 +590,7 @@ class _ProfileFirstLoadSkeleton extends StatelessWidget {
               margin: const EdgeInsets.only(bottom: 20),
               decoration: BoxDecoration(
                 color: skeletonColor,
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(AppTheme.radiusMD),
               ),
             ),
 
@@ -698,7 +606,7 @@ class _ProfileFirstLoadSkeleton extends StatelessWidget {
               margin: const EdgeInsets.only(bottom: 8),
               decoration: BoxDecoration(
                 color: skeletonColor,
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(AppTheme.radiusXS),
               ),
             ),
             Row(
@@ -715,7 +623,7 @@ class _ProfileFirstLoadSkeleton extends StatelessWidget {
                       margin: const EdgeInsets.only(bottom: 20),
                       decoration: BoxDecoration(
                         color: skeletonColor,
-                        borderRadius: BorderRadius.circular(10),
+                        borderRadius: BorderRadius.circular(AppTheme.radiusXS),
                       ),
                     ),
                   ),
@@ -735,7 +643,7 @@ class _ProfileFirstLoadSkeleton extends StatelessWidget {
               margin: const EdgeInsets.only(bottom: 8),
               decoration: BoxDecoration(
                 color: skeletonColor,
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(AppTheme.radiusXS),
               ),
             ),
             Row(
@@ -751,7 +659,7 @@ class _ProfileFirstLoadSkeleton extends StatelessWidget {
                       height: 90,
                       decoration: BoxDecoration(
                         color: skeletonColor,
-                        borderRadius: BorderRadius.circular(10),
+                        borderRadius: BorderRadius.circular(AppTheme.radiusXS),
                       ),
                     ),
                   ),
@@ -769,8 +677,8 @@ class _ProfileFirstLoadSkeleton extends StatelessWidget {
 
 /// Header card with a two-column layout:
 /// LEFT  — name (large, bold) + meta rows (club, cargo, clase)
-/// RIGHT — circular avatar with camera edit overlay
-/// BELOW — full-width "Actualizar perfil" button
+/// RIGHT — circular avatar with an edit badge; avatar and badge both open
+///         the edit screen.
 ///
 /// White card with a solid 6px primary top strip. No gradients.
 class _ProfileHeaderCard extends StatelessWidget {
@@ -784,8 +692,6 @@ class _ProfileHeaderCard extends StatelessWidget {
   final String? clubName;
   final String? clubType;
   final String? currentClass;
-  final bool isUploadingPhoto;
-  final VoidCallback? onEditPhoto;
   final VoidCallback? onEditProfile;
 
   const _ProfileHeaderCard({
@@ -796,8 +702,6 @@ class _ProfileHeaderCard extends StatelessWidget {
     this.clubName,
     this.clubType,
     this.currentClass,
-    this.isUploadingPhoto = false,
-    this.onEditPhoto,
     this.onEditProfile,
   });
 
@@ -893,138 +797,113 @@ class _ProfileHeaderCard extends StatelessWidget {
 
                     const SizedBox(width: 16),
 
-                    // ── Right: circular avatar with camera button ──
-                    Semantics(
-                      label: 'profile.view.crop_photo_title'.tr(),
-                      button: true,
-                      child: InkWell(
-                        customBorder: const CircleBorder(),
-                        onTap: onEditPhoto,
-                        child: Stack(
-                          clipBehavior: Clip.none,
-                          children: [
-                            Container(
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                border: Border.all(
-                                  color: AppColors.primaryLight,
-                                  width: 3,
-                                ),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: AppColors.primary
-                                        .withValues(alpha: 0.15),
-                                    blurRadius: 16,
-                                    offset: const Offset(0, 4),
-                                  ),
-                                ],
+                    // ── Right: avatar + edit badge (opens EditProfileView) ──
+                    _EditableAvatar(
+                      onEdit: onEditProfile,
+                      child: Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          Container(
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: SacAccent.of(context).light,
+                                width: 3,
                               ),
-                              child: Stack(
-                                alignment: Alignment.center,
-                                children: [
-                                  ClipOval(
-                                    child: SizedBox(
-                                      width: avatarRadius * 2,
-                                      height: avatarRadius * 2,
-                                      child: avatar != null
-                                          ? CachedNetworkImage(
-                                              imageUrl: avatar!,
-                                              fit: BoxFit.cover,
-                                              memCacheWidth: 176,
-                                              memCacheHeight: 176,
-                                              placeholder: (_, __) =>
-                                                  _AvatarInitials(
-                                                name: name,
-                                                fontSize: fallbackFontSize,
-                                              ),
-                                              errorWidget: (_, __, ___) =>
-                                                  _AvatarInitials(
-                                                name: name,
-                                                fontSize: fallbackFontSize,
-                                              ),
-                                            )
-                                          : _AvatarInitials(
-                                              name: name,
-                                              fontSize: fallbackFontSize,
-                                            ),
-                                    ),
-                                  ),
-                                  if (isUploadingPhoto)
-                                    Container(
-                                      width: avatarRadius * 2,
-                                      height: avatarRadius * 2,
-                                      decoration: const BoxDecoration(
-                                        shape: BoxShape.circle,
-                                        color: Color(0x80000000),
-                                      ),
-                                      child: const Center(
-                                        child: SizedBox(
-                                          width: 24,
-                                          height: 24,
-                                          child: CircularProgressIndicator(
-                                            color: Colors.white,
-                                            strokeWidth: 2.5,
-                                          ),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: SacAccent.of(context)
+                                      .color
+                                      .withValues(alpha: 0.15),
+                                  blurRadius: 16,
+                                  offset: const Offset(0, 4),
+                                ),
+                              ],
+                            ),
+                            child: ClipOval(
+                              child: SizedBox(
+                                width: avatarRadius * 2,
+                                height: avatarRadius * 2,
+                                child: avatar != null
+                                    ? SacProfileImage(
+                                        imageUrl: avatar!,
+                                        fit: BoxFit.cover,
+                                        memCacheWidth: 176,
+                                        memCacheHeight: 176,
+                                        placeholder: (_, __) => _AvatarInitials(
+                                          name: name,
+                                          fontSize: fallbackFontSize,
                                         ),
+                                        errorWidget: (_, __, ___) =>
+                                            _AvatarInitials(
+                                          name: name,
+                                          fontSize: fallbackFontSize,
+                                        ),
+                                      )
+                                    : _AvatarInitials(
+                                        name: name,
+                                        fontSize: fallbackFontSize,
                                       ),
-                                    ),
-                                ],
                               ),
                             ),
-                            if (!isUploadingPhoto)
-                              Positioned(
-                                bottom: 2,
-                                right: 2,
-                                child: Container(
-                                  width: 28,
-                                  height: 28,
-                                  decoration: BoxDecoration(
+                          ),
+                          if (onEditProfile != null)
+                            Positioned(
+                              bottom: 2,
+                              right: 2,
+                              child: Container(
+                                key:
+                                    const ValueKey('profile-avatar-edit-badge'),
+                                width: 28,
+                                height: 28,
+                                decoration: BoxDecoration(
+                                  color: SacAccent.of(context).color,
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
                                     color: c.background,
-                                    shape: BoxShape.circle,
-                                    border: Border.all(
-                                      color: c.border,
-                                      width: 1.5,
-                                    ),
-                                    boxShadow: [
-                                      BoxShadow(
-                                        color: context.sac.shadow,
-                                        blurRadius: 4,
-                                        offset: const Offset(0, 2),
-                                      ),
-                                    ],
+                                    width: 2,
                                   ),
-                                  child: Center(
-                                    child: HugeIcon(
-                                      icon: HugeIcons.strokeRoundedCamera01,
-                                      color: c.textSecondary,
-                                      size: 14,
-                                    ),
+                                ),
+                                child: Center(
+                                  child: HugeIcon(
+                                    icon: HugeIcons.strokeRoundedEdit02,
+                                    color: SacAccent.of(context).onColor,
+                                    size: 14,
                                   ),
                                 ),
                               ),
-                          ],
-                        ),
+                            ),
+                        ],
                       ),
                     ),
                   ],
-                ),
-
-                const SizedBox(height: 20),
-
-                // ── Full-width CTA button ──────────────────────────
-                SizedBox(
-                  width: double.infinity,
-                  child: SacButton.primary(
-                    text: 'profile.view.update_profile'.tr(),
-                    icon: HugeIcons.strokeRoundedEdit02,
-                    onPressed: onEditProfile,
-                  ),
                 ),
               ],
             ),
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Envuelve el avatar como botón «Editar perfil» cuando hay edición; sin ella
+/// (teléfono vinculado) es solo la foto, sin toque ni semántica de botón.
+class _EditableAvatar extends StatelessWidget {
+  final VoidCallback? onEdit;
+  final Widget child;
+
+  const _EditableAvatar({required this.onEdit, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    if (onEdit == null) return child;
+    return Semantics(
+      label: 'profile.view.edit_profile_label'.tr(),
+      button: true,
+      onTap: onEdit,
+      excludeSemantics: true,
+      child: SacPressable(onTap: onEdit, child: child),
     );
   }
 }
@@ -1055,7 +934,7 @@ class _MetaRow extends StatelessWidget {
           child: Text(
             text,
             style: TextStyle(
-              fontSize: 13,
+              fontSize: SacFontSize.bodyMedium,
               fontWeight: FontWeight.w500,
               color: context.sac.textSecondary,
             ),
@@ -1079,7 +958,7 @@ class _SectionLabel extends StatelessWidget {
     return Text(
       label.toUpperCase(),
       style: TextStyle(
-        fontSize: 11,
+        fontSize: SacFontSize.labelSmall,
         fontWeight: FontWeight.w600,
         color: context.sac.textTertiary,
         letterSpacing: 0.8,

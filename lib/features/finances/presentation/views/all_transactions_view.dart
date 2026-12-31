@@ -1,11 +1,16 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:sacdia_app/core/widgets/sac_pressable.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hugeicons/hugeicons.dart';
+import 'package:sacdia_app/core/widgets/sac_sheet.dart';
 import '../../../../core/animations/page_transitions.dart';
-import '../../../../core/theme/app_colors.dart';
+import 'package:sacdia_app/core/theme/sac_accent.dart';
 import '../../../../core/theme/sac_colors.dart';
 import '../../../../core/widgets/sac_loading.dart';
+import '../../../../core/widgets/sac_empty_state.dart';
+import '../../../../core/widgets/sac_error_state.dart';
+import '../../../../core/widgets/sac_top_bar.dart';
 import '../../domain/entities/transaction.dart';
 import '../providers/finances_providers.dart';
 import '../widgets/date_group_header.dart';
@@ -14,8 +19,8 @@ import '../widgets/sort_bottom_sheet.dart';
 import '../widgets/transaction_search_field.dart';
 import '../widgets/transaction_tile.dart';
 import '../widgets/transaction_type_tabs.dart';
-import 'add_transaction_sheet.dart';
 import 'transaction_detail_view.dart';
+import 'package:sacdia_app/core/theme/app_theme.dart';
 
 // ── View ───────────────────────────────────────────────────────────────────────
 
@@ -81,22 +86,9 @@ class _AllTransactionsViewState extends ConsumerState<AllTransactionsView> {
     );
   }
 
-  void _openAddSheet() {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => const AddTransactionSheet(),
-    ).then((_) {
-      // Refresh the list after adding a transaction.
-      ref.read(allTransactionsFilterNotifierProvider.notifier).reset();
-    });
-  }
-
   void _openSortSheet() {
     final filter = ref.read(allTransactionsFilterNotifierProvider).filter;
-    showModalBottomSheet(
+    showSacSheet(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
@@ -115,7 +107,7 @@ class _AllTransactionsViewState extends ConsumerState<AllTransactionsView> {
 
   void _openRangeSheet() {
     final filter = ref.read(allTransactionsFilterNotifierProvider).filter;
-    showModalBottomSheet(
+    showSacSheet(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
@@ -140,137 +132,84 @@ class _AllTransactionsViewState extends ConsumerState<AllTransactionsView> {
   @override
   Widget build(BuildContext context) {
     final txState = ref.watch(allTransactionsFilterNotifierProvider);
-    final canManage = ref.watch(canManageFinancesProvider).valueOrNull ?? false;
-    final financeMonth = ref.watch(financeMonthProvider).valueOrNull;
-    final isOpen = financeMonth?.isOpen ?? true;
-    final showFab = canManage && isOpen;
     final rangeLabel = ref.watch(allTransactionsRangeLabelProvider);
 
     return Scaffold(
+      extendBodyBehindAppBar: true,
       backgroundColor: context.sac.background,
-      floatingActionButton: showFab ? _AddFab(onTap: _openAddSheet) : null,
-      floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
-      body: SafeArea(
-        child: Column(
-          children: [
-            // ── Custom App Bar ────────────────────────────────────────
-            _AllTransactionsAppBar(
-              rangeLabel: rangeLabel,
-              onSortTap: _openSortSheet,
-              onRangeTap: _openRangeSheet,
+      appBar: SacTopBar(
+          title: 'finances.all_transactions.title'.tr(),
+          subtitle: rangeLabel,
+          actions: [
+            SacPressable(
+              listenOnly: true,
+              child: IconButton(
+                enableFeedback: false,
+                tooltip: 'finances.widgets.sort_title'.tr(),
+                onPressed: _openSortSheet,
+                icon: HugeIcon(
+                  icon: HugeIcons.strokeRoundedSortByDown02,
+                  size: 22,
+                  color: context.sac.textSecondary,
+                ),
+              ),
             ),
-
-            // ── Search field (always visible) ─────────────────────────
-            TransactionSearchField(
-              initialValue: txState.filter.search ?? '',
-              onSearch: (value) => ref
-                  .read(allTransactionsFilterNotifierProvider.notifier)
-                  .updateSearch(value),
-            ),
-
-            // ── Segmented tabs ────────────────────────────────────────
-            TransactionTypeTabs(
-              selected: txState.filter.type,
-              onChanged: (type) => ref
-                  .read(allTransactionsFilterNotifierProvider.notifier)
-                  .updateType(type),
-            ),
-
-            // ── Transaction list ──────────────────────────────────────
-            Expanded(
-              child: RefreshIndicator(
-                color: AppColors.primary,
-                onRefresh: () async {
-                  ref
-                      .read(allTransactionsFilterNotifierProvider.notifier)
-                      .reset();
-                },
-                child: _TransactionListBody(
-                  txState: txState,
-                  scrollController: _scrollController,
-                  onTransactionTap: _openDetail,
+            SacPressable(
+              listenOnly: true,
+              child: IconButton(
+                enableFeedback: false,
+                tooltip: 'finances.widgets.range_title'.tr(),
+                onPressed: _openRangeSheet,
+                icon: HugeIcon(
+                  icon: HugeIcons.strokeRoundedCalendar03,
+                  size: 22,
+                  color: context.sac.textSecondary,
                 ),
               ),
             ),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-// ── App Bar ────────────────────────────────────────────────────────────────────
-
-class _AllTransactionsAppBar extends StatelessWidget {
-  final String rangeLabel;
-  final VoidCallback onSortTap;
-  final VoidCallback onRangeTap;
-
-  const _AllTransactionsAppBar({
-    required this.rangeLabel,
-    required this.onSortTap,
-    required this.onRangeTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      color: context.sac.background,
-      padding: const EdgeInsets.only(right: 8),
-      child: Row(
-        children: [
-          // Back button
-          IconButton(
-            onPressed: () => Navigator.of(context).pop(),
-            icon: HugeIcon(
-              icon: HugeIcons.strokeRoundedArrowLeft01,
-              size: 22,
-              color: context.sac.text,
-            ),
-          ),
-          // Title + range subtitle
-          Expanded(
+          frosted: true),
+      body: SacFrostedVeil(
+        child: Builder(
+          builder: (context) => SafeArea(
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  'finances.all_transactions.title'.tr(),
-                  style: TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w800,
-                    color: context.sac.text,
-                  ),
+                // ── Search field (always visible) ─────────────────────────
+                TransactionSearchField(
+                  initialValue: txState.filter.search ?? '',
+                  onSearch: (value) => ref
+                      .read(allTransactionsFilterNotifierProvider.notifier)
+                      .updateSearch(value),
                 ),
-                Text(
-                  rangeLabel,
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w400,
-                    color: context.sac.textSecondary,
+
+                // ── Segmented tabs ────────────────────────────────────────
+                TransactionTypeTabs(
+                  selected: txState.filter.type,
+                  onChanged: (type) => ref
+                      .read(allTransactionsFilterNotifierProvider.notifier)
+                      .updateType(type),
+                ),
+
+                // ── Transaction list ──────────────────────────────────────
+                Expanded(
+                  child: RefreshIndicator(
+                    color: SacAccent.of(context).color,
+                    onRefresh: () async {
+                      ref
+                          .read(allTransactionsFilterNotifierProvider.notifier)
+                          .reset();
+                    },
+                    child: _TransactionListBody(
+                      txState: txState,
+                      scrollController: _scrollController,
+                      onTransactionTap: _openDetail,
+                    ),
                   ),
                 ),
               ],
             ),
           ),
-          // Sort icon
-          IconButton(
-            onPressed: onSortTap,
-            icon: HugeIcon(
-              icon: HugeIcons.strokeRoundedSortByDown02,
-              size: 22,
-              color: context.sac.textSecondary,
-            ),
-          ),
-          // Range icon
-          IconButton(
-            onPressed: onRangeTap,
-            icon: HugeIcon(
-              icon: HugeIcons.strokeRoundedCalendar03,
-              size: 22,
-              color: context.sac.textSecondary,
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -278,7 +217,7 @@ class _AllTransactionsAppBar extends StatelessWidget {
 
 // ── Transaction list body ──────────────────────────────────────────────────────
 
-class _TransactionListBody extends StatelessWidget {
+class _TransactionListBody extends StatefulWidget {
   final AllTransactionsState txState;
   final ScrollController scrollController;
   final ValueChanged<FinanceTransaction> onTransactionTap;
@@ -290,30 +229,21 @@ class _TransactionListBody extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
-    // Full-page loading (first page fetch)
-    if (txState.isLoading) {
-      return const Center(child: SacLoading());
+  State<_TransactionListBody> createState() => _TransactionListBodyState();
+}
+
+class _TransactionListBodyState extends State<_TransactionListBody> {
+  List<FinanceTransaction>? _cachedTransactionsSource;
+  List<_ListItem>? _cachedItems;
+
+  List<_ListItem> _deriveListItems(List<FinanceTransaction> transactions) {
+    final cachedItems = _cachedItems;
+    if (cachedItems != null &&
+        identical(_cachedTransactionsSource, transactions)) {
+      return cachedItems;
     }
 
-    // Full-page error
-    if (txState.errorMessage != null && txState.transactions.isEmpty) {
-      return _ErrorState(
-        message: txState.errorMessage!,
-        onRetry: () {}, // pull-to-refresh handles this
-      );
-    }
-
-    // Empty state
-    if (txState.transactions.isEmpty) {
-      return _EmptyState(
-        hasActiveSearch:
-            txState.filter.search != null && txState.filter.search!.isNotEmpty,
-      );
-    }
-
-    // Build grouped list
-    final grouped = _groupByDate(txState.transactions);
+    final grouped = _groupByDate(transactions);
     final sortedDates = grouped.keys.toList()..sort((a, b) => b.compareTo(a));
 
     final items = <_ListItem>[];
@@ -329,8 +259,47 @@ class _TransactionListBody extends StatelessWidget {
       }
     }
 
+    _cachedTransactionsSource = transactions;
+    _cachedItems = items;
+    return items;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final txState = widget.txState;
+
+    // Full-page loading (first page fetch)
+    if (txState.isLoading) {
+      return const Center(child: SacLoading());
+    }
+
+    // Full-page error
+    if (txState.errorMessage != null && txState.transactions.isEmpty) {
+      return SacErrorState(
+        title: 'finances.all_transactions.error_title'.tr(),
+        message: 'finances.all_transactions.error_retry_hint'.tr(),
+        scrollable: true,
+      );
+    }
+
+    // Empty state
+    if (txState.transactions.isEmpty) {
+      final hasActiveSearch =
+          txState.filter.search != null && txState.filter.search!.isNotEmpty;
+      return SacEmptyState(
+        icon: HugeIcons.strokeRoundedSearch01,
+        title: 'finances.all_transactions.empty_title'.tr(),
+        body: hasActiveSearch
+            ? 'finances.all_transactions.empty_search_subtitle'.tr()
+            : 'finances.all_transactions.empty_range_subtitle'.tr(),
+        scrollable: true,
+      );
+    }
+
+    final items = _deriveListItems(txState.transactions);
+
     return ListView.builder(
-      controller: scrollController,
+      controller: widget.scrollController,
       physics: const BouncingScrollPhysics(
         parent: AlwaysScrollableScrollPhysics(),
       ),
@@ -342,7 +311,7 @@ class _TransactionListBody extends StatelessWidget {
           if (txState.isLoadingMore) {
             return const _LoadMoreIndicator();
           }
-          return const SizedBox(height: 80);
+          return const SizedBox(height: 32);
         }
 
         final item = items[index];
@@ -354,7 +323,7 @@ class _TransactionListBody extends StatelessWidget {
         }
         return TransactionTile(
           transaction: item.transaction!,
-          onTap: () => onTransactionTap(item.transaction!),
+          onTap: () => widget.onTransactionTap(item.transaction!),
         );
       },
     );
@@ -410,161 +379,19 @@ class _LoadMoreIndicator extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           const SizedBox(
-            width: 16,
-            height: 16,
-            child: CircularProgressIndicator(
-              strokeWidth: 2,
-              color: AppColors.primary,
-            ),
-          ),
+              width: 24,
+              height: 24,
+              child: FittedBox(child: SacLoadingSmall())),
           const SizedBox(width: 10),
           Text(
             'finances.all_transactions.loading_more'.tr(),
             style: TextStyle(
-              fontSize: 12,
+              fontSize: SacFontSize.bodySmall,
               fontWeight: FontWeight.w400,
               color: context.sac.textTertiary,
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-// ── Empty state ────────────────────────────────────────────────────────────────
-
-class _EmptyState extends StatelessWidget {
-  final bool hasActiveSearch;
-
-  const _EmptyState({required this.hasActiveSearch});
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(40),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            HugeIcon(
-              icon: HugeIcons.strokeRoundedSearch01,
-              size: 56,
-              color: context.sac.textTertiary,
-            ),
-            const SizedBox(height: 12),
-            Text(
-              'finances.all_transactions.empty_title'.tr(),
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w600,
-                color: context.sac.textSecondary,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              hasActiveSearch
-                  ? 'finances.all_transactions.empty_search_subtitle'.tr()
-                  : 'finances.all_transactions.empty_range_subtitle'.tr(),
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w400,
-                color: context.sac.textTertiary,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-// ── Error state ────────────────────────────────────────────────────────────────
-
-class _ErrorState extends StatelessWidget {
-  final String message;
-  final VoidCallback onRetry;
-
-  const _ErrorState({required this.message, required this.onRetry});
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(40),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            HugeIcon(
-              icon: HugeIcons.strokeRoundedAlert02,
-              size: 56,
-              color: AppColors.error,
-            ),
-            const SizedBox(height: 16),
-            Text(
-              'finances.all_transactions.error_title'.tr(),
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    color: context.sac.text,
-                  ),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 8),
-            Text(
-              message,
-              style: TextStyle(
-                fontSize: 13,
-                color: context.sac.textSecondary,
-              ),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'finances.all_transactions.error_retry_hint'.tr(),
-              style: TextStyle(
-                fontSize: 12,
-                color: context.sac.textTertiary,
-              ),
-              textAlign: TextAlign.center,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-// ── FAB ────────────────────────────────────────────────────────────────────────
-
-class _AddFab extends StatelessWidget {
-  final VoidCallback onTap;
-
-  const _AddFab({required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: 56,
-        height: 56,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          gradient: const LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [Color(0xFF9333EA), Color(0xFF7C3AED)],
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: const Color(0xFF9333EA).withValues(alpha: 0.4),
-              blurRadius: 16,
-              offset: const Offset(0, 6),
-            ),
-          ],
-        ),
-        child: const Icon(Icons.add, color: Colors.white, size: 28),
       ),
     );
   }

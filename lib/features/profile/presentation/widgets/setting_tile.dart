@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:sacdia_app/core/widgets/sac_pressable.dart';
 import 'package:hugeicons/hugeicons.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/sac_colors.dart';
 import '../../../../core/utils/icon_helper.dart';
+import 'package:sacdia_app/core/theme/app_theme.dart';
 
 /// Fila de configuración estilo iOS Settings.app:
 /// - Ícono en contenedor cuadrado redondeado con color propio
@@ -16,6 +18,10 @@ class SettingTile extends StatelessWidget {
   final Widget? trailing;
   final VoidCallback? onTap;
   final Color? iconColor;
+
+  /// Si se define, el título usa este color en lugar del texto normal.
+  final Color? titleColor;
+
   // Color de fondo del contenedor del ícono (opcional)
   final Color? iconBackgroundColor;
 
@@ -27,6 +33,7 @@ class SettingTile extends StatelessWidget {
     this.trailing,
     this.onTap,
     this.iconColor,
+    this.titleColor,
     this.iconBackgroundColor,
   });
 
@@ -40,7 +47,7 @@ class SettingTile extends StatelessWidget {
             ? iconColor!.withValues(alpha: 0.12)
             : c.surfaceVariant);
 
-    return InkWell(
+    return SacInkWell(
       onTap: onTap,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
@@ -52,7 +59,7 @@ class SettingTile extends StatelessWidget {
               height: 34,
               decoration: BoxDecoration(
                 color: effectiveBg,
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(AppTheme.radiusXS),
               ),
               child: Center(
                 child: HugeIcon(
@@ -71,12 +78,12 @@ class SettingTile extends StatelessWidget {
                   Text(
                     title,
                     style: TextStyle(
-                      fontSize: 15,
+                      fontSize: SacFontSize.titleMedium,
                       fontWeight: FontWeight.w500,
-                      // Si el ícono es de error, el texto también va en ese tono
-                      color: iconColor == AppColors.error
-                          ? AppColors.error
-                          : c.text,
+                      color: titleColor ??
+                          (iconColor == AppColors.error
+                              ? AppColors.error
+                              : c.text),
                     ),
                   ),
                   if (subtitle != null) ...[
@@ -84,7 +91,7 @@ class SettingTile extends StatelessWidget {
                     Text(
                       subtitle!,
                       style: TextStyle(
-                        fontSize: 12,
+                        fontSize: SacFontSize.bodySmall,
                         color: c.textTertiary,
                       ),
                     ),

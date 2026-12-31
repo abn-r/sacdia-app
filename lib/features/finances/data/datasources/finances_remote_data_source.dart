@@ -1,13 +1,21 @@
+import 'dart:typed_data';
+
 import 'package:dio/dio.dart';
 import 'package:easy_localization/easy_localization.dart';
 
 import '../../../../core/constants/api_endpoints.dart';
+import '../../../../core/errors/business_error.dart';
 import '../../../../core/errors/exceptions.dart';
 import '../../../../core/utils/app_logger.dart';
+import '../models/category_breakdown_model.dart';
 import '../models/finance_category_model.dart';
+import '../models/finance_export_file_model.dart';
 import '../models/finance_month_model.dart';
+import '../models/finance_monthly_series_model.dart';
 import '../models/finance_summary_model.dart';
 import '../models/paginated_transactions_response.dart';
+import '../../domain/entities/finance_export.dart';
+import '../../domain/entities/paginated_transactions_response.dart';
 import '../models/transaction_model.dart';
 
 abstract class FinancesRemoteDataSource {
@@ -20,6 +28,38 @@ abstract class FinancesRemoteDataSource {
 
   Future<FinanceSummaryModel> getSummary({
     required int clubId,
+    int? year,
+    int? month,
+    CancelToken? cancelToken,
+  });
+
+  /// Totales por categoría de un mes (o del año completo si [month] es null).
+  Future<CategoryBreakdownModel> getByCategory({
+    required int clubId,
+    required int year,
+    int? month,
+    CancelToken? cancelToken,
+  });
+
+  /// Serie mensual (`GET /clubs/:clubId/finances/monthly`). Sin [fromYear] y
+  /// [fromMonth] el servidor arranca en el primer movimiento del club.
+  Future<FinanceMonthlySeriesModel> getMonthlySeries({
+    required int clubId,
+    int? fromYear,
+    int? fromMonth,
+    required int toYear,
+    required int toMonth,
+    CancelToken? cancelToken,
+  });
+
+  /// Descarga el mes en [format] (`GET /clubs/:clubId/finances/export`).
+  ///
+  /// El alcance por sección lo resuelve el servidor, igual que en el listado.
+  Future<FinanceExportFileModel> exportFinances({
+    required int clubId,
+    required int year,
+    required int month,
+    required FinanceExportFormat format,
     CancelToken? cancelToken,
   });
 
@@ -46,6 +86,13 @@ abstract class FinancesRemoteDataSource {
     double? amount,
     String? description,
     DateTime? date,
+  });
+
+  Future<FinanceEvidenceModel> uploadEvidence({
+    required int financeId,
+    required String filePath,
+    required String fileName,
+    required String mimeType,
   });
 
   Future<void> deleteTransaction({required int financeId});
@@ -120,11 +167,17 @@ class FinancesRemoteDataSourceImpl implements FinancesRemoteDataSource {
   @override
   Future<FinanceSummaryModel> getSummary({
     required int clubId,
+    int? year,
+    int? month,
     CancelToken? cancelToken,
   }) async {
     try {
       final response = await _dio.get(
         '$_baseUrl${ApiEndpoints.clubs}/$clubId/finances/summary',
+        queryParameters: {
+          if (year != null) 'year': year,
+          if (month != null) 'month': month,
+        },
         cancelToken: cancelToken,
       );
 
@@ -142,6 +195,131 @@ class FinancesRemoteDataSourceImpl implements FinancesRemoteDataSource {
       );
     } catch (e) {
       AppLogger.e('Error en getSummary', tag: _tag, error: e);
+      _rethrow(e);
+    }
+  }
+
+  // ── GET /clubs/:clubId/finances/monthly ───────────────────────────────────
+
+  @override
+  Future<FinanceMonthlySeriesModel> getMonthlySeries({
+    required int clubId,
+    int? fromYear,
+    int? fromMonth,
+    required int toYear,
+    required int toMonth,
+    CancelToken? cancelToken,
+  }) async {
+    try {
+      final response = await _dio.get(
+        '$_baseUrl${ApiEndpoints.clubs}/$clubId/finances/monthly',
+        queryParameters: {
+          if (fromYear != null && fromMonth != null)
+            'from': _yearMonth(fromYear, fromMonth),
+          'to': _yearMonth(toYear, toMonth),
+        },
+        cancelToken: cancelToken,
+      );
+
+      if (response.statusCode == 200 || response.statusCode == 201) {
+        final body = response.data as Map<String, dynamic>;
+        final json = body.containsKey('data')
+            ? body['data'] as Map<String, dynamic>
+            : body;
+        return FinanceMonthlySeriesModel.fromJson(json);
+      }
+
+      throw ServerException(
+        message: tr('finances.errors.fetch_monthly_series'),
+        code: response.statusCode,
+      );
+    } catch (e) {
+      AppLogger.e('Error en getMonthlySeries', tag: _tag, error: e);
+      _rethrow(e);
+    }
+  }
+
+  static String _yearMonth(int year, int month) =>
+      '${year.toString().padLeft(4, '0')}-${month.toString().padLeft(2, '0')}';
+
+  // ── GET /clubs/:clubId/finances/by-category ───────────────────────────────
+
+  @override
+  Future<CategoryBreakdownModel> getByCategory({
+    required int clubId,
+    required int year,
+    int? month,
+    CancelToken? cancelToken,
+  }) async {
+    try {
+      final response = await _dio.get(
+        '$_baseUrl${ApiEndpoints.clubs}/$clubId/finances/by-category',
+        queryParameters: {
+          'year': year,
+          if (month != null) 'month': month,
+        },
+        cancelToken: cancelToken,
+      );
+
+      if (response.statusCode == 200 || response.statusCode == 201) {
+        final body = response.data as Map<String, dynamic>;
+        final json = body.containsKey('data')
+            ? body['data'] as Map<String, dynamic>
+            : body;
+        return CategoryBreakdownModel.fromJson(json);
+      }
+
+      throw ServerException(
+        message: tr('finances.errors.fetch_by_category'),
+        code: response.statusCode,
+      );
+    } catch (e) {
+      AppLogger.e('Error en getByCategory', tag: _tag, error: e);
+      _rethrow(e);
+    }
+  }
+
+  // ── GET /clubs/:clubId/finances/export?format= ────────────────────────────
+
+  @override
+  Future<FinanceExportFileModel> exportFinances({
+    required int clubId,
+    required int year,
+    required int month,
+    required FinanceExportFormat format,
+    CancelToken? cancelToken,
+  }) async {
+    try {
+      final response = await _dio.get<List<int>>(
+        '$_baseUrl${ApiEndpoints.clubs}/$clubId/finances/export',
+        queryParameters: {
+          'year': year,
+          'month': month,
+          'format': format.apiValue,
+        },
+        options: Options(responseType: ResponseType.bytes),
+        cancelToken: cancelToken,
+      );
+
+      final data = response.data;
+      if (response.statusCode == 200 && data != null && data.isNotEmpty) {
+        return FinanceExportFileModel(
+          bytes: Uint8List.fromList(data),
+          fileName: FinanceExportFileModel.resolveFileName(
+            response.headers.value('content-disposition'),
+            year: year,
+            month: month,
+            format: format,
+          ),
+        );
+      }
+
+      throw ServerException(
+        message: tr('finances.errors.export'),
+        code: response.statusCode,
+      );
+    } catch (e) {
+      AppLogger.e('Error en exportFinances', tag: _tag, error: e);
       _rethrow(e);
     }
   }
@@ -270,6 +448,47 @@ class FinancesRemoteDataSourceImpl implements FinancesRemoteDataSource {
     }
   }
 
+  // ── POST /finances/:financeId/evidences ──────────────────────────────────
+
+  @override
+  Future<FinanceEvidenceModel> uploadEvidence({
+    required int financeId,
+    required String filePath,
+    required String fileName,
+    required String mimeType,
+  }) async {
+    try {
+      final formData = FormData.fromMap({
+        'file': await MultipartFile.fromFile(
+          filePath,
+          filename: fileName,
+          contentType: DioMediaType.parse(mimeType),
+        ),
+      });
+
+      final response = await _dio.post(
+        '$_baseUrl${ApiEndpoints.finances}/$financeId/evidences',
+        data: formData,
+      );
+
+      if (response.statusCode == 200 || response.statusCode == 201) {
+        final body = response.data as Map<String, dynamic>;
+        final json = body.containsKey('data')
+            ? body['data'] as Map<String, dynamic>
+            : body;
+        return FinanceEvidenceModel.fromJson(json);
+      }
+
+      throw ServerException(
+        message: tr('finances.errors.upload_evidence'),
+        code: response.statusCode,
+      );
+    } catch (e) {
+      AppLogger.e('Error en uploadEvidence', tag: _tag, error: e);
+      _rethrow(e);
+    }
+  }
+
   // ── DELETE /finances/:financeId ───────────────────────────────────────────
 
   @override
@@ -363,7 +582,7 @@ class FinancesRemoteDataSourceImpl implements FinancesRemoteDataSource {
 
       if (response.statusCode == 200 || response.statusCode == 201) {
         final body = response.data as Map<String, dynamic>;
-        return PaginatedTransactionsResponse.fromJson(body);
+        return parsePaginatedTransactionsResponse(body);
       }
 
       throw ServerException(
@@ -381,23 +600,9 @@ class FinancesRemoteDataSourceImpl implements FinancesRemoteDataSource {
   Never _rethrow(Object e) {
     if (e is DioException) {
       if (e.type == DioExceptionType.cancel) throw e;
-      final msg = _extractDioMessage(e);
-      throw ServerException(message: msg, code: e.response?.statusCode);
+      throw businessErrorFrom(e);
     }
-    if (e is ServerException || e is AuthException) throw e;
+    if (e is AppException) throw e;
     throw ServerException(message: e.toString());
-  }
-
-  String _extractDioMessage(DioException e) {
-    try {
-      final data = e.response?.data;
-      if (data is Map) {
-        return (data['message'] ?? e.message ?? tr('common.error_network'))
-            .toString();
-      }
-    } catch (e) {
-      AppLogger.w('Error al parsear respuesta de error', tag: _tag, error: e);
-    }
-    return e.message ?? tr('common.error_network');
   }
 }

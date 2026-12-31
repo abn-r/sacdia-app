@@ -19,15 +19,13 @@ import '../../domain/entities/unit_member.dart';
 /// }
 /// ```
 class UnitMemberModel extends UnitMember {
-  /// ID del registro en la tabla `unit_members`.
-  final int unitMemberId;
-
   const UnitMemberModel({
-    required this.unitMemberId,
+    super.unitMemberId,
     required super.id,
     required super.name,
     required super.surname,
     super.avatar,
+    super.role,
   });
 
   factory UnitMemberModel.fromJson(Map<String, dynamic> json) {
@@ -43,7 +41,7 @@ class UnitMemberModel extends UnitMember {
     final surname = [paternal, maternal].where((s) => s.isNotEmpty).join(' ');
 
     final avatar = (users['user_image'] ?? users['avatar'])?.toString();
-    final unitMemberId = _parseInt(json['unit_member_id']) ?? 0;
+    final unitMemberId = _parseInt(json['unit_member_id']);
 
     return UnitMemberModel(
       unitMemberId: unitMemberId,
@@ -51,6 +49,23 @@ class UnitMemberModel extends UnitMember {
       name: name,
       surname: surname.isNotEmpty ? surname : 'Sin apellido',
       avatar: avatar,
+    );
+  }
+
+  /// Entrada plana de `scoring_members`:
+  /// `{ user_id, name, paternal_last_name, maternal_last_name, user_image,
+  /// unit_role }`.
+  factory UnitMemberModel.fromScoringJson(Map<String, dynamic> json) {
+    final surname = [json['paternal_last_name'], json['maternal_last_name']]
+        .map((v) => v?.toString() ?? '')
+        .where((s) => s.isNotEmpty)
+        .join(' ');
+    return UnitMemberModel(
+      id: (json['user_id'] ?? '').toString(),
+      name: (json['name'] ?? '').toString(),
+      surname: surname.isNotEmpty ? surname : 'Sin apellido',
+      avatar: json['user_image']?.toString(),
+      role: UnitMemberRole.parse(json['unit_role']),
     );
   }
 
@@ -63,10 +78,12 @@ class UnitMemberModel extends UnitMember {
       };
 
   UnitMember toEntity() => UnitMember(
+        unitMemberId: unitMemberId,
         id: id,
         name: name,
         surname: surname,
         avatar: avatar,
+        role: role,
       );
 
   // ── Helpers ───────────────────────────────────────────────────────────────

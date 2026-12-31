@@ -1,13 +1,19 @@
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:sacdia_app/core/widgets/sac_profile_image.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:sacdia_app/core/theme/sac_colors.dart';
 import 'package:sacdia_app/core/widgets/sac_card.dart';
+import 'package:sacdia_app/core/widgets/sac_error_state.dart';
+import 'package:sacdia_app/core/widgets/sac_loading.dart';
+import 'package:sacdia_app/core/widgets/sac_skeleton.dart';
+import 'package:sacdia_app/core/widgets/sac_top_bar.dart';
 
 import '../../domain/entities/member_of_month.dart';
 import '../providers/units_providers.dart';
+import 'package:sacdia_app/core/theme/app_theme.dart';
+import 'package:sacdia_app/core/theme/app_colors.dart';
 
 /// Pantalla de historial del Miembro del Mes para una sección.
 ///
@@ -69,15 +75,15 @@ class _MemberOfMonthHistoryViewState
     final historyState = ref.watch(memberOfMonthHistoryProvider(_params));
 
     return Scaffold(
+      extendBodyBehindAppBar: true,
       backgroundColor: c.background,
-      appBar: AppBar(
-        title: Text('units.member_of_month.history_title'.tr()),
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded),
-          onPressed: () => Navigator.of(context).pop(),
+      appBar: SacTopBar(
+          title: 'units.member_of_month.history_title'.tr(), frosted: true),
+      body: SacFrostedVeil(
+        child: Builder(
+          builder: (context) => _buildBody(context, c, historyState),
         ),
       ),
-      body: _buildBody(context, c, historyState),
     );
   }
 
@@ -88,33 +94,16 @@ class _MemberOfMonthHistoryViewState
   ) {
     // Cargando primera página
     if (historyState.isLoading && historyState.items.isEmpty) {
-      return const Center(child: CircularProgressIndicator());
+      return SacSkeletonList(
+        padding: SacTopBar.paddingBelowBar(context, const EdgeInsets.all(16)),
+      );
     }
 
     // Error en primera carga
     if (historyState.errorMessage != null && historyState.items.isEmpty) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              HugeIcon(
-                icon: HugeIcons.strokeRoundedAlertDiamond,
-                size: 48,
-                color: c.textTertiary,
-              ),
-              const SizedBox(height: 16),
-              Text(
-                historyState.errorMessage!,
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: c.textSecondary,
-                    ),
-              ),
-            ],
-          ),
-        ),
+      return SacErrorState(
+        title: historyState.errorMessage!,
+        onRetry: () => ref.invalidate(memberOfMonthHistoryProvider(_params)),
       );
     }
 
@@ -144,7 +133,8 @@ class _MemberOfMonthHistoryViewState
     // Lista con scroll infinito
     return ListView.builder(
       controller: _scrollController,
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+      padding: SacTopBar.paddingBelowBar(
+          context, const EdgeInsets.fromLTRB(16, 12, 16, 24)),
       itemCount: historyState.items.length + 1, // +1 para el footer de carga
       itemBuilder: (context, index) {
         // Footer: indicador de carga o fin de lista
@@ -152,7 +142,7 @@ class _MemberOfMonthHistoryViewState
           if (historyState.isLoading) {
             return const Padding(
               padding: EdgeInsets.symmetric(vertical: 16),
-              child: Center(child: CircularProgressIndicator()),
+              child: Center(child: SacLoadingSmall()),
             );
           }
           if (!historyState.hasMore && historyState.items.isNotEmpty) {
@@ -201,15 +191,6 @@ class _MonthEntry extends StatelessWidget {
           padding: const EdgeInsets.only(bottom: 8),
           child: Row(
             children: [
-              Container(
-                width: 4,
-                height: 18,
-                decoration: BoxDecoration(
-                  color: const Color(0xFFD4A017),
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-              const SizedBox(width: 8),
               Text(
                 '${memberOfMonth.monthName} ${memberOfMonth.year}',
                 style: Theme.of(context).textTheme.titleSmall?.copyWith(
@@ -223,13 +204,13 @@ class _MonthEntry extends StatelessWidget {
                   padding:
                       const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFD4A017).withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(8),
+                    color: AppColors.gold.withValues(alpha: 0.15),
+                    borderRadius: BorderRadius.circular(AppTheme.radiusXS),
                   ),
                   child: Text(
                     'units.member_of_month.tie_badge'.tr(),
                     style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                          color: const Color(0xFFB8860B),
+                          color: AppColors.goldDark,
                           fontWeight: FontWeight.w600,
                         ),
                   ),
@@ -287,12 +268,12 @@ class _WinnerCard extends StatelessWidget {
                     HugeIcon(
                       icon: HugeIcons.strokeRoundedStar,
                       size: 13,
-                      color: const Color(0xFFD4A017),
+                      color: AppColors.gold,
                     ),
                     const SizedBox(width: 4),
                     Text(
                       'units.member_of_month.points'
-                          .tr(namedArgs: {'points': '${member.totalPoints}'}),
+                          .plural(member.totalPoints, name: 'points'),
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
                             color: c.textSecondary,
                             fontWeight: FontWeight.w500,
@@ -308,7 +289,7 @@ class _WinnerCard extends StatelessWidget {
           HugeIcon(
             icon: HugeIcons.strokeRoundedAward01,
             size: 22,
-            color: const Color(0xFFD4A017),
+            color: AppColors.gold,
           ),
         ],
       ),
@@ -329,7 +310,7 @@ class _WinnerAvatar extends StatelessWidget {
         width: 48,
         height: 48,
         child: (member.photoUrl != null && member.photoUrl!.isNotEmpty)
-            ? CachedNetworkImage(
+            ? SacProfileImage(
                 imageUrl: member.photoUrl!,
                 fit: BoxFit.cover,
                 memCacheWidth: 96,
@@ -360,14 +341,14 @@ class _MomInitials extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      color: const Color(0xFFD4A017).withValues(alpha: 0.2),
+      color: AppColors.gold.withValues(alpha: 0.2),
       alignment: Alignment.center,
       child: Text(
         initials,
         style: const TextStyle(
-          color: Color(0xFFB8860B),
+          color: AppColors.goldDark,
           fontWeight: FontWeight.w700,
-          fontSize: 14,
+          fontSize: SacFontSize.titleSmall,
         ),
       ),
     );

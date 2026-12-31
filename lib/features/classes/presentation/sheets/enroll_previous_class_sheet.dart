@@ -1,11 +1,15 @@
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:easy_localization/easy_localization.dart';
+import 'package:sacdia_app/core/errors/user_error_message.dart';
 import 'package:flutter/material.dart';
+import 'package:sacdia_app/core/widgets/sac_pressable.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hugeicons/hugeicons.dart';
+import 'package:sacdia_app/core/widgets/sac_network_image.dart';
 import 'package:sacdia_app/core/theme/app_colors.dart';
+import 'package:sacdia_app/core/theme/sac_accent.dart';
 import 'package:sacdia_app/core/theme/sac_colors.dart';
 import 'package:sacdia_app/core/widgets/sac_button.dart';
+import 'package:sacdia_app/core/widgets/sac_snack_bar.dart';
 import 'package:sacdia_app/features/auth/presentation/providers/auth_providers.dart';
 import 'package:sacdia_app/features/classes/domain/entities/progressive_class.dart';
 import 'package:sacdia_app/features/classes/domain/usecases/enroll_previous_class.dart';
@@ -13,6 +17,8 @@ import 'package:sacdia_app/features/classes/presentation/providers/classes_provi
 import 'package:sacdia_app/features/classes/presentation/widgets/enroll_previous_class_skeleton.dart';
 import 'package:sacdia_app/providers/catalogs_provider.dart';
 import 'package:sacdia_app/shared/models/catalogs/ecclesiastical_year_model.dart';
+import 'package:sacdia_app/core/theme/app_theme.dart';
+import 'package:sacdia_app/features/classes/presentation/catalog/class_catalog.dart';
 
 /// Sheet modal para inscribir al usuario en una clase que completó antes de
 /// unirse a la aplicación.
@@ -40,8 +46,9 @@ class _EnrollPreviousClassSheetState
 
   @override
   Widget build(BuildContext context) {
-    final authState = ref.watch(authNotifierProvider);
-    final user = authState.value;
+    final user = ref.watch(
+      authNotifierProvider.select((v) => v.value),
+    );
     final c = context.sac;
 
     // Si el usuario no está autenticado, mostrar mensaje informativo.
@@ -92,12 +99,12 @@ class _EnrollPreviousClassSheetState
         Container(
           padding: const EdgeInsets.all(8),
           decoration: BoxDecoration(
-            color: AppColors.primary.withAlpha(20),
-            borderRadius: BorderRadius.circular(8),
+            color: SacAccent.of(context).color.withAlpha(20),
+            borderRadius: BorderRadius.circular(AppTheme.radiusXS),
           ),
-          child: const Icon(
-            Icons.school,
-            color: AppColors.primary,
+          child: HugeIcon(
+            icon: HugeIcons.strokeRoundedSchool,
+            color: SacAccent.of(context).color,
             size: 22,
           ),
         ),
@@ -109,7 +116,7 @@ class _EnrollPreviousClassSheetState
               Text(
                 'classes.enroll_sheet.title'.tr(),
                 style: TextStyle(
-                  fontSize: 18,
+                  fontSize: SacFontSize.headlineSmall,
                   fontWeight: FontWeight.w700,
                   color: c.text,
                 ),
@@ -117,19 +124,23 @@ class _EnrollPreviousClassSheetState
               Text(
                 'classes.enroll_sheet.subtitle'.tr(),
                 style: TextStyle(
-                  fontSize: 13,
+                  fontSize: SacFontSize.bodyMedium,
                   color: c.textSecondary,
                 ),
               ),
             ],
           ),
         ),
-        IconButton(
-          onPressed: () => Navigator.pop(context),
-          icon: HugeIcon(
-            icon: HugeIcons.strokeRoundedCancel01,
-            size: 22,
-            color: c.textTertiary,
+        SacPressable(
+          listenOnly: true,
+          child: IconButton(
+            enableFeedback: false,
+            onPressed: () => Navigator.pop(context),
+            icon: HugeIcon(
+              icon: HugeIcons.strokeRoundedCancel01,
+              size: 22,
+              color: c.textTertiary,
+            ),
           ),
         ),
       ],
@@ -149,17 +160,21 @@ class _EnrollPreviousClassSheetState
         padding: const EdgeInsets.all(10),
         decoration: BoxDecoration(
           color: AppColors.error.withAlpha(15),
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(AppTheme.radiusXS),
           border: Border.all(color: AppColors.error.withAlpha(60)),
         ),
         child: Row(
           children: [
-            Icon(Icons.warning_amber_rounded, size: 16, color: AppColors.error),
+            HugeIcon(
+                icon: HugeIcons.strokeRoundedAlert02,
+                size: 16,
+                color: AppColors.error),
             const SizedBox(width: 8),
             Expanded(
               child: Text(
-                'No se pudo determinar el año eclesiástico actual',
-                style: TextStyle(fontSize: 13, color: AppColors.error),
+                'classes.enroll_sheet.year_unknown'.tr(),
+                style: TextStyle(
+                    fontSize: SacFontSize.bodyMedium, color: AppColors.error),
               ),
             ),
           ],
@@ -171,17 +186,22 @@ class _EnrollPreviousClassSheetState
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
               color: AppColors.warning.withAlpha(15),
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(AppTheme.radiusXS),
               border: Border.all(color: AppColors.warning.withAlpha(60)),
             ),
             child: Row(
               children: [
-                Icon(Icons.info_outline, size: 16, color: AppColors.warning),
+                HugeIcon(
+                    icon: HugeIcons.strokeRoundedInformationCircle,
+                    size: 16,
+                    color: AppColors.warning),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    'No se pudo determinar el año eclesiástico actual',
-                    style: TextStyle(fontSize: 13, color: c.textSecondary),
+                    'classes.enroll_sheet.year_unknown'.tr(),
+                    style: TextStyle(
+                        fontSize: SacFontSize.bodyMedium,
+                        color: c.textSecondary),
                   ),
                 ),
               ],
@@ -198,22 +218,25 @@ class _EnrollPreviousClassSheetState
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           decoration: BoxDecoration(
             color: AppColors.secondary.withAlpha(20),
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: BorderRadius.circular(AppTheme.radiusXS),
             border: Border.all(color: AppColors.secondary.withAlpha(60)),
           ),
           child: Row(
             children: [
-              Icon(Icons.calendar_today_rounded,
-                  size: 15, color: AppColors.secondary),
+              HugeIcon(
+                  icon: HugeIcons.strokeRoundedCalendar01,
+                  size: 15,
+                  color: AppColors.secondary),
               const SizedBox(width: 8),
               Text(
-                'Año eclesiástico: ',
-                style: TextStyle(fontSize: 13, color: c.textSecondary),
+                '${'classes.enroll_sheet.year_label'.tr()} ',
+                style: TextStyle(
+                    fontSize: SacFontSize.bodyMedium, color: c.textSecondary),
               ),
               Text(
                 yearLabel,
                 style: TextStyle(
-                  fontSize: 13,
+                  fontSize: SacFontSize.bodyMedium,
                   fontWeight: FontWeight.w700,
                   color: AppColors.secondaryDark,
                 ),
@@ -246,7 +269,7 @@ class _EnrollPreviousClassSheetState
             ),
             const SizedBox(height: 12),
             Text(
-              'Error al cargar clases',
+              'classes.enroll_sheet.load_error'.tr(),
               style: TextStyle(
                 fontWeight: FontWeight.w600,
                 color: c.text,
@@ -254,34 +277,45 @@ class _EnrollPreviousClassSheetState
             ),
             const SizedBox(height: 4),
             Text(
-              error.toString().replaceFirst('Exception: ', ''),
-              style: TextStyle(fontSize: 13, color: c.textSecondary),
+              userErrorMessage(error),
+              style: TextStyle(
+                  fontSize: SacFontSize.bodyMedium, color: c.textSecondary),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 16),
             SacButton.outline(
-              text: 'Reintentar',
+              text: 'common.retry'.tr(),
               icon: HugeIcons.strokeRoundedRefresh,
               onPressed: () => ref.invalidate(allClassesProvider),
             ),
           ],
         ),
       ),
-      data: (classes) {
+      data: (catalog) {
+        final classes = classesOfClubFirst(
+          catalog,
+          ref
+              .watch(authNotifierProvider)
+              .value
+              ?.authorization
+              ?.activeGrant
+              ?.clubTypeId,
+        );
         if (classes.isEmpty) {
           return Padding(
             padding: const EdgeInsets.symmetric(vertical: 32),
             child: Center(
               child: Text(
-                'No hay clases disponibles en el catálogo',
-                style: TextStyle(fontSize: 14, color: c.textSecondary),
+                'classes.enroll_sheet.empty'.tr(),
+                style: TextStyle(
+                    fontSize: SacFontSize.titleSmall, color: c.textSecondary),
                 textAlign: TextAlign.center,
               ),
             ),
           );
         }
 
-        final year = yearAsync.valueOrNull;
+        final year = yearAsync.value;
         final canSubmit = _selectedClass != null &&
             year != null &&
             year.ecclesiasticalYearId > 0 &&
@@ -291,9 +325,9 @@ class _EnrollPreviousClassSheetState
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Seleccioná una clase',
+              'classes.enroll_sheet.pick'.tr(),
               style: TextStyle(
-                fontSize: 13,
+                fontSize: SacFontSize.bodyMedium,
                 fontWeight: FontWeight.w600,
                 color: c.textSecondary,
               ),
@@ -314,33 +348,36 @@ class _EnrollPreviousClassSheetState
                   final classColor = AppColors.classColor(cls.name);
                   final logoAsset = AppColors.classLogoAsset(cls.name);
 
-                  return InkWell(
+                  return SacInkWell(
                     onTap: _isSubmitting
                         ? null
                         : () => setState(() => _selectedClass = cls),
-                    borderRadius: BorderRadius.circular(10),
+                    borderRadius: BorderRadius.circular(AppTheme.radiusXS),
                     child: AnimatedContainer(
                       duration: const Duration(milliseconds: 150),
                       padding: const EdgeInsets.symmetric(
                           horizontal: 12, vertical: 10),
                       decoration: BoxDecoration(
                         color: isSelected
-                            ? AppColors.primary.withAlpha(18)
+                            ? SacAccent.of(context).color.withAlpha(18)
                             : c.surface,
-                        borderRadius: BorderRadius.circular(10),
+                        borderRadius: BorderRadius.circular(AppTheme.radiusXS),
                         border: Border.all(
-                          color: isSelected ? AppColors.primary : c.border,
+                          color: isSelected
+                              ? SacAccent.of(context).color
+                              : c.border,
                           width: isSelected ? 1.5 : 1,
                         ),
                       ),
                       child: Row(
                         children: [
-                          Icon(
-                            isSelected
-                                ? Icons.radio_button_checked
-                                : Icons.radio_button_unchecked,
-                            color:
-                                isSelected ? AppColors.primary : c.textTertiary,
+                          HugeIcon(
+                            icon: isSelected
+                                ? HugeIcons.strokeRoundedCheckmarkCircle02
+                                : HugeIcons.strokeRoundedCircle,
+                            color: isSelected
+                                ? SacAccent.of(context).color
+                                : c.textTertiary,
                             size: 20,
                           ),
                           const SizedBox(width: 10),
@@ -350,12 +387,14 @@ class _EnrollPreviousClassSheetState
                             height: 36,
                             decoration: BoxDecoration(
                               color: classColor.withValues(alpha: 0.12),
-                              borderRadius: BorderRadius.circular(8),
+                              borderRadius:
+                                  BorderRadius.circular(AppTheme.radiusXS),
                             ),
                             child: cls.imageUrl != null
                                 ? ClipRRect(
-                                    borderRadius: BorderRadius.circular(8),
-                                    child: CachedNetworkImage(
+                                    borderRadius: BorderRadius.circular(
+                                        AppTheme.radiusXS),
+                                    child: SacNetworkImage(
                                       imageUrl: cls.imageUrl!,
                                       memCacheWidth:
                                           108, // 36 * 3 (max device pixel ratio)
@@ -368,6 +407,8 @@ class _EnrollPreviousClassSheetState
                                               child: Image.asset(
                                                 logoAsset,
                                                 fit: BoxFit.contain,
+                                                cacheWidth: 108,
+                                                cacheHeight: 108,
                                               ),
                                             )
                                           : Center(
@@ -386,6 +427,8 @@ class _EnrollPreviousClassSheetState
                                         child: Image.asset(
                                           logoAsset,
                                           fit: BoxFit.contain,
+                                          cacheWidth: 108,
+                                          cacheHeight: 108,
                                         ),
                                       )
                                     : Center(
@@ -401,11 +444,13 @@ class _EnrollPreviousClassSheetState
                             child: Text(
                               cls.name,
                               style: TextStyle(
-                                fontSize: 15,
+                                fontSize: SacFontSize.titleMedium,
                                 fontWeight: isSelected
                                     ? FontWeight.w600
                                     : FontWeight.normal,
-                                color: isSelected ? AppColors.primary : c.text,
+                                color: isSelected
+                                    ? SacAccent.of(context).color
+                                    : c.text,
                               ),
                             ),
                           ),
@@ -422,17 +467,22 @@ class _EnrollPreviousClassSheetState
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
                   color: AppColors.error.withAlpha(15),
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(AppTheme.radiusXS),
                   border: Border.all(color: AppColors.error.withAlpha(60)),
                 ),
                 child: Row(
                   children: [
-                    Icon(Icons.error_outline, size: 16, color: AppColors.error),
+                    HugeIcon(
+                        icon: HugeIcons.strokeRoundedAlert02,
+                        size: 16,
+                        color: AppColors.error),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
                         _submitError!,
-                        style: TextStyle(fontSize: 13, color: AppColors.error),
+                        style: TextStyle(
+                            fontSize: SacFontSize.bodyMedium,
+                            color: AppColors.error),
                       ),
                     ),
                   ],
@@ -441,7 +491,7 @@ class _EnrollPreviousClassSheetState
             ],
             const SizedBox(height: 20),
             SacButton.primary(
-              text: 'Inscribirse',
+              text: 'classes.enroll_sheet.submit'.tr(),
               icon: HugeIcons.strokeRoundedSchool,
               isLoading: _isSubmitting,
               isEnabled: canSubmit,
@@ -467,16 +517,16 @@ class _EnrollPreviousClassSheetState
             ),
             const SizedBox(height: 16),
             Text(
-              'Debés iniciar sesión para inscribir una clase anterior',
+              'classes.enroll_sheet.sign_in'.tr(),
               style: TextStyle(
-                fontSize: 15,
+                fontSize: SacFontSize.titleMedium,
                 color: c.textSecondary,
               ),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 24),
             SacButton.outline(
-              text: 'Cerrar',
+              text: 'common.close'.tr(),
               onPressed: () => Navigator.pop(context),
             ),
           ],
@@ -516,22 +566,19 @@ class _EnrollPreviousClassSheetState
 
         setState(() {
           _isSubmitting = false;
-          _submitError =
-              is409 ? 'Ya estás inscrito en esta clase' : failure.message;
+          _submitError = is409
+              ? 'classes.enroll_sheet.already_enrolled'.tr()
+              : failure.message;
         });
       },
       (_) {
         ref.invalidate(userClassesProvider);
         Navigator.pop(context);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              'Inscripción en "${_selectedClass!.name}" registrada exitosamente',
-            ),
-            backgroundColor: AppColors.secondary,
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
+        SacSnackBar.show(
+            context,
+            'classes.enroll_sheet.success'
+                .tr(namedArgs: {'name': _selectedClass!.name}),
+            isSuccess: true);
       },
     );
   }

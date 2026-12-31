@@ -1,7 +1,10 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:sacdia_app/core/animations/celebration_tokens.dart';
+import 'package:sacdia_app/core/animations/motion_tokens.dart';
 import 'package:sacdia_app/core/theme/app_colors.dart';
+import 'package:sacdia_app/core/theme/sac_accent.dart';
 
 /// Confetti / particle celebration overlay — Duolingo streak-complete style.
 ///
@@ -62,19 +65,21 @@ class CelebrationOverlay extends StatefulWidget {
 class _CelebrationOverlayState extends State<CelebrationOverlay>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
-  late final List<_Particle> _particles;
+  List<_Particle> _particles = const [];
   final math.Random _rng = math.Random();
+  bool _started = false;
+  bool _completed = false;
 
   // SACDIA Scout Vibrante palette + festive extras
-  static const List<Color> _palette = [
-    AppColors.primary,
-    AppColors.secondary,
-    AppColors.accent,
-    Color(0xFFF43F5E), // rose
-    Color(0xFF8B5CF6), // violet
-    Color(0xFF06B6D4), // cyan
-    Colors.white,
-  ];
+  List<Color> get _palette => [
+        SacAccent.of(context).color,
+        AppColors.secondary,
+        AppColors.accent,
+        CelebrationTokens.confettiRose,
+        CelebrationTokens.confettiViolet,
+        CelebrationTokens.confettiCyan,
+        Colors.white,
+      ];
 
   @override
   void initState() {
@@ -85,19 +90,33 @@ class _CelebrationOverlayState extends State<CelebrationOverlay>
       duration: widget.duration,
     )..addStatusListener((status) {
         if (status == AnimationStatus.completed) {
-          widget.onComplete?.call();
+          _notifyComplete();
         }
       });
+  }
 
-    // Generate particles — deferred until first layout so we have screen size.
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (SacMotion.reduceMotionOf(context)) {
+      if (_controller.isAnimating) {
+        _controller.stop();
+      }
+      _notifyComplete();
+      return;
+    }
+    if (_started) return;
+    _started = true;
+    _particles = _generateParticles(MediaQuery.sizeOf(context));
+    _controller.forward();
+  }
+
+  void _notifyComplete() {
+    if (_completed) return;
+    _completed = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      final size = MediaQuery.of(context).size;
-      _particles = _generateParticles(size);
-      _controller.forward();
+      if (mounted) widget.onComplete?.call();
     });
-
-    _particles = [];
   }
 
   List<_Particle> _generateParticles(Size screenSize) {
@@ -129,23 +148,25 @@ class _CelebrationOverlayState extends State<CelebrationOverlay>
 
   @override
   Widget build(BuildContext context) {
-    if (MediaQuery.of(context).disableAnimations) {
+    if (SacMotion.reduceMotionOf(context)) {
       return const SizedBox.shrink();
     }
 
     return IgnorePointer(
-      child: AnimatedBuilder(
-        animation: _controller,
-        builder: (context, _) {
-          if (_particles.isEmpty) return const SizedBox.expand();
-          return CustomPaint(
-            painter: _ParticlePainter(
-              particles: _particles,
-              progress: _controller.value,
-            ),
-            size: Size.infinite,
-          );
-        },
+      child: RepaintBoundary(
+        child: AnimatedBuilder(
+          animation: _controller,
+          builder: (context, _) {
+            if (_particles.isEmpty) return const SizedBox.expand();
+            return CustomPaint(
+              painter: _ParticlePainter(
+                particles: _particles,
+                progress: _controller.value,
+              ),
+              size: Size.infinite,
+            );
+          },
+        ),
       ),
     );
   }

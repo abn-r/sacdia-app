@@ -2,6 +2,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hugeicons/hugeicons.dart';
+import 'package:sacdia_app/core/widgets/sac_snack_bar.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/sac_colors.dart';
@@ -10,6 +11,7 @@ import '../../../../core/widgets/sac_loading.dart';
 import '../../domain/entities/validation.dart';
 import '../providers/validation_providers.dart';
 import 'validation_status_badge.dart';
+import 'package:sacdia_app/core/theme/app_theme.dart';
 
 /// Sección de validación que se embebe en la vista de detalle de clase u honor.
 ///
@@ -43,7 +45,7 @@ class ValidationSection extends ConsumerWidget {
             Text(
               'validation.section.title'.tr(),
               style: TextStyle(
-                fontSize: 11,
+                fontSize: SacFontSize.labelSmall,
                 fontWeight: FontWeight.w600,
                 color: c.textTertiary,
                 letterSpacing: 0.8,
@@ -98,23 +100,23 @@ class ValidationSection extends ConsumerWidget {
             child: Container(
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: AppColors.errorLight,
-                borderRadius: BorderRadius.circular(8),
+                color: context.sac.errorContainer,
+                borderRadius: BorderRadius.circular(AppTheme.radiusXS),
               ),
               child: Row(
                 children: [
-                  const HugeIcon(
+                  HugeIcon(
                     icon: HugeIcons.strokeRoundedAlert02,
-                    color: AppColors.error,
+                    color: context.sac.onErrorContainer,
                     size: 14,
                   ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       submitState.errorMessage!,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: AppColors.error,
+                      style: TextStyle(
+                        fontSize: SacFontSize.bodySmall,
+                        color: context.sac.onErrorContainer,
                       ),
                     ),
                   ),
@@ -129,13 +131,15 @@ class ValidationSection extends ConsumerWidget {
               const SizedBox(height: 60, child: Center(child: SacLoading())),
           error: (e, _) => Text(
             'validation.section.historyError'.tr(),
-            style: TextStyle(fontSize: 13, color: c.textSecondary),
+            style: TextStyle(
+                fontSize: SacFontSize.bodyMedium, color: c.textSecondary),
           ),
           data: (history) {
             if (history.isEmpty) {
               return Text(
                 'validation.section.emptyHistory'.tr(),
-                style: TextStyle(fontSize: 13, color: c.textTertiary),
+                style: TextStyle(
+                    fontSize: SacFontSize.bodyMedium, color: c.textTertiary),
               );
             }
 
@@ -167,15 +171,8 @@ class ValidationSection extends ConsumerWidget {
     if (!context.mounted) return;
 
     if (success) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('validation.section.submitSuccess'.tr()),
-          backgroundColor: AppColors.secondary,
-          behavior: SnackBarBehavior.floating,
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-        ),
-      );
+      SacSnackBar.show(context, 'validation.section.submitSuccess'.tr(),
+          isSuccess: true);
     }
   }
 }
@@ -252,7 +249,9 @@ class _HistoryItem extends StatelessWidget {
                       const Spacer(),
                       Text(
                         dateStr,
-                        style: TextStyle(fontSize: 11, color: c.textTertiary),
+                        style: TextStyle(
+                            fontSize: SacFontSize.labelSmall,
+                            color: c.textTertiary),
                       ),
                     ],
                   ),
@@ -262,7 +261,7 @@ class _HistoryItem extends StatelessWidget {
                       'validation.section.reviewer'
                           .tr(namedArgs: {'name': entry.reviewerName!}),
                       style: TextStyle(
-                        fontSize: 12,
+                        fontSize: SacFontSize.bodySmall,
                         color: c.textSecondary,
                       ),
                     ),
@@ -273,12 +272,12 @@ class _HistoryItem extends StatelessWidget {
                       padding: const EdgeInsets.all(8),
                       decoration: BoxDecoration(
                         color: c.surfaceVariant,
-                        borderRadius: BorderRadius.circular(8),
+                        borderRadius: BorderRadius.circular(AppTheme.radiusXS),
                       ),
                       child: Text(
                         entry.reviewerComment!,
                         style: TextStyle(
-                          fontSize: 12,
+                          fontSize: SacFontSize.bodySmall,
                           color: c.textSecondary,
                           fontStyle: FontStyle.italic,
                         ),

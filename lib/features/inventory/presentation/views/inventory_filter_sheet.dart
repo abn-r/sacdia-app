@@ -3,229 +3,120 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hugeicons/hugeicons.dart';
 
-import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/theme/sac_accent.dart';
 import '../../../../core/theme/sac_colors.dart';
-import '../../domain/entities/inventory_item.dart';
+import '../../../../core/widgets/sac_button.dart';
+import '../../../../core/widgets/sac_pressable.dart';
+import '../../../../core/widgets/sac_sheet.dart';
 import '../providers/inventory_providers.dart';
 
-/// Bottom sheet de filtros y ordenamiento del inventario.
+/// Filter and sort sheet.
 ///
-/// Contiene únicamente: orden y estado de conservación.
-/// Las categorías se manejan ahora con los chips inline en la pantalla principal.
+/// "Ordenar por" is a single choice, "Categoría" is a set of checkboxes with
+/// counts. The condition is NOT here: it lives in the list chips, so it is
+/// never in two places. Everything applies live and the button says how many
+/// items remain, so there is no separate "Aplicar".
 class InventoryFilterSheet extends ConsumerWidget {
   const InventoryFilterSheet({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final filters = ref.watch(inventoryFiltersProvider);
+    final options = ref.watch(inventoryCategoryOptionsProvider);
+    final remaining =
+        ref.watch(filteredInventoryItemsProvider).value?.length ?? 0;
+    final notifier = ref.read(inventoryFiltersProvider.notifier);
     final c = context.sac;
 
     return Container(
       decoration: BoxDecoration(
         color: c.background,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        borderRadius: const BorderRadius.vertical(
+          top: Radius.circular(AppTheme.radiusXL),
+        ),
       ),
       child: SafeArea(
         top: false,
         child: Column(
           mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // Handle bar
-            Center(
-              child: Container(
-                margin: const EdgeInsets.only(top: 12),
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: c.border,
-                  borderRadius: BorderRadius.circular(2),
+            SacSheetHeader(
+              title: 'inventory.filter_sheet.title'.tr(),
+              actions: [
+                SacPressable(
+                  listenOnly: true,
+                  child: SacButton.text(
+                    key: const ValueKey('inventory-filter-clear'),
+                    text: 'inventory.filter_sheet.clear'.tr(),
+                    color: SacAccent.of(context).dark,
+                    onPressed: filters.sheetFilterCount == 0
+                        ? null
+                        : () => notifier.state = filters.copyWith(
+                              clearCategories: true,
+                              sortOrder: InventorySortOrder.nameAsc,
+                            ),
+                  ),
                 ),
-              ),
+              ],
             ),
-
-            // Header
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    'inventory.filter_sheet.title'.tr(),
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w700,
-                          color: c.text,
-                        ),
-                  ),
-                  TextButton(
-                    onPressed: () {
-                      // Only clear condition and sort — category managed by chips
-                      ref.read(inventoryFiltersProvider.notifier).state =
-                          filters.copyWith(
-                        clearCondition: true,
-                        sortOrder: InventorySortOrder.nameAsc,
-                      );
-                    },
-                    child: Text(
-                      'inventory.filter_sheet.clear'.tr(),
-                      style: const TextStyle(color: AppColors.primary),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-
             Flexible(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    // ── Sort ──────────────────────────────────────────────
-                    _SectionTitle('inventory.filter_sheet.sort_by'.tr()),
-                    const SizedBox(height: 10),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: InventorySortOrder.values.map((order) {
-                        final isSelected = filters.sortOrder == order;
-                        return _SortChip(
-                          label: order.label,
-                          isSelected: isSelected,
-                          onTap: () {
-                            ref.read(inventoryFiltersProvider.notifier).state =
-                                filters.copyWith(sortOrder: order);
-                          },
-                        );
-                      }).toList(),
-                    ),
-
-                    const SizedBox(height: 24),
-
-                    // ── Condition ─────────────────────────────────────────
-                    _SectionTitle(
-                        'inventory.filter_sheet.condition_title'.tr()),
-                    const SizedBox(height: 10),
-                    Row(
+                    _Eyebrow('inventory.filter_sheet.sort_by'.tr()),
+                    _Group(
                       children: [
-                        _ConditionChip(
-                          label: 'inventory.filter_sheet.condition_all'.tr(),
-                          isSelected: filters.condition == null,
-                          color: AppColors.primary,
-                          onTap: () {
-                            ref.read(inventoryFiltersProvider.notifier).state =
-                                filters.copyWith(clearCondition: true);
-                          },
-                        ),
-                        const SizedBox(width: 8),
-                        ...ItemCondition.values.map((cond) => Padding(
-                              padding: const EdgeInsets.only(right: 8),
-                              child: _ConditionChip(
-                                label: cond.shortLabel,
-                                isSelected: filters.condition == cond,
-                                color: _conditionColor(cond),
-                                onTap: () {
-                                  ref
-                                      .read(inventoryFiltersProvider.notifier)
-                                      .state = filters.copyWith(condition: cond);
-                                },
-                              ),
-                            )),
+                        for (final order in InventorySortOrder.values)
+                          _ChoiceRow(
+                            key: ValueKey('inventory-sort-${order.name}'),
+                            label: order.label,
+                            isRadio: true,
+                            selected: filters.sortOrder == order,
+                            onTap: () => notifier.state =
+                                filters.copyWith(sortOrder: order),
+                          ),
                       ],
                     ),
-
-                    const SizedBox(height: 28),
-
-                    // Apply button
-                    SizedBox(
-                      width: double.infinity,
-                      height: 52,
-                      child: FilledButton(
-                        onPressed: () => Navigator.pop(context),
-                        style: FilledButton.styleFrom(
-                          backgroundColor: AppColors.primary,
-                          shape: RoundedRectangleBorder(
-                            borderRadius:
-                                BorderRadius.circular(AppTheme.radiusSM),
-                          ),
-                        ),
-                        child: Text(
-                          'inventory.filter_sheet.apply'.tr(),
-                          style: const TextStyle(fontWeight: FontWeight.w700),
-                        ),
+                    if (options.isNotEmpty) ...[
+                      _Eyebrow('inventory.filter_sheet.category_title'.tr()),
+                      _Group(
+                        children: [
+                          for (final option in options)
+                            _ChoiceRow(
+                              key: ValueKey(
+                                'inventory-category-${option.category.id}',
+                              ),
+                              label: option.category.name,
+                              count: option.count,
+                              selected: filters.categoryIds
+                                  .contains(option.category.id),
+                              onTap: () {
+                                final next = {...filters.categoryIds};
+                                if (!next.remove(option.category.id)) {
+                                  next.add(option.category.id);
+                                }
+                                notifier.state =
+                                    filters.copyWith(categoryIds: next);
+                              },
+                            ),
+                        ],
                       ),
-                    ),
+                    ],
                   ],
                 ),
               ),
             ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Color _conditionColor(ItemCondition c) {
-    switch (c) {
-      case ItemCondition.bueno:
-        return AppColors.secondary;
-      case ItemCondition.regular:
-        return AppColors.accent;
-      case ItemCondition.malo:
-        return AppColors.error;
-    }
-  }
-}
-
-// ── Sort chip ───────────────────────────────────────────────────────────────────
-
-class _SortChip extends StatelessWidget {
-  final String label;
-  final bool isSelected;
-  final VoidCallback onTap;
-
-  const _SortChip({
-    required this.label,
-    required this.isSelected,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 160),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-        decoration: BoxDecoration(
-          color: isSelected
-              ? AppColors.primary.withValues(alpha: 0.12)
-              : context.sac.surfaceVariant,
-          borderRadius: BorderRadius.circular(AppTheme.radiusFull),
-          border: Border.all(
-            color: isSelected ? AppColors.primary : context.sac.border,
-            width: isSelected ? 1.5 : 1,
-          ),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (isSelected) ...[
-              const HugeIcon(
-                icon: HugeIcons.strokeRoundedCheckmarkCircle01,
-                size: 13,
-                color: AppColors.primary,
-              ),
-              const SizedBox(width: 5),
-            ],
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color:
-                    isSelected ? AppColors.primary : context.sac.textSecondary,
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
+              child: SacButton.primary(
+                key: const ValueKey('inventory-filter-show'),
+                text: 'inventory.filter_sheet.show_items'
+                    .plural(remaining, name: 'count'),
+                onPressed: () => Navigator.pop(context),
               ),
             ),
           ],
@@ -235,78 +126,142 @@ class _SortChip extends StatelessWidget {
   }
 }
 
-// ── Condition chip ──────────────────────────────────────────────────────────────
-
-class _ConditionChip extends StatelessWidget {
-  final String label;
-  final bool isSelected;
-  final Color color;
-  final VoidCallback onTap;
-
-  const _ConditionChip({
-    required this.label,
-    required this.isSelected,
-    required this.color,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 150),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-        decoration: BoxDecoration(
-          color:
-              isSelected ? color.withValues(alpha: 0.12) : Colors.transparent,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: isSelected ? color : Theme.of(context).dividerColor,
-            width: isSelected ? 1.5 : 1,
-          ),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (isSelected) ...[
-              HugeIcon(
-                icon: HugeIcons.strokeRoundedCheckmarkCircle01,
-                size: 13,
-                color: color,
-              ),
-              const SizedBox(width: 4),
-            ],
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: isSelected ? color : null,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-// ── Section title ───────────────────────────────────────────────────────────────
-
-class _SectionTitle extends StatelessWidget {
+class _Eyebrow extends StatelessWidget {
   final String text;
 
-  const _SectionTitle(this.text);
+  const _Eyebrow(this.text);
 
   @override
   Widget build(BuildContext context) {
-    return Text(
-      text,
-      style: Theme.of(context).textTheme.labelMedium?.copyWith(
-            fontWeight: FontWeight.w700,
-            color: context.sac.textSecondary,
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 16, 4, 8),
+      child: Text(
+        text.toUpperCase(),
+        style: TextStyle(
+          fontSize: SacFontSize.labelSmall,
+          fontWeight: FontWeight.w600,
+          letterSpacing: 0.8,
+          color: context.sac.textTertiary,
+        ),
+      ),
+    );
+  }
+}
+
+class _Group extends StatelessWidget {
+  final List<Widget> children;
+
+  const _Group({required this.children});
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.sac;
+    return Material(
+      color: c.surface,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppTheme.radiusMD),
+        side: BorderSide(color: c.border),
+      ),
+      child: Column(
+        children: [
+          for (var i = 0; i < children.length; i++) ...[
+            if (i > 0) Divider(height: 1, thickness: 1, color: c.divider),
+            children[i],
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// One row: radio (single choice) or checkbox (several), with an optional
+/// count at the end.
+class _ChoiceRow extends StatelessWidget {
+  final String label;
+  final bool selected;
+  final bool isRadio;
+  final int? count;
+  final VoidCallback onTap;
+
+  const _ChoiceRow({
+    super.key,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+    this.isRadio = false,
+    this.count,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.sac;
+    final accent = SacAccent.of(context);
+    final shape = isRadio ? BoxShape.circle : BoxShape.rectangle;
+
+    return Semantics(
+      inMutuallyExclusiveGroup: isRadio,
+      checked: selected,
+      button: true,
+      label: count == null ? label : '$label $count',
+      excludeSemantics: true,
+      child: SacInkWell(
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 52),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            child: Row(
+              children: [
+                Container(
+                  width: 22,
+                  height: 22,
+                  decoration: BoxDecoration(
+                    shape: shape,
+                    borderRadius: isRadio
+                        ? null
+                        : BorderRadius.circular(AppTheme.radiusXS),
+                    color: selected && !isRadio ? accent.color : null,
+                    border: Border.all(
+                      color: selected ? accent.color : c.border,
+                      width: selected && isRadio ? 6 : 1.5,
+                    ),
+                  ),
+                  child: selected && !isRadio
+                      ? Center(
+                          child: HugeIcon(
+                            icon: HugeIcons.strokeRoundedTick02,
+                            size: 14,
+                            color: accent.onColor,
+                          ),
+                        )
+                      : null,
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Text(
+                    label,
+                    style: TextStyle(
+                      fontSize: SacFontSize.titleSmall,
+                      fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                      color: c.text,
+                    ),
+                  ),
+                ),
+                if (count != null)
+                  Text(
+                    '$count',
+                    style: TextStyle(
+                      fontSize: SacFontSize.bodyMedium,
+                      fontWeight: FontWeight.w600,
+                      color: c.textTertiary,
+                    ),
+                  ),
+              ],
+            ),
           ),
+        ),
+      ),
     );
   }
 }

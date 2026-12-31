@@ -1,7 +1,9 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/legacy.dart';
 
 import '../../../../core/constants/app_constants.dart';
+import '../../../../providers/catalogs_provider.dart';
 import '../../../../providers/dio_provider.dart';
 import '../../data/datasources/club_selection_remote_data_source.dart';
 import '../../data/models/country_model.dart';
@@ -10,6 +12,9 @@ import '../../data/models/local_field_model.dart';
 import '../../data/models/club_model.dart';
 import '../../data/models/club_section_model.dart';
 import '../../data/models/class_model.dart';
+import '../../../auth/presentation/providers/auth_providers.dart';
+import 'personal_info_providers.dart';
+import '../utils/club_selection_age_rules.dart';
 
 /// Provider para la fuente de datos remota de selección de club
 final clubSelectionDataSourceProvider =
@@ -21,9 +26,37 @@ final clubSelectionDataSourceProvider =
   );
 });
 
-/// Provider para la edad del usuario
-/// Este valor debe ser establecido desde la información del usuario
-final userAgeProvider = StateProvider.autoDispose<int?>((ref) => null);
+/// Provider para la edad del usuario al inicio del año eclesiástico activo.
+///
+/// Toma primero la fecha elegida en el paso de datos personales y cae al
+/// cumpleaños del usuario autenticado cuando el flujo inicia directamente en
+/// selección de club; como último recurso usa la fecha ya guardada en backend.
+///
+/// Importante: el backend valida la clase progresiva con la edad calculada
+/// contra `ecclesiastical_years.start_date`, no contra la fecha del dispositivo.
+final userAgeProvider = Provider.autoDispose<int?>((ref) {
+  final birthdate =
+      ref.watch(personalInfoFormProvider.select((state) => state.birthdate));
+  final authBirthdate = ref.watch(
+    authNotifierProvider.select((state) => state.value?.birthday),
+  );
+  // El formulario es autoDispose y el PageView desmonta el paso 2; la sesión
+  // no se refresca tras guardarlo. El snapshot persistido cubre ese hueco.
+  final savedBirthdate = (birthdate ?? authBirthdate) == null
+      ? ref.watch(
+          personalInfoSnapshotProvider
+              .select((snapshot) => snapshot.value?.birthdate),
+        )
+      : null;
+  final currentYear = ref.watch(currentEcclesiasticalYearProvider).value;
+
+  if (currentYear == null) return null;
+
+  return calculateAgeFromBirthdate(
+    birthdate ?? authBirthdate ?? savedBirthdate,
+    today: currentYear.startDate,
+  );
+});
 
 // ─────────────────────────────────────────────────────────────────────────────
 // DATA PROVIDERS — fetch data only, no side effects
@@ -96,11 +129,8 @@ final classesProvider =
   final sectionsAsync = ref.watch(clubSectionsProvider);
   final clubTypeId = sectionsAsync.maybeWhen(
     data: (sections) {
-      final section = sections.firstWhere(
-        (s) => s.id == clubSectionId,
-        orElse: () => sections.first,
-      );
-      return section.clubTypeId;
+      final section = sections.where((s) => s.id == clubSectionId).firstOrNull;
+      return section?.clubTypeId;
     },
     orElse: () => null,
   );
@@ -114,19 +144,18 @@ final classesProvider =
 });
 
 // ─────────────────────────────────────────────────────────────────────────────
-// SELECTION PROVIDERS — derive initial value from data, allow user override
+// SELECTION PROVIDERS
 //
-// Pattern: StateProvider watches its data provider so that when the data
-// loads (or reloads because a parent selection changed), the provider
-// rebuilds and returns the auto-selected value. When the user manually
-// writes a value via `.notifier`, that overrides the computed initial value
-// until the data provider itself rebuilds.
+// Location and club are user-driven cascading selections. Club type and class
+// are business-derived from age + catalog data and must not be manually
+// overridden in the app. The backend repeats that validation when completing
+// step 3, so the client keeps UX aligned but does not become the authority.
 // ─────────────────────────────────────────────────────────────────────────────
 
 /// Provider para el país seleccionado.
 /// Auto-selecciona el único país si la lista tiene exactamente uno.
 final selectedCountryProvider = StateProvider.autoDispose<int?>((ref) {
-  final countries = ref.watch(countriesProvider).valueOrNull;
+  final countries = ref.watch(countriesProvider).value;
   if (countries != null && countries.length == 1) {
     return countries.first.id;
   }
@@ -136,7 +165,7 @@ final selectedCountryProvider = StateProvider.autoDispose<int?>((ref) {
 /// Provider para la unión seleccionada.
 /// Auto-selecciona la única unión si la lista tiene exactamente una.
 final selectedUnionProvider = StateProvider.autoDispose<int?>((ref) {
-  final unions = ref.watch(unionsProvider).valueOrNull;
+  final unions = ref.watch(unionsProvider).value;
   if (unions != null && unions.length == 1) {
     return unions.first.id;
   }
@@ -146,7 +175,7 @@ final selectedUnionProvider = StateProvider.autoDispose<int?>((ref) {
 /// Provider para el campo local seleccionado.
 /// Auto-selecciona el único campo local si la lista tiene exactamente uno.
 final selectedLocalFieldProvider = StateProvider.autoDispose<int?>((ref) {
-  final localFields = ref.watch(localFieldsProvider).valueOrNull;
+  final localFields = ref.watch(localFieldsProvider).value;
   if (localFields != null && localFields.length == 1) {
     return localFields.first.id;
   }
@@ -156,10 +185,18 @@ final selectedLocalFieldProvider = StateProvider.autoDispose<int?>((ref) {
 /// Provider para el club seleccionado.
 /// Auto-selecciona el único club si la lista tiene exactamente uno.
 final selectedClubProvider = StateProvider.autoDispose<int?>((ref) {
-  final clubs = ref.watch(clubsProvider).valueOrNull;
+  final clubs = ref.watch(clubsProvider).value;
   if (clubs != null && clubs.length == 1) {
     return clubs.first.id;
   }
+  return null;
+});
+
+/// Tipo de club requerido para flujos que NO deben recalcular por edad.
+///
+/// El cambio de club usa este override para conservar la sección/tipo de club
+/// asociado a la clase actual del usuario.
+final requiredClubTypeIdProvider = StateProvider.autoDispose<int?>((ref) {
   return null;
 });
 
@@ -168,41 +205,49 @@ final selectedClubProvider = StateProvider.autoDispose<int?>((ref) {
 ///   1. Única sección disponible → se selecciona directamente.
 ///   2. Múltiples secciones + edad conocida → pre-selección por rango etario.
 ///   3. Sin datos o edad desconocida → null.
-final selectedClubSectionProvider = StateProvider.autoDispose<int?>((ref) {
-  final sections = ref.watch(clubSectionsProvider).valueOrNull;
+final selectedClubSectionProvider = Provider.autoDispose<int?>((ref) {
+  final clubId = ref.watch(selectedClubProvider);
+  if (clubId == null) return null;
+
+  final sectionsAsync = ref.watch(clubSectionsProvider);
+  if (sectionsAsync.isLoading) return null;
+
+  final sections = sectionsAsync.value;
   if (sections == null || sections.isEmpty) return null;
+
+  final requiredClubTypeId = ref.watch(requiredClubTypeIdProvider);
+  if (requiredClubTypeId != null) {
+    return sections
+        .where((section) => section.clubTypeId == requiredClubTypeId)
+        .map((section) => section.id)
+        .firstOrNull;
+  }
+
+  // Someone who already holds an active role in one of this club's sections
+  // (a director created by an admin or a seed) joins through that section:
+  // the backend accepts the existing role as the club selection. Picking by
+  // age would send a 42-year-old Pathfinder director to Master Guides.
+  final heldSectionIds = ref.watch(
+    authNotifierProvider.select(
+      (value) =>
+          value.value?.authorization?.clubAssignments
+              .where((grant) => grant.status == 'active')
+              .map((grant) => grant.sectionId)
+              .whereType<int>()
+              .toSet() ??
+          const <int>{},
+    ),
+  );
+  final heldSection =
+      sections.where((section) => heldSectionIds.contains(section.id));
+  if (heldSection.isNotEmpty) return heldSection.first.id;
 
   if (sections.length == 1) return sections.first.id;
 
   final age = ref.watch(userAgeProvider);
   if (age == null) return null;
 
-  ClubSectionModel? recommended;
-  if (age >= 4 && age <= 9) {
-    recommended = sections.firstWhere(
-      (section) =>
-          section.clubTypeSlug == 'adventurers' ||
-          (section.clubTypeName?.toLowerCase().contains('aventurero') ?? false),
-      orElse: () => sections.first,
-    );
-  } else if (age >= 10 && age <= 15) {
-    recommended = sections.firstWhere(
-      (section) =>
-          section.clubTypeSlug == 'pathfinders' ||
-          (section.clubTypeName?.toLowerCase().contains('conquistador') ??
-              false),
-      orElse: () => sections.first,
-    );
-  } else if (age >= 16) {
-    recommended = sections.firstWhere(
-      (section) =>
-          section.clubTypeSlug == 'master_guild' ||
-          (section.clubTypeName?.toLowerCase().contains('guía') ?? false),
-      orElse: () => sections.first,
-    );
-  }
-
-  return recommended?.id;
+  return recommendedClubSectionForAge(sections, age)?.id;
 });
 
 /// Provider para el slug del tipo de club de la sección seleccionada.
@@ -214,7 +259,7 @@ final selectedClubTypeSlugProvider = Provider.autoDispose<String?>((ref) {
   final selectedId = ref.watch(selectedClubSectionProvider);
   if (selectedId == null) return null;
 
-  final sections = ref.watch(clubSectionsProvider).valueOrNull;
+  final sections = ref.watch(clubSectionsProvider).value;
   if (sections == null || sections.isEmpty) return null;
 
   final section = sections.where((s) => s.id == selectedId).firstOrNull;
@@ -226,8 +271,24 @@ final selectedClubTypeSlugProvider = Provider.autoDispose<String?>((ref) {
 ///   1. Única clase disponible → se selecciona directamente.
 ///   2. Múltiples clases + edad conocida → clase cuyo rango etario coincide.
 ///   3. Sin datos o sin coincidencia → null.
-final selectedClassProvider = StateProvider.autoDispose<int?>((ref) {
-  final classes = ref.watch(classesProvider).valueOrNull;
+final selectedClassProvider = Provider.autoDispose<int?>((ref) {
+  final clubSectionId = ref.watch(selectedClubSectionProvider);
+  if (clubSectionId == null) return null;
+
+  final clubTypeId = ref
+      .watch(clubSectionsProvider)
+      .value
+      ?.where((section) => section.id == clubSectionId)
+      .firstOrNull
+      ?.clubTypeId;
+  if (clubTypeId == null) return null;
+
+  final classesAsync = ref.watch(classesProvider);
+  if (classesAsync.isLoading) return null;
+
+  final classes = classesAsync.value
+      ?.where((classModel) => classModel.clubTypeId == clubTypeId)
+      .toList();
   if (classes == null || classes.isEmpty) return null;
 
   if (classes.length == 1) return classes.first.id;
@@ -235,14 +296,7 @@ final selectedClassProvider = StateProvider.autoDispose<int?>((ref) {
   final age = ref.watch(userAgeProvider);
   if (age == null) return null;
 
-  final recommended = classes.where((classModel) {
-    if (classModel.minAge != null && classModel.maxAge != null) {
-      return age >= classModel.minAge! && age <= classModel.maxAge!;
-    }
-    return false;
-  }).firstOrNull;
-
-  return recommended?.id;
+  return recommendedProgressiveClassForAge(classes, age)?.id;
 });
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -254,15 +308,15 @@ final canCompleteStep3Provider = Provider.autoDispose<bool>((ref) {
   final country = ref.watch(selectedCountryProvider);
   final union = ref.watch(selectedUnionProvider);
   final localField = ref.watch(selectedLocalFieldProvider);
+  final club = ref.watch(selectedClubProvider);
   final clubSection = ref.watch(selectedClubSectionProvider);
-  final classId = ref.watch(selectedClassProvider);
   final clubTypeSlug = ref.watch(selectedClubTypeSlugProvider);
 
   return country != null &&
       union != null &&
       localField != null &&
+      club != null &&
       clubSection != null &&
-      classId != null &&
       clubTypeSlug != null;
 });
 

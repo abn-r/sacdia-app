@@ -1,15 +1,21 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:sacdia_app/core/widgets/sac_pressable.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hugeicons/hugeicons.dart';
-import 'package:sacdia_app/core/theme/app_colors.dart';
+import 'package:sacdia_app/core/errors/user_error_message.dart';
+import 'package:sacdia_app/core/theme/sac_accent.dart';
 import 'package:sacdia_app/core/utils/icon_helper.dart';
 import 'package:sacdia_app/core/theme/sac_colors.dart';
-import 'package:sacdia_app/core/widgets/sac_button.dart';
+import 'package:sacdia_app/core/widgets/sac_badge.dart';
+import 'package:sacdia_app/core/widgets/sac_empty_state.dart';
+import 'package:sacdia_app/core/widgets/sac_error_state.dart';
 import 'package:sacdia_app/core/widgets/sac_loading.dart';
+import 'package:sacdia_app/core/widgets/sac_top_bar.dart';
 
 import '../../domain/entities/role_assignment.dart';
 import '../providers/role_assignments_providers.dart';
+import 'package:sacdia_app/core/theme/app_theme.dart';
 
 /// Vista de asignaciones de rol del usuario.
 ///
@@ -23,100 +29,99 @@ class RoleAssignmentsView extends ConsumerWidget {
     final c = context.sac;
 
     return Scaffold(
+      extendBodyBehindAppBar: true,
       backgroundColor: c.background,
-      appBar: AppBar(
-        backgroundColor: c.background,
-        surfaceTintColor: Colors.transparent,
-        title: Text(
-          'role_assignments.view.title'.tr(),
-          style: TextStyle(
-            fontWeight: FontWeight.w700,
-            fontSize: 18,
-            color: c.text,
-          ),
-        ),
-        centerTitle: false,
-        leading: IconButton(
-          icon: HugeIcon(
-            icon: HugeIcons.strokeRoundedArrowLeft01,
-            color: c.text,
-            size: 22,
-          ),
-          onPressed: () => Navigator.of(context).pop(),
-        ),
-        actions: [
-          IconButton(
-            icon: HugeIcon(
-              icon: HugeIcons.strokeRoundedRefresh,
-              color: c.textSecondary,
-              size: 20,
+      appBar: SacTopBar(
+          title: 'role_assignments.view.title'.tr(),
+          actions: [
+            SacPressable(
+              listenOnly: true,
+              child: IconButton(
+                enableFeedback: false,
+                tooltip: 'common.refresh'.tr(),
+                icon: HugeIcon(
+                  icon: HugeIcons.strokeRoundedRefresh,
+                  color: c.textSecondary,
+                  size: 20,
+                ),
+                onPressed: () => ref.invalidate(roleAssignmentsProvider),
+              ),
             ),
-            onPressed: () => ref.invalidate(roleAssignmentsProvider),
-          ),
-          const SizedBox(width: 4),
-        ],
-      ),
-      body: assignmentsAsync.when(
-        loading: () => const Center(child: SacLoading()),
-        error: (e, _) => _ErrorBody(
-          message: e.toString().replaceFirst('Exception: ', ''),
-          onRetry: () => ref.invalidate(roleAssignmentsProvider),
-        ),
-        data: (assignments) {
-          if (assignments.isEmpty) {
-            return const _EmptyBody();
-          }
+          ],
+          frosted: true),
+      body: SacFrostedVeil(
+        child: Builder(
+          builder: (context) => assignmentsAsync.when(
+            loading: () => const Center(child: SacLoading()),
+            error: (e, _) => SacErrorState(
+              title: userErrorMessage(e),
+              padding:
+                  SacTopBar.paddingBelowBar(context, const EdgeInsets.all(32)),
+              retryLabel: 'role_assignments.view.retry'.tr(),
+              onRetry: () => ref.invalidate(roleAssignmentsProvider),
+            ),
+            data: (assignments) {
+              if (assignments.isEmpty) {
+                return SacEmptyState(
+                  icon: HugeIcons.strokeRoundedUserStar01,
+                  title: 'role_assignments.view.empty_title'.tr(),
+                  body: 'role_assignments.view.empty_body'.tr(),
+                );
+              }
 
-          return RefreshIndicator(
-            color: AppColors.primary,
-            onRefresh: () async => ref.invalidate(roleAssignmentsProvider),
-            child: ListView(
-              padding: const EdgeInsets.all(20),
-              children: [
-                // Info banner
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                  decoration: BoxDecoration(
-                    color: AppColors.accentLight,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                        color: AppColors.accent.withValues(alpha: 0.4)),
-                  ),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      HugeIcon(
-                        icon: HugeIcons.strokeRoundedInformationCircle,
-                        size: 16,
-                        color: AppColors.accentDark,
+              return RefreshIndicator(
+                color: SacAccent.of(context).color,
+                onRefresh: () async => ref.invalidate(roleAssignmentsProvider),
+                child: ListView(
+                  padding: SacTopBar.paddingBelowBar(
+                      context, const EdgeInsets.all(20)),
+                  children: [
+                    // Info banner
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 14, vertical: 10),
+                      decoration: BoxDecoration(
+                        color: c.infoContainer,
+                        borderRadius: BorderRadius.circular(AppTheme.radiusSM),
+                        border: Border.all(
+                            color: c.onInfoContainer.withValues(alpha: 0.4)),
                       ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          'role_assignments.view.admin_note'.tr(),
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: AppColors.accentDark,
-                            height: 1.4,
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          HugeIcon(
+                            icon: HugeIcons.strokeRoundedInformationCircle,
+                            size: 16,
+                            color: c.onInfoContainer,
                           ),
-                        ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              'role_assignments.view.admin_note'.tr(),
+                              style: TextStyle(
+                                fontSize: SacFontSize.bodySmall,
+                                color: c.onInfoContainer,
+                                height: 1.4,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 16),
+                    ),
+                    const SizedBox(height: 16),
 
-                ...assignments.map(
-                  (a) => Padding(
-                    padding: const EdgeInsets.only(bottom: 12),
-                    child: _AssignmentCard(assignment: a),
-                  ),
+                    ...assignments.map(
+                      (a) => Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: _AssignmentCard(assignment: a),
+                      ),
+                    ),
+                  ],
                 ),
-              ],
-            ),
-          );
-        },
+              );
+            },
+          ),
+        ),
       ),
     );
   }
@@ -132,17 +137,17 @@ class _AssignmentCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.sac;
-    final statusCfg = _statusConfig(assignment.assignmentStatus);
-    final dateFmt = DateFormat('dd/MM/yyyy', 'es');
+    final statusCfg = _statusConfig(context, assignment.assignmentStatus);
+    final dateFmt = DateFormat('dd/MM/yyyy');
 
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: c.surface,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(AppTheme.radiusMD),
         border: Border.all(
           color: assignment.assignmentStatus == AssignmentStatus.active
-              ? AppColors.primary.withValues(alpha: 0.3)
+              ? SacAccent.of(context).color.withValues(alpha: 0.3)
               : c.border,
         ),
         boxShadow: [
@@ -162,7 +167,7 @@ class _AssignmentCard extends StatelessWidget {
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
                   color: statusCfg.bg,
-                  borderRadius: BorderRadius.circular(10),
+                  borderRadius: BorderRadius.circular(AppTheme.radiusXS),
                 ),
                 child: HugeIcon(
                   icon: HugeIcons.strokeRoundedUserStar01,
@@ -180,7 +185,7 @@ class _AssignmentCard extends StatelessWidget {
                           'role_assignments.view.fallback_role'
                               .tr(namedArgs: {'id': '${assignment.roleId}'}),
                       style: TextStyle(
-                        fontSize: 15,
+                        fontSize: SacFontSize.titleMedium,
                         fontWeight: FontWeight.w700,
                         color: c.text,
                       ),
@@ -191,7 +196,7 @@ class _AssignmentCard extends StatelessWidget {
                             ? '${assignment.clubName} — ${assignment.sectionName}'
                             : assignment.clubName!,
                         style: TextStyle(
-                          fontSize: 12,
+                          fontSize: SacFontSize.bodySmall,
                           color: c.textSecondary,
                         ),
                         maxLines: 1,
@@ -202,29 +207,14 @@ class _AssignmentCard extends StatelessWidget {
                         'role_assignments.view.fallback_section'.tr(
                             namedArgs: {'id': '${assignment.clubSectionId}'}),
                         style: TextStyle(
-                          fontSize: 12,
+                          fontSize: SacFontSize.bodySmall,
                           color: c.textSecondary,
                         ),
                       ),
                   ],
                 ),
               ),
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: statusCfg.bg,
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Text(
-                  assignment.assignmentStatus.label,
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    color: statusCfg.fg,
-                  ),
-                ),
-              ),
+              _StatusBadge(status: assignment.assignmentStatus),
             ],
           ),
           if (assignment.assignedAt != null ||
@@ -263,7 +253,7 @@ class _AssignmentCard extends StatelessWidget {
                   child: Text(
                     assignment.notes!,
                     style: TextStyle(
-                      fontSize: 12,
+                      fontSize: SacFontSize.bodySmall,
                       color: c.textSecondary,
                       height: 1.4,
                     ),
@@ -277,23 +267,15 @@ class _AssignmentCard extends StatelessWidget {
     );
   }
 
-  _StatusConfig _statusConfig(AssignmentStatus status) {
+  _StatusConfig _statusConfig(BuildContext context, AssignmentStatus status) {
+    final c = context.sac;
     switch (status) {
       case AssignmentStatus.active:
-        return _StatusConfig(
-          bg: AppColors.secondaryLight,
-          fg: AppColors.secondaryDark,
-        );
+        return _StatusConfig(bg: c.successContainer, fg: c.onSuccessContainer);
       case AssignmentStatus.revoked:
-        return _StatusConfig(
-          bg: AppColors.errorLight,
-          fg: AppColors.errorDark,
-        );
+        return _StatusConfig(bg: c.errorContainer, fg: c.onErrorContainer);
       case AssignmentStatus.pending:
-        return _StatusConfig(
-          bg: AppColors.accentLight,
-          fg: AppColors.accentDark,
-        );
+        return _StatusConfig(bg: c.warningContainer, fg: c.onWarningContainer);
     }
   }
 }
@@ -303,6 +285,24 @@ class _StatusConfig {
   final Color fg;
 
   const _StatusConfig({required this.bg, required this.fg});
+}
+
+class _StatusBadge extends StatelessWidget {
+  final AssignmentStatus status;
+
+  const _StatusBadge({required this.status});
+
+  @override
+  Widget build(BuildContext context) {
+    switch (status) {
+      case AssignmentStatus.active:
+        return SacBadge.success(label: status.label);
+      case AssignmentStatus.revoked:
+        return SacBadge.error(label: status.label);
+      case AssignmentStatus.pending:
+        return SacBadge.warning(label: status.label);
+    }
+  }
 }
 
 class _MetaRow extends StatelessWidget {
@@ -326,98 +326,19 @@ class _MetaRow extends StatelessWidget {
         Text(
           '$label: ',
           style: TextStyle(
-            fontSize: 12,
+            fontSize: SacFontSize.bodySmall,
             color: c.textTertiary,
           ),
         ),
         Text(
           value,
           style: TextStyle(
-            fontSize: 12,
+            fontSize: SacFontSize.bodySmall,
             fontWeight: FontWeight.w600,
             color: c.textSecondary,
           ),
         ),
       ],
-    );
-  }
-}
-
-// ── Empty / Error states ──────────────────────────────────────────────────────
-
-class _EmptyBody extends StatelessWidget {
-  const _EmptyBody();
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.sac;
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            HugeIcon(
-              icon: HugeIcons.strokeRoundedUserStar01,
-              color: c.textTertiary,
-              size: 56,
-            ),
-            const SizedBox(height: 16),
-            Text(
-              'role_assignments.view.empty_title'.tr(),
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w600,
-                color: c.text,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'role_assignments.view.empty_body'.tr(),
-              style: TextStyle(fontSize: 14, color: c.textSecondary),
-              textAlign: TextAlign.center,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _ErrorBody extends StatelessWidget {
-  final String message;
-  final VoidCallback? onRetry;
-
-  const _ErrorBody({required this.message, this.onRetry});
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const HugeIcon(
-              icon: HugeIcons.strokeRoundedAlert02,
-              size: 48,
-              color: AppColors.error,
-            ),
-            const SizedBox(height: 16),
-            Text(
-              message,
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 14),
-            ),
-            const SizedBox(height: 16),
-            SacButton.primary(
-              text: 'role_assignments.view.retry'.tr(),
-              icon: HugeIcons.strokeRoundedRefresh,
-              onPressed: onRetry,
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

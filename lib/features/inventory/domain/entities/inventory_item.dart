@@ -32,6 +32,41 @@ enum ItemCondition {
   }
 }
 
+/// Foto/evidencia asociada a un artículo de inventario.
+class InventoryEvidence extends Equatable {
+  final int id;
+  final int inventoryId;
+  final String url;
+  final String fileName;
+  final String fileType;
+  final int? fileSize;
+  final String? uploadedById;
+  final DateTime uploadedAt;
+
+  const InventoryEvidence({
+    required this.id,
+    required this.inventoryId,
+    required this.url,
+    required this.fileName,
+    required this.fileType,
+    this.fileSize,
+    this.uploadedById,
+    required this.uploadedAt,
+  });
+
+  @override
+  List<Object?> get props => [
+        id,
+        inventoryId,
+        url,
+        fileName,
+        fileType,
+        fileSize,
+        uploadedById,
+        uploadedAt,
+      ];
+}
+
 /// Representa un ítem del inventario del club.
 class InventoryItem extends Equatable {
   final int id;
@@ -40,16 +75,21 @@ class InventoryItem extends Equatable {
   final InventoryCategory category;
   final int quantity;
   final ItemCondition condition;
+  final int? clubSectionId;
+  final bool isActive;
   final String? serialNumber;
   final String? photoUrl;
+  final List<InventoryEvidence> evidences;
   final DateTime? purchaseDate;
   final double? estimatedValue;
   final String? location;
   final String? assignedTo;
   final String? notes;
   final String registeredByName;
+  final String? registeredByAvatarUrl;
   final DateTime registeredAt;
   final String? modifiedByName;
+  final String? modifiedByAvatarUrl;
   final DateTime? modifiedAt;
 
   const InventoryItem({
@@ -59,16 +99,21 @@ class InventoryItem extends Equatable {
     required this.category,
     required this.quantity,
     required this.condition,
+    this.clubSectionId,
+    this.isActive = true,
     this.serialNumber,
     this.photoUrl,
+    this.evidences = const [],
     this.purchaseDate,
     this.estimatedValue,
     this.location,
     this.assignedTo,
     this.notes,
     required this.registeredByName,
+    this.registeredByAvatarUrl,
     required this.registeredAt,
     this.modifiedByName,
+    this.modifiedByAvatarUrl,
     this.modifiedAt,
   });
 
@@ -80,16 +125,21 @@ class InventoryItem extends Equatable {
         category,
         quantity,
         condition,
+        clubSectionId,
+        isActive,
         serialNumber,
         photoUrl,
+        evidences,
         purchaseDate,
         estimatedValue,
         location,
         assignedTo,
         notes,
         registeredByName,
+        registeredByAvatarUrl,
         registeredAt,
         modifiedByName,
+        modifiedByAvatarUrl,
         modifiedAt,
       ];
 }

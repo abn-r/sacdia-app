@@ -1,14 +1,17 @@
 import 'dart:io';
 
 import 'package:dartz/dartz.dart';
-import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sacdia_app/core/errors/failures.dart';
+import 'package:sacdia_app/core/usecases/cancellation_token.dart';
 import 'package:sacdia_app/features/activities/domain/entities/activity.dart';
+import 'package:sacdia_app/features/activities/domain/entities/activity_club_section.dart';
+import 'package:sacdia_app/features/activities/domain/entities/activity_rsvp.dart';
 import 'package:sacdia_app/features/activities/domain/entities/attendance.dart';
 import 'package:sacdia_app/features/activities/domain/repositories/activities_repository.dart';
 import 'package:sacdia_app/features/activities/domain/usecases/upload_activity_image.dart';
-import 'package:sacdia_app/features/activities/data/models/create_activity_request.dart';
+import 'package:sacdia_app/features/activities/domain/entities/create_activity_request.dart';
+import 'package:sacdia_app/features/activities/domain/entities/activity_series.dart';
 
 class _FakeActivitiesRepository implements ActivitiesRepository {
   int? capturedActivityId;
@@ -26,6 +29,17 @@ class _FakeActivitiesRepository implements ActivitiesRepository {
   }
 
   @override
+  Future<Either<Failure, MyActivityRsvp>> getMyRsvp(int activityId) =>
+      throw UnimplementedError();
+  @override
+  Future<Either<Failure, String>> setMyRsvp(int activityId, String status) =>
+      throw UnimplementedError();
+  @override
+  Future<Either<Failure, List<AttendanceRosterMember>>> getAttendanceRoster(
+    int activityId,
+  ) =>
+      throw UnimplementedError();
+  @override
   Future<Either<Failure, Activity>> createActivity(
           {required int clubId, required CreateActivityRequest request}) =>
       throw UnimplementedError();
@@ -35,15 +49,46 @@ class _FakeActivitiesRepository implements ActivitiesRepository {
   @override
   Future<Either<Failure, List<Attendance>>> getActivityAttendance(
           int activityId,
-          {CancelToken? cancelToken}) =>
+          {RequestCancelToken? cancelToken}) =>
       throw UnimplementedError();
   @override
   Future<Either<Failure, Activity>> getActivityById(int activityId,
-          {CancelToken? cancelToken}) =>
+          {RequestCancelToken? cancelToken}) =>
       throw UnimplementedError();
   @override
   Future<Either<Failure, List<Activity>>> getClubActivities(int clubId,
-          {int? clubTypeId, CancelToken? cancelToken}) =>
+          {int? clubTypeId, int? seriesId, RequestCancelToken? cancelToken}) =>
+      throw UnimplementedError();
+
+  @override
+  Future<Either<Failure, List<ActivityClubSection>>> getClubSections(
+    int clubId, {
+    RequestCancelToken? cancelToken,
+  }) =>
+      throw UnimplementedError();
+
+  @override
+  Future<Either<Failure, ActivitySeriesPreview>> previewActivitySeries(
+          {required int clubId, required CreateActivityRequest request}) =>
+      throw UnimplementedError();
+
+  @override
+  Future<Either<Failure, CreateActivitySeriesResult>> createActivitySeries(
+          {required int clubId, required CreateActivityRequest request}) =>
+      throw UnimplementedError();
+
+  @override
+  Future<Either<Failure, ActivitySeriesSummary>> getActivitySeries(
+          int seriesId) =>
+      throw UnimplementedError();
+
+  @override
+  Future<Either<Failure, int>> cancelFutureActivitySeries(int seriesId) =>
+      throw UnimplementedError();
+
+  @override
+  Future<Either<Failure, int>> extendActivitySeries(
+          {required int seriesId, required String until}) =>
       throw UnimplementedError();
   @override
   Future<Either<Failure, int>> registerAttendance(
@@ -65,7 +110,10 @@ class _FakeActivitiesRepository implements ActivitiesRepository {
           String? linkMeet,
           bool? active,
           Set<String> clearFields = const {},
-          List<int>? clubSectionIds}) =>
+          List<int>? clubSectionIds,
+          String? image,
+          String? audience,
+          List<int>? classes}) =>
       throw UnimplementedError();
 }
 

@@ -1,66 +1,44 @@
-import 'dart:math' as math;
-
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:hugeicons/hugeicons.dart';
-import 'package:url_launcher/url_launcher.dart';
 
-import 'package:sacdia_app/core/config/route_names.dart';
 import 'package:sacdia_app/core/theme/app_colors.dart';
 import 'package:sacdia_app/core/theme/sac_colors.dart';
-import 'package:sacdia_app/core/utils/icon_helper.dart';
+import 'package:sacdia_app/core/widgets/sac_dialog.dart';
+import 'package:sacdia_app/core/widgets/sac_error_state.dart';
+import 'package:sacdia_app/core/widgets/sac_loading.dart';
+import 'package:sacdia_app/core/widgets/sac_snack_bar.dart';
+import 'package:sacdia_app/core/widgets/sac_top_bar.dart';
+import 'package:sacdia_app/features/auth/presentation/providers/auth_providers.dart';
+import 'package:sacdia_app/features/honors/domain/entities/honor.dart';
+import 'package:sacdia_app/features/honors/domain/entities/user_honor.dart';
+import 'package:sacdia_app/features/honors/presentation/providers/honors_providers.dart';
+import 'package:sacdia_app/features/honors/presentation/utils/honor_work_navigation.dart';
+import 'package:sacdia_app/features/honors/presentation/views/honor_catalog_detail.dart';
+import 'package:sacdia_app/features/honors/presentation/views/honor_completed_detail.dart';
+import 'package:sacdia_app/features/honors/presentation/views/honor_mode_choice_detail.dart';
 
-import '../../../auth/presentation/providers/auth_providers.dart';
-import '../../domain/entities/honor.dart';
-import '../../domain/entities/user_honor_requirement_progress.dart';
-import '../../domain/utils/honor_category_colors.dart';
-import '../providers/honors_providers.dart';
-import '../../domain/entities/user_honor.dart';
-
-// ── Design tokens ─────────────────────────────────────────────────────────────
-
-// Note: background, surface, text, and border colors are resolved at runtime
-// via context.sac.* to support light and dark themes. See SacColors extension.
-const _kScreenPad = 20.0;
-const _kSectionGap = 24.0;
-const _kHeroHeight = 300.0;
-
-// ── Label helpers ─────────────────────────────────────────────────────────────
-
-String _approvalLabel(int level) {
-  switch (level) {
-    case 1:
-      return 'honors.detail.approval_general'.tr();
-    case 2:
-      return 'honors.detail.approval_advanced'.tr();
-    case 3:
-      return 'honors.detail.approval_master'.tr();
-    default:
-      return 'honors.detail.approval_level'.tr(namedArgs: {'level': '$level'});
+String _completionModeConfirmationMessageKey(HonorCompletionMode mode) {
+  switch (mode) {
+    case HonorCompletionMode.inApp:
+      return 'honors.work_mode.confirm_in_app_message';
+    case HonorCompletionMode.external:
+      return 'honors.work_mode.confirm_external_message';
+    case HonorCompletionMode.undecided:
+      return 'honors.work_mode.confirm_message';
   }
 }
 
-String _skillLevelLabel(int? level) {
-  switch (level) {
-    case 1:
-      return 'honors.detail.skill_basic'.tr();
-    case 2:
-      return 'honors.detail.skill_intermediate'.tr();
-    case 3:
-      return 'honors.detail.skill_advanced'.tr();
-    default:
-      return level != null
-          ? 'honors.detail.skill_level_n'.tr(namedArgs: {'level': '$level'})
-          : '';
-  }
-}
-
-// ── Main View ─────────────────────────────────────────────────────────────────
-
+/// Entry of `/honor/:id`: picks the screen that fits where the member is with
+/// the honor.
+///
+/// - not enrolled: [HonorCatalogDetail]
+/// - enrolled, work mode undecided: [HonorModeChoiceDetail]
+/// - enrolled in app or external, not finished: redirects to the working
+///   screen (`HonorRequirementsView` / `HonorEvidenceView`)
+/// - APPROVED: [HonorCompletedDetail]
 class HonorDetailView extends ConsumerWidget {
   final int honorId;
   final Honor? initialHonor;
@@ -77,16 +55,14 @@ class HonorDetailView extends ConsumerWidget {
       return _HonorDetailContent(honor: initialHonor!, honorId: honorId);
     }
 
-    final honorAsync = ref.watch(allHonorsProvider);
+    final honorAsync = ref.watch(honorByIdProvider(honorId));
     return honorAsync.when(
-      data: (honors) {
-        try {
-          final honor = honors.firstWhere((h) => h.id == honorId);
-          return _HonorDetailContent(honor: honor, honorId: honorId);
-        } catch (_) {
+      data: (honor) {
+        if (honor == null) {
           return _ErrorScaffold(
               onRetry: () => ref.invalidate(allHonorsProvider));
         }
+        return _HonorDetailContent(honor: honor, honorId: honorId);
       },
       loading: () => const _LoadingScaffold(),
       error: (_, __) =>
@@ -95,31 +71,28 @@ class HonorDetailView extends ConsumerWidget {
   }
 }
 
-// ── Loading Scaffold ───────────────────────────────────────────────────────────
-
 class _LoadingScaffold extends StatelessWidget {
   const _LoadingScaffold();
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      extendBodyBehindAppBar: true,
       backgroundColor: context.sac.background,
-      body: Column(
-        children: [
-          Container(
-            height: _kHeroHeight,
-            color: AppColors.lightText.withValues(alpha: 0.85),
-            child: const SafeArea(
-              child: Center(
-                child: CircularProgressIndicator(
-                  color: Colors.white,
-                  strokeWidth: 2.5,
-                ),
-              ),
-            ),
+      appBar: SacTopBar(
+          title: 'honors.catalog.title'.tr(),
+          onBack: () {
+            HapticFeedback.lightImpact();
+            Navigator.of(context).maybePop();
+          },
+          frosted: true),
+      body: SacFrostedVeil(
+        child: Builder(
+          builder: (context) => Padding(
+            padding: EdgeInsets.only(top: SacTopBar.frostedInset(context)),
+            child: const Center(child: SacLoading()),
           ),
-          Expanded(child: Container(color: context.sac.background)),
-        ],
+        ),
       ),
     );
   }
@@ -135,38 +108,30 @@ class _ErrorScaffold extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      extendBodyBehindAppBar: true,
       backgroundColor: context.sac.background,
-      appBar: AppBar(
-        backgroundColor: AppColors.lightText,
-        foregroundColor: Colors.white,
-        elevation: 0,
-      ),
-      body: Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const Icon(Icons.error_outline, size: 48, color: AppColors.primary),
-            const SizedBox(height: 16),
-            Text(
-              'honors.detail.error_load'.tr(),
-              style: TextStyle(fontSize: 15, color: context.sac.textSecondary),
+      appBar: SacTopBar(
+          title: 'honors.catalog.title'.tr(),
+          onBack: () {
+            HapticFeedback.lightImpact();
+            Navigator.of(context).maybePop();
+          },
+          frosted: true),
+      body: SacFrostedVeil(
+        child: Builder(
+          builder: (context) => Padding(
+            padding: EdgeInsets.only(top: SacTopBar.frostedInset(context)),
+            child: SacErrorState(
+              title: 'honors.detail.error_load'.tr(),
+              retryLabel: 'honors.catalog.retry'.tr(),
+              onRetry: onRetry,
             ),
-            const SizedBox(height: 20),
-            TextButton(
-              onPressed: onRetry,
-              child: Text(
-                'honors.catalog.retry'.tr(),
-                style: const TextStyle(color: AppColors.info, fontSize: 14),
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );
   }
 }
-
-// ── Detail Content ─────────────────────────────────────────────────────────────
 
 class _HonorDetailContent extends ConsumerWidget {
   final Honor honor;
@@ -176,24 +141,19 @@ class _HonorDetailContent extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final userHonor = ref.watch(userHonorForHonorProvider(honorId));
-    final userHonorsLoading = ref.watch(userHonorsProvider).isLoading;
+    final cachedUserHonor = ref.watch(userHonorForHonorProvider(honorId));
+    final userHonorsLoading =
+        ref.watch(userHonorsProvider.select((s) => s.isLoading));
     final enrollAsync = ref.watch(honorEnrollmentNotifierProvider);
-    final categoriesAsync = ref.watch(honorCategoriesProvider);
+    final modeActionState =
+        ref.watch(honorCompletionModeActionsNotifierProvider);
+    final modeActionUserHonor = modeActionState.value;
+    final userHonor = modeActionUserHonor?.honorId == honorId
+        ? modeActionUserHonor
+        : cachedUserHonor;
 
-    final categoryName = categoriesAsync.maybeWhen(
-      data: (cats) {
-        try {
-          return cats.firstWhere((c) => c.id == honor.categoryId).name;
-        } catch (_) {
-          return null;
-        }
-      },
-      orElse: () => null,
-    );
-
-    final categoryColor = getCategoryColor(categoryId: honor.categoryId);
-    final isEnrolled = userHonor != null;
+    final categoryName = honor.categoryName ??
+        ref.watch(categoryByIdProvider(honor.categoryId))?.name;
 
     // After enrollment, refresh providers so UI switches to enrolled state
     if (!userHonorsLoading &&
@@ -208,1890 +168,143 @@ class _HonorDetailContent extends ConsumerWidget {
       });
     }
 
-    return Scaffold(
-      backgroundColor: context.sac.background,
-      body: Stack(
-        children: [
-          // ── Scrollable content ──────────────────────────────────────
-          CustomScrollView(
-            slivers: [
-              // Hero SliverAppBar
-              SliverAppBar(
-                expandedHeight: _kHeroHeight,
-                pinned: true,
-                backgroundColor: categoryColor,
-                foregroundColor: Colors.white,
-                elevation: 0,
-                leading: GestureDetector(
-                  onTap: () {
-                    HapticFeedback.lightImpact();
-                    context.pop();
-                  },
-                  child: Container(
-                    margin: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.15),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: const Icon(
-                      Icons.arrow_back_ios_new_rounded,
-                      color: Colors.white,
-                      size: 18,
-                    ),
-                  ),
-                ),
-                title: Text(
-                  categoryName ?? '',
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                actions: isEnrolled
-                    ? [
-                        _StatusBadgePill(status: userHonor.displayStatus),
-                        const SizedBox(width: 12),
-                      ]
-                    : null,
-                flexibleSpace: FlexibleSpaceBar(
-                  background: _HeroSection(
-                    honor: honor,
-                    categoryColor: categoryColor,
-                    userHonor: userHonor,
-                    honorId: honorId,
-                    isEnrolled: isEnrolled,
-                  ),
-                ),
-              ),
+    if (userHonor != null && userHonor.isCompleted) {
+      return HonorCompletedDetail(
+        honor: honor,
+        honorId: honorId,
+        userHonor: userHonor,
+        categoryName: categoryName,
+      );
+    }
 
-              // ── Body cards ─────────────────────────────────────────
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: _kScreenPad),
-                  child: _StaggeredCards(
-                    honor: honor,
-                    honorId: honorId,
-                    categoryColor: categoryColor,
-                    userHonor: userHonor,
-                    isEnrolled: isEnrolled,
-                    userHonorsLoading: userHonorsLoading,
-                    enrollAsync: enrollAsync,
-                  ),
-                ),
-              ),
-            ],
+    if (userHonor != null &&
+        userHonor.completionMode == HonorCompletionMode.undecided) {
+      return HonorModeChoiceDetail(
+        honor: honor,
+        userHonor: userHonor,
+        categoryName: categoryName,
+        isLoading: modeActionState.isLoading,
+        onSelectCompletionMode: (mode) =>
+            _selectCompletionMode(context, ref, mode),
+      );
+    }
+
+    if (userHonor == null) {
+      return HonorCatalogDetail(
+        honor: honor,
+        honorId: honorId,
+        categoryName: categoryName,
+        userHonorsLoading: userHonorsLoading,
+        enrollAsync: enrollAsync,
+      );
+    }
+
+    // In app or external: the working screens own the flow.
+    return _ResumeHonorWork(honor: honor, userHonor: userHonor);
+  }
+
+  Future<void> _selectCompletionMode(
+    BuildContext context,
+    WidgetRef ref,
+    HonorCompletionMode mode,
+  ) async {
+    final confirmed = await _confirmCompletionModeSelection(context, mode);
+    if (!confirmed || !context.mounted) return;
+
+    final user = ref.read(authNotifierProvider).value ??
+        await ref.read(authNotifierProvider.future);
+
+    if (!context.mounted) return;
+
+    final userId = user?.id;
+    if (userId == null) {
+      SacSnackBar.show(context, 'honors.detail.work_mode_no_session'.tr(),
+          isError: true);
+      return;
+    }
+
+    final success = await ref
+        .read(honorCompletionModeActionsNotifierProvider.notifier)
+        .updateCompletionMode(
+          userId: userId,
+          honorId: honorId,
+          completionMode: mode,
+        );
+
+    if (!context.mounted) return;
+
+    SacSnackBar.show(
+      context,
+      success
+          ? 'honors.detail.work_mode_saved'.tr()
+          : 'honors.detail.work_mode_error'.tr(),
+      isError: !success,
+    );
+  }
+
+  Future<bool> _confirmCompletionModeSelection(
+    BuildContext context,
+    HonorCompletionMode mode,
+  ) async {
+    // Choosing a work mode is a positive step, so it uses the success action
+    // instead of the coral confirm button that reads as destructive.
+    final result = await SacDialog.present<bool>(
+      context,
+      builder: (dialogContext) => SacDialog(
+        title: 'honors.work_mode.confirm_title'.tr(),
+        content: '${_completionModeConfirmationMessageKey(mode).tr()}\n\n'
+            '${'honors.work_mode.change_note'.tr()}',
+        icon: HugeIcons.strokeRoundedCheckmarkCircle02,
+        iconColor: AppColors.success,
+        iconBackgroundColor: AppColors.success.withValues(alpha: 0.12),
+        actions: [
+          SacDialogAction(
+            label: tr('core.dialog.cancel'),
+            style: SacDialogActionStyle.cancel,
+            onPressed: () => Navigator.of(dialogContext).pop(false),
           ),
-
-          // ── Floating CTA ────────────────────────────────────────────
-          Positioned(
-            bottom: 0,
-            left: 0,
-            right: 0,
-            child: _BottomCtaBar(
-              honor: honor,
-              honorId: honorId,
-              userHonor: userHonor,
-              isEnrolled: isEnrolled,
-              categoryColor: categoryColor,
-              userHonorsLoading: userHonorsLoading,
-              enrollAsync: enrollAsync,
-            ),
+          SacDialogAction(
+            label: 'common.confirm'.tr(),
+            style: SacDialogActionStyle.success,
+            onPressed: () => Navigator.of(dialogContext).pop(true),
           ),
         ],
       ),
     );
+
+    return result ?? false;
   }
 }
 
-// ── Hero Section ───────────────────────────────────────────────────────────────
-
-class _HeroSection extends StatefulWidget {
+class _ResumeHonorWork extends StatefulWidget {
   final Honor honor;
-  final Color categoryColor;
-  final UserHonor? userHonor;
-  final int honorId;
-  final bool isEnrolled;
+  final UserHonor userHonor;
 
-  const _HeroSection({
+  const _ResumeHonorWork({
     required this.honor,
-    required this.categoryColor,
     required this.userHonor,
-    required this.honorId,
-    required this.isEnrolled,
   });
 
   @override
-  State<_HeroSection> createState() => _HeroSectionState();
+  State<_ResumeHonorWork> createState() => _ResumeHonorWorkState();
 }
 
-class _HeroSectionState extends State<_HeroSection>
-    with SingleTickerProviderStateMixin {
-  late AnimationController _controller;
-  late Animation<double> _badgeScale;
-  late Animation<double> _progressValue;
-
+class _ResumeHonorWorkState extends State<_ResumeHonorWork> {
   @override
   void initState() {
     super.initState();
-    _controller = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 600),
-    );
-
-    _badgeScale = CurvedAnimation(
-      parent: _controller,
-      curve: Curves.elasticOut,
-    );
-
-    _progressValue = CurvedAnimation(
-      parent: _controller,
-      curve: Curves.easeOutCubic,
-    );
-
-    // Delay slightly so the hero renders first
-    Future.delayed(const Duration(milliseconds: 80), () {
-      if (mounted) _controller.forward();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      openEnrolledHonorWork(
+        context,
+        widget.userHonor,
+        honorName: widget.honor.name,
+        extraHonor: widget.honor,
+        replace: true,
+      );
     });
   }
 
   @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Consumer(
-      builder: (context, ref, _) {
-        final progressStats = widget.isEnrolled
-            ? ref.watch(honorProgressStatsProvider(widget.honorId))
-            : null;
-        final progressPercent = progressStats?.percentage ?? 0.0;
-
-        return Container(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [
-                widget.categoryColor,
-                widget.categoryColor.withValues(alpha: 0.72),
-              ],
-            ),
-          ),
-          child: SafeArea(
-            bottom: false,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 48, 20, 20),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  // Badge with optional progress ring
-                  ScaleTransition(
-                    scale: _badgeScale,
-                    child: widget.isEnrolled
-                        ? _ProgressBadge(
-                            honor: widget.honor,
-                            categoryColor: widget.categoryColor,
-                            progressValue: _progressValue,
-                            progressPercent: progressPercent,
-                          )
-                        : _SimpleBadge(honor: widget.honor),
-                  ),
-
-                  const SizedBox(height: 16),
-
-                  // Honor name
-                  Text(
-                    widget.honor.name,
-                    textAlign: TextAlign.center,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 24,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -0.5,
-                      height: 1.2,
-                    ),
-                  ),
-
-                  const SizedBox(height: 10),
-
-                  if (widget.isEnrolled && progressStats != null) ...[
-                    // Progress summary text
-                    Text(
-                      'honors.detail.progress_summary'.tr(namedArgs: {
-                        'completed': '${progressStats.completed}',
-                        'total': '${progressStats.total}',
-                      }),
-                      style: TextStyle(
-                        color: Colors.white.withValues(alpha: 0.85),
-                        fontSize: 13,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    // Thin progress bar
-                    AnimatedBuilder(
-                      animation: _progressValue,
-                      builder: (context, _) {
-                        return ClipRRect(
-                          borderRadius: BorderRadius.circular(4),
-                          child: LinearProgressIndicator(
-                            value: _progressValue.value * progressPercent,
-                            minHeight: 4,
-                            backgroundColor:
-                                Colors.white.withValues(alpha: 0.25),
-                            valueColor: const AlwaysStoppedAnimation<Color>(
-                              Colors.white,
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-                  ] else ...[
-                    // Skill level + approval pills
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 6,
-                      alignment: WrapAlignment.center,
-                      children: [
-                        if (widget.honor.skillLevel != null)
-                          _FrostedPill(
-                              label: _skillLevelLabel(widget.honor.skillLevel)),
-                        _FrostedPill(
-                            label: _approvalLabel(widget.honor.approval)),
-                      ],
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ),
-        );
-      },
-    );
-  }
-}
-
-class _SimpleBadge extends StatelessWidget {
-  final Honor honor;
-
-  const _SimpleBadge({required this.honor});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 110,
-      height: 110,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.18),
-            blurRadius: 16,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: ClipOval(
-        child: _BadgeImage(honor: honor),
-      ),
-    );
-  }
-}
-
-class _ProgressBadge extends StatelessWidget {
-  final Honor honor;
-  final Color categoryColor;
-  final Animation<double> progressValue;
-  final double progressPercent;
-
-  const _ProgressBadge({
-    required this.honor,
-    required this.categoryColor,
-    required this.progressValue,
-    required this.progressPercent,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 130,
-      height: 130,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.15),
-            blurRadius: 12,
-            offset: const Offset(0, 3),
-          ),
-        ],
-      ),
-      child: ClipOval(
-        child: _BadgeImage(honor: honor),
-      ),
-    );
-  }
-}
-
-class _BadgeImage extends StatelessWidget {
-  final Honor honor;
-
-  const _BadgeImage({required this.honor});
-
-  @override
-  Widget build(BuildContext context) {
-    if (honor.imageUrl != null && honor.imageUrl!.isNotEmpty) {
-      return CachedNetworkImage(
-        imageUrl: honor.imageUrl!,
-        fit: BoxFit.contain,
-        memCacheWidth: 390,
-        memCacheHeight: 390,
-        errorWidget: (_, __, ___) => HugeIcon(
-          icon: HugeIcons.strokeRoundedAward01,
-          size: 36,
-          color: AppColors.lightText,
-        ),
-      );
-    }
-    return HugeIcon(
-      icon: HugeIcons.strokeRoundedAward01,
-      size: 36,
-      color: AppColors.lightText,
-    );
-  }
-}
-
-class _FrostedPill extends StatelessWidget {
-  final String label;
-
-  const _FrostedPill({required this.label});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.20),
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Text(
-        label,
-        style: const TextStyle(
-          color: Colors.white,
-          fontSize: 11,
-          fontWeight: FontWeight.w700,
-          letterSpacing: 0.3,
-        ),
-      ),
-    );
-  }
-}
-
-class _StatusBadgePill extends StatelessWidget {
-  final String status;
-
-  const _StatusBadgePill({required this.status});
-
-  Color _bgColor() {
-    switch (status) {
-      case 'validado':
-        return AppColors.success;
-      case 'enviado':
-        return AppColors.accent;
-      case 'rechazado':
-        return AppColors.error;
-      default:
-        return Colors.white.withValues(alpha: 0.25);
-    }
-  }
-
-  String _label() {
-    switch (status) {
-      case 'validado':
-        return 'honors.detail.status_validated'.tr();
-      case 'enviado':
-        return 'honors.detail.status_sent'.tr();
-      case 'en_progreso':
-        return 'honors.detail.status_in_progress'.tr();
-      case 'rechazado':
-        return 'honors.detail.status_rejected'.tr();
-      default:
-        return 'honors.detail.status_enrolled'.tr();
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      decoration: BoxDecoration(
-        color: _bgColor(),
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Text(
-        _label(),
-        style: const TextStyle(
-          color: Colors.white,
-          fontSize: 11,
-          fontWeight: FontWeight.w700,
-          letterSpacing: 0.5,
-        ),
-      ),
-    );
-  }
-}
-
-// ── Staggered Cards Body ───────────────────────────────────────────────────────
-
-class _StaggeredCards extends StatefulWidget {
-  final Honor honor;
-  final int honorId;
-  final Color categoryColor;
-  final UserHonor? userHonor;
-  final bool isEnrolled;
-  final bool userHonorsLoading;
-  final AsyncValue<UserHonor?> enrollAsync;
-
-  const _StaggeredCards({
-    required this.honor,
-    required this.honorId,
-    required this.categoryColor,
-    required this.userHonor,
-    required this.isEnrolled,
-    required this.userHonorsLoading,
-    required this.enrollAsync,
-  });
-
-  @override
-  State<_StaggeredCards> createState() => _StaggeredCardsState();
-}
-
-class _StaggeredCardsState extends State<_StaggeredCards>
-    with TickerProviderStateMixin {
-  late List<AnimationController> _controllers;
-  late List<Animation<double>> _fadeAnims;
-  late List<Animation<Offset>> _slideAnims;
-
-  @override
-  void initState() {
-    super.initState();
-    // 4 cards max
-    const count = 4;
-    _controllers = List.generate(
-      count,
-      (i) => AnimationController(
-        vsync: this,
-        duration: const Duration(milliseconds: 350),
-      ),
-    );
-    _fadeAnims = _controllers
-        .map((c) => Tween<double>(begin: 0, end: 1).animate(
-              CurvedAnimation(parent: c, curve: Curves.easeOut),
-            ))
-        .toList();
-    _slideAnims = _controllers
-        .map((c) => Tween<Offset>(
-              begin: const Offset(0, 0.08),
-              end: Offset.zero,
-            ).animate(CurvedAnimation(parent: c, curve: Curves.easeOut)))
-        .toList();
-
-    // Stagger cards with 100ms delay each
-    for (var i = 0; i < count; i++) {
-      Future.delayed(Duration(milliseconds: 150 + i * 100), () {
-        if (mounted) _controllers[i].forward();
-      });
-    }
-  }
-
-  @override
-  void dispose() {
-    for (final c in _controllers) {
-      c.dispose();
-    }
-    super.dispose();
-  }
-
-  Widget _animated(int index, Widget child) {
-    final idx = index.clamp(0, _controllers.length - 1);
-    return FadeTransition(
-      opacity: _fadeAnims[idx],
-      child: SlideTransition(position: _slideAnims[idx], child: child),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    if (widget.isEnrolled) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const SizedBox(height: _kSectionGap),
-
-          // Quick stats row
-          _animated(
-            0,
-            _QuickStatsRow(
-              honorId: widget.honorId,
-              userHonor: widget.userHonor!,
-              categoryColor: widget.categoryColor,
-            ),
-          ),
-          const SizedBox(height: _kSectionGap),
-
-          // Requirements preview
-          _animated(
-            1,
-            _RequirementsPreviewCard(
-              honorId: widget.honorId,
-              userHonorId: widget.userHonor!.id,
-              honorName: widget.honor.name,
-              categoryColor: widget.categoryColor,
-            ),
-          ),
-          const SizedBox(height: _kSectionGap),
-
-          // Evidence section
-          _animated(
-            2,
-            _EvidenceSection(
-              userHonor: widget.userHonor!,
-              honorId: widget.honorId,
-              categoryColor: widget.categoryColor,
-            ),
-          ),
-
-          // Material download (if available)
-          if (widget.honor.materialUrl != null &&
-              widget.honor.materialUrl!.isNotEmpty) ...[
-            const SizedBox(height: _kSectionGap),
-            _animated(
-              3,
-              _MaterialDownloadCard(
-                materialUrl: widget.honor.materialUrl!,
-                categoryColor: widget.categoryColor,
-              ),
-            ),
-            const SizedBox(height: 30),
-          ],
-
-          // Bottom padding for CTA
-          const SizedBox(height: 100),
-        ],
-      );
-    }
-
-    // NOT ENROLLED state
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const SizedBox(height: _kSectionGap),
-        _animated(
-          0,
-          _JourneyPreviewCard(
-            honor: widget.honor,
-            honorId: widget.honorId,
-            categoryColor: widget.categoryColor,
-          ),
-        ),
-        if (widget.honor.description != null &&
-            widget.honor.description!.isNotEmpty) ...[
-          const SizedBox(height: 16),
-          _animated(
-            1,
-            _DescriptionSection(description: widget.honor.description),
-          ),
-        ],
-        const SizedBox(height: 16),
-        _animated(
-          2,
-          _JourneyStepperPath(categoryColor: widget.categoryColor),
-        ),
-        const SizedBox(height: 120),
-      ],
-    );
-  }
-}
-
-// ── Journey Preview Card (NOT ENROLLED) ───────────────────────────────────────
-
-class _JourneyPreviewCard extends ConsumerWidget {
-  final Honor honor;
-  final int honorId;
-  final Color categoryColor;
-
-  const _JourneyPreviewCard({
-    required this.honor,
-    required this.honorId,
-    required this.categoryColor,
-  });
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final requirementsAsync = ref.watch(honorRequirementsProvider(honorId));
-    final requirementsCount = requirementsAsync.maybeWhen(
-      data: (reqs) => reqs.length,
-      orElse: () => null,
-    );
-
-    return _ShadowCard(
-      child: Column(
-        children: [
-          _PreviewRow(
-            icon: HugeIcons.strokeRoundedTaskEdit01,
-            iconColor: categoryColor,
-            label: requirementsCount != null
-                ? 'honors.detail.requirements_count'
-                    .tr(namedArgs: {'count': '$requirementsCount'})
-                : 'honors.detail.requirements_loading'.tr(),
-          ),
-          _CardDivider(),
-          _PreviewRow(
-            icon: HugeIcons.strokeRoundedStar,
-            iconColor: categoryColor,
-            label: honor.skillLevel != null
-                ? 'honors.detail.skill_level_with'.tr(
-                    namedArgs: {'level': _skillLevelLabel(honor.skillLevel)})
-                : 'honors.detail.skill_level_general'.tr(),
-          ),
-          if (honor.materialUrl != null && honor.materialUrl!.isNotEmpty) ...[
-            _CardDivider(),
-            _PreviewRow(
-              icon: HugeIcons.strokeRoundedPdf01,
-              iconColor: categoryColor,
-              label: 'honors.detail.material_available'.tr(),
-              trailing: Icon(
-                Icons.download_rounded,
-                size: 16,
-                color: categoryColor,
-              ),
-            ),
-          ],
-          const SizedBox(width: 300),
-        ],
-      ),
-    );
-  }
-}
-
-class _PreviewRow extends StatelessWidget {
-  final HugeIconData icon;
-  final Color iconColor;
-  final String label;
-  final Widget? trailing;
-
-  const _PreviewRow({
-    required this.icon,
-    required this.iconColor,
-    required this.label,
-    this.trailing,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      child: Row(
-        children: [
-          Container(
-            width: 32,
-            height: 32,
-            decoration: BoxDecoration(
-              color: iconColor.withValues(alpha: 0.10),
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: HugeIcon(icon: icon, size: 16, color: iconColor),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              label,
-              style: TextStyle(
-                color: context.sac.text,
-                fontSize: 14,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-          ),
-          if (trailing != null) trailing!,
-        ],
-      ),
-    );
-  }
-}
-
-class _CardDivider extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      height: 1,
-      margin: const EdgeInsets.symmetric(horizontal: 16),
-      color: context.sac.border,
-    );
-  }
-}
-
-// ── Description Section ───────────────────────────────────────────────────────
-
-class _DescriptionSection extends StatefulWidget {
-  final String? description;
-
-  const _DescriptionSection({required this.description});
-
-  @override
-  State<_DescriptionSection> createState() => _DescriptionSectionState();
-}
-
-class _DescriptionSectionState extends State<_DescriptionSection> {
-  bool _expanded = false;
-
-  @override
-  Widget build(BuildContext context) {
-    if (widget.description == null || widget.description!.isEmpty) {
-      return const SizedBox.shrink();
-    }
-
-    return _ShadowCard(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'honors.detail.description_label'.tr(),
-              style: TextStyle(
-                color: context.sac.text,
-                fontSize: 16,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            const SizedBox(height: 8),
-            AnimatedCrossFade(
-              duration: const Duration(milliseconds: 250),
-              crossFadeState: _expanded
-                  ? CrossFadeState.showSecond
-                  : CrossFadeState.showFirst,
-              firstChild: Text(
-                widget.description!,
-                maxLines: 4,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: context.sac.textSecondary,
-                  fontSize: 14,
-                  height: 1.6,
-                ),
-              ),
-              secondChild: Text(
-                widget.description!,
-                style: TextStyle(
-                  color: context.sac.textSecondary,
-                  fontSize: 14,
-                  height: 1.6,
-                ),
-              ),
-            ),
-            const SizedBox(height: 8),
-            GestureDetector(
-              onTap: () => setState(() => _expanded = !_expanded),
-              child: Text(
-                _expanded
-                    ? 'honors.detail.see_less'.tr()
-                    : 'honors.detail.see_more'.tr(),
-                style: TextStyle(
-                  color: AppColors.info,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-// ── Journey Stepper Path (NOT ENROLLED — ¿Cómo funciona?) ────────────────────
-
-class _JourneyStepperPath extends StatelessWidget {
-  final Color categoryColor;
-
-  const _JourneyStepperPath({required this.categoryColor});
-
-  @override
-  Widget build(BuildContext context) {
-    final steps = [
-      (
-        title: 'honors.detail.step1_title'.tr(),
-        subtitle: 'honors.detail.step1_subtitle'.tr(),
-      ),
-      (
-        title: 'honors.detail.step2_title'.tr(),
-        subtitle: 'honors.detail.step2_subtitle'.tr(),
-      ),
-      (
-        title: 'honors.detail.step3_title'.tr(),
-        subtitle: 'honors.detail.step3_subtitle'.tr(),
-      ),
-      (
-        title: 'honors.detail.step4_title'.tr(),
-        subtitle: 'honors.detail.step4_subtitle'.tr(),
-      ),
-    ];
-
-    return _ShadowCard(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'honors.detail.how_it_works'.tr(),
-              style: TextStyle(
-                color: context.sac.text,
-                fontSize: 16,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            const SizedBox(height: 16),
-            ...steps.asMap().entries.map((entry) {
-              final i = entry.key;
-              final step = entry.value;
-              final isLast = i == steps.length - 1;
-              return _StepItem(
-                index: i,
-                title: step.title,
-                subtitle: step.subtitle,
-                categoryColor: categoryColor,
-                isLast: isLast,
-              );
-            }),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _StepItem extends StatelessWidget {
-  final int index;
-  final String title;
-  final String subtitle;
-  final Color categoryColor;
-  final bool isLast;
-
-  const _StepItem({
-    required this.index,
-    required this.title,
-    required this.subtitle,
-    required this.categoryColor,
-    required this.isLast,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return IntrinsicHeight(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Number + dotted connector
-          SizedBox(
-            width: 32,
-            child: Column(
-              children: [
-                // Numbered circle
-                Container(
-                  width: 28,
-                  height: 28,
-                  decoration: BoxDecoration(
-                    color: categoryColor,
-                    shape: BoxShape.circle,
-                  ),
-                  alignment: Alignment.center,
-                  child: Text(
-                    '${index + 1}',
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ),
-                // Dotted line connector
-                if (!isLast)
-                  Expanded(
-                    child: Container(
-                      width: 2,
-                      margin: const EdgeInsets.symmetric(vertical: 4),
-                      child: CustomPaint(
-                        painter: _DottedLinePainter(
-                            color: categoryColor.withValues(alpha: 0.35)),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 12),
-          // Text content
-          Expanded(
-            child: Padding(
-              padding: EdgeInsets.only(bottom: isLast ? 0 : 20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const SizedBox(height: 4),
-                  Text(
-                    title,
-                    style: TextStyle(
-                      color: context.sac.text,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    subtitle,
-                    style: TextStyle(
-                      color: context.sac.textSecondary,
-                      fontSize: 12,
-                      height: 1.5,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _DottedLinePainter extends CustomPainter {
-  final Color color;
-
-  const _DottedLinePainter({required this.color});
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = color
-      ..strokeWidth = 2
-      ..style = PaintingStyle.stroke;
-
-    const dotHeight = 4.0;
-    const gapHeight = 4.0;
-    double y = 0;
-    while (y < size.height) {
-      canvas.drawLine(
-          Offset(0, y), Offset(0, math.min(y + dotHeight, size.height)), paint);
-      y += dotHeight + gapHeight;
-    }
-  }
-
-  @override
-  bool shouldRepaint(_DottedLinePainter old) => old.color != color;
-}
-
-// ── Quick Stats Row (ENROLLED) ────────────────────────────────────────────────
-
-class _QuickStatsRow extends ConsumerWidget {
-  final int honorId;
-  final UserHonor userHonor;
-  final Color categoryColor;
-
-  const _QuickStatsRow({
-    required this.honorId,
-    required this.userHonor,
-    required this.categoryColor,
-  });
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final stats = ref.watch(honorProgressStatsProvider(honorId));
-    final remaining = (stats.total - stats.completed).clamp(0, stats.total);
-
-    return Row(
-      children: [
-        Expanded(
-          child: _StatMiniCard(
-            value: '${stats.completed}',
-            label: 'honors.detail.stat_completed'.tr(),
-            categoryColor: categoryColor,
-          ),
-        ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: _StatMiniCard(
-            value: '$remaining',
-            label: 'honors.detail.stat_pending'.tr(),
-            categoryColor: categoryColor,
-          ),
-        ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: _StatMiniCard(
-            value: '${userHonor.evidenceCount}',
-            label: 'honors.detail.stat_evidences'.tr(),
-            categoryColor: categoryColor,
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _StatMiniCard extends StatelessWidget {
-  final String value;
-  final String label;
-  final Color categoryColor;
-
-  const _StatMiniCard({
-    required this.value,
-    required this.label,
-    required this.categoryColor,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 8),
-      decoration: BoxDecoration(
-        color: categoryColor.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: categoryColor.withValues(alpha: 0.15),
-          width: 1,
-        ),
-      ),
-      child: Column(
-        children: [
-          Text(
-            value,
-            style: TextStyle(
-              color: categoryColor,
-              fontSize: 28,
-              fontWeight: FontWeight.w800,
-              height: 1,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            label,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              color: context.sac.textTertiary,
-              fontSize: 11,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// ── Requirements Preview Card (ENROLLED) ─────────────────────────────────────
-
-class _RequirementsPreviewCard extends ConsumerWidget {
-  final int honorId;
-  final int userHonorId;
-  final String honorName;
-  final Color categoryColor;
-
-  const _RequirementsPreviewCard({
-    required this.honorId,
-    required this.userHonorId,
-    required this.honorName,
-    required this.categoryColor,
-  });
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final progressAsync = ref.watch(userHonorProgressProvider(honorId));
-
-    return progressAsync.when(
-      data: (progressList) {
-        // Show first 4 requirements
-        final preview = progressList.take(4).toList();
-        final remaining = (progressList.length - preview.length)
-            .clamp(0, progressList.length);
-
-        return _ShadowCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
-                child: Row(
-                  children: [
-                    HugeIcon(
-                      icon: HugeIcons.strokeRoundedTaskEdit01,
-                      size: 18,
-                      color: categoryColor,
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        'honors.detail.requirements_label'.tr(),
-                        style: TextStyle(
-                          color: context.sac.text,
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              _CardDivider(),
-              ...preview.map((req) => _RequirementPreviewItem(
-                    requirement: req,
-                    categoryColor: categoryColor,
-                  )),
-              if (remaining > 0)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                  child: Text(
-                    'honors.detail.more_requirements'
-                        .tr(namedArgs: {'count': '$remaining'}),
-                    style: TextStyle(
-                      color: context.sac.textTertiary,
-                      fontSize: 12,
-                    ),
-                  ),
-                ),
-              Padding(
-                padding: const EdgeInsets.all(16),
-                child: GestureDetector(
-                  onTap: () {
-                    HapticFeedback.lightImpact();
-                    context.push(
-                      RouteNames.honorRequirementsPath(
-                        honorId.toString(),
-                        userHonorId.toString(),
-                        honorName,
-                      ),
-                    );
-                  },
-                  child: Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                    decoration: BoxDecoration(
-                      border: Border.all(color: categoryColor, width: 1.5),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text(
-                          'honors.detail.complete_requirements'.tr(),
-                          style: TextStyle(
-                            color: categoryColor,
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                        Icon(
-                          Icons.arrow_forward_rounded,
-                          size: 16,
-                          color: categoryColor,
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        );
-      },
-      loading: () => _ShadowCard(
-        child: Container(
-          height: 140,
-          alignment: Alignment.center,
-          child: CircularProgressIndicator(
-            strokeWidth: 2,
-            color: categoryColor,
-          ),
-        ),
-      ),
-      error: (_, __) => const SizedBox.shrink(),
-    );
-  }
-}
-
-class _RequirementPreviewItem extends StatelessWidget {
-  final UserHonorRequirementProgress requirement;
-  final Color categoryColor;
-
-  const _RequirementPreviewItem({
-    required this.requirement,
-    required this.categoryColor,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final bool completed = requirement.completed;
-    final String text = requirement.text;
-    final int number = requirement.requirementNumber;
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Check icon
-          Container(
-            width: 22,
-            height: 22,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: completed
-                  ? AppColors.success.withValues(alpha: 0.12)
-                  : context.sac.surfaceVariant,
-              border: Border.all(
-                color: completed ? AppColors.success : context.sac.border,
-                width: 1.5,
-              ),
-            ),
-            child: completed
-                ? const Icon(
-                    Icons.check_rounded,
-                    size: 13,
-                    color: AppColors.success,
-                  )
-                : null,
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              '$number. $text',
-              style: TextStyle(
-                color: completed ? context.sac.textTertiary : context.sac.text,
-                fontSize: 13,
-                height: 1.5,
-                decoration: completed ? TextDecoration.lineThrough : null,
-                decorationColor: context.sac.textTertiary,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// ── Evidence Section (ENROLLED) ───────────────────────────────────────────────
-
-class _EvidenceSection extends StatelessWidget {
-  final UserHonor userHonor;
-  final int honorId;
-  final Color categoryColor;
-
-  const _EvidenceSection({
-    required this.userHonor,
-    required this.honorId,
-    required this.categoryColor,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return _ShadowCard(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                HugeIcon(
-                  icon: HugeIcons.strokeRoundedImage01,
-                  size: 18,
-                  color: categoryColor,
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  userHonor.evidenceCount > 0
-                      ? 'honors.detail.evidence_count'.tr(
-                          namedArgs: {'count': '${userHonor.evidenceCount}'})
-                      : 'honors.detail.evidence_empty'.tr(),
-                  style: TextStyle(
-                    color: context.sac.text,
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ],
-            ),
-
-            // Thumbnail row
-            if (userHonor.images.isNotEmpty) ...[
-              const SizedBox(height: 12),
-              SizedBox(
-                height: 56,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  itemCount: userHonor.images.length,
-                  separatorBuilder: (_, __) => const SizedBox(width: 8),
-                  itemBuilder: (context, index) {
-                    return ClipRRect(
-                      borderRadius: BorderRadius.circular(8),
-                      child: CachedNetworkImage(
-                        imageUrl: userHonor.images[index],
-                        width: 56,
-                        height: 56,
-                        fit: BoxFit.cover,
-                        memCacheWidth: 168,
-                        memCacheHeight: 168,
-                        errorWidget: (_, __, ___) => Container(
-                          width: 56,
-                          height: 56,
-                          color: context.sac.border,
-                          child: Icon(
-                            Icons.broken_image_rounded,
-                            size: 20,
-                            color: context.sac.textTertiary,
-                          ),
-                        ),
-                      ),
-                    );
-                  },
-                ),
-              ),
-            ],
-
-            const SizedBox(height: 14),
-
-            // Evidence button
-            GestureDetector(
-              onTap: () {
-                HapticFeedback.lightImpact();
-                context.push(
-                  RouteNames.honorEvidencePath(
-                    honorId.toString(),
-                    userHonor.id.toString(),
-                  ),
-                );
-              },
-              child: Container(
-                width: double.infinity,
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                decoration: BoxDecoration(
-                  border: Border.all(color: categoryColor, width: 1.5),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(
-                      'honors.detail.upload_evidence'.tr(),
-                      style: TextStyle(
-                        color: categoryColor,
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    Icon(
-                      Icons.arrow_forward_rounded,
-                      size: 16,
-                      color: categoryColor,
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-// ── Material Download Card ────────────────────────────────────────────────────
-
-class _MaterialDownloadCard extends StatefulWidget {
-  final String materialUrl;
-  final Color categoryColor;
-
-  const _MaterialDownloadCard({
-    required this.materialUrl,
-    required this.categoryColor,
-  });
-
-  @override
-  State<_MaterialDownloadCard> createState() => _MaterialDownloadCardState();
-}
-
-class _MaterialDownloadCardState extends State<_MaterialDownloadCard> {
-  bool _isLaunching = false;
-
-  Future<void> _openMaterial() async {
-    if (_isLaunching) return;
-    setState(() => _isLaunching = true);
-
-    try {
-      final uri = Uri.tryParse(widget.materialUrl);
-      if (uri == null || !['http', 'https'].contains(uri.scheme)) {
-        _showError('honors.detail.material_error'.tr());
-        return;
-      }
-      final canLaunch = await canLaunchUrl(uri);
-      if (canLaunch) {
-        await launchUrl(uri, mode: LaunchMode.externalApplication);
-      } else {
-        _showError('honors.detail.material_error'.tr());
-      }
-    } catch (_) {
-      _showError('honors.detail.material_pdf_error'.tr());
-    } finally {
-      if (mounted) setState(() => _isLaunching = false);
-    }
-  }
-
-  void _showError(String msg) {
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(msg),
-        backgroundColor: AppColors.primary,
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return _ShadowCard(
-      child: GestureDetector(
-        onTap: _openMaterial,
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Row(
-            children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: widget.categoryColor.withValues(alpha: 0.10),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: HugeIcon(
-                  icon: HugeIcons.strokeRoundedPdf01,
-                  size: 20,
-                  color: widget.categoryColor,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'honors.detail.study_material'.tr(),
-                      style: TextStyle(
-                        color: context.sac.text,
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      'honors.detail.material_subtitle'.tr(),
-                      style: TextStyle(
-                        color: context.sac.textTertiary,
-                        fontSize: 12,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              if (_isLaunching)
-                SizedBox(
-                  width: 20,
-                  height: 20,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: widget.categoryColor,
-                  ),
-                )
-              else
-                Icon(
-                  Icons.download_rounded,
-                  color: widget.categoryColor,
-                  size: 20,
-                ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-// ── Bottom CTA Bar ────────────────────────────────────────────────────────────
-
-class _BottomCtaBar extends ConsumerWidget {
-  final Honor honor;
-  final int honorId;
-  final UserHonor? userHonor;
-  final bool isEnrolled;
-  final Color categoryColor;
-  final bool userHonorsLoading;
-  final AsyncValue<UserHonor?> enrollAsync;
-
-  const _BottomCtaBar({
-    required this.honor,
-    required this.honorId,
-    required this.userHonor,
-    required this.isEnrolled,
-    required this.categoryColor,
-    required this.userHonorsLoading,
-    required this.enrollAsync,
-  });
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    return Container(
-      decoration: BoxDecoration(
-        color: context.sac.surface,
-        boxShadow: [
-          BoxShadow(
-            color: context.sac.shadow,
-            blurRadius: 16,
-            offset: const Offset(0, -4),
-          ),
-        ],
-      ),
-      child: SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
-          child: isEnrolled
-              ? _EnrolledCtaButton(
-                  userHonor: userHonor!,
-                  honor: honor,
-                  categoryColor: categoryColor,
-                )
-              : userHonorsLoading
-                  ? _LoadingCtaButton(categoryColor: categoryColor)
-                  : enrollAsync.when(
-                      data: (enrolled) {
-                        if (enrolled != null) return const SizedBox.shrink();
-                        return _EnrollCtaButton(
-                          honorId: honorId,
-                          categoryColor: categoryColor,
-                        );
-                      },
-                      loading: () =>
-                          _LoadingCtaButton(categoryColor: categoryColor),
-                      error: (err, _) => Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Container(
-                            width: double.infinity,
-                            padding: const EdgeInsets.all(10),
-                            margin: const EdgeInsets.only(bottom: 8),
-                            decoration: BoxDecoration(
-                              color: AppColors.errorLight,
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            child: Text(
-                              err.toString().replaceAll('Exception: ', ''),
-                              style: const TextStyle(
-                                color: AppColors.errorDark,
-                                fontSize: 12,
-                              ),
-                            ),
-                          ),
-                          _EnrollCtaButton(
-                            honorId: honorId,
-                            categoryColor: categoryColor,
-                          ),
-                        ],
-                      ),
-                    ),
-        ),
-      ),
-    );
-  }
-}
-
-// ── Enroll CTA Button ─────────────────────────────────────────────────────────
-
-class _EnrollCtaButton extends ConsumerStatefulWidget {
-  final int honorId;
-  final Color categoryColor;
-
-  const _EnrollCtaButton({
-    required this.honorId,
-    required this.categoryColor,
-  });
-
-  @override
-  ConsumerState<_EnrollCtaButton> createState() => _EnrollCtaButtonState();
-}
-
-class _EnrollCtaButtonState extends ConsumerState<_EnrollCtaButton>
-    with SingleTickerProviderStateMixin {
-  late AnimationController _pressController;
-  late Animation<double> _pressScale;
-
-  @override
-  void initState() {
-    super.initState();
-    _pressController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 150),
-      lowerBound: 0.97,
-      upperBound: 1.0,
-      value: 1.0,
-    );
-    _pressScale = _pressController;
-  }
-
-  @override
-  void dispose() {
-    _pressController.dispose();
-    super.dispose();
-  }
-
-  Future<void> _onTap() async {
-    await _pressController.reverse();
-    await _pressController.forward();
-    HapticFeedback.mediumImpact();
-
-    final authState = ref.read(authNotifierProvider);
-    final userId = authState.value?.id;
-    if (userId == null) return;
-
-    await ref
-        .read(honorEnrollmentNotifierProvider.notifier)
-        .enrollInHonor(userId, widget.honorId);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return ScaleTransition(
-      scale: _pressScale,
-      child: GestureDetector(
-        onTap: _onTap,
-        child: Container(
-          width: double.infinity,
-          height: 48,
-          decoration: BoxDecoration(
-            color: widget.categoryColor,
-            borderRadius: BorderRadius.circular(14),
-            boxShadow: [
-              BoxShadow(
-                color: widget.categoryColor.withValues(alpha: 0.30),
-                blurRadius: 12,
-                offset: const Offset(0, 4),
-              ),
-            ],
-          ),
-          alignment: Alignment.center,
-          child: Text(
-            'honors.detail.enroll_cta'.tr(),
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 16,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 0.2,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-// ── Loading CTA Button ────────────────────────────────────────────────────────
-
-class _LoadingCtaButton extends StatelessWidget {
-  final Color categoryColor;
-
-  const _LoadingCtaButton({required this.categoryColor});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      height: 48,
-      decoration: BoxDecoration(
-        color: categoryColor.withValues(alpha: 0.60),
-        borderRadius: BorderRadius.circular(14),
-      ),
-      alignment: Alignment.center,
-      child: const SizedBox(
-        width: 22,
-        height: 22,
-        child: CircularProgressIndicator(
-          color: Colors.white,
-          strokeWidth: 2.5,
-        ),
-      ),
-    );
-  }
-}
-
-// ── Enrolled CTA Button ───────────────────────────────────────────────────────
-
-class _EnrolledCtaButton extends StatelessWidget {
-  final UserHonor userHonor;
-  final Honor honor;
-  final Color categoryColor;
-
-  const _EnrolledCtaButton({
-    required this.userHonor,
-    required this.honor,
-    required this.categoryColor,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    // Under review — disabled
-    if (userHonor.isUnderReview) {
-      return Container(
-        width: double.infinity,
-        height: 48,
-        decoration: BoxDecoration(
-          color: AppColors.accent.withValues(alpha: 0.15),
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: AppColors.accent, width: 1.5),
-        ),
-        alignment: Alignment.center,
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const Icon(Icons.hourglass_top_rounded,
-                size: 16, color: AppColors.accent),
-            const SizedBox(width: 8),
-            Text(
-              'honors.detail.under_review_cta'.tr(),
-              style: const TextStyle(
-                color: AppColors.accent,
-                fontSize: 16,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ],
-        ),
-      );
-    }
-
-    // Approved — completed state
-    if (userHonor.isCompleted) {
-      return Container(
-        width: double.infinity,
-        height: 48,
-        decoration: BoxDecoration(
-          color: AppColors.success.withValues(alpha: 0.12),
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: AppColors.success, width: 1.5),
-        ),
-        alignment: Alignment.center,
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const Icon(Icons.check_circle_rounded,
-                size: 18, color: AppColors.success),
-            const SizedBox(width: 8),
-            Text(
-              'honors.detail.completed_cta'.tr(),
-              style: const TextStyle(
-                color: AppColors.success,
-                fontSize: 15,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ],
-        ),
-      );
-    }
-
-    // Can submit — show submit button (with evidence) or go to evidence (without)
-    final bool hasEvidence = userHonor.hasEvidence;
-    final label = hasEvidence
-        ? 'honors.detail.send_review_cta'.tr()
-        : 'honors.detail.my_progress_cta'.tr();
-
-    return GestureDetector(
-      onTap: () {
-        HapticFeedback.mediumImpact();
-        context.push(
-          RouteNames.honorEvidencePath(
-            honor.id.toString(),
-            userHonor.id.toString(),
-          ),
-        );
-      },
-      child: Container(
-        width: double.infinity,
-        height: 48,
-        decoration: BoxDecoration(
-          color: hasEvidence
-              ? categoryColor
-              : categoryColor.withValues(alpha: 0.55),
-          borderRadius: BorderRadius.circular(14),
-          boxShadow: hasEvidence
-              ? [
-                  BoxShadow(
-                    color: categoryColor.withValues(alpha: 0.30),
-                    blurRadius: 12,
-                    offset: const Offset(0, 4),
-                  ),
-                ]
-              : null,
-        ),
-        alignment: Alignment.center,
-        child: Text(
-          label,
-          style: const TextStyle(
-            color: Colors.white,
-            fontSize: 16,
-            fontWeight: FontWeight.w700,
-            letterSpacing: 0.2,
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-// ── Shadow Card ───────────────────────────────────────────────────────────────
-
-class _ShadowCard extends StatelessWidget {
-  final Widget child;
-
-  const _ShadowCard({required this.child});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      decoration: BoxDecoration(
-        color: context.sac.surface,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: context.sac.shadow,
-            blurRadius: 12,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: child,
-    );
-  }
+  Widget build(BuildContext context) => const _LoadingScaffold();
 }

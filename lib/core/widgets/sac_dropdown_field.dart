@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:sacdia_app/core/theme/sac_colors.dart';
 import 'package:sacdia_app/core/theme/app_theme.dart';
+import 'package:sacdia_app/core/utils/icon_helper.dart';
+import 'package:sacdia_app/core/widgets/fixed_input_icon_slot.dart';
+import 'package:sacdia_app/core/widgets/sac_pressable.dart';
 
 class SacDropdownField<T> extends StatefulWidget {
   final T? value;
@@ -12,7 +15,7 @@ class SacDropdownField<T> extends StatefulWidget {
   final String? Function(T?)? validator;
   final void Function(T?)? onChanged;
   final bool enabled;
-  final dynamic prefixIcon;
+  final HugeIconData? prefixIcon;
   final EdgeInsetsGeometry? margin;
   final AutovalidateMode autovalidateMode;
 
@@ -87,69 +90,71 @@ class _SacDropdownFieldState<T> extends State<SacDropdownField<T>> {
                   : null,
             ),
             clipBehavior: Clip.antiAlias,
-            child: DropdownButtonFormField<T>(
-              // Solo pasar el initialValue si existe exactamente un item con ese valor
-              initialValue: widget.value != null &&
-                      widget.items
-                              .where((item) => item.value == widget.value)
-                              .length ==
-                          1
-                  ? widget.value
-                  : null,
-              items: widget.items,
-              onChanged: widget.enabled
-                  ? (value) {
-                      _updateError(value);
-                      widget.onChanged?.call(value);
-                    }
-                  : null,
-              validator: widget.validator != null
-                  ? (value) {
-                      _updateError(value);
-                      return _errorMessage;
-                    }
-                  : null,
-              autovalidateMode: widget.autovalidateMode,
-              style: theme.textTheme.bodyMedium,
-              icon: Padding(
-                padding: const EdgeInsets.only(right: 12),
-                child: Icon(
-                  Icons.keyboard_arrow_down_rounded,
-                  color: context.sac.textSecondary,
-                  size: 22,
+            child: SacPressable(
+              listenOnly: true,
+              enabled: widget.enabled,
+              child: DropdownButtonFormField<T>(
+                enableFeedback: false,
+                // Solo pasar el initialValue si existe exactamente un item con ese valor
+                initialValue: widget.value != null &&
+                        widget.items
+                                .where((item) => item.value == widget.value)
+                                .length ==
+                            1
+                    ? widget.value
+                    : null,
+                items: widget.items,
+                onChanged: widget.enabled
+                    ? (value) {
+                        _updateError(value);
+                        widget.onChanged?.call(value);
+                      }
+                    : null,
+                validator: widget.validator != null
+                    ? (value) {
+                        _updateError(value);
+                        return _errorMessage;
+                      }
+                    : null,
+                autovalidateMode: widget.autovalidateMode,
+                style: theme.textTheme.bodyMedium,
+                icon: Padding(
+                  padding: const EdgeInsets.only(right: 12),
+                  child: HugeIcon(
+                    icon: HugeIcons.strokeRoundedArrowDown01,
+                    color: context.sac.textSecondary,
+                    size: 22,
+                  ),
                 ),
-              ),
-              isExpanded: true,
-              dropdownColor: context.sac.surface,
-              decoration: InputDecoration(
-                hintText: widget.hint,
-                helperText: widget.helperText,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(AppTheme.radiusSM),
-                  borderSide: BorderSide.none,
+                isExpanded: true,
+                dropdownColor: context.sac.surface,
+                decoration: InputDecoration(
+                  hintText: widget.hint,
+                  helperText: widget.helperText,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(AppTheme.radiusSM),
+                    borderSide: BorderSide.none,
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(AppTheme.radiusSM),
+                    borderSide: BorderSide.none,
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(AppTheme.radiusSM),
+                    borderSide: BorderSide.none,
+                  ),
+                  contentPadding:
+                      const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+                  hintStyle: TextStyle(color: context.sac.textTertiary),
+                  filled: true,
+                  fillColor: widget.enabled
+                      ? context.sac.surface
+                      : context.sac.surfaceVariant,
+                  prefixIcon: _buildPrefixIcon(),
+                  prefixIconConstraints: FixedInputIconSlot.constraints,
+                  // Ocultar error interno — se muestra debajo del contenedor
+                  errorStyle: const TextStyle(height: 0, fontSize: 0),
                 ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(AppTheme.radiusSM),
-                  borderSide: BorderSide.none,
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(AppTheme.radiusSM),
-                  borderSide: BorderSide.none,
-                ),
-                contentPadding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
-                hintStyle: TextStyle(color: context.sac.textTertiary),
-                filled: true,
-                fillColor: widget.enabled
-                    ? context.sac.surface
-                    : context.sac.surfaceVariant,
-                prefixIcon: _buildPrefixIcon(),
-                prefixIconConstraints: const BoxConstraints(
-                  minWidth: 40,
-                  minHeight: 0,
-                ),
-                // Ocultar error interno — se muestra debajo del contenedor
-                errorStyle: const TextStyle(height: 0, fontSize: 0),
               ),
             ),
           ),
@@ -162,7 +167,7 @@ class _SacDropdownFieldState<T> extends State<SacDropdownField<T>> {
                 _errorMessage!,
                 style: TextStyle(
                   color: theme.colorScheme.error,
-                  fontSize: 12,
+                  fontSize: SacFontSize.bodySmall,
                   fontWeight: FontWeight.w500,
                 ),
               ),
@@ -176,14 +181,9 @@ class _SacDropdownFieldState<T> extends State<SacDropdownField<T>> {
   Widget? _buildPrefixIcon() {
     if (widget.prefixIcon == null) return null;
 
-    return Padding(
-      padding: const EdgeInsets.only(left: 15, right: 8),
-      child: widget.prefixIcon is IconData
-          ? Icon(widget.prefixIcon, size: 20, color: context.sac.textSecondary)
-          : HugeIcon(
-              icon: widget.prefixIcon,
-              size: 20,
-              color: context.sac.textSecondary),
+    return FixedInputIconSlot(
+      icon: widget.prefixIcon!,
+      color: context.sac.textSecondary,
     );
   }
 }

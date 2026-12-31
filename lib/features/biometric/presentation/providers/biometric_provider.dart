@@ -19,17 +19,26 @@ final biometricRepositoryProvider = Provider<BiometricRepository>((ref) {
 /// Capability del dispositivo (hardware + enrolamiento).
 ///
 /// Es un [FutureProvider] porque la evaluación toca MethodChannels nativos.
-/// Idempotente: se puede refrescar con `ref.invalidate(biometricCapabilityProvider)`.
+/// Idempotente: se refresca con `ref.invalidate(biometricCapabilityProvider)`
+/// al abrir Seguridad y al volver de segundo plano (el usuario pudo enrolar o
+/// quitar huellas en Ajustes del sistema, R1-07). Sin `autoDispose` a propósito:
+/// es la capacidad del hardware (ver `nonAutoDisposeAllowlist`).
 final biometricCapabilityProvider =
     FutureProvider<BiometricCapability>((ref) async {
   final repo = ref.watch(biometricRepositoryProvider);
   return repo.getCapability();
 });
 
+/// Tiempo mínimo en segundo plano tras el cual la app vuelve a pedir la
+/// biometría al regresar al frente (R2-02). Por debajo de esto un cambio rápido
+/// de app no interrumpe al usuario.
+const Duration kBiometricRelockAfter = Duration(minutes: 5);
+
 /// Estado UI + persistencia del opt-in biométrico.
 ///
 /// Expone además [unlocked], una bandera EFÍMERA en memoria que:
 /// - nace en `false` en cada cold start (por diseño, revalidamos siempre),
+/// - vuelve a `false` al regresar de segundo plano tras [kBiometricRelockAfter],
 /// - se eleva a `true` cuando el usuario pasa el gate de [AppLockView],
 /// - no se persiste nunca.
 class BiometricState {
@@ -75,6 +84,36 @@ class BiometricNotifier extends Notifier<BiometricState> {
 
   BiometricRepository get _repo => ref.read(biometricRepositoryProvider);
 
+  /// Momento en que la app pasó a segundo plano (`paused`/`hidden`); `null`
+  /// si está en primer plano o el paso fue provocado por el propio prompt.
+  DateTime? _backgroundedAt;
+
+  /// `true` mientras el prompt biométrico del sistema está en pantalla.
+  /// `local_auth` hace que la app pase por `inactive`/`paused`: ese viaje no es
+  /// "salir de la app" y no debe volver a bloquearla.
+  bool _authenticating = false;
+
+  /// La app dejó el primer plano. Se conserva el primer instante (`hidden` y
+  /// `paused` llegan seguidos) y se ignora si el sistema pide biometría.
+  void onAppBackgrounded({DateTime? now}) {
+    if (_authenticating) return;
+    _backgroundedAt ??= now ?? DateTime.now();
+  }
+
+  /// La app volvió al frente. Bloquea de nuevo si la protección está activa,
+  /// la sesión estaba desbloqueada y pasó al menos [kBiometricRelockAfter].
+  /// Devuelve `true` si bloqueó.
+  bool onAppResumed({DateTime? now}) {
+    final since = _backgroundedAt;
+    _backgroundedAt = null;
+    if (since == null || _authenticating) return false;
+    if (!state.enabled || !state.unlocked) return false;
+    final elapsed = (now ?? DateTime.now()).difference(since);
+    if (elapsed < kBiometricRelockAfter) return false;
+    lock();
+    return true;
+  }
+
   /// Marca la sesión como desbloqueada (post-biometric-gate).
   /// Efímero — se resetea en cold start.
   void markUnlocked() {
@@ -103,7 +142,7 @@ class BiometricNotifier extends Notifier<BiometricState> {
     if (!capability.hasEnrolledBiometrics) {
       return BiometricEnableResult.noneEnrolled;
     }
-    final ok = await _repo.authenticate(reason: reason);
+    final ok = await _prompt(reason);
     if (!ok) {
       return BiometricEnableResult.authFailed;
     }
@@ -126,9 +165,22 @@ class BiometricNotifier extends Notifier<BiometricState> {
 
   /// Autenticación one-shot para app-lock o acciones sensibles.
   Future<bool> authenticate({required String reason}) async {
-    final ok = await _repo.authenticate(reason: reason);
+    final ok = await _prompt(reason);
     if (ok) markUnlocked();
     return ok;
+  }
+
+  /// Prompt nativo marcado como "autenticando" (ver [_authenticating]).
+  Future<bool> _prompt(String reason) async {
+    _authenticating = true;
+    _backgroundedAt = null;
+    try {
+      return await _repo.authenticate(reason: reason);
+    } finally {
+      _authenticating = false;
+      // El prompt pudo mandar la app a segundo plano: ese tiempo no cuenta.
+      _backgroundedAt = null;
+    }
   }
 }
 

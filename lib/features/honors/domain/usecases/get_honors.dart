@@ -1,6 +1,6 @@
 import 'package:dartz/dartz.dart';
-import 'package:dio/dio.dart';
 import '../../../../core/errors/failures.dart';
+import '../../../../core/usecases/cancellation_token.dart';
 import '../../../../core/usecases/usecase.dart';
 import '../entities/honor.dart';
 import '../repositories/honors_repository.dart';
@@ -13,11 +13,12 @@ class GetHonors implements UseCase<List<Honor>, GetHonorsParams> {
 
   @override
   Future<Either<Failure, List<Honor>>> call(GetHonorsParams params,
-      {CancelToken? cancelToken}) async {
+      {RequestCancelToken? cancelToken}) async {
     return await repository.getHonors(
       categoryId: params.categoryId,
       clubTypeId: params.clubTypeId,
       skillLevel: params.skillLevel,
+      search: params.search,
       cancelToken: cancelToken,
     );
   }
@@ -29,9 +30,13 @@ class GetHonorsParams {
   final int? clubTypeId;
   final int? skillLevel;
 
+  /// Name filter (2 to 60 characters); the API ignores anything shorter.
+  final String? search;
+
   const GetHonorsParams({
     this.categoryId,
     this.clubTypeId,
     this.skillLevel,
+    this.search,
   });
 }

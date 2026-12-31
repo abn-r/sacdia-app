@@ -1,12 +1,15 @@
 import 'package:dio/dio.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../core/providers/keep_alive_during.dart';
+import '../../../auth/domain/entities/user_entity.dart';
 import '../../../auth/presentation/providers/auth_providers.dart';
 import '../../../../providers/dio_provider.dart';
 import '../../data/datasources/certifications_remote_data_source.dart';
 import '../../data/repositories/certifications_repository_impl.dart';
 import '../../domain/entities/certification.dart';
 import '../../domain/entities/certification_detail.dart';
+import '../../domain/entities/certification_eligibility.dart';
 import '../../domain/entities/user_certification.dart';
 import '../../domain/entities/certification_progress.dart';
 import '../../domain/repositories/certifications_repository.dart';
@@ -43,7 +46,7 @@ final certificationsProvider =
   final result = await repository.getCertifications(cancelToken: cancelToken);
 
   return result.fold(
-    (failure) => throw Exception(failure.message),
+    (failure) => throw failure,
     (certifications) => certifications,
   );
 });
@@ -70,21 +73,29 @@ final certificationDetailProvider = FutureProvider.autoDispose
   );
 
   return result.fold(
-    (failure) => throw Exception(failure.message),
+    (failure) => throw failure,
     (detail) => detail,
   );
 });
 
+/// Usuario de la sesión y si el servidor le responde sus certificaciones. Al
+/// resto (adolescente, teléfono vinculado, tutor actuando...) le da 403, y ese
+/// 403 hace que la app vuelva a pedir `/auth/me`: por eso ni se pregunta.
+({String? userId, bool allowed}) _certificationSession(UserEntity? user) =>
+    (userId: user?.id, allowed: user?.isOwnAdultSession ?? false);
+
 /// Provider para las certificaciones en las que el usuario autenticado está inscrito.
 final userCertificationsProvider =
     FutureProvider.autoDispose<List<UserCertification>>((ref) async {
-  final userId = await ref.watch(
-    authNotifierProvider.selectAsync((user) => user?.id),
+  final session = await ref.watch(
+    authNotifierProvider.selectAsync(_certificationSession),
   );
+  final userId = session.userId;
 
   if (userId == null) {
     throw Exception(tr('errors.user_not_authenticated'));
   }
+  if (!session.allowed) return const [];
 
   final repository = ref.read(certificationsRepositoryProvider);
   final cancelToken = CancelToken();
@@ -95,7 +106,7 @@ final userCertificationsProvider =
   );
 
   return result.fold(
-    (failure) => throw Exception(failure.message),
+    (failure) => throw failure,
     (userCertifications) => userCertifications,
   );
 });
@@ -123,9 +134,81 @@ final certificationProgressProvider = FutureProvider.autoDispose
   );
 
   return result.fold(
-    (failure) => throw Exception(failure.message),
+    (failure) => throw failure,
     (progress) => progress,
   );
+});
+
+/// Elegibilidad de la persona para inscribirse en una certificación.
+///
+/// Family por [certificationId]. Sin caché entre pantallas: la pantalla de una
+/// certificación disponible siempre muestra lo que dice el servidor ahora.
+final certificationEligibilityProvider = FutureProvider.autoDispose
+    .family<CertificationEligibility, int>((ref, certificationId) async {
+  final userId = await ref.watch(
+    authNotifierProvider.selectAsync((user) => user?.id),
+  );
+  if (userId == null) {
+    throw Exception(tr('errors.user_not_authenticated'));
+  }
+
+  final cancelToken = CancelToken();
+  ref.onDispose(() => cancelToken.cancel());
+  final result =
+      await ref.read(certificationsRepositoryProvider).getEligibility(
+            userId,
+            certificationId,
+            cancelToken: cancelToken,
+          );
+  return result.fold(
+    (failure) => throw failure,
+    (eligibility) => eligibility,
+  );
+});
+
+/// ¿Debe verse la feature de certificaciones? Sí cuando la persona ya tiene
+/// una inscripción activa o es elegible para alguna certificación publicada.
+///
+/// Se calcula una vez por sesión (keepAlive) porque pide la elegibilidad de
+/// cada certificación del catálogo; Mis clases y el perfil la comparten. Un
+/// fallo de red NO es un «no»: si no hay ninguna elegible y alguna consulta
+/// falló, el provider queda en error (la UI lo oculta) y se reintenta al
+/// refrescar en lugar de recordar un falso negativo toda la sesión.
+final certificationsAccessProvider =
+    FutureProvider.autoDispose<bool>((ref) async {
+  ref.keepAlive();
+  final session = await ref.watch(
+    authNotifierProvider.selectAsync(_certificationSession),
+  );
+  final userId = session.userId;
+  if (userId == null || !session.allowed) return false;
+
+  try {
+    final enrollments = await ref.watch(userCertificationsProvider.future);
+    if (enrollments.any((e) => e.isEnrolled)) return true;
+  } catch (_) {
+    // Sin inscripciones legibles: se decide por la elegibilidad.
+  }
+
+  final catalog = await ref.watch(certificationsProvider.future);
+  final published = catalog.where((c) => c.active).toList();
+  if (published.isEmpty) return false;
+
+  final repository = ref.read(certificationsRepositoryProvider);
+  final results = await Future.wait([
+    for (final c in published)
+      repository.getEligibility(userId, c.certificationId),
+  ]);
+  var anyFailed = false;
+  for (final result in results) {
+    final eligible = result.fold<bool?>((_) => null, (e) => e.eligible);
+    if (eligible == true) return true;
+    if (eligible == null) anyFailed = true;
+  }
+  if (anyFailed) {
+    throw Exception(tr('certifications.errors.get_eligibility'));
+  }
+  return false;
 });
 
 // ── Mutation notifiers ────────────────────────────────────────────────────────
@@ -159,10 +242,13 @@ class CertificationEnrollmentState {
 ///
 /// Es un family por [certificationId] para que cada certificación tenga su propio estado.
 class CertificationEnrollmentNotifier
-    extends AutoDisposeFamilyNotifier<CertificationEnrollmentState, int> {
+    extends Notifier<CertificationEnrollmentState> {
+  CertificationEnrollmentNotifier(this.arg);
+
+  final int arg;
+
   @override
-  CertificationEnrollmentState build(int certificationId) =>
-      const CertificationEnrollmentState();
+  CertificationEnrollmentState build() => const CertificationEnrollmentState();
 
   String get _userId {
     final authState = ref.read(authNotifierProvider);
@@ -172,54 +258,61 @@ class CertificationEnrollmentNotifier
   int get _certificationId => arg;
 
   /// Inscribe al usuario en la certificación.
-  Future<bool> enroll() async {
-    state = state.copyWith(isLoading: true, errorMessage: null, success: false);
+  Future<bool> enroll() =>
+      // Callers only `ref.read` this notifier: keep it alive until the request
+      // settles (see keepAliveDuring).
+      ref.keepAliveDuring(() async {
+        state =
+            state.copyWith(isLoading: true, errorMessage: null, success: false);
 
-    final result = await ref
-        .read(certificationsRepositoryProvider)
-        .enrollCertification(_userId, _certificationId);
+        final result = await ref
+            .read(certificationsRepositoryProvider)
+            .enrollCertification(_userId, _certificationId);
 
-    return result.fold(
-      (failure) {
-        state = state.copyWith(
-          isLoading: false,
-          errorMessage: failure.message,
+        return result.fold<bool>(
+          (failure) {
+            state = state.copyWith(
+              isLoading: false,
+              errorMessage: failure.message,
+            );
+            return false;
+          },
+          (_) {
+            state = state.copyWith(isLoading: false, success: true);
+            ref.invalidate(userCertificationsProvider);
+            ref.invalidate(certificationProgressProvider(_certificationId));
+            ref.invalidate(certificationsAccessProvider);
+            return true;
+          },
         );
-        return false;
-      },
-      (_) {
-        state = state.copyWith(isLoading: false, success: true);
-        ref.invalidate(userCertificationsProvider);
-        ref.invalidate(certificationProgressProvider(_certificationId));
-        return true;
-      },
-    );
-  }
+      });
 
   /// Desinscribe al usuario de la certificación.
-  Future<bool> unenroll() async {
-    state = state.copyWith(isLoading: true, errorMessage: null, success: false);
+  Future<bool> unenroll() => ref.keepAliveDuring(() async {
+        state =
+            state.copyWith(isLoading: true, errorMessage: null, success: false);
 
-    final result = await ref
-        .read(certificationsRepositoryProvider)
-        .unenrollCertification(_userId, _certificationId);
+        final result = await ref
+            .read(certificationsRepositoryProvider)
+            .unenrollCertification(_userId, _certificationId);
 
-    return result.fold(
-      (failure) {
-        state = state.copyWith(
-          isLoading: false,
-          errorMessage: failure.message,
+        return result.fold<bool>(
+          (failure) {
+            state = state.copyWith(
+              isLoading: false,
+              errorMessage: failure.message,
+            );
+            return false;
+          },
+          (_) {
+            state = state.copyWith(isLoading: false, success: true);
+            ref.invalidate(userCertificationsProvider);
+            ref.invalidate(certificationProgressProvider(_certificationId));
+            ref.invalidate(certificationsAccessProvider);
+            return true;
+          },
         );
-        return false;
-      },
-      (_) {
-        state = state.copyWith(isLoading: false, success: true);
-        ref.invalidate(userCertificationsProvider);
-        ref.invalidate(certificationProgressProvider(_certificationId));
-        return true;
-      },
-    );
-  }
+      });
 
   /// Limpia el estado de error / éxito.
   void reset() => state = const CertificationEnrollmentState();
@@ -231,66 +324,4 @@ class CertificationEnrollmentNotifier
 final certificationEnrollmentNotifierProvider = NotifierProvider.autoDispose
     .family<CertificationEnrollmentNotifier, CertificationEnrollmentState, int>(
   CertificationEnrollmentNotifier.new,
-);
-
-/// Notifier para actualizar el progreso de secciones en una certificación.
-///
-/// Family por [certificationId].
-class SectionProgressNotifier
-    extends AutoDisposeFamilyNotifier<CertificationEnrollmentState, int> {
-  @override
-  CertificationEnrollmentState build(int certificationId) =>
-      const CertificationEnrollmentState();
-
-  String get _userId {
-    final authState = ref.read(authNotifierProvider);
-    return authState.value?.id ?? '';
-  }
-
-  int get _certificationId => arg;
-
-  /// Marca o desmarca una sección como completada.
-  Future<bool> updateSection({
-    required int moduleId,
-    required int sectionId,
-    required bool completed,
-  }) async {
-    state = state.copyWith(isLoading: true, errorMessage: null, success: false);
-
-    final result =
-        await ref.read(certificationsRepositoryProvider).updateSectionProgress(
-              _userId,
-              _certificationId,
-              moduleId,
-              sectionId,
-              completed,
-            );
-
-    return result.fold(
-      (failure) {
-        state = state.copyWith(
-          isLoading: false,
-          errorMessage: failure.message,
-        );
-        return false;
-      },
-      (_) {
-        state = state.copyWith(isLoading: false, success: true);
-        ref.invalidate(certificationProgressProvider(_certificationId));
-        ref.invalidate(userCertificationsProvider);
-        return true;
-      },
-    );
-  }
-
-  /// Limpia el estado de error / éxito.
-  void reset() => state = const CertificationEnrollmentState();
-}
-
-/// Provider para el notifier de progreso de sección.
-///
-/// Family por [certificationId].
-final sectionProgressNotifierProvider = NotifierProvider.autoDispose
-    .family<SectionProgressNotifier, CertificationEnrollmentState, int>(
-  SectionProgressNotifier.new,
 );

@@ -1,7 +1,12 @@
 import 'package:easy_localization/easy_localization.dart';
+import 'package:sacdia_app/core/widgets/sac_button.dart';
 import 'package:flutter/material.dart';
+import 'package:sacdia_app/core/widgets/sac_pressable.dart';
 import 'package:hugeicons/hugeicons.dart';
 import '../../../../core/theme/sac_colors.dart';
+import '../../../../core/widgets/fixed_input_icon_slot.dart';
+import 'package:sacdia_app/core/theme/app_theme.dart';
+import 'package:sacdia_app/core/utils/search_text.dart';
 
 /// Item seleccionable con checkbox
 class SelectableItem {
@@ -95,7 +100,7 @@ class _SearchableSelectionListState extends State<SearchableSelectionList> {
     if (_searchQuery.isEmpty) return _items;
 
     return _items.where((item) {
-      return item.name.toLowerCase().contains(_searchQuery.toLowerCase());
+      return matchesSearch(item.name, _searchQuery);
     }).toList();
   }
 
@@ -141,22 +146,30 @@ class _SearchableSelectionListState extends State<SearchableSelectionList> {
             controller: _searchController,
             decoration: InputDecoration(
               hintText: widget.searchHint ?? tr('common.search'),
-              prefixIcon:
-                  HugeIcon(icon: HugeIcons.strokeRoundedSearch01, size: 22),
+              prefixIconConstraints: FixedInputIconSlot.constraints,
+              prefixIcon: FixedInputIconSlot(
+                icon: HugeIcons.strokeRoundedSearch01,
+                iconSize: 22,
+                color: context.sac.textTertiary,
+              ),
               suffixIcon: _searchQuery.isNotEmpty
-                  ? IconButton(
-                      icon: HugeIcon(
-                          icon: HugeIcons.strokeRoundedCancel01, size: 22),
-                      onPressed: () {
-                        setState(() {
-                          _searchController.clear();
-                          _searchQuery = '';
-                        });
-                      },
+                  ? SacPressable(
+                      listenOnly: true,
+                      child: IconButton(
+                        enableFeedback: false,
+                        icon: HugeIcon(
+                            icon: HugeIcons.strokeRoundedCancel01, size: 22),
+                        onPressed: () {
+                          setState(() {
+                            _searchController.clear();
+                            _searchQuery = '';
+                          });
+                        },
+                      ),
                     )
                   : null,
               border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(AppTheme.radiusSM),
               ),
               filled: true,
               fillColor: context.sac.surfaceVariant,
@@ -177,7 +190,7 @@ class _SearchableSelectionListState extends State<SearchableSelectionList> {
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       HugeIcon(
-                        icon: HugeIcons.strokeRoundedSearchMinus,
+                        icon: HugeIcons.strokeRoundedSearchRemove,
                         size: 64,
                         color: context.sac.textTertiary,
                       ),
@@ -185,7 +198,7 @@ class _SearchableSelectionListState extends State<SearchableSelectionList> {
                       Text(
                         tr('common.no_results'),
                         style: TextStyle(
-                          fontSize: 16,
+                          fontSize: SacFontSize.titleMedium,
                           color: context.sac.textSecondary,
                         ),
                       ),
@@ -198,20 +211,24 @@ class _SearchableSelectionListState extends State<SearchableSelectionList> {
                     final item = filteredItems[index];
                     final isNoneOption = item.id == _noneOptionId;
 
-                    return ListTile(
-                      title: Text(
-                        item.name,
-                        style: TextStyle(
-                          fontWeight: isNoneOption
-                              ? FontWeight.bold
-                              : FontWeight.normal,
+                    return SacPressable(
+                      listenOnly: true,
+                      child: ListTile(
+                        enableFeedback: false,
+                        title: Text(
+                          item.name,
+                          style: TextStyle(
+                            fontWeight: isNoneOption
+                                ? FontWeight.bold
+                                : FontWeight.normal,
+                          ),
                         ),
+                        leading: Checkbox(
+                          value: item.isSelected,
+                          onChanged: (_) => _handleItemToggle(item),
+                        ),
+                        onTap: () => _handleItemToggle(item),
                       ),
-                      leading: Checkbox(
-                        value: item.isSelected,
-                        onChanged: (_) => _handleItemToggle(item),
-                      ),
-                      onTap: () => _handleItemToggle(item),
                     );
                   },
                 ),
@@ -232,16 +249,15 @@ class _SearchableSelectionListState extends State<SearchableSelectionList> {
               Text(
                 _getSelectionCountText(),
                 style: TextStyle(
-                  fontSize: 14,
+                  fontSize: SacFontSize.titleSmall,
                   color: context.sac.textSecondary,
                   fontWeight: FontWeight.w500,
                 ),
               ),
               if (_items.any((i) => i.isSelected && i.id != _noneOptionId))
-                TextButton.icon(
-                  icon:
-                      HugeIcon(icon: HugeIcons.strokeRoundedCancel02, size: 20),
-                  label: Text(tr('common.clear')),
+                SacButton.text(
+                  icon: HugeIcons.strokeRoundedCancel02,
+                  text: tr('common.clear'),
                   onPressed: () {
                     setState(() {
                       for (var item in _items) {

@@ -9,51 +9,56 @@ environment:
 
 dependencies:
   sentry_flutter: ^9.19.0
+  posthog_flutter: ^5.26.0
   flutter:
     sdk: flutter
   flutter_localizations:
     sdk: flutter
 
   # UI
+  haze: ^0.5.0
   cached_network_image: ^3.4.1
   flutter_cache_manager: ^3.4.1
-  cupertino_icons: ^1.0.8
-  fl_chart: ^0.69.0
+  fl_chart: ^1.3.0
   flutter_svg: ^2.2.0
   hugeicons: ^1.1.5
   loading_animation_widget: ^1.3.0
   mobile_scanner: ^7.2.0
+  showcaseview: ^5.0.2
   qr_flutter: ^4.1.0
-  share_plus: ^10.1.4    # Compartir credencial (action pill "Compartir")
-  pdf: ^3.11.1           # Client-side PDF rendering (pw.*)
-  printing: ^5.13.0      # Native print/share sheet for PDF bytes
-  http: ^1.2.2           # Lightweight HTTP for avatar image fetch in PDF builder
+  share_plus: ^13.3.1    # Compartir credencial desde el share sheet nativo
+  pdf: ^3.11.1           # PDF de credencial generado desde captura PNG
   screen_brightness: ^2.1.4  # Brillo máximo en QR fullscreen
   gal: ^2.3.0  # Guardar QR en galería desde long-press
 
   # Gestión de estado
-  flutter_riverpod: ^2.6.1
+  flutter_riverpod: ^3.4.3
 
   # HTTP Client
   dio: ^5.8.0+1
-  connectivity_plus: ^6.1.4
+  connectivity_plus: ^7.3.1
   
+  # Widget de inicio (iOS WidgetKit + Android App Widget)
+  home_widget: ^0.10.0
+
   # Almacenamiento local
   shared_preferences: ^2.5.3
-  flutter_secure_storage: ^9.2.4
+  flutter_secure_storage: ^11.2.0
+  hive: ^2.2.3
+  hive_flutter: ^1.1.0
   
   # Imágenes, archivos y permisos
   image_picker: ^1.0.7
   image_cropper: ^9.0.0
-  file_picker: ^8.0.0
-  permission_handler: ^11.3.0
+  file_picker: ^13.3.0
+  permission_handler: ^13.0.2
   photo_view: ^0.15.0
   flutter_pdfview: ^1.4.0
   path_provider: ^2.1.0
 
   # Mapas y geocodificación
-  geocoding: ^3.0.0
-  geolocator: ^13.0.2
+  geocoding: ^5.0.1
+  geolocator: ^14.1.2
   google_maps_flutter: ^2.10.0
 
   # Utilidades
@@ -62,23 +67,28 @@ dependencies:
   equatable: ^2.0.7
   intl: ^0.20.1
   url_launcher: ^6.3.1
-  go_router: ^15.2.0
-  package_info_plus: ^8.3.0
+  go_router: ^18.1.2
+  package_info_plus: ^10.2.2
   mime: ^2.0.0
   http_parser: ^4.0.0
-  flutter_markdown: ^0.7.4
-  device_info_plus: ^10.1.2
+  flutter_markdown_plus: ^1.0.0
+  device_info_plus: ^13.3.0
   local_auth: ^2.3.0
   local_auth_android: ^1.0.56
   local_auth_darwin: ^1.6.1
 
+  # Login social nativo (idToken → POST /auth/oauth/:provider/token)
+  google_sign_in: ^7.2.0
+  sign_in_with_apple: ^8.1.0   # 8.2.0 requiere Flutter 3.44
+  crypto: ^3.0.6               # SHA-256 del nonce (Google y Apple)
+
   # Security — Android FLAG_SECURE + iOS app-switcher blur
   secure_application: ^4.1.0
 
-  # Firebase
-  firebase_core: ^3.8.0
-  firebase_messaging: ^15.1.6
-  firebase_app_check: ^0.3.1+4
+  # Firebase (iOS resolves firebase-ios-sdk through Swift Package Manager)
+  firebase_core: ^5.3.0
+  firebase_messaging: ^17.2.0
+  firebase_app_check: ^0.5.3
 
 
 dependency_overrides:
@@ -89,9 +99,15 @@ dependency_overrides:
   # 2.5.1 reverted to the safe plugin-based implementation (no objective_c dep).
   # Remove this override once flutter/packages fixes the simulator build for 2.6.x.
   path_provider_foundation: 2.5.1
+  # image 4.11.0 declares archive ^4.0.9 but calls ZLibDecoder.decodeLazy, which only
+  # exists in archive >= 4.1.0; pdf 3.12.0 caps archive < 4.1.0, so 4.11.0 fails to
+  # compile. 4.11.1+ require archive >= 4.4.0 (still blocked by pdf).
+  # Remove once pdf allows archive >= 4.4.0.
+  image: '>=4.8.0 <4.11.0'
 
 dev_dependencies:
   sentry_dart_plugin: ^3.3.0
+  flutter_launcher_icons: "^0.14.4"
   flutter_test:
     sdk: flutter
   integration_test:
@@ -125,6 +141,7 @@ flutter:
   assets:
     - assets/img/
     - assets/img/logos-clases/
+    - assets/img/welcome/
     - assets/svg/
     - assets/translations/
     - assets/support/
@@ -155,6 +172,25 @@ flutter:
   #
   # For details regarding fonts from package dependencies,
   # see https://flutter.dev/to/font-from-package
+
+flutter_launcher_icons:
+  android: true
+  ios: false
+
+  # iOS
+  # image_path_ios: "assets/app_icon/app_icon_ios.png"
+  # remove_alpha_ios: true
+  # background_color_ios: "#2EA0DA"
+
+  # Android tradicional y Google Play
+  image_path_android: "assets/app_icon/app_icon_android_store.png"
+
+  # Android Adaptive Icon
+  adaptive_icon_background: "assets/app_icon/adaptive_background.png"
+  adaptive_icon_foreground: "assets/app_icon/adaptive_foreground.png"
+  adaptive_icon_monochrome: "assets/app_icon/adaptive_monochrome.png"
+  adaptive_icon_foreground_inset: 16
+
 
 sentry:
   upload_debug_symbols: true

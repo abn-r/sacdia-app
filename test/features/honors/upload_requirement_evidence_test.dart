@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:dartz/dartz.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sacdia_app/core/errors/failures.dart';
+import 'package:sacdia_app/core/usecases/cancellation_token.dart';
 import 'package:sacdia_app/features/honors/domain/entities/honor.dart';
 import 'package:sacdia_app/features/honors/domain/entities/honor_category.dart';
 import 'package:sacdia_app/features/honors/domain/entities/honor_group.dart';
@@ -13,7 +14,8 @@ import 'package:sacdia_app/features/honors/domain/entities/user_honor_requiremen
 import 'package:sacdia_app/features/honors/domain/repositories/honors_repository.dart';
 import 'package:sacdia_app/features/honors/domain/usecases/register_user_honor.dart';
 import 'package:sacdia_app/features/honors/domain/usecases/upload_requirement_evidence.dart';
-import 'package:dio/dio.dart';
+import 'package:sacdia_app/features/honors/domain/entities/instructor_proposal.dart';
+import 'package:sacdia_app/core/widgets/instructor_selection.dart';
 
 // ── Stub repository ───────────────────────────────────────────────────────────
 
@@ -33,6 +35,7 @@ class _StubHonorsRepository implements HonorsRepository {
     required int honorId,
     required File file,
     required String fileName,
+    HonorFileUploadField uploadField = HonorFileUploadField.images,
   }) =>
       throw UnimplementedError();
 
@@ -43,6 +46,7 @@ class _StubHonorsRepository implements HonorsRepository {
     int requirementId,
     File file, {
     required String mimeType,
+    void Function(double progress)? onProgress,
   }) async {
     capturedMimeType = mimeType;
     return uploadResult;
@@ -52,7 +56,7 @@ class _StubHonorsRepository implements HonorsRepository {
 
   @override
   Future<Either<Failure, List<HonorCategory>>> getHonorCategories(
-          {CancelToken? cancelToken}) =>
+          {RequestCancelToken? cancelToken}) =>
       throw UnimplementedError();
 
   @override
@@ -60,22 +64,23 @@ class _StubHonorsRepository implements HonorsRepository {
           {int? categoryId,
           int? clubTypeId,
           int? skillLevel,
-          CancelToken? cancelToken}) =>
+          String? search,
+          RequestCancelToken? cancelToken}) =>
       throw UnimplementedError();
 
   @override
   Future<Either<Failure, Honor>> getHonorById(int honorId,
-          {CancelToken? cancelToken}) =>
+          {RequestCancelToken? cancelToken}) =>
       throw UnimplementedError();
 
   @override
   Future<Either<Failure, List<UserHonor>>> getUserHonors(String userId,
-          {CancelToken? cancelToken}) =>
+          {RequestCancelToken? cancelToken}) =>
       throw UnimplementedError();
 
   @override
   Future<Either<Failure, Map<String, dynamic>>> getUserHonorStats(String userId,
-          {CancelToken? cancelToken}) =>
+          {RequestCancelToken? cancelToken}) =>
       throw UnimplementedError();
 
   @override
@@ -89,6 +94,28 @@ class _StubHonorsRepository implements HonorsRepository {
       throw UnimplementedError();
 
   @override
+  Future<Either<Failure, UserHonor>> updateHonorCompletionMode(
+          {required String userId,
+          required int honorId,
+          required HonorCompletionMode completionMode}) =>
+      throw UnimplementedError();
+
+  @override
+  Future<Either<Failure, InstructorProposal>> proposeHonorInstructor(
+    String userId,
+    int honorId,
+    InstructorSelection instructor,
+  ) =>
+      throw UnimplementedError();
+
+  @override
+  Future<Either<Failure, void>> cancelHonorInstructorProposal(
+    String userId,
+    int honorId,
+  ) =>
+      throw UnimplementedError();
+
+  @override
   Future<Either<Failure, void>> deleteUserHonor(String userId, int honorId) =>
       throw UnimplementedError();
 
@@ -99,24 +126,25 @@ class _StubHonorsRepository implements HonorsRepository {
 
   @override
   Future<Either<Failure, List<HonorGroup>>> getHonorsGroupedByCategory(
-          {CancelToken? cancelToken}) =>
+          {RequestCancelToken? cancelToken}) =>
       throw UnimplementedError();
 
   @override
   Future<Either<Failure, List<HonorRequirement>>> getHonorRequirements(
           int honorId,
-          {CancelToken? cancelToken}) =>
+          {RequestCancelToken? cancelToken}) =>
       throw UnimplementedError();
 
   @override
   Future<Either<Failure, List<UserHonorRequirementProgress>>>
       getUserHonorProgress(String userId, int honorId,
-              {CancelToken? cancelToken}) =>
+              {RequestCancelToken? cancelToken}) =>
           throw UnimplementedError();
 
   @override
   Future<Either<Failure, UserHonorRequirementProgress>>
       updateRequirementProgress({
+    required String userId,
     required int honorId,
     required int requirementId,
     required bool completed,
@@ -138,7 +166,7 @@ class _StubHonorsRepository implements HonorsRepository {
   @override
   Future<Either<Failure, List<RequirementEvidence>>> getRequirementEvidences(
           String userId, int honorId, int requirementId,
-          {CancelToken? cancelToken}) =>
+          {RequestCancelToken? cancelToken}) =>
       throw UnimplementedError();
 
   @override

@@ -1,10 +1,17 @@
 import 'package:flutter/material.dart';
+import 'package:sacdia_app/core/utils/money_format.dart';
+import '../theme/finance_tokens.dart';
+import 'package:sacdia_app/core/widgets/sac_pressable.dart';
+import 'package:sacdia_app/core/widgets/sac_profile_image.dart';
+import 'package:hugeicons/hugeicons.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../core/theme/sac_colors.dart';
+import '../../../../core/utils/icon_helper.dart';
 import '../../domain/entities/transaction.dart';
+import 'package:sacdia_app/core/theme/app_theme.dart';
 
-/// Fila de transacción con chip de categoría con emoji, descripción y monto.
+/// Fila de transacción con ícono de categoría, descripción y monto.
 class TransactionTile extends StatelessWidget {
   final FinanceTransaction transaction;
   final VoidCallback? onTap;
@@ -15,90 +22,73 @@ class TransactionTile extends StatelessWidget {
     this.onTap,
   });
 
-  static const _emojiMap = {
-    1: '🛒',
-    2: '🏠',
-    3: '🚗',
-    4: '⭐',
-    5: '❤️',
-    6: '📚',
-    7: '🎁',
-    8: '💰',
-    9: '💼',
-    10: '🏷️',
+  static const _iconMap = <int, HugeIconData>{
+    1: HugeIcons.strokeRoundedShoppingCart01,
+    2: HugeIcons.strokeRoundedHome01,
+    3: HugeIcons.strokeRoundedCar01,
+    4: HugeIcons.strokeRoundedStar,
+    5: HugeIcons.strokeRoundedFavourite,
+    6: HugeIcons.strokeRoundedBookOpen01,
+    7: HugeIcons.strokeRoundedGift,
+    8: HugeIcons.strokeRoundedMoney01,
+    9: HugeIcons.strokeRoundedBriefcaseDollar,
+    10: HugeIcons.strokeRoundedTag01,
   };
 
-  static const _accentColors = {
-    1: Color(0xFFF59E0B),
-    2: Color(0xFF6366F1),
-    3: Color(0xFF3B82F6),
-    4: Color(0xFFEC4899),
-    5: Color(0xFFEF4444),
-    6: Color(0xFF8B5CF6),
-    7: Color(0xFFF97316),
-    8: Color(0xFF10B981),
-    9: Color(0xFF0EA5E9),
-    10: Color(0xFF64748B),
-  };
-
-  static const _defaultAccent = Color(0xFF6B7280);
-  static const _defaultEmoji = '💵';
+  static const HugeIconData _defaultIcon = HugeIcons.strokeRoundedMoney01;
+  static final _timeFormatter = DateFormat('HH:mm');
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final isIncome = transaction.type.isIncome;
     final category = transaction.category;
-    final accentColor = _accentColors[category.iconIndex] ?? _defaultAccent;
-    final emoji = _emojiMap[category.iconIndex] ?? _defaultEmoji;
+    final accentColor = FinanceTokens.categoryAccents[category.iconIndex] ??
+        FinanceTokens.defaultCategoryAccent;
+    final icon = _iconFor(category.name, category.iconIndex);
 
-    final transactionSurface =
-        isDark ? const Color(0xFF1A1A1A) : const Color(0xFFF8FAFC);
+    final transactionSurface = isDark ? context.sac.surface : context.sac.ink50;
 
-    final amountColor = isIncome
-        ? (isDark ? const Color(0xFF4FBF9F) : const Color(0xFF2D8A70))
-        : const Color(0xFFDC2626);
+    final amountColor =
+        isIncome ? context.sac.onSuccessContainer : context.sac.error;
 
-    final formatted = NumberFormat.currency(
-      locale: 'en_US',
-      symbol: '\$',
-      decimalDigits: 2,
-    ).format(transaction.amount);
+    final formatted = SacMoney.format(
+      isIncome ? transaction.amount.abs() : -transaction.amount.abs(),
+      signed: true,
+    );
+    final timeStr = _timeFormatter.format(transaction.registeredAt.toLocal());
 
-    final sign = isIncome ? '+' : '-';
-    final timeStr =
-        DateFormat('hh:mm a').format(transaction.registeredAt.toLocal());
-
-    return InkWell(
+    return SacInkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(AppTheme.radiusMD),
       child: Container(
         margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         decoration: BoxDecoration(
           color: transactionSurface,
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(AppTheme.radiusMD),
           border: isDark
               ? null
               : Border.all(
-                  color: const Color(0xFFF1F5F9),
+                  color: context.sac.ink100,
                   width: 1,
                 ),
         ),
         child: Row(
           children: [
-            // Emoji icon in a small rounded square (no chip with text)
+            // Category icon in a small rounded square (no chip with text)
             Container(
               width: 36,
               height: 36,
               decoration: BoxDecoration(
                 color: accentColor.withValues(alpha: 0.13),
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(AppTheme.radiusXS),
               ),
               child: Center(
-                child: Text(
-                  emoji,
-                  style: const TextStyle(fontSize: 16),
+                child: HugeIcon(
+                  icon: icon,
+                  size: 20,
+                  color: accentColor,
                 ),
               ),
             ),
@@ -111,7 +101,7 @@ class TransactionTile extends StatelessWidget {
                   Text(
                     transaction.description,
                     style: TextStyle(
-                      fontSize: 13,
+                      fontSize: SacFontSize.bodyMedium,
                       fontWeight: FontWeight.w500,
                       color: context.sac.text,
                     ),
@@ -122,7 +112,7 @@ class TransactionTile extends StatelessWidget {
                   Text(
                     category.name,
                     style: TextStyle(
-                      fontSize: 11,
+                      fontSize: SacFontSize.labelSmall,
                       fontWeight: FontWeight.w400,
                       color: context.sac.textTertiary,
                     ),
@@ -138,18 +128,19 @@ class TransactionTile extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
                 Text(
-                  '$sign$formatted',
+                  formatted,
                   style: TextStyle(
-                    fontSize: 15,
+                    fontSize: SacFontSize.titleMedium,
                     fontWeight: FontWeight.w700,
                     color: amountColor,
+                    fontFeatures: SacMoney.tabularFigures,
                   ),
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  '$timeStr · MXN',
+                  timeStr,
                   style: TextStyle(
-                    fontSize: 10,
+                    fontSize: SacFontSize.caption,
                     fontWeight: FontWeight.w400,
                     color: context.sac.textTertiary,
                   ),
@@ -162,15 +153,16 @@ class TransactionTile extends StatelessWidget {
                       radius: 6,
                       backgroundColor: context.sac.surfaceVariant,
                       backgroundImage: transaction.registeredByPhoto != null
-                          ? NetworkImage(transaction.registeredByPhoto!)
+                          ? sacProfileImageProvider(
+                              transaction.registeredByPhoto!)
                           : null,
                       onBackgroundImageError:
                           transaction.registeredByPhoto != null
                               ? (_, __) {}
                               : null,
                       child: transaction.registeredByPhoto == null
-                          ? Icon(
-                              Icons.person,
+                          ? HugeIcon(
+                              icon: HugeIcons.strokeRoundedUser,
                               size: 8,
                               color: context.sac.textTertiary,
                             )
@@ -180,7 +172,7 @@ class TransactionTile extends StatelessWidget {
                     Text(
                       transaction.registeredByName,
                       style: TextStyle(
-                        fontSize: 9,
+                        fontSize: SacFontSize.micro,
                         fontWeight: FontWeight.w400,
                         color: context.sac.textTertiary,
                       ),
@@ -195,5 +187,38 @@ class TransactionTile extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  static HugeIconData _iconFor(String categoryName, int iconIndex) {
+    final iconByIndex = _iconMap[iconIndex];
+    if (iconByIndex != null) return iconByIndex;
+
+    final normalized = categoryName.toLowerCase();
+    if (normalized.contains('venta')) {
+      return HugeIcons.strokeRoundedMoneyReceive01;
+    }
+    if (normalized.contains('seguro') || normalized.contains('médico')) {
+      return HugeIcons.strokeRoundedHealth;
+    }
+    if (normalized.contains('cuadern') ||
+        normalized.contains('material') ||
+        normalized.contains('clase')) {
+      return HugeIcons.strokeRoundedBookOpen01;
+    }
+    if (normalized.contains('transporte')) {
+      return HugeIcons.strokeRoundedCar01;
+    }
+    if (normalized.contains('comida')) {
+      return HugeIcons.strokeRoundedShoppingBasket01;
+    }
+    if (normalized.contains('inscripción') ||
+        normalized.contains('inscripcion')) {
+      return HugeIcons.strokeRoundedInvoice03;
+    }
+    if (normalized.contains('apoyo')) {
+      return HugeIcons.strokeRoundedGift;
+    }
+
+    return _defaultIcon;
   }
 }

@@ -1,7 +1,46 @@
-import 'package:easy_localization/easy_localization.dart';
 import 'package:equatable/equatable.dart';
-import 'package:flutter/material.dart';
-import 'package:sacdia_app/core/theme/app_colors.dart';
+import 'package:sacdia_app/core/widgets/instructor_selection.dart';
+
+import 'instructor_proposal.dart';
+
+enum HonorCompletionMode { undecided, inApp, external }
+
+extension HonorCompletionModeApi on HonorCompletionMode {
+  String get apiValue {
+    switch (this) {
+      case HonorCompletionMode.inApp:
+        return 'IN_APP';
+      case HonorCompletionMode.external:
+        return 'EXTERNAL';
+      case HonorCompletionMode.undecided:
+        return 'UNDECIDED';
+    }
+  }
+}
+
+HonorCompletionMode honorCompletionModeFromApi(String? value) {
+  switch (value?.toUpperCase()) {
+    case 'IN_APP':
+      return HonorCompletionMode.inApp;
+    case 'EXTERNAL':
+      return HonorCompletionMode.external;
+    default:
+      return HonorCompletionMode.undecided;
+  }
+}
+
+enum HonorFileUploadField { images, document }
+
+extension HonorFileUploadFieldApi on HonorFileUploadField {
+  String get multipartFieldName {
+    switch (this) {
+      case HonorFileUploadField.document:
+        return 'document';
+      case HonorFileUploadField.images:
+        return 'images';
+    }
+  }
+}
 
 /// Entidad de especialidad de usuario del dominio.
 ///
@@ -14,14 +53,36 @@ class UserHonor extends Equatable {
   final bool active;
   final bool validate;
   final String validationStatus;
+  final HonorCompletionMode completionMode;
   final String certificate;
   final List<String> images;
   final String? document;
   final DateTime date;
 
+  /// Day the member finished the honor (`date` is when it was started). Null
+  /// until the member picks it, and on rows the API has no value for.
+  final DateTime? completedAt;
+
+  /// Declared instructor: a person of the Local Field or a typed name. Null
+  /// when there is none (or the API did not send it).
+  final InstructorSelection? instructor;
+
+  /// The member's proposal of another instructor on an approved honor (D11).
+  /// Null means "no proposal" when [supportsInstructorProposal], and "unknown"
+  /// otherwise.
+  final InstructorProposal? instructorProposal;
+
+  /// Whether the API sent the `instructor_proposal` key at all (even as
+  /// `null`). Without it (backend without proposals) the app does not offer
+  /// to propose an instructor.
+  final bool supportsInstructorProposal;
+
   // Validation audit fields
   final DateTime? submittedAt;
   final String? validatedById;
+  final String? validatedByName;
+  final String? validatedByRoleName;
+  final String? validatedByRoleLabel;
   final DateTime? validatedAt;
   final String? rejectionReason;
 
@@ -31,6 +92,8 @@ class UserHonor extends Equatable {
   final String? honorCategoryName;
   final int? honorCategoryId;
   final int? honorSkillLevel;
+  final int? honorClubTypeId;
+  final String? honorClubTypeName;
 
   const UserHonor({
     required this.id,
@@ -39,12 +102,20 @@ class UserHonor extends Equatable {
     this.active = true,
     this.validate = false,
     this.validationStatus = 'in_progress',
+    this.completionMode = HonorCompletionMode.undecided,
     this.certificate = '',
     this.images = const [],
     this.document,
     required this.date,
+    this.completedAt,
+    this.instructor,
+    this.instructorProposal,
+    this.supportsInstructorProposal = false,
     this.submittedAt,
     this.validatedById,
+    this.validatedByName,
+    this.validatedByRoleName,
+    this.validatedByRoleLabel,
     this.validatedAt,
     this.rejectionReason,
     this.honorName,
@@ -52,6 +123,8 @@ class UserHonor extends Equatable {
     this.honorCategoryName,
     this.honorCategoryId,
     this.honorSkillLevel,
+    this.honorClubTypeId,
+    this.honorClubTypeName,
   });
 
   // ── Computed display helpers ─────────────────────────────────────────
@@ -71,40 +144,9 @@ class UserHonor extends Equatable {
     return 'inscrito';
   }
 
-  /// Color for the current display status (use for border-left, badges, headers).
-  Color get statusColor {
-    switch (displayStatus) {
-      case 'validado':
-        return AppColors.success;
-      case 'enviado':
-        return AppColors.accent;
-      case 'en_progreso':
-      case 'rechazado':
-        return AppColors.error;
-      case 'inscrito':
-        return AppColors.info;
-      default:
-        return AppColors.pendingColor;
-    }
-  }
-
-  /// Human-readable label for the current display status.
-  String get statusLabel {
-    switch (displayStatus) {
-      case 'validado':
-        return tr('honors.user_status.validated');
-      case 'enviado':
-        return tr('honors.user_status.submitted');
-      case 'en_progreso':
-        return tr('honors.user_status.in_progress');
-      case 'rechazado':
-        return tr('honors.user_status.rejected');
-      case 'inscrito':
-        return tr('honors.user_status.enrolled');
-      default:
-        return tr('honors.user_status.available');
-    }
-  }
+  /// Day to show as "finished": the member's date, else when it was
+  /// validated, else the start date.
+  DateTime get completionDate => completedAt ?? validatedAt ?? date;
 
   /// Whether the honor has been fully validated/completed.
   bool get isCompleted => validationStatus.toUpperCase() == 'APPROVED';
@@ -118,9 +160,22 @@ class UserHonor extends Equatable {
   /// Whether the honor is currently under review (read-only for member).
   bool get isUnderReview => validationStatus.toUpperCase() == 'PENDING_REVIEW';
 
+  /// Whether the member can leave this honor. The backend rejects abandoning
+  /// honors that are under review or already approved.
+  bool get canAbandon => !isCompleted && !isUnderReview;
+
   /// Whether there is evidence uploaded.
   bool get hasEvidence =>
       images.isNotEmpty || (document != null && document!.isNotEmpty);
+
+  /// Whether the external completed format has been uploaded.
+  bool get hasCompletedFormat => document != null && document!.isNotEmpty;
+
+  /// General evidence files uploaded through the external workflow.
+  int get generalEvidenceCount => images.length;
+
+  /// Whether the external workflow has at least one general evidence file.
+  bool get hasGeneralEvidence => images.isNotEmpty;
 
   /// Total evidence file count.
   int get evidenceCount {
@@ -137,12 +192,20 @@ class UserHonor extends Equatable {
         active,
         validate,
         validationStatus,
+        completionMode,
         certificate,
         images,
         document,
         date,
+        completedAt,
+        instructor,
+        instructorProposal,
+        supportsInstructorProposal,
         submittedAt,
         validatedById,
+        validatedByName,
+        validatedByRoleName,
+        validatedByRoleLabel,
         validatedAt,
         rejectionReason,
         honorName,
@@ -150,5 +213,7 @@ class UserHonor extends Equatable {
         honorCategoryName,
         honorCategoryId,
         honorSkillLevel,
+        honorClubTypeId,
+        honorClubTypeName,
       ];
 }

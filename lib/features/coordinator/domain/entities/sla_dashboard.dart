@@ -6,14 +6,20 @@ class SlaStat extends Equatable {
   final double avgDays;
   final int overdue;
 
+  /// Days after which a pending item counts as overdue. Only the `evidence`
+  /// stat carries it (`overdue_threshold_days`); null for the others and for
+  /// older backends.
+  final int? overdueThresholdDays;
+
   const SlaStat({
     required this.pending,
     required this.avgDays,
     required this.overdue,
+    this.overdueThresholdDays,
   });
 
   @override
-  List<Object?> get props => [pending, avgDays, overdue];
+  List<Object?> get props => [pending, avgDays, overdue, overdueThresholdDays];
 }
 
 /// Punto de datos de throughput semanal.
@@ -71,6 +77,12 @@ class SlaDashboard extends Equatable {
   /// Total de items vencidos en todos los procesos.
   int get totalOverdue =>
       investiture.overdue + evidence.overdue + camporee.overdue;
+
+  /// Vencidos de los procesos que hoy atiende la coordinación (evidencias y
+  /// camporees). Excluye la investidura: desde el apagado de la vía anterior
+  /// la autoriza el pastor o el Campo y `investiture` solo cuenta estados
+  /// retirados.
+  int get coordinatorOverdue => evidence.overdue + camporee.overdue;
 
   @override
   List<Object?> get props =>

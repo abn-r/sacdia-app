@@ -18,6 +18,8 @@ import '../widgets/ranking_skeleton.dart';
 import '../widgets/signal_score_row.dart';
 import '../widgets/top_n_section.dart';
 
+import 'package:sacdia_app/core/widgets/sac_top_bar.dart';
+
 /// Pantalla principal de ranking individual del miembro.
 ///
 /// Flujo:
@@ -37,15 +39,23 @@ class MyRankingScreen extends ConsumerWidget {
     // required permission (e.g., via a push notification link or direct URL),
     // show a friendly empty state instead of a raw 403 from the backend.
     final user = ref.watch(
-      authNotifierProvider.select((v) => v.valueOrNull),
+      authNotifierProvider.select((v) => v.value),
     );
-    if (!hasAnyPermission(user, const {'member_rankings:read_self'})) {
+    if (!canViewMyRanking(user)) {
       return Scaffold(
-        appBar: AppBar(
-          title: Text(tr('rankings.my_ranking.title')),
-        ),
-        body: const Center(
-          child: RankingEmptyState(reason: RankingEmptyReason.unauthorized),
+        extendBodyBehindAppBar: true,
+        appBar:
+            SacTopBar(title: tr('rankings.my_ranking.title'), frosted: true),
+        body: SacFrostedVeil(
+          child: Builder(
+            builder: (context) => Padding(
+              padding: EdgeInsets.only(top: SacTopBar.frostedInset(context)),
+              child: const Center(
+                child:
+                    RankingEmptyState(reason: RankingEmptyReason.unauthorized),
+              ),
+            ),
+          ),
         ),
       );
     }
@@ -53,23 +63,27 @@ class MyRankingScreen extends ConsumerWidget {
     final yearAsync = ref.watch(currentEcclesiasticalYearProvider);
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(tr('rankings.my_ranking.title')),
-      ),
-      body: yearAsync.when(
-        data: (year) {
-          if (year == null) {
-            return const RankingEmptyState(reason: RankingEmptyReason.noData);
-          }
-          return _RankingBody(
-            yearId: year.ecclesiasticalYearId,
-            yearLabel: year.name,
-          );
-        },
-        loading: () => RankingSkeleton.myRanking(),
-        error: (_, __) => RankingEmptyState(
-          reason: RankingEmptyReason.networkError,
-          onRetry: () => ref.invalidate(currentEcclesiasticalYearProvider),
+      extendBodyBehindAppBar: true,
+      appBar: SacTopBar(title: tr('rankings.my_ranking.title'), frosted: true),
+      body: SacFrostedVeil(
+        child: Builder(
+          builder: (context) => yearAsync.when(
+            data: (year) {
+              if (year == null) {
+                return const RankingEmptyState(
+                    reason: RankingEmptyReason.noData);
+              }
+              return _RankingBody(
+                yearId: year.ecclesiasticalYearId,
+                yearLabel: year.name,
+              );
+            },
+            loading: () => RankingSkeleton.myRanking(),
+            error: (_, __) => RankingEmptyState(
+              reason: RankingEmptyReason.networkError,
+              onRetry: () => ref.invalidate(currentEcclesiasticalYearProvider),
+            ),
+          ),
         ),
       ),
     );
@@ -93,7 +107,8 @@ class _RankingBody extends ConsumerWidget {
         data: (view) {
           // null = visibility=hidden → silenciar con mensaje calmo.
           if (view == null) {
-            return const SingleChildScrollView(
+            return SingleChildScrollView(
+              padding: EdgeInsets.only(top: SacTopBar.frostedInset(context)),
               // ScrollView necesario para que RefreshIndicator funcione.
               physics: AlwaysScrollableScrollPhysics(),
               child: SizedBox(
@@ -105,7 +120,8 @@ class _RankingBody extends ConsumerWidget {
 
           // Sin datos de member (score aún no calculado).
           if (view.member == null) {
-            return const SingleChildScrollView(
+            return SingleChildScrollView(
+              padding: EdgeInsets.only(top: SacTopBar.frostedInset(context)),
               physics: AlwaysScrollableScrollPhysics(),
               child: SizedBox(
                 height: 500,
@@ -119,6 +135,8 @@ class _RankingBody extends ConsumerWidget {
           return CustomScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
             slivers: [
+              SliverToBoxAdapter(
+                  child: SizedBox(height: SacTopBar.frostedInset(context))),
               // Hero card con puntaje compuesto.
               // Tapping navigates to the full breakdown drill-down.
               SliverToBoxAdapter(

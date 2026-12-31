@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:sacdia_app/core/animations/motion_tokens.dart';
+import 'package:sacdia_app/core/animations/sac_state_swap.dart';
 import 'package:sacdia_app/core/theme/app_colors.dart';
+import 'package:sacdia_app/core/theme/sac_accent.dart';
 import 'package:sacdia_app/core/theme/app_theme.dart';
 import 'package:sacdia_app/core/theme/sac_colors.dart';
 import 'package:sacdia_app/core/utils/icon_helper.dart';
@@ -15,15 +18,22 @@ enum SacButtonVariant {
   success
 }
 
+/// Minimum interactive height of any [SacButton], regardless of visual size.
+const double kSacMinTapTarget = 44;
+
 /// Tamaños del botón
 enum SacButtonSize { small, medium, large }
 
 /// Botón reutilizable del design system SACDIA "Scout Vibrante"
 ///
-/// Soporta variantes, tamaños, animación de press (scale 0.96),
-/// íconos (Material + HugeIcons), loading state, y overrides de estilo.
+/// Press: scale [SacMotion.pressScale] / [SacMotion.press] / [SacMotion.easeOut].
+/// Sin splash Material. Íconos HugeIcons, loading y overrides de estilo.
 class SacButton extends StatefulWidget {
   final String text;
+
+  /// Replaces the plain [Text] label (e.g. a rolling number). [text] still
+  /// feeds the accessibility label. Only on the main and primary constructors.
+  final Widget? label;
   final VoidCallback? onPressed;
   final bool isLoading;
   final bool isEnabled;
@@ -36,15 +46,21 @@ class SacButton extends StatefulWidget {
   // Overrides opcionales de estilo (heredados de CustomButton)
   final Color? backgroundColor;
   final Color? textColor;
+  final Color? borderColor;
   final double? fontSize;
   final double? borderRadius;
   final EdgeInsetsGeometry? padding;
+  final double? minHeight;
   final double? iconSize;
   final double spaceBetween;
+  final int labelMaxLines;
+  final TextOverflow labelOverflow;
+  final String? loadingSemanticLabel;
 
   const SacButton({
     super.key,
     required this.text,
+    this.label,
     this.onPressed,
     this.isLoading = false,
     this.isEnabled = true,
@@ -55,17 +71,23 @@ class SacButton extends StatefulWidget {
     this.fullWidth = false,
     this.backgroundColor,
     this.textColor,
+    this.borderColor,
     this.fontSize,
     this.borderRadius,
     this.padding,
+    this.minHeight,
     this.iconSize,
     this.spaceBetween = 8,
+    this.labelMaxLines = 1,
+    this.labelOverflow = TextOverflow.ellipsis,
+    this.loadingSemanticLabel,
   });
 
   /// Constructor rápido para botón primario full width
   const SacButton.primary({
     super.key,
     required this.text,
+    this.label,
     this.onPressed,
     this.isLoading = false,
     this.isEnabled = true,
@@ -73,11 +95,16 @@ class SacButton extends StatefulWidget {
     this.trailingIcon,
     this.backgroundColor,
     this.textColor,
+    this.borderColor,
     this.fontSize,
     this.borderRadius,
     this.padding,
     this.iconSize,
+    this.minHeight,
     this.spaceBetween = 8,
+    this.labelMaxLines = 1,
+    this.labelOverflow = TextOverflow.ellipsis,
+    this.loadingSemanticLabel,
   })  : variant = SacButtonVariant.primary,
         size = SacButtonSize.medium,
         fullWidth = true;
@@ -93,14 +120,20 @@ class SacButton extends StatefulWidget {
     this.trailingIcon,
     this.backgroundColor,
     this.textColor,
+    this.borderColor,
     this.fontSize,
     this.borderRadius,
     this.padding,
     this.iconSize,
     this.spaceBetween = 8,
-  })  : variant = SacButtonVariant.outline,
+    this.labelMaxLines = 1,
+    this.labelOverflow = TextOverflow.ellipsis,
+    this.loadingSemanticLabel,
+  })  : label = null,
+        variant = SacButtonVariant.outline,
         size = SacButtonSize.medium,
-        fullWidth = true;
+        fullWidth = true,
+        minHeight = null;
 
   /// Constructor rápido para botón ghost (texto)
   const SacButton.ghost({
@@ -113,14 +146,56 @@ class SacButton extends StatefulWidget {
     this.trailingIcon,
     this.backgroundColor,
     this.textColor,
+    this.borderColor,
     this.fontSize,
     this.borderRadius,
     this.padding,
     this.iconSize,
     this.spaceBetween = 8,
-  })  : variant = SacButtonVariant.ghost,
+    this.labelMaxLines = 1,
+    this.labelOverflow = TextOverflow.ellipsis,
+    this.loadingSemanticLabel,
+  })  : label = null,
+        variant = SacButtonVariant.ghost,
         size = SacButtonSize.medium,
-        fullWidth = false;
+        fullWidth = false,
+        minHeight = null;
+
+  /// Text action (ghost style): accent-colored label, no fill, press feedback.
+  ///
+  /// Replaces raw `TextButton`. Visually compact ([SacButtonSize.small]) but
+  /// keeps a [kSacMinTapTarget] hit area. [color] overrides the label color.
+  ///
+  /// ```dart
+  /// SacButton.text(text: 'Ver todo', onPressed: openAll)
+  /// ```
+  const SacButton.text({
+    super.key,
+    required this.text,
+    this.onPressed,
+    HugeIconData? icon,
+    Color? color,
+    this.isLoading = false,
+    this.isEnabled = true,
+    this.loadingSemanticLabel,
+  })  : label = null,
+        variant = SacButtonVariant.ghost,
+        size = SacButtonSize.small,
+        // ignore: prefer_initializing_formals
+        icon = icon,
+        trailingIcon = null,
+        fullWidth = false,
+        backgroundColor = null,
+        textColor = color,
+        borderColor = null,
+        fontSize = null,
+        borderRadius = null,
+        padding = null,
+        minHeight = null,
+        iconSize = null,
+        spaceBetween = 8,
+        labelMaxLines = 1,
+        labelOverflow = TextOverflow.ellipsis;
 
   /// Constructor para botón destructivo (rojo)
   const SacButton.destructive({
@@ -133,14 +208,20 @@ class SacButton extends StatefulWidget {
     this.trailingIcon,
     this.backgroundColor,
     this.textColor,
+    this.borderColor,
     this.fontSize,
     this.borderRadius,
     this.padding,
     this.iconSize,
     this.spaceBetween = 8,
-  })  : variant = SacButtonVariant.destructive,
+    this.labelMaxLines = 1,
+    this.labelOverflow = TextOverflow.ellipsis,
+    this.loadingSemanticLabel,
+  })  : label = null,
+        variant = SacButtonVariant.destructive,
         size = SacButtonSize.medium,
-        fullWidth = true;
+        fullWidth = true,
+        minHeight = null;
 
   /// Constructor para botón success (emerald)
   const SacButton.success({
@@ -153,63 +234,41 @@ class SacButton extends StatefulWidget {
     this.trailingIcon,
     this.backgroundColor,
     this.textColor,
+    this.borderColor,
     this.fontSize,
     this.borderRadius,
     this.padding,
     this.iconSize,
     this.spaceBetween = 8,
-  })  : variant = SacButtonVariant.success,
+    this.labelMaxLines = 1,
+    this.labelOverflow = TextOverflow.ellipsis,
+    this.loadingSemanticLabel,
+  })  : label = null,
+        variant = SacButtonVariant.success,
         size = SacButtonSize.medium,
-        fullWidth = true;
+        fullWidth = true,
+        minHeight = null;
 
   @override
   State<SacButton> createState() => _SacButtonState();
 }
 
-class _SacButtonState extends State<SacButton>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _pressController;
-  late final Animation<double> _scaleAnimation;
+class _SacButtonState extends State<SacButton> {
+  bool _pressed = false;
 
   bool get _effectivelyDisabled =>
       widget.isLoading || !widget.isEnabled || widget.onPressed == null;
 
-  @override
-  void initState() {
-    super.initState();
-
-    _pressController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 80),
-      reverseDuration: const Duration(milliseconds: 180),
-    );
-
-    _scaleAnimation = Tween<double>(begin: 1.0, end: 0.96).animate(
-      CurvedAnimation(parent: _pressController, curve: Curves.easeInOut),
-    );
+  void _setPressed(bool value) {
+    if (_pressed == value) return;
+    setState(() => _pressed = value);
   }
 
-  @override
-  void dispose() {
-    _pressController.dispose();
-    super.dispose();
-  }
-
-  void _handleTapDown(TapDownDetails _) {
+  void _handlePressed() {
     if (_effectivelyDisabled) return;
-    HapticFeedback.lightImpact();
-    _pressController.forward();
+    widget.onPressed?.call();
   }
 
-  void _handleTapUp(TapUpDetails _) {
-    _pressController.reverse();
-  }
-
-  void _handleTapCancel() {
-    _pressController.reverse();
-  }
-
-  // Valores con override opcional — si el usuario pasa un valor custom, se usa ese
   EdgeInsetsGeometry get _padding {
     if (widget.padding != null) return widget.padding!;
     switch (widget.size) {
@@ -235,6 +294,7 @@ class _SacButtonState extends State<SacButton>
   }
 
   double get _minHeight {
+    if (widget.minHeight != null) return widget.minHeight!;
     switch (widget.size) {
       case SacButtonSize.small:
         return 36;
@@ -263,11 +323,12 @@ class _SacButtonState extends State<SacButton>
 
   Color get _backgroundColor {
     if (widget.backgroundColor != null) return widget.backgroundColor!;
+    final accent = SacAccent.of(context);
     switch (widget.variant) {
       case SacButtonVariant.primary:
-        return AppColors.primary;
+        return accent.color;
       case SacButtonVariant.secondary:
-        return AppColors.primaryLight;
+        return accent.light;
       case SacButtonVariant.outline:
       case SacButtonVariant.ghost:
         return Colors.transparent;
@@ -280,120 +341,225 @@ class _SacButtonState extends State<SacButton>
 
   Color get _foregroundColor {
     if (widget.textColor != null) return widget.textColor!;
+    final accent = SacAccent.of(context);
     switch (widget.variant) {
       case SacButtonVariant.primary:
+        return accent.onColor;
       case SacButtonVariant.destructive:
-      case SacButtonVariant.success:
         return Colors.white;
+      case SacButtonVariant.success:
+        // White on this green is 2.3:1; ink is the pair for the solid fill.
+        return context.sac.onSuccess;
       case SacButtonVariant.secondary:
-        return AppColors.primaryDark;
+        return accent.dark;
       case SacButtonVariant.outline:
       case SacButtonVariant.ghost:
-        return AppColors.primary;
+        return accent.color;
     }
   }
 
   BorderSide? get _borderSide {
+    if (widget.borderColor != null) {
+      return BorderSide(color: widget.borderColor!, width: 1.5);
+    }
     if (widget.variant == SacButtonVariant.outline) {
-      return const BorderSide(color: AppColors.primary, width: 1.5);
+      return BorderSide(color: SacAccent.of(context).color, width: 1.5);
     }
     return null;
+  }
+
+  Widget _labelRow(Color color, {Key? key}) {
+    final labelStyle = TextStyle(
+      fontSize: _fontSize,
+      fontWeight: FontWeight.w600,
+      color: color,
+    );
+    final custom = widget.label;
+    final label = custom != null
+        ? DefaultTextStyle(
+            style: labelStyle,
+            maxLines: widget.labelMaxLines,
+            overflow: widget.labelOverflow,
+            textAlign: TextAlign.center,
+            child: custom,
+          )
+        : Text(
+            widget.text,
+            maxLines: widget.labelMaxLines,
+            overflow: widget.labelOverflow,
+            textAlign: TextAlign.center,
+            style: labelStyle,
+          );
+    return Row(
+      key: key,
+      mainAxisSize: widget.fullWidth ? MainAxisSize.max : MainAxisSize.min,
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        if (widget.icon != null) ...[
+          if (widget.icon is Widget)
+            widget.icon as Widget
+          else
+            buildIcon(widget.icon, size: _iconSize, color: color),
+          SizedBox(width: widget.spaceBetween),
+        ],
+        widget.fullWidth ? Flexible(child: label) : label,
+        if (widget.trailingIcon != null) ...[
+          SizedBox(width: widget.spaceBetween),
+          buildIcon(widget.trailingIcon, size: _iconSize, color: color),
+        ],
+      ],
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final c = context.sac;
+    final reduce = SacMotion.reduceMotionOf(context);
 
-    // ── Resolve disabled colors using theme tokens ──────────────────────
-    final effectiveBg = _effectivelyDisabled ? c.surface : _backgroundColor;
-    final effectiveFg =
-        _effectivelyDisabled ? c.textTertiary : _foregroundColor;
-    final effectiveBorder = _effectivelyDisabled
-        ? BorderSide(color: c.border, width: 1.5)
-        : (_borderSide ?? BorderSide.none);
+    // Loading blocks interaction, but keeps the configured visual hierarchy.
+    // A disabled button keeps its variant colors and is dimmed to
+    // AppTheme.disabledOpacity, so a disabled primary still reads as primary.
+    final visuallyDisabled = _effectivelyDisabled && !widget.isLoading;
+    final effectiveBg = _backgroundColor;
+    final baseFg = _foregroundColor;
+    final effectiveFg = widget.isLoading
+        ? _accessibleLoadingForeground(baseFg, effectiveBg, c.surface)
+        : baseFg;
+    final effectiveBorder = _borderSide ?? BorderSide.none;
 
-    final shape = RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(_borderRadius),
-      side: effectiveBorder,
-    );
-
-    final style = ButtonStyle(
-      backgroundColor: WidgetStateProperty.all(effectiveBg),
-      foregroundColor: WidgetStateProperty.all(effectiveFg),
-      overlayColor: WidgetStateProperty.all(
-        effectiveFg.withValues(alpha: 0.1),
-      ),
-      elevation: WidgetStateProperty.all(0),
-      padding: WidgetStateProperty.all(_padding),
-      minimumSize: WidgetStateProperty.all(
-        Size(widget.fullWidth ? double.infinity : 0, _minHeight),
-      ),
-      shape: WidgetStateProperty.all(shape),
-      textStyle: WidgetStateProperty.all(
-        TextStyle(fontSize: _fontSize, fontWeight: FontWeight.w600),
+    final loadingIndicator = SizedBox(
+      height: _iconSize,
+      width: _iconSize,
+      child: CircularProgressIndicator(
+        color: effectiveFg,
+        strokeWidth: 2.0,
       ),
     );
-
-    final child = widget.isLoading
-        ? SizedBox(
-            height: _iconSize,
-            width: _iconSize,
-            child: CircularProgressIndicator(
-              color: effectiveFg,
-              strokeWidth: 2.0,
-            ),
+    final loadingFace = widget.loadingSemanticLabel == null
+        ? loadingIndicator
+        : Semantics(
+            label: widget.loadingSemanticLabel,
+            liveRegion: true,
+            child: loadingIndicator,
+          );
+    final shown = widget.isLoading
+        ? KeyedSubtree(
+            key: const ValueKey('sac-button-loading'),
+            child: loadingFace,
           )
-        : Row(
-            mainAxisSize:
-                widget.fullWidth ? MainAxisSize.max : MainAxisSize.min,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              if (widget.icon != null) ...[
-                buildIcon(widget.icon, size: _iconSize, color: effectiveFg),
-                SizedBox(width: widget.spaceBetween),
-              ],
-              Flexible(
-                child: Text(
-                  widget.text,
-                  overflow: TextOverflow.ellipsis,
+        : _labelRow(effectiveFg, key: const ValueKey('sac-button-label'));
+    // Invisible label keeps the control from collapsing onto the spinner. The
+    // outgoing face is not kept during the fade, so label and spinner never
+    // paint on top of each other.
+    final child = Stack(
+      alignment: Alignment.center,
+      children: [
+        if (widget.isLoading)
+          ExcludeSemantics(
+            child: Opacity(
+              opacity: 0,
+              child: IgnorePointer(child: _labelRow(effectiveFg)),
+            ),
+          ),
+        SacStateSwap(overlapOutgoing: false, child: shown),
+      ],
+    );
+
+    final visual = ConstrainedBox(
+      constraints: BoxConstraints(
+        minHeight: _minHeight,
+        minWidth: widget.fullWidth ? double.infinity : 0,
+      ),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: effectiveBg,
+          borderRadius: BorderRadius.circular(_borderRadius),
+          border: Border.fromBorderSide(effectiveBorder),
+        ),
+        child: Padding(
+          padding: _padding,
+          child: child,
+        ),
+      ),
+    );
+
+    return FocusableActionDetector(
+      enabled: !_effectivelyDisabled,
+      mouseCursor: _effectivelyDisabled
+          ? SystemMouseCursors.basic
+          : SystemMouseCursors.click,
+      actions: <Type, Action<Intent>>{
+        ActivateIntent: CallbackAction<ActivateIntent>(
+          onInvoke: (_) {
+            _handlePressed();
+            return null;
+          },
+        ),
+      },
+      child: Semantics(
+        button: true,
+        enabled: !_effectivelyDisabled,
+        label: widget.text,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTapDown: _effectivelyDisabled
+              ? null
+              : (_) {
+                  HapticFeedback.lightImpact();
+                  _setPressed(true);
+                },
+          onTapUp: _effectivelyDisabled ? null : (_) => _setPressed(false),
+          onTapCancel: _effectivelyDisabled ? null : () => _setPressed(false),
+          onTap: _effectivelyDisabled ? null : _handlePressed,
+          // Hit area is at least kSacMinTapTarget tall; the visual (e.g. the
+          // 36dp small button) stays centered and unchanged.
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: kSacMinTapTarget),
+            child: Align(
+              widthFactor: 1,
+              heightFactor: 1,
+              child: AnimatedScale(
+                scale: (!reduce && _pressed) ? SacMotion.pressScale : 1,
+                duration: SacMotion.press,
+                curve: SacMotion.easeOut,
+                child: AnimatedOpacity(
+                  opacity: visuallyDisabled ? AppTheme.disabledOpacity : 1,
+                  duration: SacMotion.press,
+                  curve: SacMotion.easeOut,
+                  child: visual,
                 ),
               ),
-              if (widget.trailingIcon != null) ...[
-                SizedBox(width: widget.spaceBetween),
-                buildIcon(widget.trailingIcon,
-                    size: _iconSize, color: effectiveFg),
-              ],
-            ],
-          );
-
-    Widget button;
-    if (widget.variant == SacButtonVariant.ghost) {
-      button = TextButton(
-        onPressed: _effectivelyDisabled ? null : widget.onPressed,
-        style: style,
-        child: child,
-      );
-    } else {
-      button = ElevatedButton(
-        onPressed: _effectivelyDisabled ? null : widget.onPressed,
-        style: style,
-        child: child,
-      );
-    }
-
-    // I-4: No AnimatedOpacity wrapper — opacity is always 1.0 so it's a no-op.
-    // Disabled state is handled via color changes which are instant on setState.
-    // The ScaleTransition below provides the only intentional animation.
-
-    // Scale animation on press with haptic feedback
-    return GestureDetector(
-      onTapDown: _handleTapDown,
-      onTapUp: _handleTapUp,
-      onTapCancel: _handleTapCancel,
-      child: ScaleTransition(
-        scale: _scaleAnimation,
-        child: button,
+            ),
+          ),
+        ),
       ),
     );
   }
+}
+
+Color _accessibleLoadingForeground(
+  Color preferred,
+  Color background,
+  Color surface,
+) {
+  final paintedBackground = Color.alphaBlend(background, surface);
+  if (_contrastRatio(preferred, paintedBackground) >= 3) return preferred;
+
+  final candidates = <Color>[AppColors.inkOnBrand, Colors.white];
+  return candidates.reduce(
+    (best, candidate) => _contrastRatio(candidate, paintedBackground) >
+            _contrastRatio(best, paintedBackground)
+        ? candidate
+        : best,
+  );
+}
+
+double _contrastRatio(Color first, Color second) {
+  final firstLuminance = first.computeLuminance();
+  final secondLuminance = second.computeLuminance();
+  final lighter =
+      firstLuminance > secondLuminance ? firstLuminance : secondLuminance;
+  final darker =
+      firstLuminance > secondLuminance ? secondLuminance : firstLuminance;
+  return (lighter + 0.05) / (darker + 0.05);
 }

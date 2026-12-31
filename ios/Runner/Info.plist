@@ -2,36 +2,12 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<!-- Explicit ATS config: enforce TLS for all connections.
-	     NSAllowsArbitraryLoads=false is the iOS default, but declaring it
-	     explicitly prevents accidental weakening by plugins or future edits. -->
-	<key>NSAppTransportSecurity</key>
-	<dict>
-		<key>NSAllowsArbitraryLoads</key>
-		<false/>
-	</dict>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
-	<!-- Permisos de camara y galeria requeridos por image_picker -->
-	<key>NSPhotoLibraryUsageDescription</key>
-	<string>SACDIA necesita acceso a tu galeria para seleccionar una imagen para la actividad.</string>
-	<key>NSCameraUsageDescription</key>
-	<string>SACDIA necesita acceso a la camara para tomar una foto para la actividad.</string>
-	<key>NSPhotoLibraryAddUsageDescription</key>
-	<string>SACDIA necesita permiso para guardar imagenes en tu galeria.</string>
-	<!-- Google Maps API key — set GOOGLE_MAPS_API_KEY in Xcode build settings or via xcconfig -->
-	<key>GOOGLE_MAPS_API_KEY</key>
-	<string>$(GOOGLE_MAPS_API_KEY)</string>
-	<!-- Permisos de ubicación requeridos por google_maps_flutter y geocoding -->
-	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>SACDIA necesita acceso a tu ubicacion para mostrar el mapa y seleccionar el lugar de la actividad.</string>
-	<!-- Biometric authentication (local_auth) — Face ID usage prompt -->
-	<key>NSFaceIDUsageDescription</key>
-	<string>SACDIA usa Face ID para proteger tu cuenta</string>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>Sacdia App</string>
+	<string>SACDIA</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -39,17 +15,69 @@
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>sacdia_app</string>
+	<string>SACDIA</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
 	<string>$(FLUTTER_BUILD_NAME)</string>
 	<key>CFBundleSignature</key>
 	<string>????</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>io.sacdia.app</string>
+				<!-- QR de vinculacion de un telefono de menor: sacdia://pair?t=<token> (`?c=` se sigue aceptando por compatibilidad).
+				     La app nunca registra la URL (FP3-51). -->
+				<string>sacdia</string>
+				<!-- REVERSED_CLIENT_ID del client ID iOS de Google Cloud. Debe
+				     coincidir con --dart-define=GOOGLE_IOS_CLIENT_ID (el client ID
+				     se entrega en runtime; este scheme recibe el callback). -->
+				<string>com.googleusercontent.apps.REPLACE_WITH_IOS_CLIENT_ID</string>
+			</array>
+		</dict>
+	</array>
+	<!-- El client ID real llega en runtime desde GOOGLE_IOS_CLIENT_ID; este
+	     valor es un placeholder y debe ser el mismo client ID. -->
+	<key>GIDClientID</key>
+	<string>REPLACE_WITH_IOS_CLIENT_ID.apps.googleusercontent.com</string>
 	<key>CFBundleVersion</key>
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
+	<key>FlutterDeepLinkingEnabled</key>
+	<true/>
+	<key>com.posthog.posthog.AUTO_INIT</key>
+	<false/>
+	<key>GOOGLE_MAPS_API_KEY</key>
+	<string>$(GOOGLE_MAPS_API_KEY)</string>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
+	<key>LSApplicationQueriesSchemes</key>
+	<array>
+		<string>comgooglemaps</string>
+		<string>waze</string>
+	</array>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsArbitraryLoads</key>
+		<false/>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
+	<key>NSCameraUsageDescription</key>
+	<string>SACDIA necesita acceso a la cámara para tomar fotos de evidencias y actividades y para leer el código QR que vincula el teléfono de un menor.</string>
+	<key>NSFaceIDUsageDescription</key>
+	<string>SACDIA usa Face ID para proteger tu cuenta</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>SACDIA necesita acceso a tu ubicación para mostrar el mapa y seleccionar el lugar de la actividad.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>SACDIA necesita permiso para guardar imágenes en tu galería.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>SACDIA necesita acceso a tu galería para seleccionar una imagen para la actividad.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>
@@ -73,25 +101,16 @@
 	</dict>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>fetch</string>
+		<string>location</string>
+		<string>processing</string>
+	</array>
 	<key>UILaunchStoryboardName</key>
 	<string>LaunchScreen</string>
 	<key>UIMainStoryboardFile</key>
 	<string>Main</string>
-	<!-- Habilita deep links via Flutter (requerido para OAuth callbacks con Better Auth) -->
-	<key>FlutterDeepLinkingEnabled</key>
-	<true/>
-	<!-- URL scheme para OAuth callbacks: io.sacdia.app://auth/callback -->
-	<key>CFBundleURLTypes</key>
-	<array>
-		<dict>
-			<key>CFBundleTypeRole</key>
-			<string>Editor</string>
-			<key>CFBundleURLSchemes</key>
-			<array>
-				<string>io.sacdia.app</string>
-			</array>
-		</dict>
-	</array>
 	<key>UISupportedInterfaceOrientations</key>
 	<array>
 		<string>UIInterfaceOrientationPortrait</string>
@@ -105,12 +124,7 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
-	<!-- Background modes: remote-notification keeps FCM handler alive when app is suspended;
-	     fetch enables background refresh. Both required for terminated-state push delivery. -->
-	<key>UIBackgroundModes</key>
-	<array>
-		<string>fetch</string>
-		<string>remote-notification</string>
-	</array>
+	<key>FirebaseMessagingInstallationIdEnabled</key>
+	<true/>
 </dict>
 </plist>

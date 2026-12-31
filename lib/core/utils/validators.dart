@@ -19,20 +19,61 @@ class Validators {
     return null;
   }
 
-  /// Valida una contraseña.
+  /// Máximo de caracteres del identificador de login (igual que el backend).
+  static const int loginIdentifierMaxLength = 254;
+
+  /// Valida el campo "correo o usuario" del login (FP3-08).
   ///
-  /// Requisitos (en línea con lo que exige el backend):
-  ///   - Mínimo 8 caracteres
-  ///   - Al menos una letra mayúscula
-  ///   - Al menos una letra minúscula
-  ///   - Al menos un dígito
+  /// NO exige formato de correo: un usuario (handle) no tiene '@'. Solo que no
+  /// esté vacío y que no exceda el máximo del servidor.
+  static String? validateLoginIdentifier(String? value) {
+    final trimmed = value?.trim() ?? '';
+    if (trimmed.isEmpty) {
+      return tr('auth.login.identifier.required');
+    }
+    if (trimmed.length > loginIdentifierMaxLength) {
+      return tr('auth.login.identifier.too_long');
+    }
+    return null;
+  }
+
+  /// Mínimo y máximo de una contraseña NUEVA (backend `password-policy.ts`).
+  static const int newPasswordMinLength = 12;
+  static const int newPasswordMaxLength = 128;
+
+  /// Símbolo de una contraseña nueva: cualquier carácter que no sea letra,
+  /// número ni espacio (también el guion que usan las sugeridas por iOS).
+  static final RegExp newPasswordSymbol =
+      RegExp(r'[^\p{L}\p{M}\p{N}\s]', unicode: true);
+
+  /// Valida la contraseña del LOGIN: solo que no esté vacía. Las cuentas
+  /// creadas antes de la política de 12 caracteres siguen pudiendo entrar,
+  /// así que aquí no se aplica la política de contraseña nueva.
+  static String? validateLoginPassword(String? value) {
+    if (value == null || value.isEmpty) {
+      return tr('core.validators.password_required');
+    }
+    return null;
+  }
+
+  /// Valida una contraseña NUEVA (registro, cambio, acceso de un menor).
+  ///
+  /// Espejo exacto de `NEW_PASSWORD_COMPLEXITY` del backend, para que la app
+  /// nunca mande una contraseña que el servidor rechace:
+  ///   - 12 a 128 caracteres
+  ///   - al menos una mayúscula, una minúscula y un dígito
+  ///   - al menos un símbolo ([newPasswordSymbol])
   static String? validatePassword(String? value) {
     if (value == null || value.isEmpty) {
       return tr('core.validators.password_required');
     }
 
-    if (value.length < 8) {
+    if (value.length < newPasswordMinLength) {
       return tr('core.validators.password_min_length');
+    }
+
+    if (value.length > newPasswordMaxLength) {
+      return tr('core.validators.password_max_length');
     }
 
     if (!RegExp(r'[A-Z]').hasMatch(value)) {
@@ -45,6 +86,10 @@ class Validators {
 
     if (!RegExp(r'[0-9]').hasMatch(value)) {
       return tr('core.validators.password_number');
+    }
+
+    if (!newPasswordSymbol.hasMatch(value)) {
+      return tr('core.validators.password_special');
     }
 
     return null;
@@ -94,7 +139,8 @@ class Validators {
   /// Valida un campo requerido
   static String? validateRequired(String? value, String fieldName) {
     if (value == null || value.isEmpty) {
-      return '${fieldName.substring(0, 1).toUpperCase()}${fieldName.substring(1)} es requerido';
+      return tr('core.validators.field_required',
+          namedArgs: {'field': fieldName});
     }
 
     return null;

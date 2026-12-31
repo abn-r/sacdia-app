@@ -4,19 +4,20 @@ import 'credencial_tokens.dart';
 /// Lightweight view-model that bridges [VirtualCard] to the data the
 /// immersive credential card (CredencialCard / CredencialQrFullscreen) needs.
 ///
-/// Section detection uses `.contains()` on the combined lowercased
-/// clubName + roleCode + sectionName strings, matching the pattern already
-/// used by `_clubFallbackAsset` in virtual_card_face.dart:
-///   avent*          → AV
-///   conq*/conquistador* → CQ
+/// Section detection uses the card's [sectionName] first (club-type identity),
+/// then role, then club name:
 ///   guia*/mayor*    → GM
+///   conq*/pathfinder* → CQ
+///   avent*          → AV
 ///   unknown / null  → CQ (default)
 class CredencialViewModel {
   final String nombre;
   final String cargo; // role label (e.g. 'Conquistador', 'Director')
-  final String etapa; // currentClass or empty — not yet in VirtualCard
+  final String etapa; // currentClass or empty
   final String club; // clubName or empty
   final String clubCorto; // 3-letter acronym
+  final String campoLocal;
+  final String unionNombre;
   final String sectionFull; // sectionName full (e.g. 'Guías Mayores')
   final String qrData; // token string — the actual QR payload
   final String folio; // derived short folio for display
@@ -27,9 +28,8 @@ class CredencialViewModel {
   final String? fotoUrl;
   final SeccionCode seccion;
 
-  // Fields with no VirtualCard source yet — shown as empty / hidden
-  final String tipoSangre; // TODO: plumb from backend medical profile
-  final String emergenciaNombre; // TODO: plumb from emergency contact
+  final String tipoSangre;
+  final String emergenciaNombre;
   final String emergenciaTel;
   final String emergenciaRelacion;
 
@@ -39,6 +39,8 @@ class CredencialViewModel {
     required this.etapa,
     required this.club,
     required this.clubCorto,
+    required this.campoLocal,
+    required this.unionNombre,
     required this.sectionFull,
     required this.qrData,
     required this.folio,
@@ -57,14 +59,55 @@ class CredencialViewModel {
   /// Si el clubName es muy corto (≤4 chars) probablemente es un acrónimo.
   /// En ese caso preferimos mostrar el sectionName completo donde el espacio
   /// lo permita.
-  bool get clubLooksLikeAcronym => club.trim().length <= 4;
-
   /// Etiqueta principal de identidad para el chip primario.
   /// Prioriza cargo (rol del miembro). Si no existe, usa sectionFull.
   String get identidadPrimaria {
     if (cargo.trim().isNotEmpty) return cargo;
     if (sectionFull.trim().isNotEmpty) return sectionFull;
     return '';
+  }
+
+  /// Chip labels under the member name.
+  ///
+  /// If the backend exposes [etapa] (current class), the credential should
+  /// prioritize it and avoid repeating the section already shown in the header.
+  List<String> identityChipLabels({
+    required String currentClassLabel,
+    required String sectionDisplayName,
+  }) {
+    final currentClass = etapa.trim();
+    final normalizedCurrentClassLabel = currentClassLabel.trim();
+    if (currentClass.isNotEmpty) {
+      final label = normalizedCurrentClassLabel.isEmpty
+          ? currentClass
+          : '$normalizedCurrentClassLabel: $currentClass';
+      return [label];
+    }
+
+    final primary = identidadPrimaria.trim();
+    if (primary.isEmpty ||
+        _isRedundantSectionIdentity(primary, sectionDisplayName) ||
+        _isRedundantSectionIdentity(primary, sectionFull)) {
+      return const [];
+    }
+
+    return [primary];
+  }
+
+  /// Line under the name: the club and, after it, the current class (or the
+  /// role when there is no class), e.g. "Orión · Clase actual: Guía".
+  String identitySubtitle({
+    required String currentClassLabel,
+    required String sectionDisplayName,
+  }) {
+    final parts = <String>[
+      if (club.trim().isNotEmpty) club.trim(),
+      ...identityChipLabels(
+        currentClassLabel: currentClassLabel,
+        sectionDisplayName: sectionDisplayName,
+      ),
+    ];
+    return parts.join(' · ');
   }
 
   bool get hasEmergencia =>
@@ -79,9 +122,8 @@ class CredencialViewModel {
 
   /// Creates a [CredencialViewModel] from a [VirtualCard].
   ///
-  /// All mappings are documented inline. Fields not yet exposed by the
-  /// VirtualCard entity are left as empty strings / sensible defaults and
-  /// annotated with TODO for the next backend phase.
+  /// All mappings are documented inline. Optional backend fields are left as
+  /// empty strings / sensible defaults when not present.
   factory CredencialViewModel.fromVirtualCard(VirtualCard card) {
     final seccion = _seccionFromCard(card);
     final qrToken = card.qrToken ?? '';
@@ -95,6 +137,8 @@ class CredencialViewModel {
       etapa: card.currentClass ?? '',
       club: card.clubName ?? '',
       clubCorto: _clubCorto(card.clubName, card.sectionName),
+      campoLocal: card.localFieldName ?? '',
+      unionNombre: card.unionName ?? '',
       sectionFull: card.sectionName ?? '',
 
       // ── QR payload ────────────────────────────────────────────────────────
@@ -104,7 +148,7 @@ class CredencialViewModel {
 
       // ── Dates & status ────────────────────────────────────────────────────
       fechaVencimiento: expiresAt,
-      anioEclesiastico: DateTime.now().year.toString(),
+      anioEclesiastico: card.ecclesiasticalYear ?? '',
       estado: card.isActive ? 'Activo' : 'Suspendido',
 
       // ── Visual ────────────────────────────────────────────────────────────
@@ -120,28 +164,64 @@ class CredencialViewModel {
 
   // ── Private helpers ────────────────────────────────────────────────────────
 
-  /// Derives [SeccionCode] from the combined club / role / section strings.
+  /// Derives [SeccionCode] from the card.
   ///
-  /// Same substring-matching strategy used by `_clubFallbackAsset` in
-  /// `virtual_card_face.dart`. Order matters: AV before CQ because
-  /// "aventurero" doesn't overlap with "conq", but be explicit anyway.
+  /// [sectionName] is the club-type identity (Aventureros / Conquistadores /
+  /// Guías Mayores). Match it first so a club whose *name* contains
+  /// "Aventureros" does not paint a Guía Mayor credential blue.
+  /// Within a single string, GM > CQ > AV.
   static SeccionCode _seccionFromCard(VirtualCard card) {
-    final source =
-        '${card.clubName ?? ''} ${card.roleCode ?? ''} ${card.sectionName ?? ''}'
-            .toLowerCase();
-    if (source.contains('avent')) {
-      return SeccionCode.AV;
-    }
+    return _seccionFromName(card.sectionName) ??
+        _seccionFromName(card.roleCode) ??
+        _seccionFromName(card.clubName) ??
+        SeccionCode.CQ;
+  }
+
+  static SeccionCode? _seccionFromName(String? raw) {
+    if (raw == null) return null;
+    final source = raw.toLowerCase();
     if (source.contains('guia') ||
         source.contains('guía') ||
-        source.contains('mayor')) {
+        source.contains('mayor') ||
+        source.contains('master guide')) {
       return SeccionCode.GM;
     }
-    if (source.contains('conq')) {
+    if (source.contains('conq') || source.contains('pathfinder')) {
       return SeccionCode.CQ;
     }
-    // Default to CQ — the most common section in SACDIA clubs.
-    return SeccionCode.CQ;
+    if (source.contains('avent') || source.contains('adventurer')) {
+      return SeccionCode.AV;
+    }
+    return null;
+  }
+
+  static bool _isRedundantSectionIdentity(String value, String section) {
+    final normalizedValue = _normalizeIdentity(value);
+    final normalizedSection = _normalizeIdentity(section);
+    if (normalizedValue.isEmpty || normalizedSection.isEmpty) return false;
+    if (normalizedValue == normalizedSection) return true;
+
+    final shorter = normalizedValue.length <= normalizedSection.length
+        ? normalizedValue
+        : normalizedSection;
+    final longer = normalizedValue.length > normalizedSection.length
+        ? normalizedValue
+        : normalizedSection;
+
+    return shorter.length >= 5 && longer.contains(shorter);
+  }
+
+  static String _normalizeIdentity(String value) {
+    return value
+        .trim()
+        .toLowerCase()
+        .replaceAll('á', 'a')
+        .replaceAll('é', 'e')
+        .replaceAll('í', 'i')
+        .replaceAll('ó', 'o')
+        .replaceAll('ú', 'u')
+        .replaceAll('ü', 'u')
+        .replaceAll(RegExp(r'[^a-z0-9]+'), '');
   }
 
   /// Derives a 3-letter uppercase acronym from [clubName].

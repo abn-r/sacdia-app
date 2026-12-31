@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import 'package:dio/dio.dart';
 import 'package:easy_localization/easy_localization.dart';
 
@@ -21,11 +19,6 @@ abstract class EnrollmentRemoteDataSource {
     int? soulsTarget,
     bool? fee,
     double? feeAmount,
-    String? directorId,
-    List<String> deputyDirectorIds,
-    String? secretaryId,
-    String? treasurerId,
-    String? secretaryTreasurerId,
   });
 
   Future<EnrollmentModel?> getCurrentEnrollment({
@@ -45,11 +38,6 @@ abstract class EnrollmentRemoteDataSource {
     int? soulsTarget,
     bool? fee,
     double? feeAmount,
-    String? directorId,
-    List<String>? deputyDirectorIds,
-    String? secretaryId,
-    String? treasurerId,
-    String? secretaryTreasurerId,
   });
 }
 
@@ -81,9 +69,8 @@ class EnrollmentRemoteDataSourceImpl implements EnrollmentRemoteDataSource {
 
   /// Construye el payload para crear/actualizar una inscripción.
   ///
-  /// meeting_schedule se serializa como JSON string para backward compatibility
-  /// con el backend actual que espera meeting_days como String.
-  /// Cuando el backend actualice el DTO, se puede enviar directo como lista.
+  /// El backend acepta tanto [meeting_days] legacy como el arreglo estructurado
+  /// [meeting_schedule], y exige [latitude]/[longitude] como nombres canónicos.
   Map<String, dynamic> _buildPayload({
     required String address,
     double? lat,
@@ -92,33 +79,20 @@ class EnrollmentRemoteDataSourceImpl implements EnrollmentRemoteDataSource {
     int? soulsTarget,
     bool? fee,
     double? feeAmount,
-    String? directorId,
-    List<String>? deputyDirectorIds,
-    String? secretaryId,
-    String? treasurerId,
-    String? secretaryTreasurerId,
   }) {
     final daysList = meetingSchedule.map((s) => s.day).toList();
     final scheduleJson = meetingSchedule.map((s) => s.toJson()).toList();
 
     return {
       'address': address,
-      // Legacy field: plain day names for current backend
+      // Campo legacy conservado para compatibilidad con reportes históricos.
       'meeting_days': daysList.join(', '),
-      // Extended field: structured schedule (ignored by current backend, ready for upgrade)
-      'meeting_schedule': jsonEncode(scheduleJson),
-      if (lat != null) 'lat': lat,
-      if (long != null) 'long': long,
+      'meeting_schedule': scheduleJson,
+      if (lat != null) 'latitude': lat,
+      if (long != null) 'longitude': long,
       if (soulsTarget != null) 'souls_target': soulsTarget,
       if (fee != null) 'fee': fee,
       if (feeAmount != null) 'fee_amount': feeAmount,
-      if (directorId != null) 'director_id': directorId,
-      if (deputyDirectorIds != null && deputyDirectorIds.isNotEmpty)
-        'deputy_director_ids': deputyDirectorIds,
-      if (secretaryId != null) 'secretary_id': secretaryId,
-      if (treasurerId != null) 'treasurer_id': treasurerId,
-      if (secretaryTreasurerId != null)
-        'secretary_treasurer_id': secretaryTreasurerId,
     };
   }
 
@@ -133,11 +107,6 @@ class EnrollmentRemoteDataSourceImpl implements EnrollmentRemoteDataSource {
     int? soulsTarget,
     bool? fee,
     double? feeAmount,
-    String? directorId,
-    List<String> deputyDirectorIds = const [],
-    String? secretaryId,
-    String? treasurerId,
-    String? secretaryTreasurerId,
   }) async {
     try {
       AppLogger.i('Creando inscripción en sección $sectionId', tag: _tag);
@@ -152,11 +121,6 @@ class EnrollmentRemoteDataSourceImpl implements EnrollmentRemoteDataSource {
           soulsTarget: soulsTarget,
           fee: fee,
           feeAmount: feeAmount,
-          directorId: directorId,
-          deputyDirectorIds: deputyDirectorIds,
-          secretaryId: secretaryId,
-          treasurerId: treasurerId,
-          secretaryTreasurerId: secretaryTreasurerId,
         ),
       );
 
@@ -170,13 +134,13 @@ class EnrollmentRemoteDataSourceImpl implements EnrollmentRemoteDataSource {
       );
     } on DioException catch (e) {
       AppLogger.e('DioException en createEnrollment', tag: _tag, error: e);
-      final msg = e.response?.data is Map
-          ? (e.response!.data['message'] ??
-              e.message ??
-              tr('common.error_network'))
-          : (e.message ?? tr('common.error_network'));
+      final msg = _dioErrorMessage(e, 'enrollment.errors.create');
+      final body = e.response?.data;
       throw ServerException(
-          message: msg.toString(), code: e.response?.statusCode);
+        message: msg.toString(),
+        code: e.response?.statusCode,
+        errorCode: body is Map ? body['code']?.toString() : null,
+      );
     } catch (e) {
       if (e is AuthException || e is ServerException) rethrow;
       AppLogger.e('Error inesperado en createEnrollment', tag: _tag, error: e);
@@ -214,24 +178,14 @@ class EnrollmentRemoteDataSourceImpl implements EnrollmentRemoteDataSource {
     } on DioException catch (e) {
       if (e.type == DioExceptionType.cancel) rethrow;
       if (e.response?.statusCode == 404) return null;
-      // Treat 5xx as "no enrollment" — the backend may be temporarily
-      // unavailable. Degrading gracefully here keeps the dashboard usable
-      // while the backend issue is fixed separately.
-      final statusCode = e.response?.statusCode;
-      if (statusCode != null && statusCode >= 500) {
-        AppLogger.w(
-          'getCurrentEnrollment devolvió $statusCode — tratando como sin inscripción activa',
-          tag: _tag,
-          error: e,
-        );
-        return null;
-      }
+      // Only a 404 means "no enrollment". A 5xx or no connection is an error:
+      // treating it as null tells the club it has not enrolled this year.
       AppLogger.e('DioException en getCurrentEnrollment', tag: _tag, error: e);
       throw ServerException(
         message: e.response?.data?['message'] ??
             e.message ??
             tr('common.error_network'),
-        code: statusCode,
+        code: e.response?.statusCode,
       );
     } catch (e) {
       if (e is AuthException || e is ServerException) rethrow;
@@ -253,11 +207,6 @@ class EnrollmentRemoteDataSourceImpl implements EnrollmentRemoteDataSource {
     int? soulsTarget,
     bool? fee,
     double? feeAmount,
-    String? directorId,
-    List<String>? deputyDirectorIds,
-    String? secretaryId,
-    String? treasurerId,
-    String? secretaryTreasurerId,
   }) async {
     try {
       AppLogger.i('Actualizando inscripción $enrollmentId', tag: _tag);
@@ -265,26 +214,17 @@ class EnrollmentRemoteDataSourceImpl implements EnrollmentRemoteDataSource {
       final data = <String, dynamic>{};
       if (address != null) {
         data['address'] = address;
-        if (lat != null) data['lat'] = lat;
-        if (long != null) data['long'] = long;
+        if (lat != null) data['latitude'] = lat;
+        if (long != null) data['longitude'] = long;
       }
       if (meetingSchedule != null) {
         data['meeting_days'] = meetingSchedule.map((s) => s.day).join(', ');
         data['meeting_schedule'] =
-            jsonEncode(meetingSchedule.map((s) => s.toJson()).toList());
+            meetingSchedule.map((s) => s.toJson()).toList();
       }
       if (soulsTarget != null) data['souls_target'] = soulsTarget;
       if (fee != null) data['fee'] = fee;
       if (feeAmount != null) data['fee_amount'] = feeAmount;
-      if (directorId != null) data['director_id'] = directorId;
-      if (deputyDirectorIds != null) {
-        data['deputy_director_ids'] = deputyDirectorIds;
-      }
-      if (secretaryId != null) data['secretary_id'] = secretaryId;
-      if (treasurerId != null) data['treasurer_id'] = treasurerId;
-      if (secretaryTreasurerId != null) {
-        data['secretary_treasurer_id'] = secretaryTreasurerId;
-      }
 
       final response = await _dio.patch(
         '$_baseUrl${ApiEndpoints.clubs}/$clubId/sections/$sectionId/enrollments/$enrollmentId',
@@ -301,17 +241,31 @@ class EnrollmentRemoteDataSourceImpl implements EnrollmentRemoteDataSource {
       );
     } on DioException catch (e) {
       AppLogger.e('DioException en updateEnrollment', tag: _tag, error: e);
-      final msg = e.response?.data is Map
-          ? (e.response!.data['message'] ??
-              e.message ??
-              tr('common.error_network'))
-          : (e.message ?? tr('common.error_network'));
+      final msg = _dioErrorMessage(e, 'enrollment.errors.update');
+      final body = e.response?.data;
       throw ServerException(
-          message: msg.toString(), code: e.response?.statusCode);
+        message: msg.toString(),
+        code: e.response?.statusCode,
+        errorCode: body is Map ? body['code']?.toString() : null,
+      );
     } catch (e) {
       if (e is AuthException || e is ServerException) rethrow;
       AppLogger.e('Error inesperado en updateEnrollment', tag: _tag, error: e);
       throw ServerException(message: e.toString());
     }
   }
+}
+
+/// Message for a failed request: the server's text when it sent one, a
+/// "could not save" fallback when it answered without one, and the network
+/// message only when there was no response at all.
+String _dioErrorMessage(DioException e, String fallbackKey) {
+  final data = e.response?.data;
+  if (data is Map) {
+    final message = data['message'];
+    if (message is String && message.trim().isNotEmpty) return message;
+    if (message is List && message.isNotEmpty) return message.join('\n');
+  }
+  if (e.response != null) return tr(fallbackKey);
+  return e.message ?? tr('common.error_network');
 }

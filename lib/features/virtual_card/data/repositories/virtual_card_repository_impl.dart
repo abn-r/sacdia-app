@@ -10,6 +10,7 @@ import '../../domain/entities/virtual_card.dart';
 import '../../domain/repositories/virtual_card_repository.dart';
 import '../datasources/virtual_card_remote_data_source.dart';
 import '../models/virtual_card_model.dart';
+import '../virtual_card_disk_cache.dart';
 
 class VirtualCardRepositoryImpl implements VirtualCardRepository {
   VirtualCardRepositoryImpl({
@@ -63,23 +64,6 @@ class VirtualCardRepositoryImpl implements VirtualCardRepository {
   }
 
   @override
-  Future<List<int>> getCardPdf() async {
-    final hasConnection = await _networkInfo.isConnected;
-    if (!hasConnection) {
-      throw ServerException(message: tr('virtual_card.errors.offline'));
-    }
-
-    try {
-      return await _remoteDataSource.getVirtualCardPdf();
-    } on AppException {
-      rethrow;
-    } catch (e) {
-      AppLogger.e('Error inesperado al descargar PDF', tag: _tag, error: e);
-      throw ServerException(message: e.toString());
-    }
-  }
-
-  @override
   Future<void> saveCachedCard(VirtualCard card) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(
@@ -106,5 +90,5 @@ class VirtualCardRepositoryImpl implements VirtualCardRepository {
     );
   }
 
-  String _cacheKey(String userId) => 'virtual_card_cache_$userId';
+  String _cacheKey(String userId) => '$kVirtualCardCacheKeyPrefix$userId';
 }

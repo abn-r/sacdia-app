@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/legacy.dart';
 import '../../../auth/presentation/providers/auth_providers.dart';
 import '../../../../providers/dio_provider.dart';
 import '../../data/datasources/achievements_remote_data_source.dart';
@@ -44,7 +45,7 @@ final achievementsCatalogProvider =
   final result = await repository.getAchievements();
 
   return result.fold(
-    (failure) => throw Exception(failure.message),
+    (failure) => throw failure,
     (groups) => groups,
   );
 });
@@ -71,7 +72,7 @@ final userAchievementsProvider =
   final result = await repository.getUserAchievements();
 
   return result.fold(
-    (failure) => throw Exception(failure.message),
+    (failure) => throw failure,
     (response) => response,
   );
 });
@@ -89,7 +90,7 @@ final achievementCategoriesProvider =
   final result = await repository.getCategories();
 
   return result.fold(
-    (failure) => throw Exception(failure.message),
+    (failure) => throw failure,
     (categories) => categories,
   );
 });

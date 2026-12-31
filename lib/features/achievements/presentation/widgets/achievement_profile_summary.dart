@@ -1,15 +1,18 @@
 import 'package:easy_localization/easy_localization.dart';
+import 'package:sacdia_app/core/widgets/sac_button.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:sacdia_app/core/config/route_names.dart';
+import 'package:sacdia_app/core/config/route_reach.dart';
 import 'package:sacdia_app/core/theme/sac_colors.dart';
 
 import '../../domain/entities/user_achievement.dart';
 import '../../domain/repositories/achievements_repository.dart';
 import '../providers/achievements_providers.dart';
 import 'achievement_badge.dart';
+import 'package:sacdia_app/core/theme/app_theme.dart';
 
 /// YouVersion-style achievements section for the profile screen.
 ///
@@ -47,7 +50,7 @@ class AchievementProfileSummary extends ConsumerWidget {
 
 // ── Data widget ───────────────────────────────────────────────────────────────────
 
-class _AchievementProfileData extends StatelessWidget {
+class _AchievementProfileData extends ConsumerWidget {
   final UserAchievementsResponse response;
 
   const _AchievementProfileData({
@@ -56,7 +59,10 @@ class _AchievementProfileData extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    // Without a club the full screen sends back home: no way in from here.
+    final canOpenAll =
+        ref.watch(canReachRouteProvider(RouteNames.homeAchievements));
     // Collect only unlocked achievements, preserving category order
     final unlockedItems = response.categories
         .expand((group) => group.achievements)
@@ -78,7 +84,7 @@ class _AchievementProfileData extends StatelessWidget {
               Text(
                 '$totalUnlocked',
                 style: TextStyle(
-                  fontSize: 22,
+                  fontSize: SacFontSize.headlineLarge,
                   fontWeight: FontWeight.w800,
                   color: context.sac.text,
                   height: 1,
@@ -89,7 +95,7 @@ class _AchievementProfileData extends StatelessWidget {
               Text(
                 'achievements.views.profile_summary_label'.tr(),
                 style: TextStyle(
-                  fontSize: 15,
+                  fontSize: SacFontSize.titleMedium,
                   fontWeight: FontWeight.w400,
                   color: context.sac.textSecondary,
                   height: 1,
@@ -97,21 +103,22 @@ class _AchievementProfileData extends StatelessWidget {
               ),
               const Spacer(),
               // Grid icon button → achievements screen
-              GestureDetector(
-                onTap: () => context.push(RouteNames.homeAchievements),
-                child: Container(
-                  padding: const EdgeInsets.all(6),
-                  decoration: BoxDecoration(
-                    color: context.sac.surfaceVariant,
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: HugeIcon(
-                    icon: HugeIcons.strokeRoundedGridView,
-                    size: 18,
-                    color: context.sac.textSecondary,
+              if (canOpenAll)
+                GestureDetector(
+                  onTap: () => context.push(RouteNames.homeAchievements),
+                  child: Container(
+                    padding: const EdgeInsets.all(6),
+                    decoration: BoxDecoration(
+                      color: context.sac.surfaceVariant,
+                      borderRadius: BorderRadius.circular(AppTheme.radiusXS),
+                    ),
+                    child: HugeIcon(
+                      icon: HugeIcons.strokeRoundedGridView,
+                      size: 18,
+                      color: context.sac.textSecondary,
+                    ),
                   ),
                 ),
-              ),
             ],
           ),
 
@@ -122,7 +129,7 @@ class _AchievementProfileData extends StatelessWidget {
             Text(
               'achievements.views.profile_summary_empty'.tr(),
               style: TextStyle(
-                fontSize: 13,
+                fontSize: SacFontSize.bodyMedium,
                 color: context.sac.textTertiary,
               ),
             )
@@ -130,7 +137,9 @@ class _AchievementProfileData extends StatelessWidget {
             SizedBox(
               height: 52, // badge 44 + ring overflow
               child: GestureDetector(
-                onTap: () => context.push(RouteNames.homeAchievements),
+                onTap: canOpenAll
+                    ? () => context.push(RouteNames.homeAchievements)
+                    : null,
                 child: ListView.separated(
                   scrollDirection: Axis.horizontal,
                   padding: EdgeInsets.zero,
@@ -150,7 +159,6 @@ class _AchievementProfileData extends StatelessWidget {
                       visualState: visualState,
                       isSecret: false,
                       size: 44,
-                      progress: userAchievement?.progressPercentage ?? 1.0,
                     );
                   },
                 ),
@@ -182,27 +190,17 @@ class _AchievementProfileError extends StatelessWidget {
           ),
           const SizedBox(width: 8),
           Text(
-            'No pudimos cargar tus logros',
+            'achievements.errors.load_mine'.tr(),
             style: TextStyle(
-              fontSize: 13,
+              fontSize: SacFontSize.bodyMedium,
               color: context.sac.textTertiary,
             ),
           ),
           const SizedBox(width: 4),
-          TextButton(
+          SacButton.text(
+            text: 'common.retry'.tr(),
             onPressed: onRetry,
-            style: TextButton.styleFrom(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 0),
-              minimumSize: Size.zero,
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            ),
-            child: Text(
-              'Reintentar',
-              style: TextStyle(
-                fontSize: 13,
-                color: context.sac.info,
-              ),
-            ),
+            color: context.sac.info,
           ),
         ],
       ),
@@ -232,7 +230,7 @@ class _AchievementProfileSkeleton extends StatelessWidget {
                 width: 40,
                 decoration: BoxDecoration(
                   color: skeletonColor,
-                  borderRadius: BorderRadius.circular(4),
+                  borderRadius: BorderRadius.circular(AppTheme.radius2XS),
                 ),
               ),
               const SizedBox(width: 8),
@@ -241,7 +239,7 @@ class _AchievementProfileSkeleton extends StatelessWidget {
                 width: 70,
                 decoration: BoxDecoration(
                   color: skeletonColor,
-                  borderRadius: BorderRadius.circular(4),
+                  borderRadius: BorderRadius.circular(AppTheme.radius2XS),
                 ),
               ),
               const Spacer(),
@@ -250,7 +248,7 @@ class _AchievementProfileSkeleton extends StatelessWidget {
                 height: 30,
                 decoration: BoxDecoration(
                   color: skeletonColor,
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(AppTheme.radiusXS),
                 ),
               ),
             ],

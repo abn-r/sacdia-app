@@ -31,10 +31,6 @@ class ActiveSession extends Equatable {
     required this.expiresAt,
   });
 
-  /// Nombre para mostrar: deviceName o fallback "Dispositivo desconocido".
-  String get displayName =>
-      deviceName?.isNotEmpty == true ? deviceName! : 'Dispositivo desconocido';
-
   @override
   List<Object?> get props => [
         sessionId,
@@ -49,3 +45,11 @@ class ActiveSession extends Equatable {
         expiresAt,
       ];
 }
+
+/// Returns [sessions] with the current session first. The backend orders by
+/// creation date, so the current one can land anywhere; the rest keep their
+/// order.
+List<ActiveSession> currentSessionFirst(List<ActiveSession> sessions) => [
+      ...sessions.where((s) => s.isCurrent),
+      ...sessions.where((s) => !s.isCurrent),
+    ];

@@ -1,22 +1,28 @@
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hugeicons/hugeicons.dart';
 
-import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/sac_colors.dart';
-import '../../../../core/utils/icon_helper.dart';
+import '../../../../core/utils/money_format.dart';
+import '../../../../core/widgets/sac_image_viewer.dart';
+import '../../../../core/widgets/sac_network_image.dart';
+import '../../../../core/widgets/sac_pressable.dart';
+import '../../../../core/widgets/sac_top_bar.dart';
+import '../../../../core/widgets/status_progress/sac_grouped_section.dart';
 import '../../domain/entities/inventory_item.dart';
 import '../providers/inventory_providers.dart';
 import '../widgets/condition_badge.dart';
-import 'add_inventory_item_sheet.dart';
+import '../widgets/condition_style.dart';
+import '../widgets/inventory_item_actions.dart';
 
-/// Pantalla de detalle de un ítem del inventario.
+/// Detail of one inventory item.
 ///
-/// Botones de editar/eliminar en la zona del pulgar (barra inferior),
-/// no en el AppBar. Hero animation en la foto desde la lista.
+/// The top bar carries the item name and the "more" menu (edit, change state,
+/// delete). Below: the photos, the condition with the piece count and total
+/// value, and label-value groups. A value that was never filled in reads
+/// "Sin registrar" in gray.
 class InventoryItemDetailView extends ConsumerWidget {
   final InventoryItem item;
 
@@ -24,379 +30,218 @@ class InventoryItemDetailView extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final canManageAsync = ref.watch(canManageInventoryProvider);
-    final canManage = canManageAsync.valueOrNull ?? false;
-    final deleteState = ref.watch(inventoryDeleteNotifierProvider);
+    final canManage = ref.watch(canManageInventoryProvider).value ?? false;
+    final detail =
+        ref.watch(inventoryItemDetailProvider(item.id)).value ?? item;
+    final c = context.sac;
 
     return Scaffold(
-      backgroundColor: context.sac.background,
-      appBar: AppBar(
-        backgroundColor: context.sac.background,
-        surfaceTintColor: Colors.transparent,
-        title: Text(
-          'inventory.detail.title'.tr(),
-          style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w700,
-                color: context.sac.text,
-              ),
-        ),
-        centerTitle: false,
-      ),
-
-      // Action bar at bottom — thumb zone
-      bottomNavigationBar: canManage
-          ? _BottomActionBar(
-              item: item,
-              isDeleting: deleteState.isLoading,
-              onEdit: () => _openEdit(context),
-              onDelete: () => _confirmDelete(context, ref),
-            )
-          : null,
-
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Photo hero — tag matches thumbnail tag in item card
-            Hero(
-              tag: 'inv-photo-${item.id}',
-              child: _PhotoSection(photoUrl: item.photoUrl),
-            ),
-
-            const SizedBox(height: 20),
-
-            // Title + condition badge
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: Text(
-                    item.name,
-                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                          fontWeight: FontWeight.w800,
-                          color: context.sac.text,
-                        ),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                ConditionBadge(condition: item.condition),
-              ],
-            ),
-
-            const SizedBox(height: 8),
-
-            // Category tag
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-              decoration: BoxDecoration(
-                color: AppColors.primarySurface,
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Text(
-                item.category.name,
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: AppColors.primaryDark,
-                      fontWeight: FontWeight.w700,
-                    ),
-              ),
-            ),
-
-            if (item.description != null && item.description!.isNotEmpty) ...[
-              const SizedBox(height: 16),
-              Text(
-                item.description!,
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: context.sac.textSecondary,
-                      height: 1.5,
-                    ),
-              ),
-            ],
-
-            const SizedBox(height: 20),
-
-            // Primary info card
-            _InfoCard(
-              children: [
-                _InfoRow(
-                  icon: HugeIcons.strokeRoundedPackage,
-                  label: 'inventory.detail.quantity'.tr(),
-                  value: item.quantity.toString(),
-                ),
-                if (item.serialNumber != null && item.serialNumber!.isNotEmpty)
-                  _InfoRow(
-                    icon: HugeIcons.strokeRoundedTag01,
-                    label: 'inventory.detail.serial_number'.tr(),
-                    value: item.serialNumber!,
-                  ),
-                if (item.purchaseDate != null)
-                  _InfoRow(
-                    icon: HugeIcons.strokeRoundedCalendar01,
-                    label: 'inventory.detail.purchase_date'.tr(),
-                    value: DateFormat('dd/MM/yyyy')
-                        .format(item.purchaseDate!.toLocal()),
-                  ),
-                if (item.estimatedValue != null)
-                  _InfoRow(
-                    icon: HugeIcons.strokeRoundedMoney01,
-                    label: 'inventory.detail.estimated_value'.tr(),
-                    value: '\$${item.estimatedValue!.toStringAsFixed(2)}',
-                    valueColor: AppColors.secondary,
-                  ),
-              ],
-            ),
-
-            if (item.location != null || item.assignedTo != null) ...[
-              const SizedBox(height: 12),
-              _InfoCard(
-                children: [
-                  if (item.location != null && item.location!.isNotEmpty)
-                    _InfoRow(
-                      icon: HugeIcons.strokeRoundedLocation01,
-                      label: 'inventory.detail.location'.tr(),
-                      value: item.location!,
-                    ),
-                  if (item.assignedTo != null && item.assignedTo!.isNotEmpty)
-                    _InfoRow(
-                      icon: HugeIcons.strokeRoundedUser,
-                      label: 'inventory.detail.assigned_to'.tr(),
-                      value: item.assignedTo!,
-                    ),
-                ],
-              ),
-            ],
-
-            if (item.notes != null && item.notes!.isNotEmpty) ...[
-              const SizedBox(height: 12),
-              _InfoCard(
-                children: [
-                  _InfoRow(
-                    icon: HugeIcons.strokeRoundedNote01,
-                    label: 'inventory.detail.notes'.tr(),
-                    value: item.notes!,
-                    isMultiline: true,
-                  ),
-                ],
-              ),
-            ],
-
-            const SizedBox(height: 12),
-
-            // Audit trail
-            _InfoCard(
-              children: [
-                _InfoRow(
-                  icon: HugeIcons.strokeRoundedUser,
-                  label: 'inventory.detail.registered_by'.tr(),
-                  value:
-                      '${item.registeredByName} · ${DateFormat('dd/MM/yyyy').format(item.registeredAt.toLocal())}',
-                ),
-                if (item.modifiedByName != null)
-                  _InfoRow(
-                    icon: HugeIcons.strokeRoundedEdit01,
-                    label: 'inventory.detail.last_modified'.tr(),
-                    value:
-                        '${item.modifiedByName} · ${item.modifiedAt != null ? DateFormat('dd/MM/yyyy').format(item.modifiedAt!.toLocal()) : ''}',
-                  ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  void _openEdit(BuildContext context) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => AddInventoryItemSheet(existing: item),
-    );
-  }
-
-  void _confirmDelete(BuildContext context, WidgetRef ref) {
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text('inventory.detail.delete_title'.tr()),
-        content: Text('inventory.detail.delete_confirm'
-            .tr(namedArgs: {'name': item.name})),
+      extendBodyBehindAppBar: true,
+      backgroundColor: c.background,
+      appBar: SacTopBar(
+        title: detail.name,
+        backgroundColor: c.background,
+        frosted: true,
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text('common.cancel'.tr()),
-          ),
-          FilledButton(
-            onPressed: () async {
-              Navigator.pop(ctx);
-              final success = await ref
-                  .read(inventoryDeleteNotifierProvider.notifier)
-                  .deleteItem(item.id);
-              if (success && context.mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text('inventory.detail.deleted_success'.tr()),
-                    backgroundColor: AppColors.secondary,
-                  ),
-                );
-                Navigator.pop(context);
-              } else if (!success && context.mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text('inventory.detail.delete_error'.tr()),
-                    backgroundColor: AppColors.error,
-                    behavior: SnackBarBehavior.floating,
-                  ),
-                );
-              }
-            },
-            style: FilledButton.styleFrom(backgroundColor: AppColors.error),
-            child: Text('common.delete'.tr()),
-          ),
+          if (canManage)
+            SacPressable(
+              listenOnly: true,
+              child: IconButton(
+                key: const ValueKey('inventory-detail-more'),
+                enableFeedback: false,
+                tooltip: 'inventory.view.more_options'.tr(),
+                onPressed: () => _openActions(context, ref, detail),
+                icon: HugeIcon(
+                  icon: HugeIcons.strokeRoundedMoreHorizontal,
+                  size: 22,
+                  color: c.textSecondary,
+                ),
+              ),
+            ),
         ],
       ),
+      body: SacFrostedVeil(
+        child: Builder(
+          builder: (context) => SingleChildScrollView(
+            padding: SacTopBar.paddingBelowBar(
+              context,
+              const EdgeInsets.only(top: 8, bottom: 32),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _Hero(item: detail),
+                _Summary(item: detail),
+                _DetailsGroup(item: detail),
+                _NotesGroup(item: detail),
+                _RecordGroup(item: detail),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
+  }
+
+  Future<void> _openActions(
+    BuildContext context,
+    WidgetRef ref,
+    InventoryItem detail,
+  ) async {
+    final action = await showInventoryItemActionsSheet(
+      context,
+      item: detail,
+      canManage: true,
+      includeView: false,
+    );
+    if (action == null || !context.mounted) return;
+    final deleted = await runInventoryItemAction(
+      context,
+      ref,
+      item: detail,
+      action: action,
+    );
+    if (deleted && context.mounted) Navigator.pop(context);
   }
 }
 
-// ── Bottom action bar ───────────────────────────────────────────────────────────
+// ── Hero ────────────────────────────────────────────────────────────────────────
 
-class _BottomActionBar extends StatelessWidget {
+class _Hero extends StatefulWidget {
   final InventoryItem item;
-  final bool isDeleting;
-  final VoidCallback onEdit;
-  final VoidCallback onDelete;
 
-  const _BottomActionBar({
-    required this.item,
-    required this.isDeleting,
-    required this.onEdit,
-    required this.onDelete,
-  });
+  const _Hero({required this.item});
+
+  static const double height = 210;
+
+  @override
+  State<_Hero> createState() => _HeroState();
+}
+
+class _HeroState extends State<_Hero> {
+  int _page = 0;
+
+  List<String> get _urls {
+    final fromEvidence = widget.item.evidences
+        .map((e) => e.url)
+        .where((u) => u.isNotEmpty)
+        .toList();
+    if (fromEvidence.isNotEmpty) return fromEvidence;
+    final photo = widget.item.photoUrl;
+    return photo != null && photo.isNotEmpty ? [photo] : const [];
+  }
 
   @override
   Widget build(BuildContext context) {
-    return SafeArea(
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-        decoration: BoxDecoration(
-          color: context.sac.surface,
-          border: Border(top: BorderSide(color: context.sac.border)),
-        ),
-        child: Row(
-          children: [
-            // Delete button
-            Expanded(
-              child: OutlinedButton.icon(
-                onPressed: isDeleting ? null : onDelete,
-                icon: isDeleting
-                    ? const SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: AppColors.error,
+    final urls = _urls;
+    final c = context.sac;
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(AppTheme.radiusLG),
+        child: SizedBox(
+          height: _Hero.height,
+          child: urls.isEmpty
+              ? _HeroPlaceholder(condition: widget.item.condition)
+              : Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    PageView.builder(
+                      key: const ValueKey('inventory-hero-pages'),
+                      itemCount: urls.length,
+                      onPageChanged: (page) => setState(() => _page = page),
+                      itemBuilder: (context, index) => Semantics(
+                        button: true,
+                        image: true,
+                        label: widget.item.name,
+                        child: GestureDetector(
+                          onTap: () => SacImageViewer.show(
+                            context,
+                            imageUrl: urls[index],
+                            imageUrls: urls,
+                            initialIndex: index,
+                            title: widget.item.name,
+                          ),
+                          child: SacNetworkImage(
+                            imageUrl: urls[index],
+                            fit: BoxFit.cover,
+                            memCacheWidth: 1200,
+                            errorWidget: (_, __, ___) => _HeroPlaceholder(
+                              condition: widget.item.condition,
+                            ),
+                          ),
                         ),
-                      )
-                    : const HugeIcon(
-                        icon: HugeIcons.strokeRoundedDelete02,
-                        size: 18,
-                        color: AppColors.error,
                       ),
-                label: Text('common.delete'.tr()),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: AppColors.error,
-                  side: const BorderSide(color: AppColors.error),
-                  minimumSize: const Size(0, 48),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(AppTheme.radiusSM),
-                  ),
+                    ),
+                    if (urls.length > 1)
+                      Positioned(
+                        right: 10,
+                        bottom: 10,
+                        child: Semantics(
+                          label: 'inventory.detail.photo_counter'.tr(
+                            namedArgs: {
+                              'current': '${_page + 1}',
+                              'total': '${urls.length}',
+                            },
+                          ),
+                          excludeSemantics: true,
+                          child: Container(
+                            key: const ValueKey('inventory-hero-counter'),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              // Scrim over a photo: stays dark in both themes.
+                              color: c.barrierColor,
+                              borderRadius:
+                                  BorderRadius.circular(AppTheme.radiusFull),
+                            ),
+                            child: Text(
+                              '${_page + 1} / ${urls.length}',
+                              style: const TextStyle(
+                                fontSize: SacFontSize.bodySmall,
+                                fontWeight: FontWeight.w600,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
-              ),
-            ),
-
-            const SizedBox(width: 12),
-
-            // Edit button
-            Expanded(
-              flex: 2,
-              child: FilledButton.icon(
-                onPressed: onEdit,
-                icon: const HugeIcon(
-                  icon: HugeIcons.strokeRoundedEdit01,
-                  size: 18,
-                  color: Colors.white,
-                ),
-                label: Text('inventory.detail.edit_button'.tr()),
-                style: FilledButton.styleFrom(
-                  backgroundColor: AppColors.primary,
-                  minimumSize: const Size(0, 48),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(AppTheme.radiusSM),
-                  ),
-                ),
-              ),
-            ),
-          ],
         ),
       ),
     );
   }
 }
 
-// ── Photo section ───────────────────────────────────────────────────────────────
+class _HeroPlaceholder extends StatelessWidget {
+  final ItemCondition condition;
 
-class _PhotoSection extends StatelessWidget {
-  final String? photoUrl;
-
-  const _PhotoSection({this.photoUrl});
+  const _HeroPlaceholder({required this.condition});
 
   @override
   Widget build(BuildContext context) {
-    if (photoUrl != null && photoUrl!.isNotEmpty) {
-      return ClipRRect(
-        borderRadius: BorderRadius.circular(20),
-        child: CachedNetworkImage(
-          imageUrl: photoUrl!,
-          width: double.infinity,
-          height: 220,
-          fit: BoxFit.cover,
-          errorWidget: (_, __, ___) => const _PhotoPlaceholder(),
-        ),
-      );
-    }
-    return const _PhotoPlaceholder();
-  }
-}
-
-class _PhotoPlaceholder extends StatelessWidget {
-  const _PhotoPlaceholder();
-
-  @override
-  Widget build(BuildContext context) {
+    final c = context.sac;
     return Container(
-      width: double.infinity,
-      height: 160,
-      decoration: BoxDecoration(
-        color: AppColors.primarySurface,
-        borderRadius: BorderRadius.circular(20),
-      ),
+      key: const ValueKey('inventory-hero-placeholder'),
+      color: condition.container(c),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           HugeIcon(
-            icon: HugeIcons.strokeRoundedBoxingBag,
+            icon: condition.icon,
             size: 52,
-            color: AppColors.primary.withValues(alpha: 0.4),
+            color: condition.onContainer(c),
           ),
           const SizedBox(height: 8),
           Text(
             'inventory.detail.no_photo'.tr(),
             style: TextStyle(
-              color: AppColors.primary.withValues(alpha: 0.5),
-              fontSize: 13,
+              fontSize: SacFontSize.bodyMedium,
+              color: condition.onContainer(c),
             ),
           ),
         ],
@@ -405,95 +250,242 @@ class _PhotoPlaceholder extends StatelessWidget {
   }
 }
 
-// ── Info card ───────────────────────────────────────────────────────────────────
+// ── Summary ─────────────────────────────────────────────────────────────────────
 
-class _InfoCard extends StatelessWidget {
-  final List<Widget> children;
+/// One condition badge and "N piezas · valor total $X".
+class _Summary extends StatelessWidget {
+  final InventoryItem item;
 
-  const _InfoCard({required this.children});
+  const _Summary({required this.item});
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: context.sac.surface,
-        borderRadius: BorderRadius.circular(AppTheme.radiusMD),
-        border: Border.all(
-          color: context.sac.border.withValues(alpha: 0.7),
-        ),
-      ),
-      child: Column(
-        children: List.generate(children.length * 2 - 1, (i) {
-          if (i.isOdd) {
-            return Divider(
-              height: 1,
-              thickness: 0.5,
-              indent: 16,
-              endIndent: 16,
-              color: context.sac.border.withValues(alpha: 0.5),
-            );
-          }
-          return children[i ~/ 2];
-        }),
+    final c = context.sac;
+    final pieces = 'inventory.view.pieces'.plural(item.quantity, name: 'count');
+    final value = item.estimatedValue;
+    final text = value == null
+        ? pieces
+        : '$pieces · ${'inventory.detail.total_value'.tr(
+            namedArgs: {'value': SacMoney.format(value * item.quantity)},
+          )}';
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+      child: Wrap(
+        spacing: 12,
+        runSpacing: 8,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          ConditionBadge(condition: item.condition),
+          Text(
+            text,
+            style: TextStyle(
+              fontSize: SacFontSize.titleSmall,
+              color: c.textSecondary,
+              fontFeatures: SacMoney.tabularFigures,
+            ),
+          ),
+        ],
       ),
     );
   }
 }
 
-// ── Info row ────────────────────────────────────────────────────────────────────
+// ── Groups ──────────────────────────────────────────────────────────────────────
 
-class _InfoRow extends StatelessWidget {
-  final HugeIconData icon;
+class _DetailsGroup extends StatelessWidget {
+  final InventoryItem item;
+
+  const _DetailsGroup({required this.item});
+
+  @override
+  Widget build(BuildContext context) {
+    final date = item.purchaseDate;
+    final value = item.estimatedValue;
+    final assignedTo = item.assignedTo?.trim();
+
+    return SacGroupedSection(
+      label: 'inventory.detail.details_title'.tr(),
+      dividerIndent: 16,
+      children: [
+        _LabelValueRow(
+          label: 'inventory.detail.category'.tr(),
+          value: item.category.name,
+        ),
+        _LabelValueRow(
+          label: 'inventory.detail.location'.tr(),
+          value: _text(item.location),
+        ),
+        _LabelValueRow(
+          label: 'inventory.detail.value_each'.tr(),
+          value: value == null ? null : SacMoney.format(value),
+        ),
+        _LabelValueRow(
+          label: 'inventory.detail.acquired'.tr(),
+          value: date == null
+              ? null
+              : DateFormat.yMMMd(context.locale.toString()).format(date),
+        ),
+        _LabelValueRow(
+          label: 'inventory.detail.serial_label'.tr(),
+          value: _text(item.serialNumber),
+        ),
+        if (assignedTo != null && assignedTo.isNotEmpty)
+          _LabelValueRow(
+            label: 'inventory.detail.assigned_to'.tr(),
+            value: assignedTo,
+          ),
+      ],
+    );
+  }
+}
+
+class _NotesGroup extends StatelessWidget {
+  final InventoryItem item;
+
+  const _NotesGroup({required this.item});
+
+  @override
+  Widget build(BuildContext context) {
+    final description = _text(item.description);
+    final notes = _text(item.notes);
+    if (description == null && notes == null) return const SizedBox.shrink();
+
+    return SacGroupedSection(
+      label: 'inventory.detail.notes'.tr(),
+      count: 0,
+      action: const SizedBox.shrink(),
+      dividerIndent: 16,
+      children: [
+        if (description != null) _TextBlock(text: description),
+        if (notes != null) _TextBlock(text: notes),
+      ],
+    );
+  }
+}
+
+/// Who registered the item and when.
+class _RecordGroup extends StatelessWidget {
+  final InventoryItem item;
+
+  const _RecordGroup({required this.item});
+
+  @override
+  Widget build(BuildContext context) {
+    final modifiedAt = item.modifiedAt;
+    final modifiedBy = _text(item.modifiedByName);
+
+    return SacGroupedSection(
+      label: 'inventory.detail.record_title'.tr(),
+      action: const SizedBox.shrink(),
+      dividerIndent: 16,
+      children: [
+        _LabelValueRow(
+          label: 'inventory.detail.registered_by'.tr(),
+          value: _text(item.registeredByName),
+        ),
+        _LabelValueRow(
+          label: 'inventory.detail.registered_at'.tr(),
+          value: _formatDateTime(context, item.registeredAt),
+        ),
+        if (modifiedAt != null || modifiedBy != null)
+          _LabelValueRow(
+            label: 'inventory.detail.last_modified'.tr(),
+            value: [
+              modifiedBy,
+              if (modifiedAt != null) _formatDateTime(context, modifiedAt),
+            ].whereType<String>().join(' · '),
+          ),
+      ],
+    );
+  }
+}
+
+String? _text(String? value) {
+  final trimmed = value?.trim();
+  return trimmed == null || trimmed.isEmpty ? null : trimmed;
+}
+
+String _formatDateTime(BuildContext context, DateTime value) =>
+    DateFormat.yMMMd(context.locale.toString())
+        .add_Hm()
+        .format(value.toLocal());
+
+/// Label on the left, value on the right. A null value reads "Sin registrar"
+/// in gray text (never a dash).
+class _LabelValueRow extends StatelessWidget {
   final String label;
-  final String value;
-  final Color? valueColor;
-  final bool isMultiline;
+  final String? value;
 
-  const _InfoRow({
-    required this.icon,
-    required this.label,
-    required this.value,
-    this.valueColor,
-    this.isMultiline = false,
-  });
+  const _LabelValueRow({required this.label, required this.value});
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.sac;
+    final text = value;
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            flex: 4,
+            child: Text(
+              label,
+              style: TextStyle(
+                fontSize: SacFontSize.titleSmall,
+                color: c.textSecondary,
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            flex: 5,
+            child: text == null
+                ? Text(
+                    'inventory.detail.not_recorded'.tr(),
+                    textAlign: TextAlign.end,
+                    style: TextStyle(
+                      fontSize: SacFontSize.titleSmall,
+                      color: c.textTertiary,
+                    ),
+                  )
+                : Text(
+                    text,
+                    textAlign: TextAlign.end,
+                    style: TextStyle(
+                      fontSize: SacFontSize.titleSmall,
+                      fontWeight: FontWeight.w600,
+                      color: c.text,
+                    ),
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _TextBlock extends StatelessWidget {
+  final String text;
+
+  const _TextBlock({required this.text});
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      child: Row(
-        crossAxisAlignment:
-            isMultiline ? CrossAxisAlignment.start : CrossAxisAlignment.center,
-        children: [
-          HugeIcon(
-            icon: icon,
-            size: 18,
-            color: context.sac.textSecondary,
+      padding: const EdgeInsets.all(16),
+      child: Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: Text(
+          text,
+          style: TextStyle(
+            fontSize: SacFontSize.titleSmall,
+            height: 1.45,
+            color: context.sac.text,
           ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  label,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: context.sac.textTertiary,
-                        fontSize: 11,
-                      ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  value,
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        fontWeight: FontWeight.w600,
-                        color: valueColor ?? context.sac.text,
-                      ),
-                ),
-              ],
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }

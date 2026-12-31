@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:cached_network_image/cached_network_image.dart';
@@ -6,22 +7,47 @@ import 'package:flutter/material.dart';
 import 'package:hugeicons/hugeicons.dart';
 
 import '../../theme/app_colors.dart';
+import 'package:sacdia_app/core/theme/sac_accent.dart';
 import '../../theme/sac_colors.dart';
 import '../sac_image_viewer.dart';
 import '../sac_pdf_viewer.dart';
+import '../sac_dialog.dart';
+import '../sac_pressable.dart';
+import '../sac_top_bar.dart';
 import 'staged_file.dart';
+import '../../animations/motion_tokens.dart';
+import '../../animations/page_transitions.dart';
+import 'package:sacdia_app/core/theme/app_theme.dart';
 
 /// Unified grid for displaying both remote (uploaded) and local (staged) files.
 ///
 /// Delete behavior differs by status:
 /// - Local files: instant remove (no confirmation).
 /// - Remote files: confirmation dialog before calling [onDeleteRemote].
-class StagedFileGrid extends StatelessWidget {
+///
+/// When [onAdd] is set and [canModify] is true the grid ends with an "Add"
+/// tile (hidden once [maxFiles] is reached) and the "N of M files" caption is
+/// left to the screen, which shows it in its section title.
+///
+/// Motion: a file the user just picked scales 0.96 -> 1 and fades in; the ×
+/// scales and fades it out ([SacMotion.press]) before the owner removes it;
+/// the tiles after it then slide to their new cells. Files that arrive or
+/// leave without the user doing it (a refresh, the upload finishing) just
+/// swap. When the screen turns read-only the "Add" tile leaves the same way
+/// and the × and "New" badges fade.
+class StagedFileGrid extends StatefulWidget {
   final List<StagedFile> files;
   final int maxFiles;
   final bool canModify;
   final void Function(StagedFile file) onRemoveLocal;
-  final void Function(StagedFile file) onDeleteRemote;
+  final FutureOr<void> Function(StagedFile file) onDeleteRemote;
+
+  /// Opens the source sheet. Null keeps the grid without an add tile.
+  final VoidCallback? onAdd;
+
+  /// Shows the "N of M files" caption under the grid. Screens that print the
+  /// count in their section title (the add-tile layout) turn it off.
+  final bool showCounter;
 
   const StagedFileGrid({
     super.key,
@@ -30,57 +56,203 @@ class StagedFileGrid extends StatelessWidget {
     required this.canModify,
     required this.onRemoveLocal,
     required this.onDeleteRemote,
+    this.onAdd,
+    this.showCounter = true,
   });
 
   @override
+  State<StagedFileGrid> createState() => _StagedFileGridState();
+}
+
+class _StagedFileGridState extends State<StagedFileGrid> {
+  static const _columns = 3;
+  static const _spacing = 10.0;
+  static const _aspect = 0.82;
+
+  /// Ids whose exit animation is running (or whose delete is in flight).
+  final Set<String> _exiting = {};
+  final Map<String, FutureOr<void> Function()> _pendingActions = {};
+
+  /// Ids of files the user just picked: they animate in once.
+  final Set<String> _enterIds = {};
+
+  bool _addExiting = false;
+  int _addSlot = 0;
+
+  bool _showAdd(StagedFileGrid w) =>
+      w.canModify && w.onAdd != null && w.files.length < w.maxFiles;
+
+  @override
+  void didUpdateWidget(StagedFileGrid oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final oldIds = {for (final f in oldWidget.files) f.id};
+    final ids = {for (final f in widget.files) f.id};
+    for (final f in widget.files) {
+      if (f.isLocal && !oldIds.contains(f.id)) _enterIds.add(f.id);
+    }
+    _exiting.removeWhere((id) => !ids.contains(id));
+    _enterIds.removeWhere((id) => !ids.contains(id));
+    _pendingActions.removeWhere((id, _) => !ids.contains(id));
+
+    final wasAdd = _showAdd(oldWidget);
+    final isAdd = _showAdd(widget);
+    if (wasAdd && !isAdd && !widget.canModify) {
+      _addExiting = true;
+      _addSlot = oldWidget.files.length;
+    }
+    if (isAdd) _addExiting = false;
+  }
+
+  void _beginExit(StagedFile file, FutureOr<void> Function() action) {
+    if (_exiting.contains(file.id)) return;
+    setState(() {
+      _exiting.add(file.id);
+      _pendingActions[file.id] = action;
+    });
+  }
+
+  Future<void> _finishExit(StagedFile file) async {
+    final action = _pendingActions.remove(file.id);
+    await action?.call();
+    // Still here (the delete failed): bring the tile back.
+    if (mounted && _exiting.contains(file.id)) {
+      setState(() => _exiting.remove(file.id));
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
-    if (files.isEmpty) return const SizedBox.shrink();
+    final w = widget;
+    final files = w.files;
+    final showAdd = _showAdd(w);
+    final addVisible = showAdd || _addExiting;
+    if (files.isEmpty && !addVisible) return const SizedBox.shrink();
 
     final c = context.sac;
     final totalFiles = files.length;
-    final excess = totalFiles - maxFiles;
+    final excess = totalFiles - w.maxFiles;
+    final remoteImageFiles = files
+        .where(
+          (file) => file.isRemote && file.isImage && file.remoteUrl != null,
+        )
+        .toList();
+    final reduce = SacMotion.reduceMotionOf(context);
+    final slots = _addExiting && !showAdd
+        ? (files.length > _addSlot ? files.length : _addSlot + 1)
+        : files.length + (showAdd ? 1 : 0);
+    final rows = (slots + _columns - 1) ~/ _columns;
+
+    // Two files can share an id in odd flows; keep every key unique.
+    final seen = <String, int>{};
+    String keyOf(StagedFile f) {
+      final n = seen.update(f.id, (v) => v + 1, ifAbsent: () => 0);
+      return n == 0 ? f.id : '${f.id}#$n';
+    }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        GridView.builder(
-          // shrinkWrap OK: bounded to maxFiles items max; lives inside a
-          // Column (non-scrollable), so height must be intrinsically defined.
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: 3,
-            crossAxisSpacing: 10,
-            mainAxisSpacing: 10,
-            childAspectRatio: 0.82,
-          ),
-          itemCount: files.length,
-          itemBuilder: (context, index) {
-            final file = files[index];
-            // A local file is "excess" if its position is beyond maxFiles
-            final isExcess = file.isLocal && index >= maxFiles;
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final width = constraints.maxWidth;
+            final cellW = (width - _spacing * (_columns - 1)) / _columns;
+            final cellH = cellW / _aspect;
+            final height = rows * cellH + (rows - 1) * _spacing;
+            Offset at(int slot) => Offset(
+                  (slot % _columns) * (cellW + _spacing),
+                  (slot ~/ _columns) * (cellH + _spacing),
+                );
 
-            return _StagedFileCell(
-              file: file,
-              isExcess: isExcess,
-              canModify: canModify,
-              onRemoveLocal: () => onRemoveLocal(file),
-              onDeleteRemote: () => _confirmRemoteDelete(context, file),
+            Widget place(String key, int slot, Widget child) {
+              final o = at(slot);
+              return AnimatedPositioned(
+                key: ValueKey('tile-$key'),
+                duration: reduce ? Duration.zero : SacMotion.standard,
+                curve: SacMotion.easeOut,
+                left: o.dx,
+                top: o.dy,
+                width: cellW,
+                height: cellH,
+                child: child,
+              );
+            }
+
+            return AnimatedSize(
+              duration: reduce ? SacMotion.reducedSize : SacMotion.standard,
+              curve: SacMotion.easeOut,
+              alignment: Alignment.topCenter,
+              child: SizedBox(
+                width: width,
+                height: height,
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    for (var index = 0; index < files.length; index++)
+                      () {
+                        final file = files[index];
+                        final key = keyOf(file);
+                        // A local file is "excess" if its position is beyond
+                        // maxFiles
+                        final isExcess = file.isLocal && index >= w.maxFiles;
+                        return place(
+                          key,
+                          index,
+                          _TileMotion(
+                            animateIn: _enterIds.contains(file.id),
+                            exiting: _exiting.contains(file.id),
+                            onExited: () => _finishExit(file),
+                            child: _StagedFileCell(
+                              file: file,
+                              remoteImageFiles: remoteImageFiles,
+                              isExcess: isExcess,
+                              canModify: w.canModify,
+                              onRemoveLocal: () => _beginExit(
+                                file,
+                                () => w.onRemoveLocal(file),
+                              ),
+                              onDeleteRemote: () => _confirmRemoteDelete(
+                                context,
+                                file,
+                              ),
+                            ),
+                          ),
+                        );
+                      }(),
+                    if (addVisible)
+                      place(
+                        'add',
+                        showAdd ? files.length : _addSlot,
+                        _TileMotion(
+                          animateIn: false,
+                          exiting: !showAdd,
+                          onExited: () {
+                            if (mounted) setState(() => _addExiting = false);
+                          },
+                          child: _AddTile(onTap: w.onAdd ?? () {}),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
             );
           },
         ),
         const SizedBox(height: 10),
-        // File counter
-        Center(
-          child: Text(
-            '$totalFiles de $maxFiles archivos',
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w500,
-              color: excess > 0 ? AppColors.error : c.textSecondary,
+        // File counter (the add-tile layout shows it in the section title)
+        if (w.showCounter)
+          Center(
+            child: Text(
+              'core.evidence_staging.files_count'.tr(namedArgs: {
+                'count': '$totalFiles',
+                'max': '${w.maxFiles}',
+              }),
+              style: TextStyle(
+                fontSize: SacFontSize.bodySmall,
+                fontWeight: FontWeight.w500,
+                color: excess > 0 ? AppColors.error : c.textSecondary,
+              ),
             ),
           ),
-        ),
         // Excess warning
         if (excess > 0) ...[
           const SizedBox(height: 4),
@@ -92,7 +264,7 @@ class StagedFileGrid extends StatelessWidget {
                   .tr(namedArgs: {'count': '$excess'}),
               textAlign: TextAlign.center,
               style: const TextStyle(
-                fontSize: 12,
+                fontSize: SacFontSize.bodySmall,
                 fontWeight: FontWeight.w600,
                 color: AppColors.error,
               ),
@@ -103,33 +275,199 @@ class StagedFileGrid extends StatelessWidget {
     );
   }
 
+  /// Asks first; the tile only animates out once the user confirms.
   Future<void> _confirmRemoteDelete(
       BuildContext context, StagedFile file) async {
-    final confirm = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(tr('core.evidence_staging.delete_dialog_title')),
-        content: Text(
-          tr('core.evidence_staging.delete_dialog_body',
-              namedArgs: {'name': file.name}),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: Text(tr('core.evidence_staging.cancel')),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            style: TextButton.styleFrom(foregroundColor: AppColors.error),
-            child: Text(tr('core.evidence_staging.delete')),
-          ),
-        ],
+    final confirm = await SacDialog.show(
+      context,
+      title: tr('core.evidence_staging.delete_dialog_title'),
+      content: tr(
+        'core.evidence_staging.delete_dialog_body',
+        namedArgs: {'name': file.name},
       ),
+      confirmIsDestructive: true,
+      cancelLabel: tr('core.evidence_staging.cancel'),
+      confirmLabel: tr('core.evidence_staging.delete'),
     );
 
-    if (confirm == true) {
-      onDeleteRemote(file);
+    if (confirm == true && mounted) {
+      _beginExit(file, () => widget.onDeleteRemote(file));
     }
+  }
+}
+
+/// Enter / exit of one tile: scale 0.96 <-> 1 plus fade. Enters when
+/// [animateIn] is set on mount ([SacMotion.standard]); leaves when [exiting]
+/// turns true ([SacMotion.press]) and then calls [onExited]. Back to false
+/// brings it back. Reduced Motion keeps a short fade without the scale.
+class _TileMotion extends StatefulWidget {
+  const _TileMotion({
+    required this.child,
+    required this.animateIn,
+    required this.exiting,
+    required this.onExited,
+  });
+
+  final Widget child;
+  final bool animateIn;
+  final bool exiting;
+  final VoidCallback onExited;
+
+  @override
+  State<_TileMotion> createState() => _TileMotionState();
+}
+
+class _TileMotionState extends State<_TileMotion>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  bool _started = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: SacMotion.standard,
+      reverseDuration: SacMotion.press,
+      value: widget.animateIn ? 0 : 1,
+    )..addStatusListener((status) {
+        if (status == AnimationStatus.dismissed && widget.exiting && mounted) {
+          widget.onExited();
+        }
+      });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final reduce = SacMotion.reduceMotionOf(context);
+    _controller.duration = reduce ? SacMotion.reducedFade : SacMotion.standard;
+    _controller.reverseDuration =
+        reduce ? SacMotion.reducedFade : SacMotion.press;
+    if (!_started) {
+      _started = true;
+      if (widget.animateIn) _controller.forward();
+    }
+  }
+
+  @override
+  void didUpdateWidget(_TileMotion oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.exiting == oldWidget.exiting) return;
+    if (widget.exiting) {
+      _controller.reverse();
+    } else {
+      _controller.forward();
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final reduce = SacMotion.reduceMotionOf(context);
+    return IgnorePointer(
+      ignoring: widget.exiting,
+      child: AnimatedBuilder(
+        animation: _controller,
+        child: widget.child,
+        builder: (context, child) {
+          final v = SacMotion.easeOut.transform(_controller.value);
+          if (v >= 1) return child!;
+          return Opacity(
+            opacity: v,
+            alwaysIncludeSemantics: true,
+            child: Transform.scale(
+              scale: reduce
+                  ? 1
+                  : SacMotion.enterScale + (1 - SacMotion.enterScale) * v,
+              child: child,
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+// ── Add tile ──────────────────────────────────────────────────────────────────
+
+/// Last cell of the grid: dashed border, a plus and "Add".
+class _AddTile extends StatelessWidget {
+  final VoidCallback onTap;
+
+  const _AddTile({required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = SacAccent.of(context);
+    final label = 'core.evidence_staging.add_tile'.tr();
+    return Semantics(
+      button: true,
+      label: 'core.evidence_staging.add_tile_semantics'.tr(),
+      excludeSemantics: true,
+      onTap: onTap,
+      child: SacPressable(
+        key: const ValueKey('evidence-add-tile'),
+        pressedScale: SacMotion.tilePressScale,
+        onTap: onTap,
+        child: Container(
+          decoration: BoxDecoration(
+            color: accent.surface,
+            borderRadius: BorderRadius.circular(AppTheme.radiusSM),
+          ),
+          foregroundDecoration: _DashedBorderDecoration(
+            color: accent.color,
+            borderRadius: BorderRadius.circular(AppTheme.radiusSM),
+            strokeWidth: 1.5,
+          ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              HugeIcon(
+                icon: HugeIcons.strokeRoundedAdd01,
+                size: 22,
+                color: accent.color,
+              ),
+              const SizedBox(height: 4),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: SacFontSize.bodySmall,
+                  fontWeight: FontWeight.w600,
+                  color: accent.color,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Fades its child in and out (instead of popping) when [visible] changes.
+class _FadePresence extends StatelessWidget {
+  const _FadePresence({required this.visible, required this.child});
+
+  final bool visible;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final reduce = SacMotion.reduceMotionOf(context);
+    return AnimatedSwitcher(
+      duration: reduce ? SacMotion.reducedFade : SacMotion.standard,
+      switchInCurve: SacMotion.easeOut,
+      switchOutCurve: SacMotion.easeOut,
+      child: visible
+          ? KeyedSubtree(key: const ValueKey('on'), child: child)
+          : const SizedBox.shrink(key: ValueKey('off')),
+    );
   }
 }
 
@@ -137,6 +475,7 @@ class StagedFileGrid extends StatelessWidget {
 
 class _StagedFileCell extends StatelessWidget {
   final StagedFile file;
+  final List<StagedFile> remoteImageFiles;
   final bool isExcess;
   final bool canModify;
   final VoidCallback onRemoveLocal;
@@ -144,16 +483,19 @@ class _StagedFileCell extends StatelessWidget {
 
   const _StagedFileCell({
     required this.file,
+    required this.remoteImageFiles,
     required this.isExcess,
     required this.canModify,
     required this.onRemoveLocal,
     required this.onDeleteRemote,
   });
 
+  static DateFormat get _dateFormatter =>
+      DateFormat('d MMM'); // getter: locale is captured at construction
+
   @override
   Widget build(BuildContext context) {
     final c = context.sac;
-    final dateFormat = DateFormat('d MMM', 'es');
 
     return GestureDetector(
       onTap: () => _openViewer(context),
@@ -163,26 +505,27 @@ class _StagedFileCell extends StatelessWidget {
           Container(
             decoration: BoxDecoration(
               color: c.surfaceVariant,
-              borderRadius: BorderRadius.circular(12),
-              border: file.isLocal
-                  ? null // Dashed border handled by foregroundDecoration below
-                  : Border.all(color: c.border),
+              borderRadius: BorderRadius.circular(AppTheme.radiusSM),
             ),
             clipBehavior: Clip.antiAlias,
             foregroundDecoration: file.isLocal
                 ? _DashedBorderDecoration(
                     color: isExcess ? AppColors.error : AppColors.secondary,
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(AppTheme.radiusSM),
                     strokeWidth: 2,
                     dashWidth: 6,
                     dashGap: 4,
                   )
-                : null,
+                // Over the content: under it, the footer cut the lower corners.
+                : BoxDecoration(
+                    borderRadius: BorderRadius.circular(AppTheme.radiusSM),
+                    border: Border.all(color: c.border),
+                  ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 // Thumbnail / icon
-                Expanded(child: _buildThumbnail()),
+                Expanded(child: _buildThumbnail(context)),
 
                 // Metadata footer
                 Container(
@@ -194,20 +537,29 @@ class _StagedFileCell extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              file.uploadedBy ?? '',
+                              file.name,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
-                                fontSize: 10,
+                                fontSize: SacFontSize.caption,
                                 fontWeight: FontWeight.w600,
                                 color: c.text,
                               ),
                             ),
-                            if (file.uploadedAt != null)
+                            if (file.uploadedBy != null ||
+                                file.uploadedAt != null)
                               Text(
-                                dateFormat.format(file.uploadedAt!.toLocal()),
+                                [
+                                  if (file.uploadedAt != null)
+                                    _dateFormatter.format(
+                                      file.uploadedAt!.toLocal(),
+                                    ),
+                                  if (file.uploadedBy != null) file.uploadedBy!,
+                                ].join(' · '),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
-                                  fontSize: 9,
+                                  fontSize: SacFontSize.micro,
                                   color: c.textTertiary,
                                 ),
                               ),
@@ -218,7 +570,7 @@ class _StagedFileCell extends StatelessWidget {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                            fontSize: 10,
+                            fontSize: SacFontSize.caption,
                             fontWeight: FontWeight.w600,
                             color: c.text,
                           ),
@@ -230,43 +582,17 @@ class _StagedFileCell extends StatelessWidget {
 
           // ── Badges ────────────────────────────────────────────────────────
 
-          // Remote: green check badge (top-right)
-          if (file.isRemote)
-            Positioned(
-              top: 4,
-              right: 4,
-              child: Container(
-                width: 22,
-                height: 22,
-                decoration: BoxDecoration(
-                  color: AppColors.secondary,
-                  shape: BoxShape.circle,
-                  boxShadow: [
-                    BoxShadow(
-                      color: c.shadow,
-                      blurRadius: 4,
-                      offset: const Offset(0, 1),
-                    ),
-                  ],
-                ),
-                child: const Icon(
-                  Icons.check_rounded,
-                  size: 14,
-                  color: Colors.white,
-                ),
-              ),
-            ),
-
           // Local: "Nuevo" / "Extra" badge (top-right)
-          if (file.isLocal)
-            Positioned(
-              top: 4,
-              right: 4,
+          Positioned(
+            top: 4,
+            right: 4,
+            child: _FadePresence(
+              visible: file.isLocal,
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                 decoration: BoxDecoration(
                   color: isExcess ? AppColors.error : AppColors.secondary,
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(AppTheme.radiusXS),
                   boxShadow: [
                     BoxShadow(
                       color: c.shadow,
@@ -280,81 +606,62 @@ class _StagedFileCell extends StatelessWidget {
                       ? tr('core.evidence_staging.badge_extra')
                       : tr('core.evidence_staging.badge_new'),
                   style: const TextStyle(
-                    fontSize: 9,
+                    fontSize: SacFontSize.micro,
                     fontWeight: FontWeight.w700,
                     color: Colors.white,
                   ),
                 ),
               ),
             ),
+          ),
 
           // ── Delete buttons ────────────────────────────────────────────────
 
-          // Local: instant remove (top-left)
-          if (file.isLocal && canModify)
-            Positioned(
-              top: 4,
-              left: 4,
-              child: GestureDetector(
-                onTap: onRemoveLocal,
-                child: Container(
-                  width: 24,
-                  height: 24,
-                  decoration: BoxDecoration(
-                    color: AppColors.error,
-                    shape: BoxShape.circle,
-                    boxShadow: [
-                      BoxShadow(
-                        color: c.shadow,
-                        blurRadius: 4,
-                        offset: const Offset(0, 1),
+          // Local: instant remove. Remote: delete with confirmation.
+          // The visible circle is 24pt; the tap area is 44pt.
+          Positioned(
+            top: 0,
+            left: 0,
+            child: _FadePresence(
+              visible: canModify && (file.isLocal || file.isRemote),
+              child: Semantics(
+                button: true,
+                label: tr('core.evidence_staging.remove_file'),
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: file.isLocal ? onRemoveLocal : onDeleteRemote,
+                  child: SizedBox(
+                    width: 44,
+                    height: 44,
+                    child: Align(
+                      alignment: Alignment.topLeft,
+                      child: Container(
+                        alignment: Alignment.center,
+                        margin: const EdgeInsets.all(4),
+                        width: 24,
+                        height: 24,
+                        decoration: BoxDecoration(
+                          color: c.text.withValues(alpha: 0.62),
+                          shape: BoxShape.circle,
+                        ),
+                        child: HugeIcon(
+                          icon: HugeIcons.strokeRoundedCancel01,
+                          size: 14,
+                          color: c.surface,
+                        ),
                       ),
-                    ],
-                  ),
-                  child: const Icon(
-                    Icons.close_rounded,
-                    size: 14,
-                    color: Colors.white,
+                    ),
                   ),
                 ),
               ),
             ),
-
-          // Remote: delete with confirmation (top-left, only when canModify)
-          if (file.isRemote && canModify)
-            Positioned(
-              top: 4,
-              left: 4,
-              child: GestureDetector(
-                onTap: onDeleteRemote,
-                child: Container(
-                  width: 24,
-                  height: 24,
-                  decoration: BoxDecoration(
-                    color: AppColors.error,
-                    shape: BoxShape.circle,
-                    boxShadow: [
-                      BoxShadow(
-                        color: c.shadow,
-                        blurRadius: 4,
-                        offset: const Offset(0, 1),
-                      ),
-                    ],
-                  ),
-                  child: const Icon(
-                    Icons.close_rounded,
-                    size: 14,
-                    color: Colors.white,
-                  ),
-                ),
-              ),
-            ),
+          ),
         ],
       ),
     );
   }
 
-  Widget _buildThumbnail() {
+  Widget _buildThumbnail(BuildContext context) {
     if (file.isPdf) {
       return Container(
         color: AppColors.errorLight,
@@ -370,7 +677,7 @@ class _StagedFileCell extends StatelessWidget {
             const Text(
               'PDF',
               style: TextStyle(
-                fontSize: 10,
+                fontSize: SacFontSize.caption,
                 fontWeight: FontWeight.w700,
                 color: AppColors.error,
               ),
@@ -385,15 +692,17 @@ class _StagedFileCell extends StatelessWidget {
       return CachedNetworkImage(
         imageUrl: file.remoteUrl!,
         fit: BoxFit.cover,
-        errorWidget: (_, __, ___) => _fallbackIcon(),
+        memCacheWidth: 360,
+        memCacheHeight: 360,
+        errorWidget: (_, __, ___) => _fallbackIcon(context),
         progressIndicatorBuilder: (context, url, downloadProgress) {
           return Container(
-            color: AppColors.primaryLight,
+            color: SacAccent.of(context).light,
             child: Center(
               child: CircularProgressIndicator(
                 strokeWidth: 2,
                 value: downloadProgress.progress,
-                color: AppColors.primary,
+                color: SacAccent.of(context).color,
               ),
             ),
           );
@@ -406,21 +715,23 @@ class _StagedFileCell extends StatelessWidget {
       return Image.file(
         File(file.localPath!),
         fit: BoxFit.cover,
-        errorBuilder: (_, __, ___) => _fallbackIcon(),
+        cacheWidth: 360,
+        cacheHeight: 360,
+        errorBuilder: (_, __, ___) => _fallbackIcon(context),
       );
     }
 
-    return _fallbackIcon();
+    return _fallbackIcon(context);
   }
 
-  Widget _fallbackIcon() {
+  Widget _fallbackIcon(BuildContext context) {
     return Container(
-      color: AppColors.primaryLight,
+      color: SacAccent.of(context).light,
       child: Center(
         child: HugeIcon(
           icon: HugeIcons.strokeRoundedImage01,
           size: 28,
-          color: AppColors.primary,
+          color: SacAccent.of(context).color,
         ),
       ),
     );
@@ -429,8 +740,17 @@ class _StagedFileCell extends StatelessWidget {
   void _openViewer(BuildContext context) {
     if (file.isRemote && file.remoteUrl != null) {
       if (file.isImage) {
-        SacImageViewer.show(context,
-            imageUrl: file.remoteUrl!, title: file.name);
+        final imageUrls =
+            remoteImageFiles.map((file) => file.remoteUrl!).toList();
+        final initialIndex =
+            remoteImageFiles.indexWhere((imageFile) => imageFile.id == file.id);
+
+        SacImageViewer.show(
+          context,
+          imageUrl: file.remoteUrl!,
+          imageUrls: imageUrls,
+          initialIndex: initialIndex < 0 ? 0 : initialIndex,
+        );
       } else if (file.isPdf) {
         SacPdfViewer.show(context,
             pdfSource: file.remoteUrl!, title: file.name);
@@ -438,18 +758,21 @@ class _StagedFileCell extends StatelessWidget {
     } else if (file.isLocal && file.localPath != null && file.isImage) {
       // Local images: full-screen preview with InteractiveViewer
       Navigator.of(context).push(
-        MaterialPageRoute(
+        SacFadeThroughRoute(
           builder: (_) => Scaffold(
             backgroundColor: Colors.black,
-            appBar: AppBar(
+            appBar: SacTopBar(
+              title: file.name,
               backgroundColor: Colors.transparent,
-              iconTheme: const IconThemeData(color: Colors.white),
-              title:
-                  Text(file.name, style: const TextStyle(color: Colors.white)),
+              foregroundColor: Colors.white,
             ),
             body: Center(
               child: InteractiveViewer(
-                child: Image.file(File(file.localPath!), fit: BoxFit.contain),
+                child: Image.file(
+                  File(file.localPath!),
+                  fit: BoxFit.contain,
+                  cacheWidth: 1600,
+                ),
               ),
             ),
           ),

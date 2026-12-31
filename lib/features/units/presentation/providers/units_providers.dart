@@ -3,6 +3,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../providers/dio_provider.dart';
+import '../../../auth/domain/entities/principal_info.dart';
 import '../../../auth/presentation/providers/auth_providers.dart';
 import '../../../members/presentation/providers/members_providers.dart';
 import '../../data/datasources/units_remote_data_source.dart';
@@ -11,8 +12,10 @@ import '../../domain/entities/member_of_month.dart';
 import '../../domain/entities/scoring_category.dart';
 import '../../domain/entities/unit.dart';
 import '../../domain/entities/unit_member.dart';
+import '../../domain/entities/weekly_record.dart';
 import '../../domain/repositories/units_repository.dart';
 import '../../domain/usecases/add_unit_member.dart';
+import '../../domain/usecases/bulk_upsert_weekly_records.dart';
 import '../../domain/usecases/create_unit.dart';
 import '../../domain/usecases/create_weekly_record.dart';
 import '../../domain/usecases/delete_unit.dart';
@@ -25,6 +28,9 @@ import '../../domain/usecases/get_weekly_records.dart';
 import '../../domain/usecases/remove_unit_member.dart';
 import '../../domain/usecases/update_unit.dart';
 import '../../domain/usecases/update_weekly_record.dart';
+import '../../../../core/utils/scoring_week.dart';
+import 'unit_member_delta.dart';
+import 'package:sacdia_app/core/utils/search_text.dart';
 
 // ── Infrastructure ─────────────────────────────────────────────────────────────
 
@@ -80,6 +86,11 @@ final createWeeklyRecordUseCaseProvider = Provider<CreateWeeklyRecord>((ref) {
   return CreateWeeklyRecord(ref.read(unitsRepositoryProvider));
 });
 
+final bulkUpsertWeeklyRecordsUseCaseProvider =
+    Provider<BulkUpsertWeeklyRecords>((ref) {
+  return BulkUpsertWeeklyRecords(ref.read(unitsRepositoryProvider));
+});
+
 final updateWeeklyRecordUseCaseProvider = Provider<UpdateWeeklyRecord>((ref) {
   return UpdateWeeklyRecord(ref.read(unitsRepositoryProvider));
 });
@@ -108,7 +119,8 @@ class UnitsState {
   /// Unidad actualmente seleccionada (null = ninguna).
   final Unit? selectedUnit;
 
-  /// Miembros de la unidad seleccionada.
+  /// Personas que reciben puntos en la unidad seleccionada (capitán,
+  /// secretario y miembros; sin consejeros). No es la lista de gestión.
   final List<UnitMember> members;
 
   /// Puntos pendientes de guardar por miembro y categoría.
@@ -117,7 +129,10 @@ class UnitsState {
   /// Cuando no hay categorías configuradas, se usa un único key 'default'.
   final Map<String, Map<int, int>> pendingScores;
 
-  /// Si ya se registraron los puntos del día para la unidad activa.
+  /// Puntos que el servidor ya tiene para la semana, con la misma estructura.
+  final Map<String, Map<int, int>> savedScores;
+
+  /// Si ya se guardó la planilla semanal para la unidad activa.
   final bool isSavedToday;
 
   /// Categorías de puntuación activas para el campo local del club.
@@ -135,7 +150,7 @@ class UnitsState {
   /// Si se está cargando el miembro del mes.
   final bool isLoadingMemberOfMonth;
 
-  /// Si se está guardando la sesión de puntos.
+  /// Si se está guardando la planilla semanal de puntos.
   final bool isSaving;
 
   /// Mensaje de error (null = sin error).
@@ -146,6 +161,7 @@ class UnitsState {
     this.selectedUnit,
     this.members = const [],
     this.pendingScores = const {},
+    this.savedScores = const {},
     this.isSavedToday = false,
     this.categories = const [],
     this.memberOfMonth,
@@ -155,6 +171,18 @@ class UnitsState {
     this.isSaving = false,
     this.errorMessage,
   });
+
+  /// Whether the captured points differ from what the server already has.
+  ///
+  /// A missing entry and a 0 mean the same, so an untouched sheet never counts.
+  bool get hasUnsavedPoints => {...pendingScores.keys, ...savedScores.keys}.any(
+        (memberId) {
+          final pending = pendingScores[memberId] ?? const <int, int>{};
+          final saved = savedScores[memberId] ?? const <int, int>{};
+          return {...pending.keys, ...saved.keys}
+              .any((id) => (pending[id] ?? 0) != (saved[id] ?? 0));
+        },
+      );
 
   /// Puntos máximos totales posibles (suma de maxPoints de todas las categorías).
   ///
@@ -176,6 +204,7 @@ class UnitsState {
     bool clearSelectedUnit = false,
     List<UnitMember>? members,
     Map<String, Map<int, int>>? pendingScores,
+    Map<String, Map<int, int>>? savedScores,
     bool? isSavedToday,
     List<ScoringCategory>? categories,
     MemberOfMonth? memberOfMonth,
@@ -193,6 +222,7 @@ class UnitsState {
           clearSelectedUnit ? null : (selectedUnit ?? this.selectedUnit),
       members: members ?? this.members,
       pendingScores: pendingScores ?? this.pendingScores,
+      savedScores: savedScores ?? this.savedScores,
       isSavedToday: isSavedToday ?? this.isSavedToday,
       categories: categories ?? this.categories,
       memberOfMonth:
@@ -213,59 +243,96 @@ class UnitsState {
 class UnitsNotifier extends Notifier<UnitsState> {
   @override
   UnitsState build() {
+    // Las unidades son del club activo: al cambiar de club se recarga. El
+    // cambio de sección dentro del mismo club no cambia la lista (se filtra
+    // en cliente por sección).
+    ref.watch(clubContextProvider.select((v) => v.value?.clubId));
+
     // Cargar las unidades del club en cuanto se construye el notifier.
+    // isLoading arranca en true para que la primera pintura sea el indicador
+    // de carga y no el estado vacío.
     _loadUnits();
-    return const UnitsState(units: []);
+    return const UnitsState(units: [], isLoading: true);
   }
 
   // ── Carga inicial ────────────────────────────────────────────────────────
 
   Future<void> _loadUnits() async {
     final cancelToken = CancelToken();
-    ref.onDispose(() => cancelToken.cancel());
+    var disposed = false;
+    ref.onDispose(() {
+      disposed = true;
+      cancelToken.cancel();
+    });
 
-    final ctx = await ref.read(clubContextProvider.future);
-    if (ctx == null) return;
+    try {
+      final ctx = await ref.read(clubContextProvider.future);
+      if (disposed) return;
+      if (ctx == null) {
+        state = state.copyWith(isLoading: false);
+        return;
+      }
 
-    state = state.copyWith(isLoading: true, clearError: true);
+      state = state.copyWith(isLoading: true, clearError: true);
 
-    // Cargar unidades y miembro del mes en paralelo
-    final unitsFuture = ref
-        .read(getClubUnitsUseCaseProvider)
-        .call(GetClubUnitsParams(clubId: ctx.clubId), cancelToken: cancelToken);
+      // Cargar unidades y miembro del mes en paralelo
+      final unitsFuture = ref.read(getClubUnitsUseCaseProvider).call(
+            GetClubUnitsParams(clubId: ctx.clubId),
+            cancelToken: cancelToken,
+          );
 
-    final memberOfMonthFuture = ref.read(getMemberOfMonthUseCaseProvider).call(
-        GetMemberOfMonthParams(
-          clubId: ctx.clubId,
-          sectionId: ctx.sectionId,
-        ),
-        cancelToken: cancelToken);
+      final memberOfMonthFuture =
+          ref.read(getMemberOfMonthUseCaseProvider).call(
+                GetMemberOfMonthParams(
+                  clubId: ctx.clubId,
+                  sectionId: ctx.sectionId,
+                ),
+                cancelToken: cancelToken,
+              );
 
-    final results = await Future.wait([unitsFuture, memberOfMonthFuture]);
-    final unitsResult = results[0] as dynamic;
-    final momResult = results[1] as dynamic;
+      final results = await Future.wait([unitsFuture, memberOfMonthFuture]);
+      if (disposed) return;
+      final unitsResult = results[0] as dynamic;
+      final momResult = results[1] as dynamic;
 
-    // Procesar unidades
-    unitsResult.fold(
-      (failure) => state = state.copyWith(
-        isLoading: false,
-        errorMessage: failure.message,
-      ),
-      (units) {
-        state = state.copyWith(
+      // Procesar unidades
+      unitsResult.fold(
+        (failure) => state = state.copyWith(
           isLoading: false,
-          units: units as List<Unit>,
-        );
-      },
-    );
+          errorMessage: failure.message,
+        ),
+        (units) {
+          state = state.copyWith(
+            isLoading: false,
+            // The server orders by bytes: "Águilas" came after "Leones".
+            units: [...units as List<Unit>]
+              ..sort((a, b) => compareSearchText(a.name, b.name)),
+          );
+        },
+      );
 
-    // Procesar miembro del mes (errores no bloquean la vista)
-    momResult.fold(
-      (_) {}, // error silencioso — el card simplemente no aparece
-      (mom) => state = state.copyWith(
-        memberOfMonth: mom as MemberOfMonth?,
-      ),
-    );
+      if (disposed) return;
+
+      // Procesar miembro del mes (errores no bloquean la vista)
+      momResult.fold(
+        (_) {}, // error silencioso — el card simplemente no aparece
+        (mom) => state = state.copyWith(
+          memberOfMonth: mom as MemberOfMonth?,
+        ),
+      );
+    } on DioException catch (error) {
+      if (disposed || CancelToken.isCancel(error)) return;
+      state = state.copyWith(
+        isLoading: false,
+        errorMessage: 'units.errors.fetch_club_units'.tr(),
+      );
+    } catch (_) {
+      if (disposed) return;
+      state = state.copyWith(
+        isLoading: false,
+        errorMessage: 'units.errors.fetch_club_units'.tr(),
+      );
+    }
   }
 
   /// Refresca la lista de unidades desde la API.
@@ -304,6 +371,38 @@ class UnitsNotifier extends Notifier<UnitsState> {
     );
   }
 
+  Future<void> _loadCurrentWeekScores(Unit unit) async {
+    final ctx = await ref.read(clubContextProvider.future);
+    if (ctx == null) return;
+
+    final period = getScoringWeekPeriod();
+    final week = period.week;
+    final year = period.year;
+
+    final result = await ref.read(getWeeklyRecordsUseCaseProvider).call(
+          GetWeeklyRecordsParams(clubId: ctx.clubId, unitId: unit.id),
+        );
+
+    result.fold(
+      (_) {},
+      (records) {
+        final currentRecords = records
+            .where((record) => record.week == week && record.year == year)
+            .toList();
+        final scores = _buildScoresFromCurrentWeekRecords(
+          state.members,
+          state.categories,
+          currentRecords,
+        );
+        state = state.copyWith(
+          pendingScores: scores,
+          savedScores: scores,
+          isSavedToday: false,
+        );
+      },
+    );
+  }
+
   // ── Miembro del Mes ──────────────────────────────────────────────────────
 
   /// Recarga el miembro del mes para la sección actual.
@@ -332,14 +431,27 @@ class UnitsNotifier extends Notifier<UnitsState> {
   Future<void> selectUnit(Unit unit) async {
     state = state.copyWith(
       selectedUnit: unit,
-      members: unit.members,
-      pendingScores: _buildInitialScores(unit.members, state.categories),
+      members: unit.scoringMembers,
+      pendingScores: _buildInitialScores(unit.scoringMembers, state.categories),
+      savedScores: const {},
       isSavedToday: false,
       clearError: true,
     );
 
-    if (unit.members.isEmpty) {
+    var localFieldId = unit.localFieldId;
+
+    if (!unit.hasServerScoringMembers || unit.members.isEmpty) {
       await _loadUnitDetail(unit);
+      localFieldId = state.selectedUnit?.localFieldId ?? localFieldId;
+    }
+
+    if (localFieldId != null) {
+      await loadCategories(localFieldId);
+    }
+
+    final selected = state.selectedUnit;
+    if (selected != null) {
+      await _loadCurrentWeekScores(selected);
     }
   }
 
@@ -362,8 +474,9 @@ class UnitsNotifier extends Notifier<UnitsState> {
         state = state.copyWith(
           isLoading: false,
           selectedUnit: detail,
-          members: detail.members,
-          pendingScores: _buildInitialScores(detail.members, state.categories),
+          members: detail.scoringMembers,
+          pendingScores:
+              _buildInitialScores(detail.scoringMembers, state.categories),
           isSavedToday: false,
         );
       },
@@ -375,7 +488,7 @@ class UnitsNotifier extends Notifier<UnitsState> {
   /// Ajusta los puntos de un miembro en una categoría específica.
   ///
   /// El valor resultante se clampea entre 0 y [category.maxPoints].
-  /// Si la sesión ya fue guardada hoy, no hace nada.
+  /// Si la planilla semanal ya fue guardada, no hace nada.
   void adjustCategoryPoints(String memberId, int categoryId, int delta) {
     if (state.isSavedToday) return;
 
@@ -396,7 +509,9 @@ class UnitsNotifier extends Notifier<UnitsState> {
       ),
     );
 
-    final updated = (current + delta).clamp(0, category.maxPoints);
+    final updated = category.isBooleanFull
+        ? (delta > 0 ? category.maxPoints : 0)
+        : category.normalizePoints(current + delta);
     memberScores[categoryId] = updated;
 
     final newScores = Map<String, Map<int, int>>.from(state.pendingScores);
@@ -420,7 +535,7 @@ class UnitsNotifier extends Notifier<UnitsState> {
       ),
     );
 
-    final clamped = value.clamp(0, category.maxPoints);
+    final clamped = category.normalizePoints(value);
     final memberScores = Map<int, int>.from(
       state.pendingScores[memberId] ?? {},
     );
@@ -432,30 +547,77 @@ class UnitsNotifier extends Notifier<UnitsState> {
     state = state.copyWith(pendingScores: newScores);
   }
 
-  // ── Guardar sesión ───────────────────────────────────────────────────────
+  /// Asigna el máximo de cada categoría al miembro indicado.
+  void setAllCategoryPointsForMember(String memberId) {
+    if (state.isSavedToday) return;
+    if (state.categories.isEmpty) return;
 
-  /// Intenta guardar la sesión de puntos del día vía API.
+    final newScores = Map<String, Map<int, int>>.from(state.pendingScores);
+    newScores[memberId] = {
+      for (final category in state.categories)
+        category.scoringCategoryId: category.maxPoints,
+    };
+
+    state = state.copyWith(pendingScores: newScores);
+  }
+
+  /// Limpia todos los puntajes del miembro indicado.
+  void clearCategoryPointsForMember(String memberId) {
+    if (state.isSavedToday) return;
+
+    final newScores = Map<String, Map<int, int>>.from(state.pendingScores);
+    newScores[memberId] = state.categories.isEmpty
+        ? {0: 0}
+        : {
+            for (final category in state.categories)
+              category.scoringCategoryId: 0,
+          };
+
+    state = state.copyWith(pendingScores: newScores);
+  }
+
+  /// Asigna un valor a una categoría para todos los miembros.
+  void setCategoryPointsForAllMembers(int categoryId, int value) {
+    if (state.isSavedToday) return;
+
+    final category = state.categories.firstWhere(
+      (c) => c.scoringCategoryId == categoryId,
+      orElse: () => ScoringCategory(
+        scoringCategoryId: categoryId,
+        name: '',
+        maxPoints: 100,
+        originLevel: 'LOCAL_FIELD',
+        originId: 0,
+      ),
+    );
+
+    final normalized = category.normalizePoints(value);
+    final newScores = <String, Map<int, int>>{};
+
+    for (final member in state.members) {
+      final memberScores = Map<int, int>.from(
+        state.pendingScores[member.id] ?? {},
+      );
+      memberScores[categoryId] = normalized;
+      newScores[member.id] = memberScores;
+    }
+
+    state = state.copyWith(pendingScores: newScores);
+  }
+
+  // ── Guardar planilla semanal ─────────────────────────────────────────────
+
+  /// Intenta guardar la planilla semanal de puntos vía API.
   ///
   /// Retorna [true] si se guardó exitosamente.
   /// Retorna [false] si la validación falla o hay un error de red.
   ///
-  /// Regla atómica: todos con puntos > 0, o todos en 0 (sesión en blanco).
+  /// Regla atómica: todos los registros de la unidad se guardan en una sola
+  /// transacción backend. Si uno falla, no se persiste ninguno.
   Future<bool> saveSession() async {
     final pendingScores = state.pendingScores;
 
     if (pendingScores.isEmpty) return false;
-
-    // Calcular total por miembro
-    final totalByMember = {
-      for (final entry in pendingScores.entries)
-        entry.key: entry.value.values.fold(0, (a, b) => a + b)
-    };
-
-    final anyWithPoints = totalByMember.values.any((p) => p > 0);
-    final anyWithZero = totalByMember.values.any((p) => p == 0);
-
-    // Mezcla inválida: algunos con puntos y otros sin
-    if (anyWithPoints && anyWithZero) return false;
 
     final ctx = await ref.read(clubContextProvider.future);
     if (ctx == null) return false;
@@ -465,62 +627,51 @@ class UnitsNotifier extends Notifier<UnitsState> {
 
     state = state.copyWith(isSaving: true, clearError: true);
 
-    final now = DateTime.now();
-    final week = _isoWeekNumber(now);
-    final year = _isoWeekYear(now);
+    final period = getScoringWeekPeriod();
+    final week = period.week;
+    final year = period.year;
 
-    final useCase = ref.read(createWeeklyRecordUseCaseProvider);
-    final failures = <String>[];
-
-    for (final entry in pendingScores.entries) {
-      final memberId = entry.key;
+    final records = pendingScores.entries.map((entry) {
       final memberCategoryScores = entry.value;
-
-      // Construir el array de scores para el API
       final scores = memberCategoryScores.entries
+          .where((e) => e.key > 0)
           .map((e) => {'category_id': e.key, 'points': e.value})
           .toList();
-
-      // attendance = 1 si tiene algún punto, 0 si todo es 0
-      final totalPoints = memberCategoryScores.values.fold(0, (a, b) => a + b);
-      final attendance = totalPoints > 0 ? 1 : 0;
-      // punctuality se usa el mismo valor que attendance por defecto
-      final punctuality = attendance;
-
-      try {
-        final result = await useCase.call(CreateWeeklyRecordParams(
-          clubId: ctx.clubId,
-          unitId: unit.id,
-          userId: memberId,
-          week: week,
-          year: year,
-          attendance: attendance,
-          punctuality: punctuality,
-          scores: scores,
-        ));
-
-        result.fold(
-          (failure) => failures.add(memberId),
-          (_) {},
-        );
-      } catch (_) {
-        failures.add(memberId);
-      }
-    }
-
-    if (failures.isNotEmpty) {
-      state = state.copyWith(
-        isSaving: false,
-        errorMessage: failures.length == 1
-            ? 'units.errors.save_failed_one'.tr()
-            : 'units.errors.save_failed_other'
-                .tr(namedArgs: {'count': '${failures.length}'}),
+      return BulkWeeklyRecordEntry(
+        userId: entry.key,
+        attendance: 0,
+        punctuality: 0,
+        scores: scores,
       );
-      return false;
-    }
+    }).toList();
 
-    state = state.copyWith(isSaving: false, isSavedToday: true);
-    return true;
+    final result = await ref.read(bulkUpsertWeeklyRecordsUseCaseProvider).call(
+          BulkUpsertWeeklyRecordsParams(
+            clubId: ctx.clubId,
+            unitId: unit.id,
+            week: week,
+            year: year,
+            records: records,
+          ),
+        );
+
+    return result.fold(
+      (failure) {
+        state = state.copyWith(
+          isSaving: false,
+          errorMessage: failure.message,
+        );
+        return false;
+      },
+      (_) {
+        state = state.copyWith(
+          isSaving: false,
+          isSavedToday: false,
+          savedScores: pendingScores,
+        );
+        return true;
+      },
+    );
   }
 
   /// Reinicia los puntos pendientes a 0 para todos los miembros y categorías.
@@ -613,6 +764,7 @@ class UnitsNotifier extends Notifier<UnitsState> {
     String? substituteAdvisorId,
     int? clubTypeId,
     int? clubSectionId,
+    List<String>? memberUserIds,
   }) async {
     final ctx = await ref.read(clubContextProvider.future);
     if (ctx == null) return false;
@@ -634,12 +786,24 @@ class UnitsNotifier extends Notifier<UnitsState> {
 
     bool success = false;
 
-    result.fold(
-      (failure) => state = state.copyWith(
-        isLoading: false,
-        errorMessage: failure.message,
-      ),
-      (_) => success = true,
+    await result.fold<Future<void>>(
+      (failure) async {
+        state = state.copyWith(
+          isLoading: false,
+          errorMessage: failure.message,
+        );
+      },
+      (_) async {
+        if (memberUserIds != null) {
+          success = await _reconcileUnitMembers(
+            ctx.clubId,
+            unitId,
+            memberUserIds,
+          );
+        } else {
+          success = true;
+        }
+      },
     );
 
     if (success) {
@@ -647,6 +811,63 @@ class UnitsNotifier extends Notifier<UnitsState> {
     }
 
     return success;
+  }
+
+  Future<bool> _reconcileUnitMembers(
+    int clubId,
+    int unitId,
+    List<String> desiredUserIds,
+  ) async {
+    final currentUnit = selectUnitForMemberDelta(
+      units: state.units,
+      selectedUnit: state.selectedUnit,
+      unitId: unitId,
+    );
+
+    final delta = computeUnitMemberDelta(
+      currentMembers: currentUnit?.members ?? const [],
+      desiredUserIds: desiredUserIds,
+    );
+
+    if (delta.isEmpty) return true;
+
+    var ok = true;
+    final addMember = ref.read(addUnitMemberUseCaseProvider);
+    final removeMember = ref.read(removeUnitMemberUseCaseProvider);
+
+    for (final userId in delta.userIdsToAdd) {
+      final result = await addMember.call(AddUnitMemberParams(
+        clubId: clubId,
+        unitId: unitId,
+        userId: userId,
+      ));
+      result.fold((failure) {
+        ok = false;
+        state = state.copyWith(errorMessage: failure.message);
+      }, (_) {});
+    }
+
+    for (final member in delta.membersToRemove) {
+      final memberId = member.unitMemberId;
+      if (memberId == null) {
+        ok = false;
+        state = state.copyWith(
+          errorMessage: 'units.errors.remove_member'.tr(),
+        );
+        continue;
+      }
+      final result = await removeMember.call(RemoveUnitMemberParams(
+        clubId: clubId,
+        unitId: unitId,
+        memberId: memberId,
+      ));
+      result.fold((failure) {
+        ok = false;
+        state = state.copyWith(errorMessage: failure.message);
+      }, (_) {});
+    }
+
+    return ok;
   }
 
   /// Elimina (soft-delete) una unidad del club.
@@ -776,25 +997,24 @@ class UnitsNotifier extends Notifier<UnitsState> {
     };
   }
 
-  /// Calcula el número de semana ISO 8601 para una fecha dada.
-  ///
-  /// ISO 8601: la semana empieza el lunes, y la semana 1 es la que contiene
-  /// el primer jueves del año. Esto coincide con el cálculo del backend.
-  int _isoWeekNumber(DateTime date) {
-    // Ajustar al jueves de la misma semana ISO
-    final thursday = date.add(Duration(days: DateTime.thursday - date.weekday));
-    final jan1 = DateTime(thursday.year, 1, 1);
-    final dayOfYear = thursday.difference(jan1).inDays;
-    return (dayOfYear ~/ 7) + 1;
-  }
+  Map<String, Map<int, int>> _buildScoresFromCurrentWeekRecords(
+    List<UnitMember> members,
+    List<ScoringCategory> categories,
+    List<WeeklyRecord> currentRecords,
+  ) {
+    final initial = _buildInitialScores(members, categories);
 
-  /// Retorna el año ISO 8601 para una fecha dada.
-  ///
-  /// Para semanas que cruzan el fin de año (ej. semana 1 de enero que pertenece
-  /// al año anterior), el año ISO puede diferir del año calendario.
-  int _isoWeekYear(DateTime date) {
-    final thursday = date.add(Duration(days: DateTime.thursday - date.weekday));
-    return thursday.year;
+    for (final record in currentRecords) {
+      final scores = Map<int, int>.from(initial[record.userId] ?? {});
+
+      for (final score in record.scores) {
+        scores[score.categoryId] = score.points;
+      }
+
+      initial[record.userId] = scores;
+    }
+
+    return initial;
   }
 }
 
@@ -804,6 +1024,51 @@ class UnitsNotifier extends Notifier<UnitsState> {
 final unitsNotifierProvider = NotifierProvider<UnitsNotifier, UnitsState>(
   UnitsNotifier.new,
 );
+
+// ── Liderazgo de unidad ────────────────────────────────────────────────────────
+
+/// ¿El usuario actual dirige (capitán, secretario, consejero o suplente) al
+/// menos una unidad de la sección activa?
+///
+/// Deriva de [unitsNotifierProvider] (`GET /clubs/:clubId/units`, que ya trae
+/// solo unidades activas); no hace otra petición. Falla cerrado: es `false`
+/// mientras carga (usuario, contexto de club o unidades), si la carga falló
+/// (lista vacía), al actuar por un menor y en los modos que no usan el
+/// inicio de miembro (adolescente pendiente, cuenta restringida, dispositivo).
+/// Es un derivado (sin estado propio), por eso no va en el registro de perfil.
+final leadsUnitInActiveSectionProvider = Provider<bool>((ref) {
+  final identity = ref.watch(
+    authNotifierProvider.select((auth) {
+      final user = auth.value;
+      final eligible = user != null &&
+          !auth.isLoading &&
+          user.actingFor == null &&
+          // Adultos y adolescentes con tutor verificado (el backend les abre
+          // el registro semanal con `member:write`). El adolescente pendiente
+          // no tiene datos de club.
+          (user.mode == AccountMode.adult ||
+              user.mode == AccountMode.teenSupervised);
+      return (userId: eligible ? user.id : null);
+    }),
+  );
+  final userId = identity.userId;
+  if (userId == null) return false;
+
+  final sectionId = ref.watch(
+    clubContextProvider.select((ctx) => ctx.value?.sectionId),
+  );
+  if (sectionId == null) return false;
+
+  final units = ref.watch(
+    unitsNotifierProvider
+        .select((state) => state.isLoading ? null : state.units),
+  );
+  if (units == null) return false;
+
+  return units.any(
+    (unit) => unit.clubSectionId == sectionId && unit.isLedBy(userId),
+  );
+});
 
 // ── Member of Month History Provider ──────────────────────────────────────────
 
@@ -854,15 +1119,28 @@ class MemberOfMonthHistoryParams {
     required this.clubId,
     required this.sectionId,
   });
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is MemberOfMonthHistoryParams &&
+          other.clubId == clubId &&
+          other.sectionId == sectionId;
+
+  @override
+  int get hashCode => Object.hash(clubId, sectionId);
 }
 
 /// Notifier para el historial paginado del Miembro del Mes.
-class MemberOfMonthHistoryNotifier extends FamilyNotifier<
-    MemberOfMonthHistoryState, MemberOfMonthHistoryParams> {
+class MemberOfMonthHistoryNotifier extends Notifier<MemberOfMonthHistoryState> {
+  MemberOfMonthHistoryNotifier(this.arg);
+
+  final MemberOfMonthHistoryParams arg;
+
   static const _pageSize = 12;
 
   @override
-  MemberOfMonthHistoryState build(MemberOfMonthHistoryParams arg) {
+  MemberOfMonthHistoryState build() {
     // Cargar la primera página al construir
     Future.microtask(() => fetchNextPage());
     return const MemberOfMonthHistoryState();
@@ -910,7 +1188,7 @@ class MemberOfMonthHistoryNotifier extends FamilyNotifier<
 /// Provider para el historial del Miembro del Mes.
 ///
 /// Se parametriza con [MemberOfMonthHistoryParams] para soportar múltiples secciones.
-final memberOfMonthHistoryProvider = NotifierProvider.family<
+final memberOfMonthHistoryProvider = NotifierProvider.autoDispose.family<
     MemberOfMonthHistoryNotifier,
     MemberOfMonthHistoryState,
     MemberOfMonthHistoryParams>(

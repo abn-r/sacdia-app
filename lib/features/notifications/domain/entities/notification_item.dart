@@ -5,6 +5,7 @@ import 'package:equatable/equatable.dart';
 /// Valores reales enviados por el backend (notification_logs.target_type):
 /// - 'user'          → [direct]       (notificación directa a un usuario)
 /// - 'all'           → [broadcast]    (a todos los usuarios)
+/// - 'territory_role' → [broadcast]   (a un rol en un territorio; se muestra como anuncio)
 /// - 'club_section'  → [club]         (a todos los miembros de una sección)
 /// - 'section_role'  → [sectionRole]  (a usuarios con un rol en una sección)
 /// - 'global_role'   → [globalRole]   (a usuarios con un rol global)
@@ -21,6 +22,7 @@ enum NotificationTargetType {
       case 'user':
         return NotificationTargetType.direct;
       case 'all':
+      case 'territory_role':
         return NotificationTargetType.broadcast;
       case 'club_section':
         return NotificationTargetType.club;
@@ -46,6 +48,7 @@ class NotificationItem extends Equatable {
   final String title;
   final String body;
   final String type;
+  final String? source;
   final NotificationTargetType targetType;
   final String? targetId;
   final String sentBy;
@@ -73,6 +76,7 @@ class NotificationItem extends Equatable {
     required this.title,
     required this.body,
     required this.type,
+    this.source,
     required this.targetType,
     this.targetId,
     required this.sentBy,
@@ -90,6 +94,7 @@ class NotificationItem extends Equatable {
     String? title,
     String? body,
     String? type,
+    String? source,
     NotificationTargetType? targetType,
     String? targetId,
     String? sentBy,
@@ -106,6 +111,7 @@ class NotificationItem extends Equatable {
       title: title ?? this.title,
       body: body ?? this.body,
       type: type ?? this.type,
+      source: source ?? this.source,
       targetType: targetType ?? this.targetType,
       targetId: targetId ?? this.targetId,
       sentBy: sentBy ?? this.sentBy,
@@ -125,6 +131,7 @@ class NotificationItem extends Equatable {
         title,
         body,
         type,
+        source,
         targetType,
         targetId,
         sentBy,

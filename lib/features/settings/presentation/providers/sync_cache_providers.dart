@@ -1,11 +1,20 @@
+import 'package:easy_localization/easy_localization.dart';
+import 'package:sacdia_app/core/errors/user_error_message.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/realtime/realtime_ref.dart';
+import '../../../../core/realtime/realtime_resource_registry.dart';
+import '../../../../providers/catalogs_provider.dart';
+import '../../../../providers/json_file_cache_provider.dart';
 import '../../../../providers/storage_provider.dart';
+import '../../../dashboard/presentation/providers/dashboard_providers.dart';
+import '../../../members/presentation/providers/members_providers.dart';
 import '../../data/repositories/cache_repository_impl.dart';
 import '../../domain/entities/cache_info.dart';
 import '../../domain/entities/sync_result.dart';
 import '../../domain/repositories/cache_repository.dart';
+import 'server_cache_invalidation.dart';
+import '../../../../core/utils/extensions.dart' show AsyncValueExtensions;
 
 /// Singleton repository. Kept non-autoDispose — the repo is cheap and we
 /// want [cacheInfoProvider] / mutations to share one instance across
@@ -48,7 +57,7 @@ class SyncControllerState {
   }
 }
 
-class SyncController extends AutoDisposeNotifier<SyncControllerState> {
+class SyncController extends Notifier<SyncControllerState> {
   @override
   SyncControllerState build() => const SyncControllerState.idle();
 
@@ -62,7 +71,27 @@ class SyncController extends AutoDisposeNotifier<SyncControllerState> {
     }
     state = state.copyWith(inProgress: true);
     final repo = ref.read(cacheRepositoryProvider);
-    final result = await repo.forceSync(rtRef);
+    SyncResult result;
+    try {
+      // Disk first. Invalidating providers while the 24h catalog JSON or the
+      // 90s dashboard JSON is still valid just paints the same payload.
+      final storage = ref.read(localStorageProvider);
+      await bumpCatalogCacheGeneration(storage);
+      await clearDashboardSummaryDiskCache(storage);
+      await ref.read(jsonFileCacheProvider).deleteAll();
+      final ctx = rtRef.read(clubContextProvider).currentValue;
+      RealtimeResourceRegistry.invalidateAll(rtRef, ctx?.sectionId ?? -1);
+      invalidateSessionServerCaches(rtRef);
+      result = await repo.recordSuccessfulSync(DateTime.now());
+    } catch (e) {
+      String message;
+      try {
+        message = 'settings.force_sync_error'.tr();
+      } catch (_) {
+        message = 'Force sync failed';
+      }
+      result = SyncResult.error(message);
+    }
     // Refresh the info tile so "Última sincronización" updates.
     ref.invalidate(cacheInfoProvider);
     state = SyncControllerState(inProgress: false, lastResult: result);
@@ -71,7 +100,7 @@ class SyncController extends AutoDisposeNotifier<SyncControllerState> {
 }
 
 final syncControllerProvider =
-    AutoDisposeNotifierProvider<SyncController, SyncControllerState>(
+    NotifierProvider.autoDispose<SyncController, SyncControllerState>(
   SyncController.new,
 );
 
@@ -92,7 +121,7 @@ class ClearCacheState {
         errorMessage = null;
 }
 
-class ClearCacheController extends AutoDisposeNotifier<ClearCacheState> {
+class ClearCacheController extends Notifier<ClearCacheState> {
   @override
   ClearCacheState build() => const ClearCacheState.idle();
 
@@ -105,18 +134,24 @@ class ClearCacheController extends AutoDisposeNotifier<ClearCacheState> {
         await repo.clearImageCaches();
       } else {
         await repo.clearAllData();
+        ref.read(jsonFileCacheProvider).resetSession();
+        final rtRef = RealtimeRef.fromRef(ref);
+        final ctx = ref.read(clubContextProvider).currentValue;
+        RealtimeResourceRegistry.invalidateAll(rtRef, ctx?.sectionId ?? -1);
+        invalidateSessionServerCaches(rtRef);
       }
       ref.invalidate(cacheInfoProvider);
       state = const ClearCacheState(inProgress: false, errorMessage: null);
       return true;
     } catch (e) {
-      state = ClearCacheState(inProgress: false, errorMessage: e.toString());
+      state =
+          ClearCacheState(inProgress: false, errorMessage: userErrorMessage(e));
       return false;
     }
   }
 }
 
 final clearCacheControllerProvider =
-    AutoDisposeNotifierProvider<ClearCacheController, ClearCacheState>(
+    NotifierProvider.autoDispose<ClearCacheController, ClearCacheState>(
   ClearCacheController.new,
 );

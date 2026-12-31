@@ -1,6 +1,9 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:equatable/equatable.dart';
 
+/// Tamaño de página de GET /evidence-review/pending que pide la app.
+const int kPendingEvidencePageSize = 20;
+
 /// Tipo de evidencia que puede ser revisada.
 enum EvidenceReviewType {
   classType,
@@ -72,18 +75,30 @@ class EvidenceFile extends Equatable {
     this.mimeType,
   });
 
+  static const _imageExtensions = {'.jpg', '.jpeg', '.png', '.webp'};
+
+  /// Extension of the file, from the URL path or else the file name. A
+  /// signed URL ends in its query ("photo.jpg?X-Amz-Signature=..."), so the
+  /// raw URL never ends in ".jpg".
+  String get _extension {
+    String ext(String path) {
+      final dot = path.lastIndexOf('.');
+      final slash = path.lastIndexOf('/');
+      return dot > slash ? path.substring(dot).toLowerCase() : '';
+    }
+
+    final fromUrl = ext(Uri.tryParse(url)?.path ?? url);
+    return fromUrl.isNotEmpty ? fromUrl : ext(name ?? '');
+  }
+
   bool get isImage {
     final mt = mimeType?.toLowerCase() ?? '';
-    return mt.startsWith('image/') ||
-        url.toLowerCase().endsWith('.jpg') ||
-        url.toLowerCase().endsWith('.jpeg') ||
-        url.toLowerCase().endsWith('.png') ||
-        url.toLowerCase().endsWith('.webp');
+    return mt.startsWith('image/') || _imageExtensions.contains(_extension);
   }
 
   bool get isPdf {
     return (mimeType?.toLowerCase().contains('pdf') ?? false) ||
-        url.toLowerCase().endsWith('.pdf');
+        _extension == '.pdf';
   }
 
   @override
@@ -118,8 +133,12 @@ class EvidenceReviewItem extends Equatable {
   final EvidenceReviewType type;
   final EvidenceReviewStatus status;
   final String memberName;
+  final bool memberIsDeleted;
   final String? memberPhotoUrl;
   final String? context;
+
+  /// Club y sección de club del miembro (no la sección del programa).
+  final String? clubSectionLabel;
   final DateTime submittedAt;
   final int fileCount;
   final List<EvidenceFile> files;
@@ -130,13 +149,18 @@ class EvidenceReviewItem extends Equatable {
     required this.type,
     required this.status,
     required this.memberName,
+    this.memberIsDeleted = false,
     this.memberPhotoUrl,
     this.context,
+    this.clubSectionLabel,
     required this.submittedAt,
     required this.fileCount,
     this.files = const [],
     this.history = const [],
   });
+
+  String get displayMemberName =>
+      memberIsDeleted ? tr('common.deleted_account') : memberName;
 
   @override
   List<Object?> get props => [
@@ -144,11 +168,42 @@ class EvidenceReviewItem extends Equatable {
         type,
         status,
         memberName,
+        memberIsDeleted,
         memberPhotoUrl,
         context,
+        clubSectionLabel,
         submittedAt,
         fileCount,
         files,
         history,
       ];
+}
+
+/// Una página de GET /evidence-review/pending.
+///
+/// [total] es el número de evidencias pendientes en el servidor para el filtro
+/// pedido (todas las páginas), no solo las de esta página. Es null si el
+/// servidor no lo informó.
+class EvidenceReviewPage extends Equatable {
+  final List<EvidenceReviewItem> items;
+  final int? total;
+  final int page;
+  final int limit;
+
+  const EvidenceReviewPage({
+    required this.items,
+    required this.total,
+    required this.page,
+    required this.limit,
+  });
+
+  /// Sin [total], una página llena es la única señal de que puede haber más.
+  bool get hasMore {
+    final total = this.total;
+    if (total == null) return items.length >= limit;
+    return page * limit < total;
+  }
+
+  @override
+  List<Object?> get props => [items, total, page, limit];
 }

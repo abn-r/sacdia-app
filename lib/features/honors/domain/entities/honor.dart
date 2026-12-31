@@ -6,12 +6,14 @@ class Honor extends Equatable {
   final String name;
   final String? description;
   final int categoryId;
+  final String? categoryName;
   final String? imageUrl;
   final int? skillLevel;
   final String? materialUrl;
   final int approval;
   final String? year;
   final int clubTypeId;
+  final String? clubTypeName;
   final bool active;
 
   const Honor({
@@ -19,12 +21,14 @@ class Honor extends Equatable {
     required this.name,
     this.description,
     required this.categoryId,
+    this.categoryName,
     this.imageUrl,
     this.skillLevel,
     this.materialUrl,
     this.approval = 1,
     this.year,
     this.clubTypeId = 1,
+    this.clubTypeName,
     this.active = true,
   });
 
@@ -34,12 +38,14 @@ class Honor extends Equatable {
         name,
         description,
         categoryId,
+        categoryName,
         imageUrl,
         skillLevel,
         materialUrl,
         approval,
         year,
         clubTypeId,
+        clubTypeName,
         active,
       ];
 }

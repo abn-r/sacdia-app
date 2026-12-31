@@ -1,7 +1,9 @@
 import 'package:dio/dio.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/legacy.dart';
 
+import '../../../../core/providers/keep_alive_during.dart';
 import '../../../../providers/dio_provider.dart';
 import '../../../auth/domain/utils/authorization_utils.dart';
 import '../../../auth/presentation/providers/auth_providers.dart';
@@ -17,6 +19,8 @@ import '../../domain/usecases/get_inventory_categories.dart';
 import '../../domain/usecases/get_inventory_item.dart';
 import '../../domain/usecases/get_inventory_items.dart';
 import '../../domain/usecases/update_inventory_item.dart';
+import '../../domain/usecases/upload_inventory_evidence.dart';
+import 'package:sacdia_app/core/utils/search_text.dart';
 
 // ── Infrastructure ──────────────────────────────────────────────────────────────
 
@@ -57,6 +61,11 @@ final deleteInventoryItemUseCaseProvider = Provider<DeleteInventoryItem>((ref) {
   return DeleteInventoryItem(ref.read(inventoryRepositoryProvider));
 });
 
+final uploadInventoryEvidenceUseCaseProvider =
+    Provider<UploadInventoryEvidence>((ref) {
+  return UploadInventoryEvidence(ref.read(inventoryRepositoryProvider));
+});
+
 final getInventoryCategoriesUseCaseProvider =
     Provider<GetInventoryCategories>((ref) {
   return GetInventoryCategories(ref.read(inventoryRepositoryProvider));
@@ -64,10 +73,16 @@ final getInventoryCategoriesUseCaseProvider =
 
 // ── Club context helpers ────────────────────────────────────────────────────────
 
-/// Obtiene el clubId del contexto activo del usuario.
+/// The inventory endpoint is named `/clubs/:clubId/inventory`, but the RBAC
+/// resource behind it resolves that path segment as `club_sections.club_section_id`.
+/// Using the main club id here causes `GUARD_CLUB_SCOPE_REQUIRED` for valid
+/// users whose active assignment belongs to another section id.
+int? inventoryResourceIdFromContext(ClubContext? context) => context?.sectionId;
+
+/// Obtiene el identificador de la sección activa para el recurso de inventario.
 final inventoryClubIdProvider = FutureProvider.autoDispose<int?>((ref) async {
   final context = await ref.watch(clubContextProvider.future);
-  return context?.clubId;
+  return inventoryResourceIdFromContext(context);
 });
 
 /// Maps the human-readable club type name to the backend instanceType query
@@ -117,7 +132,7 @@ final inventoryCategoriesProvider =
   ref.onDispose(() => cancelToken.cancel());
   final result = await useCase(cancelToken: cancelToken);
   return result.fold(
-    (failure) => throw Exception(failure.message),
+    (failure) => throw failure,
     (cats) => cats,
   );
 });
@@ -140,7 +155,7 @@ final inventoryItemsProvider =
   );
 
   return result.fold(
-    (failure) => throw Exception(failure.message),
+    (failure) => throw failure,
     (items) => items,
   );
 });
@@ -157,7 +172,7 @@ final inventoryItemDetailProvider =
     cancelToken: cancelToken,
   );
   return result.fold(
-    (failure) => throw Exception(failure.message),
+    (failure) => throw failure,
     (item) => item,
   );
 });
@@ -166,48 +181,57 @@ final inventoryItemDetailProvider =
 
 class InventoryFilters {
   final String searchQuery;
-  final int? categoryId;
+
+  /// Categorías marcadas en la hoja de filtros (varias a la vez).
+  final Set<int> categoryIds;
   final ItemCondition? condition;
   final InventorySortOrder sortOrder;
 
   const InventoryFilters({
     this.searchQuery = '',
-    this.categoryId,
+    this.categoryIds = const {},
     this.condition,
     this.sortOrder = InventorySortOrder.nameAsc,
   });
 
   InventoryFilters copyWith({
     String? searchQuery,
-    int? categoryId,
-    bool clearCategory = false,
+    Set<int>? categoryIds,
+    bool clearCategories = false,
     ItemCondition? condition,
     bool clearCondition = false,
     InventorySortOrder? sortOrder,
   }) {
     return InventoryFilters(
       searchQuery: searchQuery ?? this.searchQuery,
-      categoryId: clearCategory ? null : (categoryId ?? this.categoryId),
+      categoryIds:
+          clearCategories ? const {} : (categoryIds ?? this.categoryIds),
       condition: clearCondition ? null : (condition ?? this.condition),
       sortOrder: sortOrder ?? this.sortOrder,
     );
   }
 
   bool get hasActiveFilters =>
-      searchQuery.isNotEmpty || categoryId != null || condition != null;
+      searchQuery.isNotEmpty || categoryIds.isNotEmpty || condition != null;
+
+  /// Filtros que viven en la hoja: una cuenta por categoría marcada y una más
+  /// si el orden no es el predeterminado. El estado vive en los chips de la
+  /// lista y la búsqueda en su campo, por eso no cuentan aquí.
+  int get sheetFilterCount =>
+      categoryIds.length + (sortOrder == InventorySortOrder.nameAsc ? 0 : 1);
 
   List<InventoryItem> applyTo(List<InventoryItem> items) {
     var result = items.where((item) {
       // Búsqueda por nombre/descripción
       if (searchQuery.isNotEmpty) {
-        final query = searchQuery.toLowerCase();
-        final nameMatch = item.name.toLowerCase().contains(query);
-        final descMatch =
-            item.description?.toLowerCase().contains(query) ?? false;
+        final nameMatch = matchesSearch(item.name, searchQuery);
+        final descMatch = matchesSearch(item.description, searchQuery);
         if (!nameMatch && !descMatch) return false;
       }
       // Filtro por categoría
-      if (categoryId != null && item.category.id != categoryId) return false;
+      if (categoryIds.isNotEmpty && !categoryIds.contains(item.category.id)) {
+        return false;
+      }
       // Filtro por condición
       if (condition != null && item.condition != condition) return false;
       return true;
@@ -269,41 +293,74 @@ final filteredInventoryItemsProvider =
   return itemsAsync.whenData((items) => filters.applyTo(items));
 });
 
-// ── Inventory summary stats ─────────────────────────────────────────────────────
+// ── Derived data for chips and the filter sheet ─────────────────────────────────
 
-class InventorySummary {
-  final int totalItems;
-  final double totalValue;
-  final int buenoCount;
-  final int regularCount;
-  final int maloCount;
+/// Cuántos artículos hay por estado, con la búsqueda y las categorías ya
+/// aplicadas (el propio estado no cuenta, para que cada chip muestre lo que
+/// saldría al tocarlo).
+class InventoryConditionCounts {
+  final int total;
+  final Map<ItemCondition, int> byCondition;
 
-  const InventorySummary({
-    required this.totalItems,
-    required this.totalValue,
-    required this.buenoCount,
-    required this.regularCount,
-    required this.maloCount,
+  const InventoryConditionCounts({
+    this.total = 0,
+    this.byCondition = const {},
   });
+
+  /// `null` pide el total ("Todos").
+  int of(ItemCondition? condition) =>
+      condition == null ? total : (byCondition[condition] ?? 0);
 }
 
-final inventorySummaryProvider = Provider.autoDispose<InventorySummary?>((ref) {
-  final itemsAsync = ref.watch(inventoryItemsProvider);
-  return itemsAsync.valueOrNull.map((items) {
-    return InventorySummary(
-      totalItems: items.length,
-      totalValue: items.fold(0.0, (sum, i) => sum + (i.estimatedValue ?? 0)),
-      buenoCount: items.where((i) => i.condition == ItemCondition.bueno).length,
-      regularCount:
-          items.where((i) => i.condition == ItemCondition.regular).length,
-      maloCount: items.where((i) => i.condition == ItemCondition.malo).length,
-    );
-  });
+final inventoryConditionCountsProvider =
+    Provider.autoDispose<InventoryConditionCounts>((ref) {
+  final items = ref.watch(inventoryItemsProvider).value ?? const [];
+  final filters = ref.watch(inventoryFiltersProvider);
+  final scoped = filters.copyWith(clearCondition: true).applyTo(items);
+  return InventoryConditionCounts(
+    total: scoped.length,
+    byCondition: {
+      for (final condition in ItemCondition.values)
+        condition: scoped.where((i) => i.condition == condition).length,
+    },
+  );
 });
 
-extension _Nullable<T> on T? {
-  R? map<R>(R Function(T) f) => this == null ? null : f(this as T);
+/// Una categoría de la hoja de filtros y cuántos artículos tiene.
+class InventoryCategoryOption {
+  final InventoryCategory category;
+  final int count;
+
+  const InventoryCategoryOption({required this.category, required this.count});
 }
+
+/// Categorías que aparecen en el inventario cargado (no depende del catálogo
+/// del servidor), con su conteo bajo la búsqueda y el estado activos. Una
+/// categoría marcada sigue visible aunque su conteo caiga a cero.
+final inventoryCategoryOptionsProvider =
+    Provider.autoDispose<List<InventoryCategoryOption>>((ref) {
+  final items = ref.watch(inventoryItemsProvider).value ?? const [];
+  final filters = ref.watch(inventoryFiltersProvider);
+  final scoped = filters.copyWith(clearCategories: true).applyTo(items);
+
+  final categories = <int, InventoryCategory>{
+    for (final item in items) item.category.id: item.category,
+  };
+  final counts = <int, int>{};
+  for (final item in scoped) {
+    counts[item.category.id] = (counts[item.category.id] ?? 0) + 1;
+  }
+
+  final options = [
+    for (final category in categories.values)
+      InventoryCategoryOption(
+        category: category,
+        count: counts[category.id] ?? 0,
+      ),
+  ]..sort((a, b) =>
+      a.category.name.toLowerCase().compareTo(b.category.name.toLowerCase()));
+  return options;
+});
 
 // ── Item form notifier ──────────────────────────────────────────────────────────
 
@@ -311,33 +368,38 @@ class InventoryItemFormState {
   final bool isLoading;
   final String? errorMessage;
   final bool success;
+  final InventoryItem? savedItem;
 
   const InventoryItemFormState({
     this.isLoading = false,
     this.errorMessage,
     this.success = false,
+    this.savedItem,
   });
 
   InventoryItemFormState copyWith({
     bool? isLoading,
     String? errorMessage,
     bool? success,
+    InventoryItem? savedItem,
+    bool clearSavedItem = false,
   }) {
     return InventoryItemFormState(
       isLoading: isLoading ?? this.isLoading,
       errorMessage: errorMessage,
       success: success ?? this.success,
+      savedItem: clearSavedItem ? null : (savedItem ?? this.savedItem),
     );
   }
 }
 
-class InventoryItemFormNotifier
-    extends AutoDisposeNotifier<InventoryItemFormState> {
+class InventoryItemFormNotifier extends Notifier<InventoryItemFormState> {
   @override
   InventoryItemFormState build() => const InventoryItemFormState();
 
   Future<bool> save({
     required int clubId,
+    required String instanceType,
     required String name,
     required int categoryId,
     required int quantity,
@@ -351,7 +413,12 @@ class InventoryItemFormNotifier
     String? notes,
     int? existingId, // non-null → update
   }) async {
-    state = state.copyWith(isLoading: true, errorMessage: null, success: false);
+    state = state.copyWith(
+      isLoading: true,
+      errorMessage: null,
+      success: false,
+      clearSavedItem: true,
+    );
 
     if (existingId != null) {
       final result = await ref.read(updateInventoryItemUseCaseProvider)(
@@ -377,9 +444,14 @@ class InventoryItemFormNotifier
               state.copyWith(isLoading: false, errorMessage: failure.message);
           return false;
         },
-        (_) {
-          state = state.copyWith(isLoading: false, success: true);
+        (item) {
+          state = state.copyWith(
+            isLoading: false,
+            success: true,
+            savedItem: item,
+          );
           ref.invalidate(inventoryItemsProvider);
+          ref.invalidate(inventoryItemDetailProvider(existingId));
           return true;
         },
       );
@@ -387,6 +459,7 @@ class InventoryItemFormNotifier
       final result = await ref.read(createInventoryItemUseCaseProvider)(
         CreateInventoryItemParams(
           clubId: clubId,
+          instanceType: instanceType,
           name: name,
           categoryId: categoryId,
           quantity: quantity,
@@ -407,13 +480,56 @@ class InventoryItemFormNotifier
               state.copyWith(isLoading: false, errorMessage: failure.message);
           return false;
         },
-        (_) {
-          state = state.copyWith(isLoading: false, success: true);
+        (item) {
+          state = state.copyWith(
+            isLoading: false,
+            success: true,
+            savedItem: item,
+          );
           ref.invalidate(inventoryItemsProvider);
           return true;
         },
       );
     }
+  }
+
+  Future<bool> uploadEvidence({
+    required int itemId,
+    required String filePath,
+    required String fileName,
+    required String mimeType,
+  }) async {
+    state = state.copyWith(
+      isLoading: true,
+      errorMessage: null,
+      success: false,
+    );
+
+    final result = await ref.read(uploadInventoryEvidenceUseCaseProvider)(
+      UploadInventoryEvidenceParams(
+        itemId: itemId,
+        filePath: filePath,
+        fileName: fileName,
+        mimeType: mimeType,
+      ),
+    );
+
+    return result.fold(
+      (failure) {
+        state = state.copyWith(
+          isLoading: false,
+          errorMessage: failure.message,
+          success: false,
+        );
+        return false;
+      },
+      (_) {
+        state = state.copyWith(isLoading: false, success: true);
+        ref.invalidate(inventoryItemsProvider);
+        ref.invalidate(inventoryItemDetailProvider(itemId));
+        return true;
+      },
+    );
   }
 
   void reset() => state = const InventoryItemFormState();
@@ -422,6 +538,54 @@ class InventoryItemFormNotifier
 final inventoryItemFormNotifierProvider = NotifierProvider.autoDispose<
     InventoryItemFormNotifier, InventoryItemFormState>(
   InventoryItemFormNotifier.new,
+);
+
+// ── Change-condition notifier ───────────────────────────────────────────────────
+
+class InventoryConditionNotifier extends Notifier<bool> {
+  @override
+  bool build() => false;
+
+  /// Cambia solo el estado de [item]. El PATCH trata un campo opcional en null
+  /// como "borrarlo", así que se reenvía el resto del artículo tal cual.
+  Future<bool> change(InventoryItem item, ItemCondition condition) =>
+      // Callers only `ref.read` this notifier (see keepAliveDuring).
+      ref.keepAliveDuring(() async {
+        state = true;
+        final result = await ref.read(updateInventoryItemUseCaseProvider)(
+          UpdateInventoryItemParams(
+            itemId: item.id,
+            name: item.name,
+            categoryId: item.category.id,
+            quantity: item.quantity,
+            condition: condition,
+            description: item.description,
+            serialNumber: item.serialNumber,
+            purchaseDate: item.purchaseDate,
+            estimatedValue: item.estimatedValue,
+            location: item.location,
+            assignedTo: item.assignedTo,
+            notes: item.notes,
+          ),
+        );
+        return result.fold<bool>(
+          (_) {
+            state = false;
+            return false;
+          },
+          (_) {
+            state = false;
+            ref.invalidate(inventoryItemsProvider);
+            ref.invalidate(inventoryItemDetailProvider(item.id));
+            return true;
+          },
+        );
+      });
+}
+
+final inventoryConditionNotifierProvider =
+    NotifierProvider.autoDispose<InventoryConditionNotifier, bool>(
+  InventoryConditionNotifier.new,
 );
 
 // ── Delete notifier ─────────────────────────────────────────────────────────────
@@ -438,30 +602,32 @@ class InventoryDeleteState {
   });
 }
 
-class InventoryDeleteNotifier
-    extends AutoDisposeNotifier<InventoryDeleteState> {
+class InventoryDeleteNotifier extends Notifier<InventoryDeleteState> {
   @override
   InventoryDeleteState build() => const InventoryDeleteState();
 
-  Future<bool> deleteItem(int itemId) async {
-    state = const InventoryDeleteState(isLoading: true);
+  Future<bool> deleteItem(int itemId) =>
+      // Callers only `ref.read` this notifier: keep it alive until the request
+      // settles (see keepAliveDuring).
+      ref.keepAliveDuring(() async {
+        state = const InventoryDeleteState(isLoading: true);
 
-    final result = await ref.read(deleteInventoryItemUseCaseProvider)(
-      DeleteInventoryItemParams(itemId: itemId),
-    );
+        final result = await ref.read(deleteInventoryItemUseCaseProvider)(
+          DeleteInventoryItemParams(itemId: itemId),
+        );
 
-    return result.fold(
-      (failure) {
-        state = InventoryDeleteState(errorMessage: failure.message);
-        return false;
-      },
-      (_) {
-        state = const InventoryDeleteState(success: true);
-        ref.invalidate(inventoryItemsProvider);
-        return true;
-      },
-    );
-  }
+        return result.fold<bool>(
+          (failure) {
+            state = InventoryDeleteState(errorMessage: failure.message);
+            return false;
+          },
+          (_) {
+            state = const InventoryDeleteState(success: true);
+            ref.invalidate(inventoryItemsProvider);
+            return true;
+          },
+        );
+      });
 }
 
 final inventoryDeleteNotifierProvider =

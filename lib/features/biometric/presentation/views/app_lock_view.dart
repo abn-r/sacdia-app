@@ -3,20 +3,22 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hugeicons/hugeicons.dart';
 
-import '../../../../core/theme/app_colors.dart';
+import 'package:sacdia_app/core/theme/sac_accent.dart';
 import '../../../../core/theme/sac_colors.dart';
+import '../../../../core/widgets/sac_button.dart';
 import '../../../auth/presentation/providers/auth_providers.dart';
 import '../providers/biometric_provider.dart';
 
-/// Pantalla de bloqueo que se muestra en cada cold start cuando biometría
-/// está habilitada.
+/// Pantalla de bloqueo que se muestra en cada cold start (y al volver de
+/// segundo plano tras un rato, ver `BiometricRelockObserver`) cuando
+/// biometría está habilitada.
 ///
 /// Flujo:
 /// 1. En `initState` se dispara el prompt biométrico.
 /// 2. Si el usuario acierta → `biometricProvider.markUnlocked()` y
 ///    `BiometricGate` rendea los hijos normales.
-/// 3. Si falla 3 veces → mostramos fallback: "Iniciar sesión con contraseña"
-///    que cierra sesión y navega a `/login` (el router redirige solo).
+/// 3. "Iniciar sesión con contraseña" está SIEMPRE visible como acción
+///    secundaria: cierra sesión y navega a `/login` (el router redirige solo).
 ///
 /// NO almacena datos biométricos — solo rebota al backend nativo de local_auth.
 class AppLockView extends ConsumerStatefulWidget {
@@ -27,11 +29,7 @@ class AppLockView extends ConsumerStatefulWidget {
 }
 
 class _AppLockViewState extends ConsumerState<AppLockView> {
-  static const int _maxAttempts = 3;
-
-  int _failedAttempts = 0;
   bool _authenticating = false;
-  bool _showPasswordFallback = false;
 
   @override
   void initState() {
@@ -52,11 +50,7 @@ class _AppLockViewState extends ConsumerState<AppLockView> {
       setState(() => _authenticating = false);
       return;
     }
-    _failedAttempts++;
-    setState(() {
-      _authenticating = false;
-      _showPasswordFallback = _failedAttempts >= _maxAttempts;
-    });
+    setState(() => _authenticating = false);
   }
 
   Future<void> _signOutAndGoToLogin() async {
@@ -82,13 +76,13 @@ class _AppLockViewState extends ConsumerState<AppLockView> {
                 width: 96,
                 height: 96,
                 decoration: BoxDecoration(
-                  color: AppColors.primary.withValues(alpha: 0.12),
+                  color: SacAccent.of(context).color.withValues(alpha: 0.12),
                   shape: BoxShape.circle,
                 ),
                 child: Center(
                   child: HugeIcon(
                     icon: HugeIcons.strokeRoundedFingerPrintScan,
-                    color: AppColors.primary,
+                    color: SacAccent.of(context).color,
                     size: 44,
                   ),
                 ),
@@ -111,45 +105,20 @@ class _AppLockViewState extends ConsumerState<AppLockView> {
                 textAlign: TextAlign.center,
               ),
               const Spacer(),
+              SacButton.primary(
+                text: 'biometric.authenticate_cta'.tr(),
+                icon: HugeIcons.strokeRoundedFingerPrint,
+                isLoading: _authenticating,
+                onPressed: _authenticating ? null : _tryAuthenticate,
+              ),
+              const SizedBox(height: 12),
               SizedBox(
                 width: double.infinity,
-                child: FilledButton.icon(
-                  onPressed: _authenticating ? null : _tryAuthenticate,
-                  icon: _authenticating
-                      ? const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: Colors.white,
-                          ),
-                        )
-                      : HugeIcon(
-                          icon: HugeIcons.strokeRoundedFingerPrint,
-                          color: Colors.white,
-                          size: 20,
-                        ),
-                  label: Text('biometric.authenticate_cta'.tr()),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: AppColors.primary,
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
+                child: SacButton.text(
+                  text: 'biometric.fallback_password'.tr(),
+                  onPressed: _authenticating ? null : _signOutAndGoToLogin,
                 ),
               ),
-              if (_showPasswordFallback) ...[
-                const SizedBox(height: 12),
-                SizedBox(
-                  width: double.infinity,
-                  child: TextButton(
-                    onPressed: _signOutAndGoToLogin,
-                    child: Text('biometric.fallback_password'.tr()),
-                  ),
-                ),
-              ],
               const SizedBox(height: 8),
             ],
           ),

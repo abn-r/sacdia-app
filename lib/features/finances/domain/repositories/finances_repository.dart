@@ -1,9 +1,12 @@
 import 'package:dartz/dartz.dart';
-import 'package:dio/dio.dart';
 
 import '../../../../core/errors/failures.dart';
-import '../../data/models/paginated_transactions_response.dart';
+import '../../../../core/usecases/cancellation_token.dart';
+import '../entities/category_breakdown.dart';
+import '../entities/paginated_transactions_response.dart';
 import '../entities/finance_category.dart';
+import '../entities/finance_export.dart';
+import '../entities/finance_monthly_series.dart';
 import '../entities/finance_month.dart';
 import '../entities/finance_summary.dart';
 import '../entities/transaction.dart';
@@ -17,19 +20,53 @@ abstract class FinancesRepository {
     required int clubId,
     required int year,
     required int month,
-    CancelToken? cancelToken,
+    RequestCancelToken? cancelToken,
   });
 
-  /// Devuelve el resumen financiero global del club.
+  /// Devuelve el resumen financiero del club.
+  ///
+  /// Cuando [year] y [month] están presentes, el backend devuelve el saldo
+  /// acumulado del año eclesiástico hasta ese mes.
   Future<Either<Failure, FinanceSummary>> getSummary({
     required int clubId,
-    CancelToken? cancelToken,
+    int? year,
+    int? month,
+    RequestCancelToken? cancelToken,
+  });
+
+  /// Devuelve los totales por categoría de un mes (o del año si [month] es
+  /// null).
+  Future<Either<Failure, CategoryBreakdown>> getByCategory({
+    required int clubId,
+    required int year,
+    int? month,
+    RequestCancelToken? cancelToken,
+  });
+
+  /// Serie mensual (ingresos, egresos y saldo por mes) hasta [toYear]/[toMonth].
+  /// Sin [fromYear]/[fromMonth] arranca en el primer movimiento del club.
+  Future<Either<Failure, FinanceMonthlySeries>> getMonthlySeries({
+    required int clubId,
+    int? fromYear,
+    int? fromMonth,
+    required int toYear,
+    required int toMonth,
+    RequestCancelToken? cancelToken,
+  });
+
+  /// Descarga el mes de finanzas como archivo ([format]: Excel o PDF).
+  Future<Either<Failure, FinanceExportFile>> exportFinances({
+    required int clubId,
+    required int year,
+    required int month,
+    required FinanceExportFormat format,
+    RequestCancelToken? cancelToken,
   });
 
   /// Devuelve un movimiento por su ID.
   Future<Either<Failure, FinanceTransaction>> getTransaction({
     required int financeId,
-    CancelToken? cancelToken,
+    RequestCancelToken? cancelToken,
   });
 
   /// Crea un nuevo movimiento financiero.
@@ -54,12 +91,20 @@ abstract class FinancesRepository {
     DateTime? date,
   });
 
+  /// Sube una foto de evidencia para un ingreso o egreso.
+  Future<Either<Failure, FinanceEvidence>> uploadEvidence({
+    required int financeId,
+    required String filePath,
+    required String fileName,
+    required String mimeType,
+  });
+
   /// Desactiva (soft-delete) un movimiento.
   Future<Either<Failure, void>> deleteTransaction({required int financeId});
 
   /// Devuelve las categorías disponibles.
   Future<Either<Failure, List<FinanceCategory>>> getCategories({
-    CancelToken? cancelToken,
+    RequestCancelToken? cancelToken,
   });
 
   /// Devuelve una página de transacciones con filtros opcionales.
@@ -76,6 +121,6 @@ abstract class FinancesRepository {
     String? endDate,
     String? sortBy,
     String? sortOrder,
-    CancelToken? cancelToken,
+    RequestCancelToken? cancelToken,
   });
 }

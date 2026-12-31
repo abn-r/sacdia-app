@@ -31,14 +31,23 @@ class CamporeePaymentModel extends Equatable {
   factory CamporeePaymentModel.fromJson(Map<String, dynamic> json) {
     return CamporeePaymentModel(
       id: safeInt(json['id'] ?? json['payment_id']),
-      camporeeId: safeInt(json['camporee_id']),
-      memberId: safeString(json['member_id'] ?? json['user_id']),
+      camporeeId: safeInt(
+        json['camporee_id'] ?? json['camporee_member']?['camporee_id'],
+      ),
+      memberId: safeString(
+        json['member_id'] ??
+            json['camporee_member_id'] ??
+            json['camporee_member']?['camporee_member_id'] ??
+            json['user_id'] ??
+            json['camporee_member']?['user_id'],
+      ),
       amount: safeDouble(json['amount']),
-      paymentType: safeString(json['payment_type'], 'cash'),
+      paymentType: safeString(json['payment_type'], 'inscription'),
       reference: safeStringOrNull(json['reference']),
       status: safeString(json['status'], 'pending'),
-      paymentDate: json['payment_date'] != null
-          ? DateTime.tryParse(safeString(json['payment_date']))
+      paymentDate: (json['paid_at'] ?? json['payment_date']) != null
+          ? DateTime.tryParse(
+              safeString(json['paid_at'] ?? json['payment_date']))
           : null,
       notes: safeStringOrNull(json['notes']),
       createdAt: json['created_at'] != null
@@ -100,15 +109,19 @@ class CamporeeEnrolledClubModel extends Equatable {
     final section = json['club_section'] as Map<String, dynamic>?;
 
     return CamporeeEnrolledClubModel(
-      id: safeInt(json['id'] ?? json['enrollment_id']),
-      camporeeId: safeInt(json['camporee_id']),
-      clubSectionId: safeInt(json['club_section_id'] ?? section?['id']),
+      id: safeInt(json['enrollmentId'] ?? json['id'] ?? json['enrollment_id']),
+      camporeeId: safeInt(json['camporeeId'] ?? json['camporee_id']),
+      clubSectionId: safeInt(
+        json['clubSectionId'] ?? json['club_section_id'] ?? section?['id'],
+      ),
       clubName: safeStringOrNull(club?['name']) ??
-          safeStringOrNull(json['club_name']),
-      sectionName: safeStringOrNull(section?['name']) ??
-          safeStringOrNull(json['section_name']),
-      enrolledAt: json['created_at'] != null
-          ? DateTime.tryParse(safeString(json['created_at']))
+          safeStringOrNull(json['clubName'] ?? json['club_name']),
+      sectionName: _sectionTypeName(section) ??
+          safeStringOrNull(json['sectionName'] ?? json['section_name']),
+      enrolledAt: (json['registeredAt'] ?? json['created_at']) != null
+          ? DateTime.tryParse(
+              safeString(json['registeredAt'] ?? json['created_at']),
+            )
           : null,
     );
   }
@@ -133,4 +146,13 @@ class CamporeeEnrolledClubModel extends Equatable {
         sectionName,
         enrolledAt,
       ];
+}
+
+String? _sectionTypeName(Map<String, dynamic>? section) {
+  if (section == null) return null;
+  final nested = section['club_types'] ?? section['club_type'];
+  if (nested is Map) {
+    return safeStringOrNull(nested['name']);
+  }
+  return null;
 }

@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:sacdia_app/core/animations/motion_tokens.dart';
 import 'package:sacdia_app/core/theme/app_colors.dart';
+import 'package:sacdia_app/core/theme/sac_accent.dart';
 import 'package:sacdia_app/core/theme/sac_colors.dart';
 
 /// Barra de progreso lineal del design system SACDIA "Scout Vibrante"
 ///
-/// Gradiente de indigo a emerald, esquinas redondeadas, animación suave.
-/// Novedad: shimmer effect sobre la barra de relleno en la primera carga,
-/// y animación de fill desde 0 hasta el valor objetivo.
+/// Color sólido por defecto, esquinas redondeadas y animación de fill desde 0
+/// hasta el valor objetivo. Los degradados y shimmer son opt-in explícito.
 class SacProgressBar extends StatefulWidget {
   /// Progreso de 0.0 a 1.0
   final double progress;
@@ -14,13 +15,13 @@ class SacProgressBar extends StatefulWidget {
   /// Altura de la barra
   final double height;
 
-  /// Color sólido (si useGradient es false)
-  final Color color;
+  /// Color sólido (si useGradient es false). Null usa el acento del sistema.
+  final Color? color;
 
   /// Color del track de fondo (null = resolved from theme)
   final Color? trackColor;
 
-  /// Usar gradiente primary → secondary
+  /// Usar gradiente primary → secondary.
   final bool useGradient;
 
   /// Radio de bordes (100 = completamente redondeado)
@@ -42,14 +43,14 @@ class SacProgressBar extends StatefulWidget {
     super.key,
     required this.progress,
     this.height = 6.0,
-    this.color = AppColors.primary,
+    this.color,
     this.trackColor,
-    this.useGradient = true,
+    this.useGradient = false,
     this.borderRadius = 100.0,
     this.label,
     this.showPercentage = false,
-    this.showShimmer = true,
-    this.fillDuration = const Duration(milliseconds: 700),
+    this.showShimmer = false,
+    this.fillDuration = SacMotion.standard,
   });
 
   @override
@@ -61,6 +62,8 @@ class _SacProgressBarState extends State<SacProgressBar>
   late final AnimationController _fillController;
   late final AnimationController _shimmerController;
   late Animation<double> _fillAnimation;
+  bool? _reduceMotion;
+  int _fillGeneration = 0;
 
   @override
   void initState() {
@@ -74,7 +77,7 @@ class _SacProgressBarState extends State<SacProgressBar>
     );
 
     _fillAnimation = Tween<double>(begin: 0.0, end: clamped).animate(
-      CurvedAnimation(parent: _fillController, curve: Curves.easeOutCubic),
+      CurvedAnimation(parent: _fillController, curve: SacMotion.easeOut),
     );
 
     // Shimmer sweeps once across the filled portion after the fill completes.
@@ -82,18 +85,28 @@ class _SacProgressBarState extends State<SacProgressBar>
       vsync: this,
       duration: const Duration(milliseconds: 1200),
     );
+  }
 
-    // Always animate (respect accessibility via MediaQuery in build).
-    _fillController.forward().then((_) {
-      if (mounted && widget.showShimmer && clamped > 0) {
-        _shimmerController.forward();
-      }
-    });
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final reduceMotion = SacMotion.reduceMotionOf(context);
+    if (_reduceMotion == reduceMotion) return;
+
+    final firstDependencyRead = _reduceMotion == null;
+    _reduceMotion = reduceMotion;
+
+    if (reduceMotion) {
+      _settleToTarget();
+    } else if (firstDependencyRead) {
+      _startFill();
+    }
   }
 
   @override
   void didUpdateWidget(SacProgressBar oldWidget) {
     super.didUpdateWidget(oldWidget);
+    _fillController.duration = widget.fillDuration;
     if (oldWidget.progress != widget.progress) {
       final current = _fillAnimation.value;
       final clamped = widget.progress.clamp(0.0, 1.0);
@@ -101,11 +114,42 @@ class _SacProgressBarState extends State<SacProgressBar>
         begin: current,
         end: clamped,
       ).animate(
-          CurvedAnimation(parent: _fillController, curve: Curves.easeOutCubic));
-      _fillController
-        ..reset()
-        ..forward();
+        CurvedAnimation(parent: _fillController, curve: SacMotion.easeOut),
+      );
+
+      if (_reduceMotion == true) {
+        _settleToTarget();
+      } else {
+        _startFill();
+      }
     }
+  }
+
+  void _startFill() {
+    final generation = ++_fillGeneration;
+    _shimmerController
+      ..stop()
+      ..value = 0;
+    _fillController.forward(from: 0).then((_) {
+      final target = widget.progress.clamp(0.0, 1.0);
+      if (mounted &&
+          generation == _fillGeneration &&
+          _reduceMotion == false &&
+          widget.showShimmer &&
+          target > 0) {
+        _shimmerController.forward(from: 0);
+      }
+    });
+  }
+
+  void _settleToTarget() {
+    _fillGeneration++;
+    _fillController
+      ..stop()
+      ..value = 1;
+    _shimmerController
+      ..stop()
+      ..value = 0;
   }
 
   @override
@@ -154,21 +198,26 @@ class _SacProgressBarState extends State<SacProgressBar>
                             child: Container(
                               decoration: BoxDecoration(
                                 gradient: widget.useGradient
-                                    ? const LinearGradient(
+                                    ? LinearGradient(
                                         colors: [
-                                          AppColors.primary,
+                                          SacAccent.of(context).color,
                                           AppColors.secondary,
                                         ],
                                       )
                                     : null,
-                                color: widget.useGradient ? null : widget.color,
+                                color: widget.useGradient
+                                    ? null
+                                    : (widget.color ??
+                                        SacAccent.of(context).color),
                                 borderRadius:
                                     BorderRadius.circular(widget.borderRadius),
                               ),
                             ),
                           ),
                           // Shimmer sweep over the filled area (runs once)
-                          if (widget.showShimmer && filledFraction > 0)
+                          if (widget.showShimmer &&
+                              _reduceMotion != true &&
+                              filledFraction > 0)
                             FractionallySizedBox(
                               widthFactor: filledFraction,
                               alignment: Alignment.centerLeft,

@@ -2,19 +2,27 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:sacdia_app/core/theme/app_colors.dart';
+import 'package:sacdia_app/core/theme/sac_accent.dart';
 import 'package:sacdia_app/core/theme/sac_colors.dart';
+import 'package:sacdia_app/core/utils/icon_helper.dart';
 import 'package:sacdia_app/core/utils/responsive.dart';
 import 'package:sacdia_app/core/widgets/sac_card.dart';
 import '../../data/models/country_model.dart';
 import '../../data/models/union_model.dart';
 import '../../data/models/local_field_model.dart';
 import '../../data/models/club_model.dart';
+import '../../data/models/club_section_model.dart';
 import '../../data/models/class_model.dart';
 import '../providers/club_selection_providers.dart';
+import '../utils/progressive_class_logo_asset.dart';
 import '../widgets/bottom_sheet_picker.dart';
+import '../widgets/acting_consent_form_card.dart';
 import '../widgets/club_type_selector.dart';
-import '../widgets/class_recommendation.dart';
+import '../widgets/guardian_only_exit.dart';
+import '../widgets/membership_outcome_notice.dart';
+import 'package:sacdia_app/core/errors/user_error_message.dart';
+import '../utils/acting_copy.dart';
+import 'package:sacdia_app/core/theme/app_theme.dart';
 
 /// Vista del paso 3: Selección de club - Estilo "Scout Vibrante"
 ///
@@ -22,7 +30,19 @@ import '../widgets/class_recommendation.dart';
 /// progresiva. Sin Scaffold interno, usa SacCard para contenedores.
 /// Title uses responsive font size for small phones.
 class ClubSelectionStepView extends ConsumerStatefulWidget {
-  const ClubSelectionStepView({super.key});
+  final bool isClubTransfer;
+  final String? preservedClassName;
+
+  /// Club hidden from the club list. A transfer passes the member's current
+  /// club: moving to it is never valid (same section or another club type).
+  final int? excludedClubId;
+
+  const ClubSelectionStepView({
+    super.key,
+    this.isClubTransfer = false,
+    this.preservedClassName,
+    this.excludedClubId,
+  });
 
   @override
   ConsumerState<ClubSelectionStepView> createState() =>
@@ -47,40 +67,47 @@ class _ClubSelectionStepViewState extends ConsumerState<ClubSelectionStepView> {
     final unionsAsync = ref.watch(unionsProvider);
     final localFieldsAsync = ref.watch(localFieldsProvider);
     final clubsAsync = ref.watch(clubsProvider);
-    final classesAsync = ref.watch(classesProvider);
+    final classesAsync = widget.isClubTransfer
+        ? const AsyncValue.data(<ClassModel>[])
+        : ref.watch(classesProvider);
 
     final selectedCountryId = ref.watch(selectedCountryProvider);
     final selectedUnionId = ref.watch(selectedUnionProvider);
     final selectedLocalFieldId = ref.watch(selectedLocalFieldProvider);
     final selectedClubId = ref.watch(selectedClubProvider);
-    final selectedClassId = ref.watch(selectedClassProvider);
+    final selectedClassId =
+        widget.isClubTransfer ? null : ref.watch(selectedClassProvider);
 
     final isSaving = ref.watch(isSavingStep3Provider);
 
     // Resolved display names for the fields
-    final selectedCountryName = countriesAsync.valueOrNull
+    final selectedCountryName = countriesAsync.value
         ?.where((c) => c.id == selectedCountryId)
         .map((c) => c.name)
         .firstOrNull;
 
-    final selectedUnionName = unionsAsync.valueOrNull
+    final selectedUnionName = unionsAsync.value
         ?.where((u) => u.id == selectedUnionId)
         .map((u) => u.name)
         .firstOrNull;
 
-    final selectedLocalFieldName = localFieldsAsync.valueOrNull
+    final selectedLocalFieldName = localFieldsAsync.value
         ?.where((lf) => lf.id == selectedLocalFieldId)
         .map((lf) => lf.name)
         .firstOrNull;
 
-    final selectedClubName = clubsAsync.valueOrNull
+    final selectedClubName = clubsAsync.value
         ?.where((c) => c.id == selectedClubId)
         .map((c) => c.name)
         .firstOrNull;
 
-    final selectedClassName = classesAsync.valueOrNull
+    final selectedClassName = classesAsync.value
         ?.where((c) => c.id == selectedClassId)
         .map((c) => c.name)
+        .firstOrNull;
+    final selectedClassLogoAsset = classesAsync.value
+        ?.where((c) => c.id == selectedClassId)
+        .map(progressiveClassLogoAsset)
         .firstOrNull;
 
     // Responsive title style — smaller on very small phones
@@ -89,8 +116,11 @@ class _ClubSelectionStepViewState extends ConsumerState<ClubSelectionStepView> {
         : Theme.of(context).textTheme.displayMedium;
 
     final hPad = Responsive.horizontalPadding(context);
+    // Tutor actuando por un menor: el texto pasa a tercera persona.
+    final actingName = actingCopyName(ref);
 
     return SingleChildScrollView(
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       padding: EdgeInsets.symmetric(horizontal: hPad),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -99,16 +129,25 @@ class _ClubSelectionStepViewState extends ConsumerState<ClubSelectionStepView> {
 
           // Title
           Text(
-            'post_registration.club_selection.title'.tr(),
+            widget.isClubTransfer
+                ? 'transfers.form.club_selection_title'.tr()
+                : postRegistrationCopy('post_registration.club_selection.title',
+                    actingName: actingName),
             style: titleStyle,
           ),
           const SizedBox(height: 8),
           Text(
-            'post_registration.club_selection.subtitle'.tr(),
+            widget.isClubTransfer
+                ? 'transfers.form.club_selection_subtitle'.tr()
+                : postRegistrationCopy(
+                    'post_registration.club_selection.subtitle',
+                    actingName: actingName),
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                   color: context.sac.textSecondary,
                 ),
           ),
+          // R5-04: la solicitud anterior se rechazó o venció.
+          if (!widget.isClubTransfer) const MembershipOutcomeNotice(),
           const SizedBox(height: 32),
 
           // ── Location section header ──────────────────────────────────────
@@ -117,7 +156,7 @@ class _ClubSelectionStepViewState extends ConsumerState<ClubSelectionStepView> {
               HugeIcon(
                   icon: HugeIcons.strokeRoundedLocation01,
                   size: 20,
-                  color: AppColors.primary),
+                  color: SacAccent.of(context).color),
               const SizedBox(width: 8),
               Text(
                 'post_registration.club_selection.location'.tr(),
@@ -137,7 +176,7 @@ class _ClubSelectionStepViewState extends ConsumerState<ClubSelectionStepView> {
               return PickerField(
                 label: 'post_registration.club_selection.country'.tr(),
                 hint: 'post_registration.club_selection.select_country'.tr(),
-                icon: Icons.public_rounded,
+                icon: HugeIcons.strokeRoundedGlobe02,
                 selectedName: selectedCountryName,
                 enabled: !isSaving,
                 onTap: () async {
@@ -149,15 +188,13 @@ class _ClubSelectionStepViewState extends ConsumerState<ClubSelectionStepView> {
                     selectedId: selectedCountryId,
                     searchHint:
                         'post_registration.club_selection.search_country'.tr(),
-                    icon: Icons.public_rounded,
+                    icon: HugeIcons.strokeRoundedGlobe02,
                   );
                   if (picked != null && picked != selectedCountryId) {
                     ref.read(selectedCountryProvider.notifier).state = picked;
                     ref.read(selectedUnionProvider.notifier).state = null;
                     ref.read(selectedLocalFieldProvider.notifier).state = null;
                     ref.read(selectedClubProvider.notifier).state = null;
-                    ref.read(selectedClubSectionProvider.notifier).state = null;
-                    ref.read(selectedClassProvider.notifier).state = null;
                   }
                 },
               );
@@ -165,17 +202,26 @@ class _ClubSelectionStepViewState extends ConsumerState<ClubSelectionStepView> {
             loading: () => PickerField(
               label: 'post_registration.club_selection.country'.tr(),
               hint: 'post_registration.club_selection.loading_countries'.tr(),
-              icon: Icons.public_rounded,
+              icon: HugeIcons.strokeRoundedGlobe02,
               isLoading: true,
             ),
             error: (error, _) => _buildErrorText(
                 'post_registration.club_selection.error_loading_countries'
-                    .tr(namedArgs: {'error': error.toString()})),
+                    .tr(namedArgs: {'error': userErrorMessage(error)})),
           ),
 
           // ── Unión ────────────────────────────────────────────────────────
-          if (selectedCountryId != null) ...[
-            const SizedBox(height: 16),
+          // Cada slot se queda siempre en el árbol (deshabilitado hasta que
+          // tiene su padre): insertarlo o quitarlo al cargar mueve los campos
+          // bajo el dedo y desplaza el scroll.
+          const SizedBox(height: 16),
+          if (selectedCountryId == null)
+            _buildPlaceholderField(
+              label: 'post_registration.club_selection.union'.tr(),
+              hint: 'post_registration.club_selection.select_union'.tr(),
+              icon: HugeIcons.strokeRoundedHierarchyCircle01,
+            )
+          else
             unionsAsync.when(
               data: (unions) {
                 if (unions.isEmpty) {
@@ -187,7 +233,7 @@ class _ClubSelectionStepViewState extends ConsumerState<ClubSelectionStepView> {
                 return PickerField(
                   label: 'post_registration.club_selection.union'.tr(),
                   hint: 'post_registration.club_selection.select_union'.tr(),
-                  icon: Icons.account_tree_rounded,
+                  icon: HugeIcons.strokeRoundedHierarchyCircle01,
                   selectedName: selectedUnionName,
                   enabled: !isSaving,
                   onTap: () async {
@@ -199,16 +245,13 @@ class _ClubSelectionStepViewState extends ConsumerState<ClubSelectionStepView> {
                       selectedId: selectedUnionId,
                       searchHint:
                           'post_registration.club_selection.search_union'.tr(),
-                      icon: Icons.account_tree_rounded,
+                      icon: HugeIcons.strokeRoundedHierarchyCircle01,
                     );
                     if (picked != null && picked != selectedUnionId) {
                       ref.read(selectedUnionProvider.notifier).state = picked;
                       ref.read(selectedLocalFieldProvider.notifier).state =
                           null;
                       ref.read(selectedClubProvider.notifier).state = null;
-                      ref.read(selectedClubSectionProvider.notifier).state =
-                          null;
-                      ref.read(selectedClassProvider.notifier).state = null;
                     }
                   },
                 );
@@ -216,18 +259,23 @@ class _ClubSelectionStepViewState extends ConsumerState<ClubSelectionStepView> {
               loading: () => PickerField(
                 label: 'post_registration.club_selection.union'.tr(),
                 hint: 'post_registration.club_selection.loading_unions'.tr(),
-                icon: Icons.account_tree_rounded,
+                icon: HugeIcons.strokeRoundedHierarchyCircle01,
                 isLoading: true,
               ),
               error: (error, _) => _buildErrorText(
                   'post_registration.club_selection.error_loading_unions'
-                      .tr(namedArgs: {'error': error.toString()})),
+                      .tr(namedArgs: {'error': userErrorMessage(error)})),
             ),
-          ],
 
           // ── Campo Local ──────────────────────────────────────────────────
-          if (selectedUnionId != null) ...[
-            const SizedBox(height: 16),
+          const SizedBox(height: 16),
+          if (selectedUnionId == null)
+            _buildPlaceholderField(
+              label: 'post_registration.club_selection.local_field'.tr(),
+              hint: 'post_registration.club_selection.select_local_field'.tr(),
+              icon: HugeIcons.strokeRoundedLocation01,
+            )
+          else
             localFieldsAsync.when(
               data: (localFields) {
                 if (localFields.isEmpty) {
@@ -240,7 +288,7 @@ class _ClubSelectionStepViewState extends ConsumerState<ClubSelectionStepView> {
                   label: 'post_registration.club_selection.local_field'.tr(),
                   hint: 'post_registration.club_selection.select_local_field'
                       .tr(),
-                  icon: Icons.place_rounded,
+                  icon: HugeIcons.strokeRoundedLocation01,
                   selectedName: selectedLocalFieldName,
                   enabled: !isSaving,
                   onTap: () async {
@@ -254,15 +302,12 @@ class _ClubSelectionStepViewState extends ConsumerState<ClubSelectionStepView> {
                       searchHint:
                           'post_registration.club_selection.search_local_field'
                               .tr(),
-                      icon: Icons.place_rounded,
+                      icon: HugeIcons.strokeRoundedLocation01,
                     );
                     if (picked != null && picked != selectedLocalFieldId) {
                       ref.read(selectedLocalFieldProvider.notifier).state =
                           picked;
                       ref.read(selectedClubProvider.notifier).state = null;
-                      ref.read(selectedClubSectionProvider.notifier).state =
-                          null;
-                      ref.read(selectedClassProvider.notifier).state = null;
                     }
                   },
                 );
@@ -271,36 +316,46 @@ class _ClubSelectionStepViewState extends ConsumerState<ClubSelectionStepView> {
                 label: 'post_registration.club_selection.local_field'.tr(),
                 hint: 'post_registration.club_selection.loading_local_fields'
                     .tr(),
-                icon: Icons.place_rounded,
+                icon: HugeIcons.strokeRoundedLocation01,
                 isLoading: true,
               ),
               error: (error, _) => _buildErrorText(
                   'post_registration.club_selection.error_loading_local_fields'
-                      .tr(namedArgs: {'error': error.toString()})),
+                      .tr(namedArgs: {'error': userErrorMessage(error)})),
             ),
-          ],
 
           // ── Club section ─────────────────────────────────────────────────
-          if (selectedLocalFieldId != null) ...[
-            const SizedBox(height: 24),
-            Row(
-              children: [
-                HugeIcon(
-                    icon: HugeIcons.strokeRoundedUserGroup,
-                    size: 20,
-                    color: AppColors.primary),
-                const SizedBox(width: 8),
-                Text(
-                  'post_registration.club_selection.your_club'.tr(),
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w600,
-                      ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
+          const SizedBox(height: 24),
+          Row(
+            children: [
+              HugeIcon(
+                  icon: HugeIcons.strokeRoundedUserGroup,
+                  size: 20,
+                  color: SacAccent.of(context).color),
+              const SizedBox(width: 8),
+              Text(
+                'post_registration.club_selection.your_club'.tr(),
+                style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          if (selectedLocalFieldId == null)
+            _buildPlaceholderField(
+              label: 'post_registration.club_selection.club'.tr(),
+              hint: 'post_registration.club_selection.select_club'.tr(),
+              icon: HugeIcons.strokeRoundedUserGroup,
+            )
+          else
             clubsAsync.when(
-              data: (clubs) {
+              data: (allClubs) {
+                final clubs = widget.excludedClubId == null
+                    ? allClubs
+                    : allClubs
+                        .where((c) => c.id != widget.excludedClubId)
+                        .toList();
                 if (clubs.isEmpty) {
                   return _buildEmptyText(
                       'post_registration.club_selection.no_clubs'.tr());
@@ -310,7 +365,7 @@ class _ClubSelectionStepViewState extends ConsumerState<ClubSelectionStepView> {
                 return PickerField(
                   label: 'post_registration.club_selection.club'.tr(),
                   hint: 'post_registration.club_selection.select_club'.tr(),
-                  icon: Icons.groups_rounded,
+                  icon: HugeIcons.strokeRoundedUserGroup,
                   selectedName: selectedClubName,
                   enabled: !isSaving,
                   onTap: () async {
@@ -322,13 +377,10 @@ class _ClubSelectionStepViewState extends ConsumerState<ClubSelectionStepView> {
                       selectedId: selectedClubId,
                       searchHint:
                           'post_registration.club_selection.search_club'.tr(),
-                      icon: Icons.groups_rounded,
+                      icon: HugeIcons.strokeRoundedUserGroup,
                     );
                     if (picked != null && picked != selectedClubId) {
                       ref.read(selectedClubProvider.notifier).state = picked;
-                      ref.read(selectedClubSectionProvider.notifier).state =
-                          null;
-                      ref.read(selectedClassProvider.notifier).state = null;
                     }
                   },
                 );
@@ -336,103 +388,124 @@ class _ClubSelectionStepViewState extends ConsumerState<ClubSelectionStepView> {
               loading: () => PickerField(
                 label: 'post_registration.club_selection.club'.tr(),
                 hint: 'post_registration.club_selection.loading_clubs'.tr(),
-                icon: Icons.groups_rounded,
+                icon: HugeIcons.strokeRoundedUserGroup,
                 isLoading: true,
               ),
               error: (error, _) => _buildErrorText(
                   'post_registration.club_selection.error_loading_clubs'
-                      .tr(namedArgs: {'error': error.toString()})),
+                      .tr(namedArgs: {'error': userErrorMessage(error)})),
             ),
-          ],
 
           // ── Tipo de Club ─────────────────────────────────────────────────
-          if (selectedClubId != null) ...[
-            const SizedBox(height: 24),
-            Row(
-              children: [
-                HugeIcon(
-                    icon: HugeIcons.strokeRoundedUserGroup,
-                    size: 20,
-                    color: AppColors.primary),
-                const SizedBox(width: 8),
-                Text(
-                  'post_registration.club_selection.club_type_section'.tr(),
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w600,
-                      ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
+          const SizedBox(height: 24),
+          // Row(
+          //   children: [
+          //     HugeIcon(
+          //         icon: HugeIcons.strokeRoundedUserGroup,
+          //         size: 20,
+          //         color: SacAccent.of(context).color),
+          //     const SizedBox(width: 8),
+          //     Text(
+          //       'post_registration.club_selection.club_type_section'.tr(),
+          //       style: Theme.of(context).textTheme.titleMedium?.copyWith(
+          //             fontWeight: FontWeight.w600,
+          //           ),
+          //     ),
+          //   ],
+          // ),
+          //const SizedBox(height: 12),
+          if (selectedClubId == null)
+            _buildPlaceholderField(
+              label: 'post_registration.club_type.label'.tr(),
+              hint: 'post_registration.dropdown.select_label'.tr(namedArgs: {
+                'label': 'post_registration.club_type.label'.tr().toLowerCase(),
+              }),
+              icon: HugeIcons.strokeRoundedUserGroup,
+              showChevron: false,
+            )
+          else
             const ClubTypeSelector(),
-          ],
+          if (widget.isClubTransfer)
+            _buildMissingTransferSectionMessage(
+              clubSectionsAsync: ref.watch(clubSectionsProvider),
+              selectedClubSectionId: ref.watch(selectedClubSectionProvider),
+            ),
 
           // ── Clase progresiva ─────────────────────────────────────────────
-          if (ref.watch(selectedClubSectionProvider) != null) ...[
+          if (ref.watch(selectedClubSectionProvider) == null) ...[
             const SizedBox(height: 24),
-            Row(
-              children: [
-                HugeIcon(
-                    icon: HugeIcons.strokeRoundedSchool,
-                    size: 20,
-                    color: AppColors.primary),
-                const SizedBox(width: 8),
-                Text(
-                  'post_registration.club_selection.your_class'.tr(),
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w600,
-                      ),
-                ),
-              ],
+            _buildPlaceholderField(
+              label: 'post_registration.club_selection.progressive_class'.tr(),
+              hint: widget.isClubTransfer
+                  ? 'transfers.form.class_preserved_hint'.tr()
+                  : 'post_registration.club_selection.select_class'.tr(),
+              icon: HugeIcons.strokeRoundedSchool,
+              showChevron: false,
             ),
-            const SizedBox(height: 12),
-            const ClassRecommendation(),
-            const SizedBox(height: 12),
+          ] else if (widget.isClubTransfer) ...[
+            const SizedBox(height: 24),
+            PickerField(
+              label: 'post_registration.club_selection.progressive_class'.tr(),
+              hint: 'transfers.form.class_preserved_hint'.tr(),
+              icon: HugeIcons.strokeRoundedSchool,
+              selectedName: widget.preservedClassName ??
+                  'transfers.form.class_preserved_value'.tr(),
+              enabled: false,
+              showChevron: false,
+            ),
+          ] else ...[
+            const SizedBox(height: 24),
+            // Row(
+            //   children: [
+            //     HugeIcon(
+            //         icon: HugeIcons.strokeRoundedSchool,
+            //         size: 20,
+            //         color: SacAccent.of(context).color),
+            //     const SizedBox(width: 8),
+            //     Text(
+            //       'post_registration.club_selection.your_class'.tr(),
+            //       style: Theme.of(context).textTheme.titleMedium?.copyWith(
+            //             fontWeight: FontWeight.w600,
+            //           ),
+            //     ),
+            //   ],
+            // ),
+            // const SizedBox(height: 12),
             classesAsync.when(
               data: (classes) {
                 if (classes.isEmpty) {
                   return _buildEmptyText(
                       'post_registration.club_selection.no_classes'.tr());
                 }
-                final items = _toPickerItems<ClassModel>(
-                    classes, (c) => c.id, (c) => c.name);
                 return PickerField(
                   label:
                       'post_registration.club_selection.progressive_class'.tr(),
                   hint: 'post_registration.club_selection.select_class'.tr(),
-                  icon: Icons.school_rounded,
+                  icon: HugeIcons.strokeRoundedSchool,
+                  selectedLogoAsset: selectedClassLogoAsset,
                   selectedName: selectedClassName,
                   enabled: !isSaving,
-                  onTap: () async {
-                    final picked = await showPickerSheet(
-                      context: context,
-                      title:
-                          'post_registration.club_selection.select_progressive_class'
-                              .tr(),
-                      items: items,
-                      selectedId: selectedClassId,
-                      searchHint:
-                          'post_registration.club_selection.search_class'.tr(),
-                      icon: Icons.school_rounded,
-                    );
-                    if (picked != null && picked != selectedClassId) {
-                      ref.read(selectedClassProvider.notifier).state = picked;
-                    }
-                  },
+                  showChevron: false,
                 );
               },
               loading: () => PickerField(
                 label:
                     'post_registration.club_selection.progressive_class'.tr(),
                 hint: 'post_registration.club_selection.loading_classes'.tr(),
-                icon: Icons.school_rounded,
+                icon: HugeIcons.strokeRoundedSchool,
                 isLoading: true,
               ),
               error: (error, _) => _buildErrorText(
                   'post_registration.club_selection.error_loading_classes'
-                      .tr(namedArgs: {'error': error.toString()})),
+                      .tr(namedArgs: {'error': userErrorMessage(error)})),
             ),
           ],
+
+          // ── Ficha de consentimiento firmada, actuando por el menor ───────
+          if (!widget.isClubTransfer) const ActingConsentFormCard(),
+
+          // ── Salida "Solo soy tutor de menores" (FP-60) ───────────────────
+          if (!widget.isClubTransfer) const GuardianOnlyExit(),
 
           const SizedBox(height: 32),
         ],
@@ -442,14 +515,33 @@ class _ClubSelectionStepViewState extends ConsumerState<ClubSelectionStepView> {
 
   // ─── helper widgets ──────────────────────────────────────────────────────────
 
+  /// Slot deshabilitado con la misma altura que el campo real, para que el
+  /// layout no cambie cuando llegan los datos del nivel anterior.
+  Widget _buildPlaceholderField({
+    required String label,
+    required String hint,
+    required HugeIconData icon,
+    bool showChevron = true,
+  }) {
+    return PickerField(
+      label: label,
+      hint: hint,
+      icon: icon,
+      enabled: false,
+      showChevron: showChevron,
+    );
+  }
+
   Widget _buildErrorText(String message) {
     return SacCard(
-      backgroundColor: AppColors.errorLight,
-      borderColor: AppColors.error.withValues(alpha: 0.3),
+      backgroundColor: context.sac.errorContainer,
+      borderColor: context.sac.onErrorContainer.withValues(alpha: 0.3),
       padding: const EdgeInsets.all(12),
       child: Text(
         message,
-        style: const TextStyle(color: AppColors.errorDark, fontSize: 13),
+        style: TextStyle(
+            color: context.sac.onErrorContainer,
+            fontSize: SacFontSize.bodyMedium),
       ),
     );
   }
@@ -461,9 +553,28 @@ class _ClubSelectionStepViewState extends ConsumerState<ClubSelectionStepView> {
         message,
         style: TextStyle(
           color: context.sac.textTertiary,
-          fontSize: 14,
+          fontSize: SacFontSize.titleSmall,
         ),
       ),
+    );
+  }
+
+  Widget _buildMissingTransferSectionMessage({
+    required AsyncValue<List<ClubSectionModel>> clubSectionsAsync,
+    required int? selectedClubSectionId,
+  }) {
+    if (!widget.isClubTransfer || selectedClubSectionId != null) {
+      return const SizedBox.shrink();
+    }
+
+    final sections = clubSectionsAsync.value;
+    if (sections == null || sections.isEmpty) {
+      return const SizedBox.shrink();
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: _buildErrorText('transfers.form.no_matching_section'.tr()),
     );
   }
 }

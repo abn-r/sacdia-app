@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:sacdia_app/core/animations/motion_tokens.dart';
 
 import '../../domain/entities/achievement.dart';
 import 'achievement_badge.dart';
+import 'package:sacdia_app/core/theme/app_theme.dart';
 
 /// Barra de progreso para logros con color del tier.
 ///
@@ -36,36 +38,54 @@ class _AchievementProgressBarState extends State<AchievementProgressBar>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
   late Animation<double> _fillAnimation;
+  bool? _reduceMotion;
 
   @override
   void initState() {
     super.initState();
     _controller = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 700),
+      duration: SacMotion.standard,
     );
     _fillAnimation = Tween<double>(
       begin: 0.0,
       end: widget.progress.clamp(0.0, 1.0),
-    ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic));
+    ).animate(CurvedAnimation(parent: _controller, curve: SacMotion.easeOut));
+  }
 
-    _controller.forward();
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final reduce = SacMotion.reduceMotionOf(context);
+    if (_reduceMotion == reduce) return;
+    _reduceMotion = reduce;
+
+    if (reduce) {
+      _controller.value = 1;
+    } else if (_controller.value == 0) {
+      _controller.forward();
+    }
   }
 
   @override
   void didUpdateWidget(AchievementProgressBar oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.progress != widget.progress) {
-      final current = _fillAnimation.value;
+      final reduce = _reduceMotion ?? SacMotion.reduceMotionOf(context);
+      final current = reduce ? widget.progress : _fillAnimation.value;
       _fillAnimation = Tween<double>(
-        begin: current,
+        begin: current.clamp(0.0, 1.0),
         end: widget.progress.clamp(0.0, 1.0),
       ).animate(
-        CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic),
+        CurvedAnimation(parent: _controller, curve: SacMotion.easeOut),
       );
-      _controller
-        ..reset()
-        ..forward();
+      if (reduce) {
+        _controller.value = 1;
+      } else {
+        _controller
+          ..reset()
+          ..forward();
+      }
     }
   }
 
@@ -83,7 +103,7 @@ class _AchievementProgressBarState extends State<AchievementProgressBar>
       children: [
         Expanded(
           child: ClipRRect(
-            borderRadius: BorderRadius.circular(100),
+            borderRadius: BorderRadius.circular(AppTheme.radiusFull),
             child: SizedBox(
               height: widget.height,
               child: AnimatedBuilder(
@@ -91,21 +111,21 @@ class _AchievementProgressBarState extends State<AchievementProgressBar>
                 builder: (context, _) {
                   return Stack(
                     children: [
-                      // Track background
                       Container(
                         decoration: BoxDecoration(
                           color: tierColor.withValues(alpha: 0.15),
-                          borderRadius: BorderRadius.circular(100),
+                          borderRadius:
+                              BorderRadius.circular(AppTheme.radiusFull),
                         ),
                       ),
-                      // Filled portion with tier color
                       FractionallySizedBox(
                         widthFactor: _fillAnimation.value,
                         alignment: Alignment.centerLeft,
                         child: Container(
                           decoration: BoxDecoration(
                             color: tierColor,
-                            borderRadius: BorderRadius.circular(100),
+                            borderRadius:
+                                BorderRadius.circular(AppTheme.radiusFull),
                           ),
                         ),
                       ),
@@ -121,7 +141,7 @@ class _AchievementProgressBarState extends State<AchievementProgressBar>
           Text(
             widget.label!,
             style: TextStyle(
-              fontSize: 11,
+              fontSize: SacFontSize.labelSmall,
               fontWeight: FontWeight.w600,
               color: tierColor,
             ),

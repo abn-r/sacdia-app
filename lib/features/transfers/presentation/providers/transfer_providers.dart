@@ -5,6 +5,8 @@ import '../../../../providers/dio_provider.dart';
 import '../../../auth/presentation/providers/auth_providers.dart';
 import '../../data/datasources/transfer_remote_data_source.dart';
 import '../../data/repositories/transfer_repository_impl.dart';
+import '../../../../core/providers/keep_alive_during.dart';
+import '../../domain/entities/transfer_club_option.dart';
 import '../../domain/entities/transfer_request.dart';
 import '../../domain/repositories/transfer_repository.dart';
 
@@ -33,7 +35,7 @@ final myTransferRequestsProvider =
   final repo = ref.read(transferRepositoryProvider);
   final result = await repo.getMyTransferRequests(cancelToken: cancelToken);
   return result.fold(
-    (failure) => throw Exception(failure.message),
+    (failure) => throw failure,
     (requests) => requests,
   );
 });
@@ -41,20 +43,10 @@ final myTransferRequestsProvider =
 // ── Detail provider ───────────────────────────────────────────────────────────
 
 final transferRequestDetailProvider =
-    FutureProvider.autoDispose.family<TransferRequest, int>(
+    FutureProvider.autoDispose.family<TransferRequest, String>(
   (ref, requestId) async {
-    // Cache-first: if the list is already loaded, reuse the matching item
-    // instead of making a redundant network call. The list endpoint returns
-    // all fields that TransferRequestDetailView needs (toSectionName,
-    // toClubName, reason, reviewerComment, createdAt, status).
-    final cached = ref
-        .read(myTransferRequestsProvider)
-        .valueOrNull
-        ?.where((t) => t.id == requestId)
-        .firstOrNull;
-    if (cached != null) return cached;
-
-    // Fallback: list not loaded yet or item not found (e.g. deep-link entry).
+    // Always asks the server: the director may have decided after the list
+    // was loaded, and this screen exists to show that answer.
     final cancelToken = CancelToken();
     ref.onDispose(() => cancelToken.cancel());
     final repo = ref.read(transferRepositoryProvider);
@@ -63,8 +55,18 @@ final transferRequestDetailProvider =
       cancelToken: cancelToken,
     );
     return result.fold(
-      (failure) => throw Exception(failure.message),
-      (request) => request,
+      (failure) => throw failure,
+      (request) {
+        final listed = ref
+            .read(myTransferRequestsProvider)
+            .value
+            ?.where((t) => t.id == requestId)
+            .firstOrNull;
+        if (listed != null && listed.status != request.status) {
+          ref.invalidate(myTransferRequestsProvider);
+        }
+        return request;
+      },
     );
   },
 );
@@ -96,33 +98,40 @@ class CreateTransferState {
   }
 }
 
-class CreateTransferNotifier extends AutoDisposeNotifier<CreateTransferState> {
+class CreateTransferNotifier extends Notifier<CreateTransferState> {
   @override
   CreateTransferState build() => const CreateTransferState();
 
   Future<bool> create({
+    required int fromSectionId,
     required int toSectionId,
     String? reason,
-  }) async {
-    state = state.copyWith(isLoading: true, clearError: true);
+  }) {
+    // The sheet may close before the answer arrives: keep the notifier
+    // alive across the await so the result still lands.
+    return ref.keepAliveDuring(() async {
+      state = state.copyWith(isLoading: true, clearError: true);
 
-    final repo = ref.read(transferRepositoryProvider);
-    final result = await repo.createTransferRequest(
-      toSectionId: toSectionId,
-      reason: reason,
-    );
+      final repo = ref.read(transferRepositoryProvider);
+      final result = await repo.createTransferRequest(
+        fromSectionId: fromSectionId,
+        toSectionId: toSectionId,
+        reason: reason,
+      );
 
-    return result.fold(
-      (failure) {
-        state = state.copyWith(isLoading: false, errorMessage: failure.message);
-        return false;
-      },
-      (transfer) {
-        state = state.copyWith(isLoading: false, result: transfer);
-        ref.invalidate(myTransferRequestsProvider);
-        return true;
-      },
-    );
+      return result.fold(
+        (failure) {
+          state =
+              state.copyWith(isLoading: false, errorMessage: failure.message);
+          return false;
+        },
+        (transfer) {
+          state = state.copyWith(isLoading: false, result: transfer);
+          ref.invalidate(myTransferRequestsProvider);
+          return true;
+        },
+      );
+    });
   }
 
   void reset() => state = const CreateTransferState();
@@ -132,3 +141,22 @@ final createTransferProvider =
     NotifierProvider.autoDispose<CreateTransferNotifier, CreateTransferState>(
   CreateTransferNotifier.new,
 );
+
+// ── Destination clubs ─────────────────────────────────────────────────────────
+
+/// Clubs of a local field for the new request, with their section of the
+/// member's club type. Key: `(localFieldId, clubTypeId)`.
+final destinationClubsProvider = FutureProvider.autoDispose
+    .family<List<TransferClubOption>, (int, int)>((ref, key) async {
+  final cancelToken = CancelToken();
+  ref.onDispose(() => cancelToken.cancel());
+  final result = await ref.read(transferRepositoryProvider).getDestinationClubs(
+        localFieldId: key.$1,
+        clubTypeId: key.$2,
+        cancelToken: cancelToken,
+      );
+  return result.fold(
+    (failure) => throw failure,
+    (clubs) => clubs,
+  );
+});

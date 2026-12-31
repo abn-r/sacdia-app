@@ -1,5 +1,8 @@
 import 'package:dio/dio.dart';
+import 'package:equatable/equatable.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/legacy.dart';
+import 'package:share_plus/share_plus.dart';
 import '../../../../core/usecases/usecase.dart';
 import '../../../../providers/dio_provider.dart';
 import '../../../auth/presentation/providers/auth_providers.dart';
@@ -74,7 +77,7 @@ final resourceCategoriesProvider =
   final result =
       await getCategories(const NoParams(), cancelToken: cancelToken);
   return result.fold(
-    (failure) => throw Exception(failure.message),
+    (failure) => throw failure,
     (categories) => categories,
   );
 });
@@ -102,7 +105,7 @@ final resourcesProvider =
   );
 
   return result.fold(
-    (failure) => throw Exception(failure.message),
+    (failure) => throw failure,
     (paginated) => paginated,
   );
 });
@@ -147,7 +150,7 @@ class ResourcesListState {
 }
 
 /// Notifier que gestiona la lista paginada de recursos con carga incremental
-class ResourcesListNotifier extends AutoDisposeNotifier<ResourcesListState> {
+class ResourcesListNotifier extends Notifier<ResourcesListState> {
   static const int _pageSize = 20;
   CancelToken? _cancelToken;
 
@@ -242,14 +245,14 @@ class ResourcesListNotifier extends AutoDisposeNotifier<ResourcesListState> {
 
 /// Provider del notifier de lista paginada de recursos
 final resourcesListNotifierProvider =
-    AutoDisposeNotifierProvider<ResourcesListNotifier, ResourcesListState>(
+    NotifierProvider.autoDispose<ResourcesListNotifier, ResourcesListState>(
   ResourcesListNotifier.new,
 );
 
 // ── Signed URL notifier ──────────────────────────────────────────────────────
 
 /// Notifier para gestionar la obtención de URLs firmadas de descarga
-class SignedUrlNotifier extends AutoDisposeNotifier<AsyncValue<String?>> {
+class SignedUrlNotifier extends Notifier<AsyncValue<String?>> {
   @override
   AsyncValue<String?> build() => const AsyncValue.data(null);
 
@@ -276,6 +279,143 @@ class SignedUrlNotifier extends AutoDisposeNotifier<AsyncValue<String?>> {
 
 /// Provider del notifier de URLs firmadas
 final signedUrlNotifierProvider =
-    AutoDisposeNotifierProvider<SignedUrlNotifier, AsyncValue<String?>>(
+    NotifierProvider.autoDispose<SignedUrlNotifier, AsyncValue<String?>>(
   SignedUrlNotifier.new,
 );
+
+/// Signed URL per resource for grid previews. Family so tiles do not clobber
+/// each other (unlike [signedUrlNotifierProvider]).
+final resourcePreviewSignedUrlProvider =
+    FutureProvider.autoDispose.family<String?, String>((ref, resourceId) async {
+  final getSignedUrl = ref.read(getResourceSignedUrlProvider);
+  final result = await getSignedUrl(resourceId);
+  return result.fold((_) => null, (url) => url);
+});
+
+// ── Facets (category counts, matches in other types) ────────────────────────
+
+/// Query for [resourceFacetProvider]: the filters a facet is computed under.
+class ResourceFacetQuery extends Equatable {
+  final String? type;
+  final String search;
+  final int? categoryId;
+
+  const ResourceFacetQuery({this.type, this.search = '', this.categoryId});
+
+  @override
+  List<Object?> get props => [type, search, categoryId];
+}
+
+/// Aggregate of one unpaginated look at the library.
+class ResourceFacet extends Equatable {
+  /// Total matches reported by the server for the query.
+  final int total;
+
+  /// Matches per `resource_category_id`. Only trustworthy when [isComplete].
+  final Map<int, int> categoryCounts;
+
+  /// Category names read off the loaded resources, by `resource_category_id`.
+  /// Lets the category filter work without `/resource-categories`.
+  final Map<int, String> categoryNames;
+
+  /// True when every match came back in the single request (no more pages),
+  /// so [categoryCounts] covers all of them.
+  final bool isComplete;
+
+  const ResourceFacet({
+    required this.total,
+    required this.categoryCounts,
+    required this.isComplete,
+    this.categoryNames = const {},
+  });
+
+  @override
+  List<Object?> get props => [total, categoryCounts, isComplete, categoryNames];
+}
+
+/// Backend cap for `limit` (see `ResourceQueryDto`).
+const int _facetPageSize = 100;
+
+/// Counts the library under [ResourceFacetQuery] without paginating the grid.
+///
+/// The API has no counts endpoint, so this reads one page of up to 100 items
+/// and tallies categories client side. When there are more than 100 matches
+/// [ResourceFacet.isComplete] is false and callers must not show counts.
+final resourceFacetProvider = FutureProvider.autoDispose
+    .family<ResourceFacet, ResourceFacetQuery>((ref, query) async {
+  final cancelToken = CancelToken();
+  ref.onDispose(() => cancelToken.cancel());
+
+  final getResources = ref.read(getVisibleResourcesProvider);
+  final result = await getResources(
+    GetVisibleResourcesParams(
+      page: 1,
+      limit: _facetPageSize,
+      resourceType: query.type,
+      categoryId: query.categoryId,
+      search: query.search.isEmpty ? null : query.search,
+    ),
+    cancelToken: cancelToken,
+  );
+
+  return result.fold(
+    (failure) => throw failure,
+    (paginated) {
+      final counts = <int, int>{};
+      final names = <int, String>{};
+      for (final resource in paginated.data) {
+        final id = resource.resourceCategoryId;
+        if (id == null) continue;
+        counts[id] = (counts[id] ?? 0) + 1;
+        final name = resource.categoryName?.trim();
+        if (name != null && name.isNotEmpty) names.putIfAbsent(id, () => name);
+      }
+      return ResourceFacet(
+        total: paginated.total,
+        categoryCounts: counts,
+        categoryNames: names,
+        isComplete: !paginated.hasMore,
+      );
+    },
+  );
+});
+
+/// Categories for the filter bar, derived from the loaded resources so it
+/// works for roles without `resource_categories:read` (the endpoint answers
+/// 403). `/resource-categories` is optional enrichment: when it succeeds its
+/// categories come first, in server order; a failure is ignored.
+final resourceCategoryOptionsProvider =
+    Provider.autoDispose<List<ResourceCategory>>((ref) {
+  final server = ref.watch(resourceCategoriesProvider).value ?? const [];
+  final library =
+      ref.watch(resourceFacetProvider(const ResourceFacetQuery())).value;
+
+  final byId = <int, ResourceCategory>{
+    for (final category in server) category.resourceCategoryId: category,
+  };
+  if (library != null) {
+    final derived = library.categoryNames.entries
+        .where((entry) => !byId.containsKey(entry.key))
+        .toList()
+      ..sort((a, b) => a.value.compareTo(b.value));
+    for (final entry in derived) {
+      byId[entry.key] =
+          ResourceCategory(resourceCategoryId: entry.key, name: entry.value);
+    }
+  }
+  return byId.values.toList();
+});
+
+// ── Sharing ──────────────────────────────────────────────────────────────────
+
+/// Opens the platform share sheet. Overridable in tests.
+typedef ResourceSharer = Future<void> Function({
+  required String text,
+  required String subject,
+});
+
+final resourceSharerProvider = Provider<ResourceSharer>((ref) {
+  return ({required String text, required String subject}) async {
+    await SharePlus.instance.share(ShareParams(text: text, subject: subject));
+  };
+});

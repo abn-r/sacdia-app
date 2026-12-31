@@ -3,12 +3,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:easy_localization/easy_localization.dart';
 
+import '../../../../core/errors/user_error_message.dart';
 import '../../../../core/theme/app_colors.dart';
+import 'package:sacdia_app/core/theme/sac_accent.dart';
 import '../../../../core/utils/icon_helper.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/sac_colors.dart';
-import '../../../../core/widgets/sac_button.dart';
+import '../../../../core/widgets/sac_error_state.dart';
 import '../../../../core/widgets/sac_loading.dart';
+import '../../../../core/widgets/sac_top_bar.dart';
 import '../../domain/entities/club_info.dart';
 import '../providers/club_providers.dart';
 
@@ -27,51 +30,21 @@ class ClubDetailView extends ConsumerWidget {
     final clubAsync = ref.watch(clubInfoProvider(clubId));
 
     return Scaffold(
+      extendBodyBehindAppBar: true,
       backgroundColor: c.background,
-      appBar: AppBar(
-        backgroundColor: c.background,
-        foregroundColor: c.text,
-        elevation: 0,
-        surfaceTintColor: Colors.transparent,
-        leading: IconButton(
-          icon: HugeIcon(
-            icon: HugeIcons.strokeRoundedArrowLeft01,
-            color: c.text,
-            size: 22,
+      appBar: SacTopBar(title: 'club.detail_title'.tr(), frosted: true),
+      body: SacFrostedVeil(
+        child: Builder(
+          builder: (context) => clubAsync.when(
+            loading: () => const Center(child: SacLoading()),
+            error: (error, _) => SacErrorState(
+              title: 'club.load_error'.tr(),
+              message: userErrorMessage(error),
+              onRetry: () => ref.invalidate(clubInfoProvider(clubId)),
+            ),
+            data: (club) => _ClubDetailBody(club: club),
           ),
-          onPressed: () => Navigator.of(context).maybePop(),
-          tooltip: 'common.back'.tr(),
         ),
-        title: Row(
-          children: [
-            HugeIcon(
-              icon: HugeIcons.strokeRoundedBuilding01,
-              size: 20,
-              color: AppColors.primary,
-            ),
-            const SizedBox(width: 10),
-            Text(
-              'club.detail_title'.tr(),
-              style: TextStyle(
-                color: c.text,
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          ],
-        ),
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(1),
-          child: Container(height: 1, color: c.border),
-        ),
-      ),
-      body: clubAsync.when(
-        loading: () => const Center(child: SacLoading()),
-        error: (error, _) => _ErrorBody(
-          message: error.toString().replaceFirst('Exception: ', ''),
-          onRetry: () => ref.invalidate(clubInfoProvider(clubId)),
-        ),
-        data: (club) => _ClubDetailBody(club: club),
       ),
     );
   }
@@ -91,7 +64,7 @@ class _ClubDetailBody extends StatelessWidget {
     final c = context.sac;
 
     return ListView(
-      padding: const EdgeInsets.all(20),
+      padding: SacTopBar.paddingBelowBar(context, const EdgeInsets.all(20)),
       children: [
         // ── Sección: Información general ──────────────────────────────────
         _SectionHeader(
@@ -101,7 +74,7 @@ class _ClubDetailBody extends StatelessWidget {
         const SizedBox(height: 12),
 
         _InfoRow(
-          icon: HugeIcons.strokeRoundedBuilding01,
+          icon: HugeIcons.strokeRoundedBackpack03,
           label: 'club.name_label'.tr(),
           value: club.name.isNotEmpty ? club.name : '—',
         ),
@@ -129,7 +102,7 @@ class _ClubDetailBody extends StatelessWidget {
         Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            color: AppColors.primaryLight,
+            color: SacAccent.of(context).light,
             borderRadius: BorderRadius.circular(AppTheme.radiusSM),
           ),
           child: Row(
@@ -138,14 +111,14 @@ class _ClubDetailBody extends StatelessWidget {
               HugeIcon(
                 icon: HugeIcons.strokeRoundedInformationCircle,
                 size: 18,
-                color: AppColors.primary,
+                color: SacAccent.of(context).color,
               ),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
                   'club.detail_note'.tr(),
                   style: TextStyle(
-                    fontSize: 13,
+                    fontSize: SacFontSize.bodyMedium,
                     color: c.text,
                     height: 1.4,
                   ),
@@ -179,18 +152,19 @@ class _SectionHeader extends StatelessWidget {
         Container(
           padding: const EdgeInsets.all(7),
           decoration: BoxDecoration(
-            color: AppColors.primaryLight,
-            borderRadius: BorderRadius.circular(8),
+            color: SacAccent.of(context).light,
+            borderRadius: BorderRadius.circular(AppTheme.radiusXS),
           ),
           child: Center(
-            child: HugeIcon(icon: icon, size: 16, color: AppColors.primary),
+            child: HugeIcon(
+                icon: icon, size: 16, color: SacAccent.of(context).color),
           ),
         ),
         const SizedBox(width: 10),
         Text(
           label,
           style: TextStyle(
-            fontSize: 14,
+            fontSize: SacFontSize.titleSmall,
             fontWeight: FontWeight.w700,
             color: c.text,
           ),
@@ -245,7 +219,7 @@ class _InfoRow extends StatelessWidget {
                 Text(
                   label,
                   style: TextStyle(
-                    fontSize: 11,
+                    fontSize: SacFontSize.labelSmall,
                     fontWeight: FontWeight.w600,
                     color: c.textTertiary,
                     letterSpacing: 0.4,
@@ -255,7 +229,7 @@ class _InfoRow extends StatelessWidget {
                 Text(
                   value,
                   style: TextStyle(
-                    fontSize: 15,
+                    fontSize: SacFontSize.titleMedium,
                     fontWeight: FontWeight.w500,
                     color: valueColor ?? c.text,
                     height: 1.3,
@@ -265,54 +239,6 @@ class _InfoRow extends StatelessWidget {
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _ErrorBody extends StatelessWidget {
-  final String message;
-  final VoidCallback onRetry;
-
-  const _ErrorBody({required this.message, required this.onRetry});
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.sac;
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            HugeIcon(
-              icon: HugeIcons.strokeRoundedAlert02,
-              size: 56,
-              color: AppColors.error,
-            ),
-            const SizedBox(height: 16),
-            Text(
-              'club.load_error'.tr(),
-              style: Theme.of(context)
-                  .textTheme
-                  .titleMedium
-                  ?.copyWith(fontWeight: FontWeight.w600),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 8),
-            Text(
-              message,
-              style: TextStyle(fontSize: 14, color: c.textSecondary),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 24),
-            SacButton.primary(
-              text: 'common.retry'.tr(),
-              icon: HugeIcons.strokeRoundedRefresh,
-              onPressed: onRetry,
-            ),
-          ],
-        ),
       ),
     );
   }

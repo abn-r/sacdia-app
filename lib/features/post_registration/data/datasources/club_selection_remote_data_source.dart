@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:easy_localization/easy_localization.dart';
 import '../../../../core/constants/api_endpoints.dart';
+import '../../../../core/errors/business_error.dart';
 import '../../../../core/errors/exceptions.dart';
 import '../../../../core/utils/app_logger.dart';
 import '../models/country_model.dart';
@@ -9,6 +10,9 @@ import '../models/local_field_model.dart';
 import '../models/club_model.dart';
 import '../models/club_section_model.dart';
 import '../models/class_model.dart';
+
+/// Upper bound of pages read from `GET /clubs` (100 clubs each).
+const _maxClubPages = 10;
 
 /// Interfaz para la fuente de datos remota de selección de club
 abstract class ClubSelectionRemoteDataSource {
@@ -29,7 +33,16 @@ abstract class ClubSelectionRemoteDataSource {
     required int unionId,
     required int localFieldId,
     required int clubSectionId,
-    required int classId,
+    int? classId,
+  });
+
+  /// Paso 3 alterno "Solo soy tutor de menores": cierra el post-registro de un
+  /// adulto sin elegir club. La geografía es opcional.
+  Future<void> completeGuardianOnly({
+    required String userId,
+    int? countryId,
+    int? unionId,
+    int? localFieldId,
   });
 }
 
@@ -67,7 +80,7 @@ class ClubSelectionRemoteDataSourceImpl
       AppLogger.e('Error en getCountries', tag: _tag, error: e);
       if (e is DioException) {
         if (e.type == DioExceptionType.cancel) rethrow;
-        throw ServerException(message: e.message ?? tr('common.error_network'));
+        throw businessErrorFrom(e);
       }
       if (e is AppException) rethrow;
       throw ServerException(message: e.toString());
@@ -96,7 +109,7 @@ class ClubSelectionRemoteDataSourceImpl
       AppLogger.e('Error en getUnionsByCountry', tag: _tag, error: e);
       if (e is DioException) {
         if (e.type == DioExceptionType.cancel) rethrow;
-        throw ServerException(message: e.message ?? tr('common.error_network'));
+        throw businessErrorFrom(e);
       }
       if (e is AppException) rethrow;
       throw ServerException(message: e.toString());
@@ -126,7 +139,7 @@ class ClubSelectionRemoteDataSourceImpl
       AppLogger.e('Error en getLocalFieldsByUnion', tag: _tag, error: e);
       if (e is DioException) {
         if (e.type == DioExceptionType.cancel) rethrow;
-        throw ServerException(message: e.message ?? tr('common.error_network'));
+        throw businessErrorFrom(e);
       }
       if (e is AppException) rethrow;
       throw ServerException(message: e.toString());
@@ -139,25 +152,37 @@ class ClubSelectionRemoteDataSourceImpl
     CancelToken? cancelToken,
   }) async {
     try {
-      final response = await _dio.get(
-        '$_baseUrl${ApiEndpoints.clubs}',
-        queryParameters: {'localFieldId': localFieldId},
-        cancelToken: cancelToken,
-      );
+      // The list is paginated (20 per page by default, 100 at most): read
+      // every page, or a local field with more clubs would lose the rest.
+      final clubs = <ClubModel>[];
+      for (var page = 1; page <= _maxClubPages; page++) {
+        final response = await _dio.get(
+          '$_baseUrl${ApiEndpoints.clubs}',
+          queryParameters: {
+            'localFieldId': localFieldId,
+            'limit': 100,
+            'page': page,
+          },
+          cancelToken: cancelToken,
+        );
 
-      if (response.statusCode == 200 || response.statusCode == 201) {
+        if (response.statusCode != 200 && response.statusCode != 201) {
+          throw ServerException(
+            message: tr('post_registration.club_selection.errors.fetch_clubs'),
+          );
+        }
         final responseBody = response.data as Map<String, dynamic>;
         final List<dynamic> data = responseBody['data'] as List<dynamic>;
-        return data.map((json) => ClubModel.fromJson(json)).toList();
+        clubs.addAll(data.map((json) => ClubModel.fromJson(json)));
+        final meta = responseBody['meta'];
+        if (meta is! Map || meta['hasNextPage'] != true) break;
       }
-
-      throw ServerException(
-          message: tr('post_registration.club_selection.errors.fetch_clubs'));
+      return clubs;
     } catch (e) {
       AppLogger.e('Error en getClubsByLocalField', tag: _tag, error: e);
       if (e is DioException) {
         if (e.type == DioExceptionType.cancel) rethrow;
-        throw ServerException(message: e.message ?? tr('common.error_network'));
+        throw businessErrorFrom(e);
       }
       if (e is AppException) rethrow;
       throw ServerException(message: e.toString());
@@ -201,7 +226,7 @@ class ClubSelectionRemoteDataSourceImpl
       AppLogger.e('Error en getClubSections', tag: _tag, error: e);
       if (e is DioException) {
         if (e.type == DioExceptionType.cancel) rethrow;
-        throw ServerException(message: e.message ?? tr('common.error_network'));
+        throw businessErrorFrom(e);
       }
       if (e is AppException) rethrow;
       throw ServerException(message: e.toString());
@@ -232,7 +257,7 @@ class ClubSelectionRemoteDataSourceImpl
       AppLogger.e('Error en getClassesByClubType', tag: _tag, error: e);
       if (e is DioException) {
         if (e.type == DioExceptionType.cancel) rethrow;
-        throw ServerException(message: e.message ?? tr('common.error_network'));
+        throw businessErrorFrom(e);
       }
       if (e is AppException) rethrow;
       throw ServerException(message: e.toString());
@@ -246,7 +271,7 @@ class ClubSelectionRemoteDataSourceImpl
     required int unionId,
     required int localFieldId,
     required int clubSectionId,
-    required int classId,
+    int? classId,
   }) async {
     try {
       final response = await _dio.post(
@@ -256,7 +281,7 @@ class ClubSelectionRemoteDataSourceImpl
           'union_id': unionId,
           'local_field_id': localFieldId,
           'club_section_id': clubSectionId,
-          'class_id': classId,
+          if (classId != null) 'class_id': classId,
         },
       );
 
@@ -268,10 +293,37 @@ class ClubSelectionRemoteDataSourceImpl
     } catch (e) {
       AppLogger.e('Error en completeStep3', tag: _tag, error: e);
       if (e is DioException) {
-        throw ServerException(message: e.message ?? tr('common.error_network'));
+        throw businessErrorFrom(e);
       }
       if (e is AppException) rethrow;
       throw ServerException(message: e.toString());
+    }
+  }
+
+  @override
+  Future<void> completeGuardianOnly({
+    required String userId,
+    int? countryId,
+    int? unionId,
+    int? localFieldId,
+  }) async {
+    try {
+      final response = await _dio.post(
+        '$_baseUrl${ApiEndpoints.users}/$userId/post-registration/step-3/guardian-only',
+        data: {
+          if (countryId != null) 'country_id': countryId,
+          if (unionId != null) 'union_id': unionId,
+          if (localFieldId != null) 'local_field_id': localFieldId,
+        },
+      );
+
+      final status = response.statusCode ?? 0;
+      if (status < 200 || status >= 300) {
+        throw businessErrorFromResponse(status, response.data);
+      }
+    } catch (e) {
+      AppLogger.e('Error en completeGuardianOnly', tag: _tag, error: e);
+      throw businessErrorFrom(e);
     }
   }
 }

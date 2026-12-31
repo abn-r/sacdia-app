@@ -1,326 +1,216 @@
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hugeicons/hugeicons.dart';
-import 'package:easy_localization/easy_localization.dart';
 
-import '../../../../core/theme/app_colors.dart';
-import '../../../../core/utils/icon_helper.dart';
+import '../../../../core/errors/user_error_message.dart';
+import '../../../../core/theme/sac_accent.dart';
+import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/sac_colors.dart';
 import '../../../../core/widgets/sac_button.dart';
+import '../../../../core/widgets/sac_error_state.dart';
+import '../../../../core/widgets/sac_frosted_footer.dart';
 import '../../../../core/widgets/sac_loading.dart';
+import '../../../../core/widgets/sac_move_box.dart';
+import '../../../../core/widgets/sac_top_bar.dart';
+import '../../../../core/widgets/sac_value_row.dart';
+import '../../../../core/widgets/status_progress/status_progress.dart';
 import '../../domain/entities/transfer_request.dart';
 import '../providers/transfer_providers.dart';
+import '../widgets/club_type_tile.dart';
+import '../widgets/transfer_status.dart';
+import 'transfer_requests_view.dart';
 
-/// Vista de detalle de una solicitud de traslado.
+/// One request: its state once, what the director said, the move from one
+/// club to the other and its details.
 class TransferRequestDetailView extends ConsumerWidget {
-  final int requestId;
+  final String requestId;
 
   const TransferRequestDetailView({super.key, required this.requestId});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final requestAsync = ref.watch(transferRequestDetailProvider(requestId));
     final c = context.sac;
+    final requestAsync = ref.watch(transferRequestDetailProvider(requestId));
+    final request = requestAsync.value;
+    // Another request already in review blocks a new one.
+    final otherPending = ref
+            .watch(myTransferRequestsProvider)
+            .value
+            ?.any((r) => r.status == TransferStatus.pending) ??
+        false;
 
     return Scaffold(
       backgroundColor: c.background,
-      appBar: AppBar(
+      appBar: SacTopBar(
+        title: request == null
+            ? 'transfers.title'.tr()
+            : 'transfers.detail.title_to'
+                .tr(namedArgs: {'club': transferDestination(request)}),
         backgroundColor: c.background,
-        surfaceTintColor: Colors.transparent,
-        title: Text(
-          tr('transfers.detail.title'),
-          style: TextStyle(
-            fontWeight: FontWeight.w700,
-            fontSize: 18,
-            color: c.text,
-          ),
-        ),
-        centerTitle: false,
-        leading: IconButton(
-          icon: HugeIcon(
-            icon: HugeIcons.strokeRoundedArrowLeft01,
-            color: c.text,
-            size: 22,
-          ),
-          onPressed: () => Navigator.of(context).pop(),
-        ),
+        foregroundColor: c.text,
       ),
       body: requestAsync.when(
         loading: () => const Center(child: SacLoading()),
-        error: (e, _) => Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                const HugeIcon(
-                  icon: HugeIcons.strokeRoundedAlert02,
-                  size: 48,
-                  color: AppColors.error,
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  e.toString().replaceFirst('Exception: ', ''),
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 14, color: c.textSecondary),
-                ),
-                const SizedBox(height: 16),
-                SacButton.primary(
-                  text: tr('common.retry'),
-                  icon: HugeIcons.strokeRoundedRefresh,
-                  onPressed: () =>
-                      ref.invalidate(transferRequestDetailProvider(requestId)),
-                ),
-              ],
-            ),
-          ),
+        error: (e, _) => SacErrorState(
+          title: userErrorMessage(e),
+          onRetry: () =>
+              ref.invalidate(transferRequestDetailProvider(requestId)),
         ),
-        data: (request) => _DetailBody(request: request),
+        data: (request) => RefreshIndicator(
+          color: SacAccent.of(context).color,
+          onRefresh: () async {
+            ref.invalidate(transferRequestDetailProvider(requestId));
+            await ref
+                .read(transferRequestDetailProvider(requestId).future)
+                .then<void>((_) {}, onError: (_) {});
+          },
+          child: _DetailBody(request: request),
+        ),
       ),
+      bottomNavigationBar: request?.status == TransferStatus.rejected &&
+              !otherPending
+          ? SacFrostedFooter(
+              child: SacButton.outline(
+                key: const ValueKey('transfer-try-other'),
+                text: 'transfers.detail.try_other'.tr(),
+                icon: HugeIcons.strokeRoundedArrowDataTransferHorizontal,
+                onPressed: () => TransferRequestsView.openNewRequest(context),
+              ),
+            )
+          : null,
     );
   }
 }
 
 class _DetailBody extends StatelessWidget {
-  final TransferRequest request;
-
   const _DetailBody({required this.request});
+
+  final TransferRequest request;
 
   @override
   Widget build(BuildContext context) {
-    final c = context.sac;
-    final statusConfig = _statusConfig(request.status);
-    final dateStr = request.createdAt != null
-        ? DateFormat('dd/MM/yyyy HH:mm').format(request.createdAt!.toLocal())
-        : '-';
-
+    final club = transferDestination(request);
+    final comment = request.reviewerComment?.trim();
+    final reason = request.reason?.trim();
+    final created = request.createdAt;
     return ListView(
-      padding: const EdgeInsets.all(20),
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsets.only(top: 4, bottom: 32),
       children: [
-        // ── Status header ──────────────────────────────────────────────
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: statusConfig.bg,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(
-              color: statusConfig.fg.withValues(alpha: 0.3),
-            ),
-          ),
-          child: Row(
-            children: [
-              HugeIcon(
-                icon: statusConfig.icon,
-                color: statusConfig.fg,
-                size: 28,
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      request.status.label,
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w700,
-                        color: statusConfig.fg,
-                      ),
-                    ),
-                    Text(
-                      tr('transfers.detail.request_number',
-                          namedArgs: {'id': '${request.id}'}),
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: statusConfig.fg.withValues(alpha: 0.7),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+          child: _StatePanel(request: request, club: club),
         ),
-
-        const SizedBox(height: 20),
-
-        // ── Details card ───────────────────────────────────────────────
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: c.surface,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: c.border),
+        if (comment != null && comment.isNotEmpty)
+          SacGroupedSection(
+            label: 'transfers.detail.reviewer_comment'.tr(),
+            action: const SizedBox.shrink(),
+            children: [_TextRow(text: comment)],
           ),
-          child: Column(
-            children: [
-              _DetailRow(
-                icon: HugeIcons.strokeRoundedUserGroup,
-                label: tr('transfers.detail.destination_section'),
-                value: request.toSectionName ??
-                    tr('transfers.list.section_number',
-                        namedArgs: {'id': '${request.toSectionId}'}),
-              ),
-              if (request.toClubName != null) ...[
-                Divider(height: 1, color: c.borderLight),
-                _DetailRow(
-                  icon: HugeIcons.strokeRoundedBuilding01,
-                  label: tr('transfers.detail.destination_club'),
-                  value: request.toClubName!,
-                ),
-              ],
-              Divider(height: 1, color: c.borderLight),
-              _DetailRow(
-                icon: HugeIcons.strokeRoundedCalendar01,
-                label: tr('transfers.detail.request_date'),
-                value: dateStr,
-              ),
-              if (request.reason != null) ...[
-                Divider(height: 1, color: c.borderLight),
-                _DetailRow(
-                  icon: HugeIcons.strokeRoundedMessage01,
-                  label: tr('transfers.detail.reason'),
-                  value: request.reason!,
-                ),
-              ],
-            ],
-          ),
+        SacGroupedSection(
+          label: 'transfers.detail.move'.tr(),
+          action: const SizedBox.shrink(),
+          dividerIndent: 0,
+          children: [_MoveBox(request: request)],
         ),
-
-        // ── Reviewer comment (visible only when rejected) ──────────────
-        if (request.status == TransferStatus.rejected &&
-            request.reviewerComment != null) ...[
-          const SizedBox(height: 16),
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: AppColors.errorLight,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(
-                color: AppColors.error.withValues(alpha: 0.3),
+        SacGroupedSection(
+          label: 'transfers.detail.details'.tr(),
+          action: const SizedBox.shrink(),
+          dividerIndent: 16,
+          children: [
+            if (created != null)
+              SacValueRow(
+                label: 'transfers.detail.sent'.tr(),
+                value: transferDate(context, created, withTime: true),
               ),
+            if (reason != null && reason.isNotEmpty)
+              SacValueRow(
+                label: 'transfers.detail.your_reason'.tr(),
+                value: reason,
+              ),
+            SacValueRow(
+              label: 'transfers.detail.folio'.tr(),
+              value: request.folio,
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    HugeIcon(
-                      icon: HugeIcons.strokeRoundedComment01,
-                      color: AppColors.errorDark,
-                      size: 16,
-                    ),
-                    SizedBox(width: 6),
-                    Text(
-                      tr('transfers.detail.reviewer_comment'),
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.errorDark,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  request.reviewerComment!,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    color: AppColors.errorDark,
-                    fontStyle: FontStyle.italic,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
+          ],
+        ),
       ],
     );
   }
-
-  _TransferStatusConfig _statusConfig(TransferStatus status) {
-    switch (status) {
-      case TransferStatus.approved:
-        return _TransferStatusConfig(
-          bg: AppColors.secondaryLight,
-          fg: AppColors.secondaryDark,
-          icon: HugeIcons.strokeRoundedCheckmarkCircle02,
-        );
-      case TransferStatus.rejected:
-        return _TransferStatusConfig(
-          bg: AppColors.errorLight,
-          fg: AppColors.errorDark,
-          icon: HugeIcons.strokeRoundedCancel01,
-        );
-      case TransferStatus.pending:
-        return _TransferStatusConfig(
-          bg: AppColors.accentLight,
-          fg: AppColors.accentDark,
-          icon: HugeIcons.strokeRoundedClock01,
-        );
-    }
-  }
 }
 
-class _TransferStatusConfig {
-  final Color bg;
-  final Color fg;
-  final HugeIconData icon;
+/// The state, once: who decides (or decided) and when.
+class _StatePanel extends StatelessWidget {
+  const _StatePanel({required this.request, required this.club});
 
-  const _TransferStatusConfig({
-    required this.bg,
-    required this.fg,
-    required this.icon,
-  });
-}
-
-class _DetailRow extends StatelessWidget {
-  final HugeIconData icon;
-  final String label;
-  final String value;
-
-  const _DetailRow({
-    required this.icon,
-    required this.label,
-    required this.value,
-  });
+  final TransferRequest request;
+  final String club;
 
   @override
   Widget build(BuildContext context) {
-    final c = context.sac;
+    final reviewed = request.reviewedAt;
+    final pending = request.status == TransferStatus.pending;
+    final message = pending
+        ? 'transfers.detail.pending_message'.tr(namedArgs: {'club': club})
+        : reviewed == null
+            ? 'transfers.detail.reviewed'.tr(namedArgs: {'club': club})
+            : 'transfers.detail.reviewed_on'.tr(namedArgs: {
+                'club': club,
+                'date': transferDate(context, reviewed),
+              });
+    return SacStatePanel(
+      key: const ValueKey('transfer-state-panel'),
+      style: transferStatusStyle(context, request.status),
+      title: 'transfers.status.${request.status.slug}'.tr(),
+      message: message,
+      stepLabel: pending
+          ? 'transfers.states.step'.tr(namedArgs: {'step': '2', 'total': '3'})
+          : 'transfers.states.all'.tr(),
+      onTap: () => showTransferStatesSheet(context, request),
+    );
+  }
+}
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 12),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          HugeIcon(icon: icon, color: c.textTertiary, size: 18),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  label,
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: c.textTertiary,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  value,
-                  style: TextStyle(
-                    fontSize: 14,
-                    color: c.text,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
+/// "From → to": the club the member leaves and the one they asked for.
+class _MoveBox extends StatelessWidget {
+  const _MoveBox({required this.request});
+
+  final TransferRequest request;
+
+  @override
+  Widget build(BuildContext context) {
+    return SacMoveBox(
+      connector: 'transfers.detail.move_to'.tr(),
+      fromLeading: ClubTypeTile(clubTypeName: request.fromSectionName),
+      fromTitle: request.fromClubName,
+      fromSubtitle: request.fromSectionName,
+      toLeading: ClubTypeTile(clubTypeName: request.toSectionName),
+      toTitle: transferDestination(request),
+      toSubtitle: request.toSectionName,
+    );
+  }
+}
+
+/// Free text inside a group (the director's comment).
+class _TextRow extends StatelessWidget {
+  const _TextRow({required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+      child: Text(
+        text,
+        textAlign: TextAlign.start,
+        style: TextStyle(
+          fontSize: SacFontSize.titleMedium,
+          height: 1.4,
+          color: context.sac.text,
+        ),
       ),
     );
   }

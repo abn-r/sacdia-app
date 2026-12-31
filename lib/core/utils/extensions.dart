@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:sacdia_app/core/widgets/sac_snack_bar.dart';
 
 /// Extensiones para objetos String
 extension StringExtensions on String {
@@ -126,22 +127,36 @@ extension ContextExtensions on BuildContext {
     Navigator.of(this).pop<T>(result);
   }
 
-  /// Mostrar un SnackBar
-  void showSnackBar(String message, {Color? backgroundColor}) {
-    ScaffoldMessenger.of(this).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        backgroundColor: backgroundColor ?? colors.primary,
-      ),
+  /// Canonical toast. Prefer [SacSnackBar.show] for new call sites.
+  void showSnackBar(
+    String message, {
+    Color? backgroundColor,
+    bool isError = false,
+  }) {
+    SacSnackBar.show(
+      this,
+      message,
+      backgroundColor: backgroundColor,
+      isError: isError,
     );
   }
 }
 
 /// Extensiones para AsyncValue de Riverpod
 extension AsyncValueExtensions<T> on AsyncValue<T> {
-  // Eliminamos el método valueOrNull ya que ya existe en AsyncValueX de Riverpod
-  // y usaremos ese directamente
+  // No definimos un getter de valor: `AsyncValue.value` ya existe en Riverpod
+  // y usamos ese directamente
 
   /// Verifica si el AsyncValue es exitoso (tiene datos, no está en error ni cargando)
   bool get isSuccess => !isLoading && !hasError && hasValue;
+
+  /// El valor de ESTE build, o `null` mientras una recarga arrastra el
+  /// anterior.
+  ///
+  /// En Riverpod 3 un provider que se reconstruye conserva el valor previo en
+  /// [AsyncValue.value]. Tras la purga de perfil (`invalidate(asReload:
+  /// true)`) o un cambio de dependencia ese valor es del perfil anterior; un
+  /// refresco (`ref.invalidate`, `ref.refresh`) sí lo conserva aquí. Úsalo en
+  /// vez de `.value` al leer un provider del registro de perfil.
+  T? get currentValue => isReloading ? null : value;
 }

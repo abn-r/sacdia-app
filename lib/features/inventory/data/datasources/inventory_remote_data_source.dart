@@ -22,6 +22,7 @@ abstract class InventoryRemoteDataSource {
 
   Future<InventoryItemModel> createItem({
     required int clubId,
+    required String instanceType,
     required String name,
     required int categoryId,
     required int quantity,
@@ -51,6 +52,13 @@ abstract class InventoryRemoteDataSource {
   });
 
   Future<void> deleteItem({required int itemId});
+
+  Future<InventoryEvidenceModel> uploadEvidence({
+    required int itemId,
+    required String filePath,
+    required String fileName,
+    required String mimeType,
+  });
 
   Future<List<InventoryCategoryModel>> getCategories({
     CancelToken? cancelToken,
@@ -82,13 +90,9 @@ class InventoryRemoteDataSourceImpl implements InventoryRemoteDataSource {
       );
 
       if (response.statusCode == 200 || response.statusCode == 201) {
-        final body = response.data;
-        final List<dynamic> rawList = body is List
-            ? body
-            : (body as Map<String, dynamic>)['data'] as List<dynamic>? ?? [];
-        return rawList
-            .map((e) =>
-                InventoryCategoryModel.fromJson(e as Map<String, dynamic>))
+        return _extractList(response.data)
+            .whereType<Map<String, dynamic>>()
+            .map(InventoryCategoryModel.fromJson)
             .toList();
       }
 
@@ -118,12 +122,9 @@ class InventoryRemoteDataSourceImpl implements InventoryRemoteDataSource {
       );
 
       if (response.statusCode == 200 || response.statusCode == 201) {
-        final body = response.data;
-        final List<dynamic> rawList = body is List
-            ? body
-            : (body as Map<String, dynamic>)['data'] as List<dynamic>? ?? [];
-        return rawList
-            .map((e) => InventoryItemModel.fromJson(e as Map<String, dynamic>))
+        return _extractList(response.data)
+            .whereType<Map<String, dynamic>>()
+            .map(InventoryItemModel.fromJson)
             .toList();
       }
 
@@ -173,6 +174,7 @@ class InventoryRemoteDataSourceImpl implements InventoryRemoteDataSource {
   @override
   Future<InventoryItemModel> createItem({
     required int clubId,
+    required String instanceType,
     required String name,
     required int categoryId,
     required int quantity,
@@ -189,20 +191,17 @@ class InventoryRemoteDataSourceImpl implements InventoryRemoteDataSource {
       final body = <String, dynamic>{
         'name': name,
         'inventory_category_id': categoryId,
-        'quantity': quantity,
+        'amount': quantity,
+        'instanceType': instanceType,
         'condition': InventoryItemModel.conditionToString(condition),
         if (description != null && description.isNotEmpty)
           'description': description,
-        if (serialNumber != null && serialNumber.isNotEmpty)
-          'serial_number': serialNumber,
-        if (purchaseDate != null)
-          'purchase_date':
-              '${purchaseDate.year}-${purchaseDate.month.toString().padLeft(2, '0')}-${purchaseDate.day.toString().padLeft(2, '0')}',
+        if (serialNumber != null) 'serial_number': serialNumber,
+        if (purchaseDate != null) 'purchase_date': _dateOnly(purchaseDate),
         if (estimatedValue != null) 'estimated_value': estimatedValue,
-        if (location != null && location.isNotEmpty) 'location': location,
-        if (assignedTo != null && assignedTo.isNotEmpty)
-          'assigned_to': assignedTo,
-        if (notes != null && notes.isNotEmpty) 'notes': notes,
+        if (location != null) 'location': location,
+        if (assignedTo != null) 'assigned_to': assignedTo,
+        if (notes != null) 'notes': notes,
       };
 
       final response = await _dio.post(
@@ -246,21 +245,21 @@ class InventoryRemoteDataSourceImpl implements InventoryRemoteDataSource {
     String? notes,
   }) async {
     try {
+      // El formulario de edición siempre manda el estado completo: un campo
+      // opcional en null significa "borrarlo", así que se envía como null.
       final body = <String, dynamic>{
         if (name != null) 'name': name,
         if (categoryId != null) 'inventory_category_id': categoryId,
-        if (quantity != null) 'quantity': quantity,
+        if (quantity != null) 'amount': quantity,
         if (condition != null)
           'condition': InventoryItemModel.conditionToString(condition),
-        if (description != null) 'description': description,
-        if (serialNumber != null) 'serial_number': serialNumber,
-        if (purchaseDate != null)
-          'purchase_date':
-              '${purchaseDate.year}-${purchaseDate.month.toString().padLeft(2, '0')}-${purchaseDate.day.toString().padLeft(2, '0')}',
-        if (estimatedValue != null) 'estimated_value': estimatedValue,
-        if (location != null) 'location': location,
-        if (assignedTo != null) 'assigned_to': assignedTo,
-        if (notes != null) 'notes': notes,
+        'description': description,
+        'serial_number': serialNumber,
+        'purchase_date': purchaseDate == null ? null : _dateOnly(purchaseDate),
+        'estimated_value': estimatedValue,
+        'location': location,
+        'assigned_to': assignedTo,
+        'notes': notes,
       };
 
       final response = await _dio.patch(
@@ -311,7 +310,68 @@ class InventoryRemoteDataSourceImpl implements InventoryRemoteDataSource {
     }
   }
 
+  // ── POST /inventory/inventory/:id/evidences ───────────────────────────────
+
+  @override
+  Future<InventoryEvidenceModel> uploadEvidence({
+    required int itemId,
+    required String filePath,
+    required String fileName,
+    required String mimeType,
+  }) async {
+    try {
+      final formData = FormData.fromMap({
+        'file': await MultipartFile.fromFile(
+          filePath,
+          filename: fileName,
+          contentType: DioMediaType.parse(mimeType),
+        ),
+      });
+
+      final response = await _dio.post(
+        '$_baseUrl${ApiEndpoints.inventory}/inventory/$itemId/evidences',
+        data: formData,
+      );
+
+      if (response.statusCode == 200 || response.statusCode == 201) {
+        final resp = response.data as Map<String, dynamic>;
+        final json = resp.containsKey('data')
+            ? resp['data'] as Map<String, dynamic>
+            : resp;
+        return InventoryEvidenceModel.fromJson(json);
+      }
+
+      throw ServerException(
+        message: tr('inventory.errors.upload_evidence'),
+        code: response.statusCode,
+      );
+    } catch (e) {
+      AppLogger.e('Error en uploadEvidence', tag: _tag, error: e);
+      _rethrow(e);
+    }
+  }
+
   // ── Error helper ──────────────────────────────────────────────────────────
+
+  /// The list inside a response: a bare list, `{data: [...]}` (the backend
+  /// envelope) or an envelope nested once more (`{data: {data|items: [...]}}`).
+  /// Anything else is an empty list instead of a cast error, which would
+  /// surface as a generic "could not load".
+  static List<dynamic> _extractList(Object? body) {
+    if (body is List) return body;
+    if (body is Map) {
+      final inner = body['data'];
+      if (inner is List) return inner;
+      if (inner is Map) return _extractList(inner['data'] ?? inner['items']);
+    }
+    return const [];
+  }
+
+  /// Fecha sin hora (`YYYY-MM-DD`), como la guarda el backend (columna DATE).
+  static String _dateOnly(DateTime date) =>
+      '${date.year.toString().padLeft(4, '0')}-'
+      '${date.month.toString().padLeft(2, '0')}-'
+      '${date.day.toString().padLeft(2, '0')}';
 
   Never _rethrow(Object e) {
     if (e is DioException) {

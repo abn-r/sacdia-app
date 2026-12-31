@@ -1,17 +1,21 @@
 import 'dart:io';
 
 import 'package:dartz/dartz.dart';
-import 'package:dio/dio.dart';
 import '../../../../core/errors/exceptions.dart';
 import '../../../../core/errors/failures.dart';
 import '../../../../core/network/network_info.dart';
+import '../../../../core/usecases/cancellation_token.dart';
+import '../../../../core/network/cancel_token_adapter.dart';
+import '../../../../core/widgets/instructor_selection.dart';
 import '../../domain/entities/honor.dart';
 import '../../domain/entities/honor_category.dart';
 import '../../domain/entities/honor_group.dart';
 import '../../domain/entities/honor_requirement.dart';
+import '../../domain/entities/instructor_proposal.dart';
 import '../../domain/entities/requirement_evidence.dart';
 import '../../domain/entities/user_honor.dart';
 import '../../domain/entities/user_honor_requirement_progress.dart';
+import '../../domain/entities/user_honor_update.dart';
 import '../../domain/repositories/honors_repository.dart';
 import '../../domain/usecases/register_user_honor.dart';
 import '../datasources/honors_remote_data_source.dart';
@@ -28,10 +32,10 @@ class HonorsRepositoryImpl implements HonorsRepository {
 
   @override
   Future<Either<Failure, List<HonorCategory>>> getHonorCategories(
-      {CancelToken? cancelToken}) async {
+      {RequestCancelToken? cancelToken}) async {
     try {
-      final categoryModels =
-          await remoteDataSource.getHonorCategories(cancelToken: cancelToken);
+      final categoryModels = await remoteDataSource.getHonorCategories(
+          cancelToken: cancelToken.asDioCancelToken());
       final categories =
           categoryModels.map((model) => model.toEntity()).toList();
       return Right(categories);
@@ -49,14 +53,16 @@ class HonorsRepositoryImpl implements HonorsRepository {
     int? categoryId,
     int? clubTypeId,
     int? skillLevel,
-    CancelToken? cancelToken,
+    String? search,
+    RequestCancelToken? cancelToken,
   }) async {
     try {
       final honorModels = await remoteDataSource.getHonors(
         categoryId: categoryId,
         clubTypeId: clubTypeId,
         skillLevel: skillLevel,
-        cancelToken: cancelToken,
+        search: search,
+        cancelToken: cancelToken.asDioCancelToken(),
       );
       final honors = honorModels.map((model) => model.toEntity()).toList();
       return Right(honors);
@@ -71,10 +77,10 @@ class HonorsRepositoryImpl implements HonorsRepository {
 
   @override
   Future<Either<Failure, Honor>> getHonorById(int honorId,
-      {CancelToken? cancelToken}) async {
+      {RequestCancelToken? cancelToken}) async {
     try {
       final honorModel = await remoteDataSource.getHonorById(honorId,
-          cancelToken: cancelToken);
+          cancelToken: cancelToken.asDioCancelToken());
       return Right(honorModel.toEntity());
     } on ServerException catch (e) {
       return Left(ServerFailure(message: e.message, code: e.code));
@@ -87,10 +93,10 @@ class HonorsRepositoryImpl implements HonorsRepository {
 
   @override
   Future<Either<Failure, List<UserHonor>>> getUserHonors(String userId,
-      {CancelToken? cancelToken}) async {
+      {RequestCancelToken? cancelToken}) async {
     try {
       final userHonorModels = await remoteDataSource.getUserHonors(userId,
-          cancelToken: cancelToken);
+          cancelToken: cancelToken.asDioCancelToken());
       final userHonors =
           userHonorModels.map((model) => model.toEntity()).toList();
       return Right(userHonors);
@@ -105,10 +111,10 @@ class HonorsRepositoryImpl implements HonorsRepository {
 
   @override
   Future<Either<Failure, Map<String, dynamic>>> getUserHonorStats(String userId,
-      {CancelToken? cancelToken}) async {
+      {RequestCancelToken? cancelToken}) async {
     try {
       final stats = await remoteDataSource.getUserHonorStats(userId,
-          cancelToken: cancelToken);
+          cancelToken: cancelToken.asDioCancelToken());
       return Right(stats);
     } on ServerException catch (e) {
       return Left(ServerFailure(message: e.message, code: e.code));
@@ -144,6 +150,67 @@ class HonorsRepositoryImpl implements HonorsRepository {
     try {
       final userHonorModel =
           await remoteDataSource.updateUserHonor(userId, honorId, data);
+      return Right(userHonorModel.toEntity());
+    } on ServerException catch (e) {
+      return Left(ServerFailure(
+          message: e.message, code: e.code, errorCode: e.errorCode));
+    } on AuthException catch (e) {
+      return Left(AuthFailure(message: e.message, code: e.code));
+    } catch (e) {
+      return Left(UnexpectedFailure(message: e.toString()));
+    }
+  }
+
+  @override
+  Future<Either<Failure, InstructorProposal>> proposeHonorInstructor(
+    String userId,
+    int honorId,
+    InstructorSelection instructor,
+  ) async {
+    try {
+      return Right(await remoteDataSource.proposeHonorInstructor(
+        userId,
+        honorId,
+        honorInstructorProposalBody(instructor),
+      ));
+    } on ServerException catch (e) {
+      return Left(ServerFailure(
+          message: e.message, code: e.code, errorCode: e.errorCode));
+    } on AuthException catch (e) {
+      return Left(AuthFailure(message: e.message, code: e.code));
+    } catch (e) {
+      return Left(UnexpectedFailure(message: e.toString()));
+    }
+  }
+
+  @override
+  Future<Either<Failure, void>> cancelHonorInstructorProposal(
+      String userId, int honorId) async {
+    try {
+      await remoteDataSource.cancelHonorInstructorProposal(userId, honorId);
+      return const Right(null);
+    } on ServerException catch (e) {
+      return Left(ServerFailure(
+          message: e.message, code: e.code, errorCode: e.errorCode));
+    } on AuthException catch (e) {
+      return Left(AuthFailure(message: e.message, code: e.code));
+    } catch (e) {
+      return Left(UnexpectedFailure(message: e.toString()));
+    }
+  }
+
+  @override
+  Future<Either<Failure, UserHonor>> updateHonorCompletionMode({
+    required String userId,
+    required int honorId,
+    required HonorCompletionMode completionMode,
+  }) async {
+    try {
+      final userHonorModel = await remoteDataSource.updateHonorCompletionMode(
+        userId: userId,
+        honorId: honorId,
+        completionMode: completionMode,
+      );
       return Right(userHonorModel.toEntity());
     } on ServerException catch (e) {
       return Left(ServerFailure(message: e.message, code: e.code));
@@ -187,10 +254,10 @@ class HonorsRepositoryImpl implements HonorsRepository {
 
   @override
   Future<Either<Failure, List<HonorGroup>>> getHonorsGroupedByCategory(
-      {CancelToken? cancelToken}) async {
+      {RequestCancelToken? cancelToken}) async {
     try {
       final groupModels = await remoteDataSource.getHonorsGroupedByCategory(
-          cancelToken: cancelToken);
+          cancelToken: cancelToken.asDioCancelToken());
       final groups = groupModels.map((model) => model.toEntity()).toList();
       return Right(groups);
     } on ServerException catch (e) {
@@ -205,10 +272,11 @@ class HonorsRepositoryImpl implements HonorsRepository {
   @override
   Future<Either<Failure, List<HonorRequirement>>> getHonorRequirements(
       int honorId,
-      {CancelToken? cancelToken}) async {
+      {RequestCancelToken? cancelToken}) async {
     try {
-      final requirementModels = await remoteDataSource
-          .getHonorRequirements(honorId, cancelToken: cancelToken);
+      final requirementModels = await remoteDataSource.getHonorRequirements(
+          honorId,
+          cancelToken: cancelToken.asDioCancelToken());
       final requirements =
           requirementModels.map((model) => model.toEntity()).toList();
       return Right(requirements);
@@ -224,10 +292,11 @@ class HonorsRepositoryImpl implements HonorsRepository {
   @override
   Future<Either<Failure, List<UserHonorRequirementProgress>>>
       getUserHonorProgress(String userId, int honorId,
-          {CancelToken? cancelToken}) async {
+          {RequestCancelToken? cancelToken}) async {
     try {
-      final models = await remoteDataSource
-          .getUserHonorProgress(userId, honorId, cancelToken: cancelToken);
+      final models = await remoteDataSource.getUserHonorProgress(
+          userId, honorId,
+          cancelToken: cancelToken.asDioCancelToken());
       final entities = models.map((m) => m.toEntity()).toList();
       return Right(entities);
     } on ServerException catch (e) {
@@ -242,6 +311,7 @@ class HonorsRepositoryImpl implements HonorsRepository {
   @override
   Future<Either<Failure, UserHonorRequirementProgress>>
       updateRequirementProgress({
+    required String userId,
     required int honorId,
     required int requirementId,
     required bool completed,
@@ -249,6 +319,7 @@ class HonorsRepositoryImpl implements HonorsRepository {
   }) async {
     try {
       final model = await remoteDataSource.updateRequirementProgress(
+        userId: userId,
         honorId: honorId,
         requirementId: requirementId,
         completed: completed,
@@ -288,6 +359,7 @@ class HonorsRepositoryImpl implements HonorsRepository {
     required int honorId,
     required File file,
     required String fileName,
+    HonorFileUploadField uploadField = HonorFileUploadField.images,
   }) async {
     try {
       await remoteDataSource.uploadHonorFile(
@@ -295,6 +367,7 @@ class HonorsRepositoryImpl implements HonorsRepository {
         honorId: honorId,
         file: file,
         fileName: fileName,
+        uploadField: uploadField,
       );
       return const Right(null);
     } on ServerException catch (e) {
@@ -313,11 +386,12 @@ class HonorsRepositoryImpl implements HonorsRepository {
     int requirementId,
     File file, {
     required String mimeType,
+    void Function(double progress)? onProgress,
   }) async {
     try {
       final model = await remoteDataSource.uploadRequirementEvidence(
           userId, honorId, requirementId, file,
-          mimeType: mimeType);
+          mimeType: mimeType, onProgress: onProgress);
       return Right(model.toEntity());
     } on ServerException catch (e) {
       return Left(ServerFailure(message: e.message, code: e.code));
@@ -353,12 +427,12 @@ class HonorsRepositoryImpl implements HonorsRepository {
     String userId,
     int honorId,
     int requirementId, {
-    CancelToken? cancelToken,
+    RequestCancelToken? cancelToken,
   }) async {
     try {
       final models = await remoteDataSource.getRequirementEvidences(
           userId, honorId, requirementId,
-          cancelToken: cancelToken);
+          cancelToken: cancelToken.asDioCancelToken());
       final entities = models.map((m) => m.toEntity()).toList();
       return Right(entities);
     } on ServerException catch (e) {

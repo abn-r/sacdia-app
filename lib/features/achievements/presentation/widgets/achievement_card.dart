@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:hugeicons/hugeicons.dart';
 import 'package:sacdia_app/core/theme/sac_colors.dart';
 import 'package:sacdia_app/core/widgets/sac_card.dart';
 
@@ -7,6 +8,7 @@ import '../../domain/entities/user_achievement.dart';
 import '../../domain/repositories/achievements_repository.dart';
 import 'achievement_badge.dart';
 import 'achievement_progress_bar.dart';
+import 'package:sacdia_app/core/theme/app_theme.dart';
 
 /// Card de un logro individual.
 ///
@@ -60,7 +62,6 @@ class AchievementCard extends StatelessWidget {
             visualState: visualState,
             isSecret: achievement.secret,
             size: 64,
-            progress: progressPercentage,
           ),
           const SizedBox(width: 12),
 
@@ -114,7 +115,7 @@ class AchievementCard extends StatelessWidget {
                     displayDescription,
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
                           color: context.sac.textSecondary,
-                          fontSize: 11,
+                          fontSize: SacFontSize.labelSmall,
                         ),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
@@ -137,12 +138,15 @@ class AchievementCard extends StatelessWidget {
                   // Completed: show points
                   Row(
                     children: [
-                      Icon(Icons.bolt, size: 12, color: tierColor),
+                      HugeIcon(
+                          icon: HugeIcons.strokeRoundedFlash,
+                          size: 12,
+                          color: tierColor),
                       const SizedBox(width: 2),
                       Text(
                         '${achievement.points} pts',
                         style: TextStyle(
-                          fontSize: 11,
+                          fontSize: SacFontSize.labelSmall,
                           fontWeight: FontWeight.w600,
                           color: tierColor,
                         ),
@@ -156,8 +160,8 @@ class AchievementCard extends StatelessWidget {
           // Chevron
           Padding(
             padding: const EdgeInsets.only(left: 4),
-            child: Icon(
-              Icons.chevron_right,
+            child: HugeIcon(
+              icon: HugeIcons.strokeRoundedArrowRight01,
               size: 18,
               color: context.sac.textTertiary,
             ),

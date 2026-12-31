@@ -4,15 +4,13 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../../core/config/cache_config.dart';
-import '../../../../core/realtime/realtime_ref.dart';
-import '../../../../core/realtime/realtime_resource_registry.dart';
+import '../../../../core/storage/json_file_cache.dart';
 import '../../../../core/storage/local_storage.dart';
-import '../../../../features/members/presentation/providers/members_providers.dart';
+import '../../../../core/utils/app_logger.dart';
 import '../../domain/entities/cache_info.dart';
 import '../../domain/entities/sync_result.dart';
 import '../../domain/repositories/cache_repository.dart';
@@ -65,12 +63,15 @@ class CacheRepositoryImpl implements CacheRepository {
   Future<CacheInfo> getCacheInfo() async {
     // Cache-manager sizes (disk, maintained by flutter_cache_manager).
     int sacBytes = 0;
+    int profileBytes = 0;
     int defaultBytes = 0;
     try {
       sacBytes = await _safeStoreSize(SacCacheManager.instance);
+      profileBytes = await _safeStoreSize(SacProfileCacheManager.instance);
       defaultBytes = await _safeStoreSize(DefaultCacheManager());
     } catch (e, st) {
-      debugPrint('[CacheRepo] cache-manager size failed: $e\n$st');
+      AppLogger.e('cache-manager size failed',
+          tag: 'CacheRepo', error: e, stackTrace: st);
     }
 
     // Temp directory — recursive scan can be slow on cold FS, run in an
@@ -81,13 +82,14 @@ class CacheRepositoryImpl implements CacheRepository {
       tempBytes = await compute(_sumDirectoryBytes, tempDir.path)
           .timeout(const Duration(seconds: 5), onTimeout: () => 0);
     } catch (e, st) {
-      debugPrint('[CacheRepo] temp size failed: $e\n$st');
+      AppLogger.e('temp size failed',
+          tag: 'CacheRepo', error: e, stackTrace: st);
     }
 
     // In-memory decoded images. Cheap, synchronous read.
     final inMemoryBytes = PaintingBinding.instance.imageCache.currentSizeBytes;
 
-    final imagesBytes = sacBytes + defaultBytes;
+    final imagesBytes = sacBytes + profileBytes + defaultBytes;
     // Avoid double-counting: the disk managers usually live INSIDE temp,
     // so subtract to get a realistic "total". Clamp to ≥0 for safety.
     final tempOnly = (tempBytes - imagesBytes).clamp(0, tempBytes);
@@ -115,18 +117,26 @@ class CacheRepositoryImpl implements CacheRepository {
     try {
       await SacCacheManager.instance.emptyCache();
     } catch (e) {
-      debugPrint('[CacheRepo] SacCacheManager.emptyCache failed: $e');
+      AppLogger.w('SacCacheManager.emptyCache failed',
+          tag: 'CacheRepo', error: e);
+    }
+    try {
+      await SacProfileCacheManager.instance.emptyCache();
+    } catch (e) {
+      AppLogger.w('SacProfileCacheManager.emptyCache failed',
+          tag: 'CacheRepo', error: e);
     }
     try {
       await DefaultCacheManager().emptyCache();
     } catch (e) {
-      debugPrint('[CacheRepo] DefaultCacheManager.emptyCache failed: $e');
+      AppLogger.w('DefaultCacheManager.emptyCache failed',
+          tag: 'CacheRepo', error: e);
     }
     try {
       PaintingBinding.instance.imageCache.clear();
       PaintingBinding.instance.imageCache.clearLiveImages();
     } catch (e) {
-      debugPrint('[CacheRepo] imageCache.clear failed: $e');
+      AppLogger.w('imageCache.clear failed', tag: 'CacheRepo', error: e);
     }
   }
 
@@ -145,12 +155,14 @@ class CacheRepositoryImpl implements CacheRepository {
           try {
             await entity.delete(recursive: true);
           } catch (e) {
-            debugPrint('[CacheRepo] delete ${entity.path} failed: $e');
+            AppLogger.w('delete ${entity.path} failed',
+                tag: 'CacheRepo', error: e);
           }
         }
       }
     } catch (e, st) {
-      debugPrint('[CacheRepo] temp wipe failed: $e\n$st');
+      AppLogger.e('temp wipe failed',
+          tag: 'CacheRepo', error: e, stackTrace: st);
     }
 
     // Selective SharedPreferences clear.
@@ -165,35 +177,31 @@ class CacheRepositoryImpl implements CacheRepository {
         await prefs.remove(key);
       }
     } catch (e, st) {
-      debugPrint(
-          '[CacheRepo] SharedPreferences selective clear failed: $e\n$st');
+      AppLogger.e('SharedPreferences selective clear failed',
+          tag: 'CacheRepo', error: e, stackTrace: st);
+    }
+
+    try {
+      await DiskJsonFileCache().deleteAll();
+    } catch (e, st) {
+      AppLogger.e('json file cache wipe failed',
+          tag: 'CacheRepo', error: e, stackTrace: st);
     }
   }
 
   // ── Force sync ─────────────────────────────────────────────────────────────
 
   @override
-  Future<SyncResult> forceSync(RealtimeRef ref) async {
+  Future<SyncResult> recordSuccessfulSync(DateTime syncedAt) async {
     try {
-      // Resolve the active club context for section-scoped handlers.
-      final ctx = ref.read(clubContextProvider).valueOrNull;
-
-      // Fire the registry + catalogs. Handlers that require a matching
-      // sectionId will no-op if ctx is null (we pass a sentinel -1).
-      RealtimeResourceRegistry.invalidateAll(
-        ref,
-        ctx?.sectionId ?? -1,
-      );
-
-      // Record timestamp ONLY on success.
-      final now = DateTime.now();
       await _localStorage.saveInt(
         kLastGlobalSyncAtKey,
-        now.millisecondsSinceEpoch,
+        syncedAt.millisecondsSinceEpoch,
       );
-      return SyncResult.ok(now);
+      return SyncResult.ok(syncedAt);
     } catch (e, st) {
-      debugPrint('[CacheRepo] forceSync threw: $e\n$st');
+      AppLogger.e('recordSuccessfulSync threw',
+          tag: 'CacheRepo', error: e, stackTrace: st);
       // Translated key — fallback to the raw message if translations are
       // not ready (e.g. running outside an app context in a test).
       String msg;
@@ -229,7 +237,7 @@ class CacheRepositoryImpl implements CacheRepository {
       final result = await (store.getCacheSize() as Future);
       if (result is int) return result;
     } catch (e) {
-      debugPrint('[CacheRepo] store.getCacheSize failed: $e');
+      AppLogger.w('store.getCacheSize failed', tag: 'CacheRepo', error: e);
     }
     return 0;
   }

@@ -10,6 +10,7 @@ import '../../domain/entities/enrollment.dart';
 class EnrollmentModel extends Enrollment {
   const EnrollmentModel({
     required super.id,
+    super.enrollmentUuid,
     required super.userId,
     required super.clubSectionId,
     required super.year,
@@ -20,6 +21,9 @@ class EnrollmentModel extends Enrollment {
     super.meetingSchedule = const [],
     required super.status,
     super.createdAt,
+    super.decisionReason,
+    super.reviewedAt,
+    super.submittedAt,
     super.soulsTarget,
     super.fee,
     super.feeAmount,
@@ -34,13 +38,15 @@ class EnrollmentModel extends Enrollment {
     final rawId =
         json['id'] ?? json['enrollment_id'] ?? json['club_enrollment_id'];
     final id = rawId is int ? rawId : int.tryParse(rawId.toString()) ?? 0;
+    final enrollmentUuid =
+        rawId is String && rawId.contains('-') ? rawId : null;
 
     final rawSectionId = json['club_section_id'] ?? json['section_id'];
     final sectionId = rawSectionId is int
         ? rawSectionId
         : int.tryParse(rawSectionId.toString()) ?? 0;
 
-    final rawYear = json['year'];
+    final rawYear = json['ecclesiastical_year_id'] ?? json['year'];
     final year = rawYear is int
         ? rawYear
         : int.tryParse(rawYear?.toString() ?? '') ?? DateTime.now().year;
@@ -94,14 +100,22 @@ class EnrollmentModel extends Enrollment {
           .toList();
     }
 
-    EnrollmentStatus status = EnrollmentStatus.active;
-    final rawStatus = (json['status'] as String?)?.toLowerCase();
-    if (rawStatus == 'inactive') status = EnrollmentStatus.inactive;
-    if (rawStatus == 'pending') status = EnrollmentStatus.pending;
+    final status = _parseStatus(json['status']);
 
     DateTime? createdAt;
     final rawCreated = json['created_at'];
     if (rawCreated is String) createdAt = DateTime.tryParse(rawCreated);
+
+    final rawReason = json['decision_reason'];
+    final decisionReason = rawReason is String && rawReason.trim().isNotEmpty
+        ? rawReason.trim()
+        : null;
+    final rawReviewed = json['reviewed_at'];
+    final reviewedAt =
+        rawReviewed is String ? DateTime.tryParse(rawReviewed) : null;
+    final rawSubmitted = json['submitted_at'];
+    final submittedAt =
+        rawSubmitted is String ? DateTime.tryParse(rawSubmitted) : null;
 
     // Nuevos campos opcionales
     final rawSouls = json['souls_target'];
@@ -114,7 +128,12 @@ class EnrollmentModel extends Enrollment {
     if (rawFee is int) fee = rawFee != 0;
 
     final rawFeeAmount = json['fee_amount'];
-    final feeAmount = rawFeeAmount is num ? rawFeeAmount.toDouble() : null;
+    // Prisma serializes Decimal columns as strings ("25.5").
+    final feeAmount = rawFeeAmount is num
+        ? rawFeeAmount.toDouble()
+        : rawFeeAmount is String
+            ? double.tryParse(rawFeeAmount)
+            : null;
 
     // Deputy directors: puede ser lista de IDs
     List<String> deputyIds = [];
@@ -125,16 +144,20 @@ class EnrollmentModel extends Enrollment {
 
     return EnrollmentModel(
       id: id,
+      enrollmentUuid: enrollmentUuid,
       userId: (json['user_id'] ?? json['created_by'] ?? '').toString(),
       clubSectionId: sectionId,
       year: year,
       address: json['address'] as String?,
-      lat: (json['lat'] as num?)?.toDouble(),
-      long: (json['long'] as num?)?.toDouble(),
+      lat: ((json['latitude'] ?? json['lat']) as num?)?.toDouble(),
+      long: ((json['longitude'] ?? json['long']) as num?)?.toDouble(),
       meetingDays: meetingDays,
       meetingSchedule: schedule,
       status: status,
       createdAt: createdAt,
+      decisionReason: decisionReason,
+      reviewedAt: reviewedAt,
+      submittedAt: submittedAt,
       soulsTarget: soulsTarget,
       fee: fee,
       feeAmount: feeAmount,
@@ -146,16 +169,31 @@ class EnrollmentModel extends Enrollment {
     );
   }
 
+  /// Un estado ausente es una inscripción vigente (respuestas antiguas); uno
+  /// desconocido NO se toma por aprobado: cae en `inactive`, que la app trata
+  /// como «requiere atención».
+  static EnrollmentStatus _parseStatus(Object? raw) {
+    if (raw is! String || raw.trim().isEmpty) return EnrollmentStatus.active;
+    return switch (raw.trim().toLowerCase()) {
+      'active' => EnrollmentStatus.active,
+      'pending' => EnrollmentStatus.pending,
+      'pending_validation' => EnrollmentStatus.pendingValidation,
+      'rejected' => EnrollmentStatus.rejected,
+      'closed' => EnrollmentStatus.closed,
+      _ => EnrollmentStatus.inactive,
+    };
+  }
+
   Map<String, dynamic> toJson() {
     final scheduleJson = meetingSchedule.map((s) => s.toJson()).toList();
     return {
       'id': id,
       'user_id': userId,
       'club_section_id': clubSectionId,
-      'year': year,
+      'ecclesiastical_year_id': year,
       'address': address,
-      'lat': lat,
-      'long': long,
+      'latitude': lat,
+      'longitude': long,
       'meeting_days': meetingDays,
       'meeting_schedule': scheduleJson,
       'status': status.name,

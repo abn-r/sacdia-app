@@ -1,21 +1,27 @@
+import 'package:sacdia_app/core/utils/search_text.dart';
 import 'dart:async';
+import 'package:sacdia_app/core/widgets/sac_error_state.dart';
 
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:sacdia_app/core/widgets/sac_pressable.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:sacdia_app/core/config/route_names.dart';
-import 'package:sacdia_app/core/theme/app_colors.dart';
+import 'package:sacdia_app/core/theme/sac_accent.dart';
 import 'package:sacdia_app/core/theme/sac_colors.dart';
 import 'package:sacdia_app/core/widgets/sac_loading.dart';
+import 'package:sacdia_app/core/widgets/fixed_input_icon_slot.dart';
 
 import '../../domain/entities/honor.dart';
-import '../../domain/utils/honor_category_colors.dart';
+import '../theme/honor_category_palette.dart';
 import '../../domain/entities/user_honor.dart';
 import '../providers/honors_providers.dart';
+import '../utils/honor_work_navigation.dart';
 import '../widgets/honor_card.dart';
 import '../widgets/honor_category_chip.dart';
+import 'package:sacdia_app/core/theme/app_theme.dart';
 
 // ── HonorCard with progress ───────────────────────────────────────────────────
 
@@ -58,7 +64,7 @@ class _HonorCardWithProgress extends ConsumerWidget {
       completedCount: stats.total > 0 ? stats.completed : null,
       totalRequirements: stats.total > 0 ? stats.total : null,
       onTap: () => context.push(
-        RouteNames.honorDetailPath(honor.id.toString()),
+        honorWorkDestinationPath(userHonor!, honorName: honor.name),
         extra: honor,
       ),
     );
@@ -112,20 +118,40 @@ class _HonorsCatalogViewState extends ConsumerState<HonorsCatalogView> {
             },
           ),
 
-          // ── Category chips ───────────────────────────────────────
-          // Only rebuilds when categories are fetched or the selected
-          // category changes, NOT on search query changes.
+          // ── Category filters ─────────────────────────────────────
+          // Club type visibility is forced by the active section; the UI only
+          // keeps category chips for catalogs that actually use categories.
           Consumer(
             builder: (context, ref, child) {
-              final categoriesAsync = ref.watch(honorCategoriesProvider);
+              final activeClubTypeAsync =
+                  ref.watch(activeHonorCatalogClubTypeIdProvider);
+              final activeClubTypeId = activeClubTypeAsync.value;
               final selectedCategory = ref.watch(selectedCategoryProvider);
+
+              if (activeClubTypeAsync is AsyncLoading) {
+                return const SizedBox(height: 8);
+              }
+
+              if (isAdventurerHonorClubType(activeClubTypeId)) {
+                return const SizedBox.shrink();
+              }
+
+              final categoriesAsync = ref.watch(honorCategoriesProvider);
               return categoriesAsync.when(
-                data: (categories) => _buildCategoryChips(
-                  categories,
-                  selectedCategory,
+                data: (categories) => _buildCategoryFilter(
+                  context,
+                  categories: categories,
+                  selectedCategory: selectedCategory,
                 ),
-                loading: () => const SizedBox(height: 52),
-                error: (_, __) => const SizedBox(height: 52),
+                loading: () => _buildCategoryFilter(
+                  context,
+                  selectedCategory: selectedCategory,
+                  isCategoryLoading: true,
+                ),
+                error: (_, __) => _buildCategoryFilter(
+                  context,
+                  selectedCategory: selectedCategory,
+                ),
               );
             },
           ),
@@ -136,8 +162,20 @@ class _HonorsCatalogViewState extends ConsumerState<HonorsCatalogView> {
             child: Consumer(
               builder: (context, ref, child) {
                 final honorsWithStatus = ref.watch(honorsWithStatusProvider);
+                final query = ref.watch(searchQueryProvider).trim();
+                final hasCategory = ref.watch(selectedCategoryProvider) !=
+                        null &&
+                    !isAdventurerHonorClubType(
+                        ref.watch(activeHonorCatalogClubTypeIdProvider).value);
+                // Same threshold as the filter: one letter does not search.
+                final emptyMessage = foldSearchText(query).length >= 2
+                    ? 'honors.catalog.no_results'
+                        .tr(namedArgs: {'query': query})
+                    : hasCategory
+                        ? 'honors.catalog.empty'.tr()
+                        : 'honors.catalog.empty_all'.tr();
                 return honorsWithStatus.when(
-                  data: (items) => _buildHonorsList(items),
+                  data: (items) => _buildHonorsList(items, emptyMessage),
                   loading: () => const Center(child: SacLoading()),
                   error: (error, _) => _buildErrorState(context),
                 );
@@ -145,6 +183,55 @@ class _HonorsCatalogViewState extends ConsumerState<HonorsCatalogView> {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildCategoryFilter(
+    BuildContext context, {
+    List<dynamic>? categories,
+    int? selectedCategory,
+    bool isCategoryLoading = false,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
+      child: Container(
+        decoration: BoxDecoration(
+          color: context.sac.surface,
+          borderRadius: BorderRadius.circular(AppTheme.radiusLG),
+          border: Border.all(color: context.sac.borderLight),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.03),
+              blurRadius: 14,
+              offset: const Offset(0, 6),
+            ),
+          ],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 10, 14, 0),
+              child: Text(
+                'honors.catalog.category_filter_label'.tr(),
+                style: TextStyle(
+                  fontSize: SacFontSize.labelSmall,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 0.2,
+                  color: context.sac.textTertiary,
+                ),
+              ),
+            ),
+            if (isCategoryLoading)
+              const SizedBox(height: 52)
+            else
+              _buildCategoryChips(
+                categories ?? const [],
+                selectedCategory,
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -190,9 +277,9 @@ class _HonorsCatalogViewState extends ConsumerState<HonorsCatalogView> {
                     child: Text(
                       'honors.catalog.title'.tr(),
                       style: TextStyle(
-                          fontSize: 20,
+                          fontSize: SacFontSize.headlineMedium,
                           fontWeight: FontWeight.w700,
-                          color: AppColors.error),
+                          color: context.sac.text),
                     ),
                   ),
                   // Completed/total badge pill
@@ -203,26 +290,27 @@ class _HonorsCatalogViewState extends ConsumerState<HonorsCatalogView> {
                         vertical: 4,
                       ),
                       decoration: BoxDecoration(
-                        color: Colors.white.withAlpha(20),
-                        borderRadius: BorderRadius.circular(12),
+                        color: context.sac.surfaceVariant,
+                        borderRadius: BorderRadius.circular(AppTheme.radiusSM),
+                        border: Border.all(color: context.sac.borderLight),
                       ),
                       child: RichText(
                         text: TextSpan(
                           children: [
                             TextSpan(
                               text: '$completed',
-                              style: const TextStyle(
-                                fontSize: 14,
+                              style: TextStyle(
+                                fontSize: SacFontSize.titleSmall,
                                 fontWeight: FontWeight.w700,
-                                color: Colors.white,
+                                color: context.sac.text,
                               ),
                             ),
                             TextSpan(
                               text: '/$total',
                               style: TextStyle(
-                                fontSize: 14,
+                                fontSize: SacFontSize.titleSmall,
                                 fontWeight: FontWeight.w500,
-                                color: Colors.white.withAlpha(180),
+                                color: context.sac.textSecondary,
                               ),
                             ),
                           ],
@@ -237,29 +325,35 @@ class _HonorsCatalogViewState extends ConsumerState<HonorsCatalogView> {
               TextField(
                 controller: _searchController,
                 onChanged: _onSearchChanged,
-                style: const TextStyle(color: Colors.white, fontSize: 14),
+                style: TextStyle(
+                    color: context.sac.text, fontSize: SacFontSize.titleSmall),
                 decoration: InputDecoration(
                   hintText: 'honors.catalog.search_hint'.tr(),
                   hintStyle: TextStyle(
-                    color: Colors.white.withValues(alpha: 0.78),
-                    fontSize: 14,
+                    color: context.sac.textTertiary,
+                    fontSize: SacFontSize.titleSmall,
                   ),
-                  prefixIcon: HugeIcon(
+                  prefixIconConstraints: FixedInputIconSlot.constraints,
+                  prefixIcon: FixedInputIconSlot(
                     icon: HugeIcons.strokeRoundedSearch01,
-                    color: Colors.white.withValues(alpha: 0.85),
-                    size: 20,
+                    color: context.sac.textSecondary,
+                    iconSize: 20,
                   ),
                   suffixIcon: _searchController.text.isNotEmpty
-                      ? IconButton(
-                          icon: HugeIcon(
-                            icon: HugeIcons.strokeRoundedCancel01,
-                            color: Colors.white.withValues(alpha: 0.85),
-                            size: 18,
+                      ? SacPressable(
+                          listenOnly: true,
+                          child: IconButton(
+                            enableFeedback: false,
+                            icon: HugeIcon(
+                              icon: HugeIcons.strokeRoundedCancel01,
+                              color: context.sac.textSecondary,
+                              size: 18,
+                            ),
+                            onPressed: () {
+                              _searchController.clear();
+                              ref.read(searchQueryProvider.notifier).state = '';
+                            },
                           ),
-                          onPressed: () {
-                            _searchController.clear();
-                            ref.read(searchQueryProvider.notifier).state = '';
-                          },
                         )
                       : null,
                   contentPadding: const EdgeInsets.symmetric(
@@ -267,11 +361,11 @@ class _HonorsCatalogViewState extends ConsumerState<HonorsCatalogView> {
                     vertical: 10,
                   ),
                   border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(10),
+                    borderRadius: BorderRadius.circular(AppTheme.radiusXS),
                     borderSide: BorderSide.none,
                   ),
                   filled: true,
-                  fillColor: Colors.white.withAlpha(20),
+                  fillColor: context.sac.surfaceVariant,
                 ),
               ),
             ],
@@ -298,7 +392,7 @@ class _HonorsCatalogViewState extends ConsumerState<HonorsCatalogView> {
               child: HonorCategoryChip(
                 label: 'honors.catalog.all_category'.tr(),
                 isSelected: selectedCategory == null,
-                activeColor: AppColors.error,
+                activeColor: SacAccent.of(context).color,
                 onTap: () {
                   ref.read(selectedCategoryProvider.notifier).state = null;
                 },
@@ -316,6 +410,10 @@ class _HonorsCatalogViewState extends ConsumerState<HonorsCatalogView> {
                 categoryId: category.id,
                 categoryName: category.name,
               ),
+              activeBorderColor: getCategoryAccentColor(
+                categoryId: category.id,
+                categoryName: category.name,
+              ),
               onTap: () {
                 final current = ref.read(selectedCategoryProvider);
                 ref.read(selectedCategoryProvider.notifier).state =
@@ -330,6 +428,7 @@ class _HonorsCatalogViewState extends ConsumerState<HonorsCatalogView> {
 
   Widget _buildHonorsList(
     List<({Honor honor, UserHonor? userHonor})> items,
+    String emptyMessage,
   ) {
     if (items.isEmpty) {
       return Center(
@@ -342,11 +441,15 @@ class _HonorsCatalogViewState extends ConsumerState<HonorsCatalogView> {
               color: context.sac.textTertiary,
             ),
             const SizedBox(height: 12),
-            Text(
-              'honors.catalog.empty'.tr(),
-              style: TextStyle(
-                fontSize: 16,
-                color: context.sac.textSecondary,
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 24),
+              child: Text(
+                emptyMessage,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: SacFontSize.titleMedium,
+                  color: context.sac.textSecondary,
+                ),
               ),
             ),
           ],
@@ -355,7 +458,7 @@ class _HonorsCatalogViewState extends ConsumerState<HonorsCatalogView> {
     }
 
     return RefreshIndicator(
-      color: AppColors.primary,
+      color: SacAccent.of(context).color,
       onRefresh: () async {
         ref.invalidate(honorsGroupedByCategoryProvider);
         ref.invalidate(allHonorsProvider);
@@ -376,47 +479,14 @@ class _HonorsCatalogViewState extends ConsumerState<HonorsCatalogView> {
   }
 
   Widget _buildErrorState(BuildContext context) {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          HugeIcon(
-            icon: HugeIcons.strokeRoundedAlert02,
-            size: 56,
-            color: AppColors.error,
-          ),
-          const SizedBox(height: 16),
-          Text(
-            'honors.catalog.error_load'.tr(),
-            style: TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w600,
-              color: context.sac.text,
-            ),
-          ),
-          const SizedBox(height: 24),
-          FilledButton.icon(
-            onPressed: () {
-              ref.invalidate(honorsGroupedByCategoryProvider);
-              ref.invalidate(allHonorsProvider);
-              ref.invalidate(userHonorsProvider);
-            },
-            icon: const HugeIcon(
-              icon: HugeIcons.strokeRoundedRefresh,
-              size: 18,
-              color: Colors.white,
-            ),
-            label: Text('honors.catalog.retry'.tr()),
-            style: FilledButton.styleFrom(
-              backgroundColor: AppColors.primary,
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-            ),
-          ),
-        ],
-      ),
+    return SacErrorState(
+      title: 'honors.catalog.error_load'.tr(),
+      retryLabel: 'honors.catalog.retry'.tr(),
+      onRetry: () {
+        ref.invalidate(honorsGroupedByCategoryProvider);
+        ref.invalidate(allHonorsProvider);
+        ref.invalidate(userHonorsProvider);
+      },
     );
   }
 }

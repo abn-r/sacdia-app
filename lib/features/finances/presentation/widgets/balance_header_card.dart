@@ -1,26 +1,46 @@
 import 'package:easy_localization/easy_localization.dart';
+import 'package:sacdia_app/core/utils/money_format.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:sacdia_app/core/utils/icon_helper.dart';
 
+import '../../../../core/animations/motion_tokens.dart';
 import '../../../../core/theme/sac_colors.dart';
 import '../../domain/entities/finance_month.dart';
 import '../providers/finances_providers.dart';
+import 'package:sacdia_app/core/theme/app_theme.dart';
+
+/// Opacidad de las cifras (y del contenido) mientras muestran otro mes.
+const double kFinanceStaleOpacity = 0.5;
 
 /// Header de saldo sin contenedor — layout centrado directamente
 /// sobre el fondo de la pantalla.
 ///
-/// Muestra: etiqueta SALDO TOTAL → monto → navegación de mes →
-/// resumen de ingresos/egresos del período.
+/// Muestra: etiqueta SALDO ACUMULADO → monto → navegación de mes →
+/// resumen de ingresos/egresos del mes.
+///
+/// [totalBalance] es el saldo acumulado de toda la historia del club. Los
+/// ingresos y egresos son SOLO los del mes seleccionado: [periodIncome] y
+/// [periodExpense] vienen del resumen del servidor; si faltan se usan los del
+/// listado del mes.
+///
+/// Con [isStale] las cifras son de otro mes (o un fallo dejó las anteriores) y
+/// se atenúan; la etiqueta y la navegación de mes nunca se atenúan.
 class BalanceHeaderCard extends ConsumerWidget {
   final FinanceMonth? financeMonth;
   final double? totalBalance;
+  final double? periodIncome;
+  final double? periodExpense;
+  final bool isStale;
 
   const BalanceHeaderCard({
     super.key,
     required this.financeMonth,
     this.totalBalance,
+    this.periodIncome,
+    this.periodExpense,
+    this.isStale = false,
   });
 
   @override
@@ -31,21 +51,25 @@ class BalanceHeaderCard extends ConsumerWidget {
     final canGoNext = !selected.isCurrentMonth;
 
     final balance = totalBalance ?? financeMonth?.totalBalance ?? 0;
-    final income = financeMonth?.totalIncome ?? 0;
-    final expense = financeMonth?.totalExpense ?? 0;
+    final income = periodIncome ?? financeMonth?.totalIncome ?? 0;
+    final expense = periodExpense ?? financeMonth?.totalExpense ?? 0;
 
     final monthLabel = _monthLabel(selected.year, selected.month);
+    final dimDuration = SacMotion.reduceMotionOf(context)
+        ? SacMotion.reducedFade
+        : SacMotion.standard;
+    final figureOpacity = isStale ? kFinanceStaleOpacity : 1.0;
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(24, 24, 24, 20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          // 1 — "SALDO TOTAL" label
+          // 1 — "SALDO ACUMULADO" label
           Text(
             'finances.widgets.balance_total'.tr(),
             style: TextStyle(
-              fontSize: 11,
+              fontSize: SacFontSize.labelSmall,
               fontWeight: FontWeight.w600,
               letterSpacing: 1.5,
               color: c.textTertiary,
@@ -55,13 +79,18 @@ class BalanceHeaderCard extends ConsumerWidget {
           const SizedBox(height: 6),
 
           // 2 — Balance amount
-          Text(
-            _formatCurrency(balance),
-            style: TextStyle(
-              fontSize: 42,
-              fontWeight: FontWeight.w800,
-              letterSpacing: -1.0,
-              color: c.text,
+          AnimatedOpacity(
+            opacity: figureOpacity,
+            duration: dimDuration,
+            child: Text(
+              SacMoney.format(balance),
+              style: TextStyle(
+                fontSize: SacFontSize.metricSmall,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -1.0,
+                color: c.text,
+                fontFeatures: SacMoney.tabularFigures,
+              ),
             ),
           ),
 
@@ -74,6 +103,7 @@ class BalanceHeaderCard extends ConsumerWidget {
               _NavChevron(
                 icon: HugeIcons.strokeRoundedArrowLeft01,
                 enabled: true,
+                semanticLabel: 'finances.widgets.prev_month'.tr(),
                 onTap: () =>
                     ref.read(selectedMonthProvider.notifier).goToPrevious(),
               ),
@@ -81,7 +111,7 @@ class BalanceHeaderCard extends ConsumerWidget {
               Text(
                 monthLabel,
                 style: TextStyle(
-                  fontSize: 15,
+                  fontSize: SacFontSize.titleMedium,
                   fontWeight: FontWeight.w700,
                   letterSpacing: 0.2,
                   color: c.text,
@@ -91,6 +121,7 @@ class BalanceHeaderCard extends ConsumerWidget {
               _NavChevron(
                 icon: HugeIcons.strokeRoundedArrowRight01,
                 enabled: canGoNext,
+                semanticLabel: 'finances.widgets.next_month'.tr(),
                 onTap: canGoNext
                     ? () => ref.read(selectedMonthProvider.notifier).goToNext()
                     : null,
@@ -101,27 +132,23 @@ class BalanceHeaderCard extends ConsumerWidget {
           const SizedBox(height: 14),
 
           // 4 — Activity summary
-          _ActivitySummary(
-            income: income,
-            expense: expense,
-            isDark: isDark,
-            textColor: c.textSecondary,
+          AnimatedOpacity(
+            opacity: figureOpacity,
+            duration: dimDuration,
+            child: _ActivitySummary(
+              income: income,
+              expense: expense,
+              isDark: isDark,
+              textColor: c.textSecondary,
+            ),
           ),
         ],
       ),
     );
   }
 
-  String _formatCurrency(double value) {
-    return NumberFormat.currency(
-      locale: 'en_US',
-      symbol: '\$',
-      decimalDigits: 2,
-    ).format(value);
-  }
-
   String _monthLabel(int year, int month) {
-    final label = DateFormat('MMMM yyyy', 'es').format(DateTime(year, month));
+    final label = DateFormat('MMMM yyyy').format(DateTime(year, month));
     return label[0].toUpperCase() + label.substring(1);
   }
 }
@@ -131,11 +158,13 @@ class BalanceHeaderCard extends ConsumerWidget {
 class _NavChevron extends StatelessWidget {
   final HugeIconData icon;
   final bool enabled;
+  final String semanticLabel;
   final VoidCallback? onTap;
 
   const _NavChevron({
     required this.icon,
     required this.enabled,
+    required this.semanticLabel,
     this.onTap,
   });
 
@@ -143,20 +172,34 @@ class _NavChevron extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.sac;
 
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: 32,
-        height: 32,
-        decoration: BoxDecoration(
-          color: enabled ? c.surfaceVariant : c.borderLight,
-          shape: BoxShape.circle,
-        ),
-        child: Center(
-          child: HugeIcon(
-            icon: icon,
-            size: 16,
-            color: enabled ? c.text : c.textTertiary,
+    return Semantics(
+      button: true,
+      enabled: enabled,
+      label: semanticLabel,
+      excludeSemantics: true,
+      onTap: enabled ? onTap : null,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: SizedBox(
+          width: 44,
+          height: 44,
+          child: Center(
+            child: Container(
+              width: 32,
+              height: 32,
+              decoration: BoxDecoration(
+                color: enabled ? c.surfaceVariant : c.borderLight,
+                shape: BoxShape.circle,
+              ),
+              child: Center(
+                child: HugeIcon(
+                  icon: icon,
+                  size: 16,
+                  color: enabled ? c.text : c.textTertiary,
+                ),
+              ),
+            ),
           ),
         ),
       ),
@@ -181,20 +224,13 @@ class _ActivitySummary extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final incomeGreen =
-        isDark ? const Color(0xFF4FBF9F) : const Color(0xFF2D8A70);
-    const expenseRed = Color(0xFFDC2626);
+    final incomeGreen = context.sac.onSuccessContainer;
+    final expenseRed = context.sac.onErrorContainer;
 
     final base = TextStyle(
-      fontSize: 13,
+      fontSize: SacFontSize.bodyMedium,
       fontWeight: FontWeight.w400,
       color: textColor,
-    );
-
-    final formatter = NumberFormat.currency(
-      locale: 'en_US',
-      symbol: '\$',
-      decimalDigits: 2,
     );
 
     return RichText(
@@ -204,20 +240,22 @@ class _ActivitySummary extends StatelessWidget {
           TextSpan(
               text: 'finances.widgets.month_summary_prefix'.tr(), style: base),
           TextSpan(
-            text: formatter.format(income),
+            text: SacMoney.format(income),
             style: base.copyWith(
               color: incomeGreen,
               fontWeight: FontWeight.w700,
+              fontFeatures: SacMoney.tabularFigures,
             ),
           ),
           TextSpan(
               text: 'finances.widgets.month_summary_connector'.tr(),
               style: base),
           TextSpan(
-            text: formatter.format(expense),
+            text: SacMoney.format(expense),
             style: base.copyWith(
               color: expenseRed,
               fontWeight: FontWeight.w700,
+              fontFeatures: SacMoney.tabularFigures,
             ),
           ),
           TextSpan(

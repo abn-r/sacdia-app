@@ -3,6 +3,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:http_parser/http_parser.dart';
 
 import '../../../../core/constants/api_endpoints.dart';
+import '../../../../core/errors/business_error.dart';
 import '../../../../core/errors/exceptions.dart';
 import '../../../../core/utils/app_logger.dart';
 import '../models/completion_status_model.dart';
@@ -16,6 +17,7 @@ abstract class PostRegistrationRemoteDataSource {
   Future<bool> getPhotoStatus(
       {required String userId, CancelToken? cancelToken});
   Future<void> completeStep1(String userId);
+  Future<void> cancelPendingMembershipRequest({required String userId});
 }
 
 /// Implementación de la fuente de datos remota de post-registro
@@ -51,7 +53,7 @@ class PostRegistrationRemoteDataSourceImpl
     } catch (e) {
       if (e is DioException) {
         if (e.type == DioExceptionType.cancel) rethrow;
-        throw ServerException(message: e.message ?? tr('common.error_network'));
+        throw businessErrorFrom(e);
       }
       if (e is AppException) rethrow;
       throw ServerException(message: e.toString());
@@ -97,7 +99,7 @@ class PostRegistrationRemoteDataSourceImpl
     } catch (e) {
       AppLogger.e('Error al subir foto de perfil', tag: _tag, error: e);
       if (e is DioException) {
-        throw ServerException(message: e.message ?? tr('common.error_network'));
+        throw businessErrorFrom(e);
       }
       if (e is AppException) rethrow;
       throw ServerException(message: e.toString());
@@ -117,7 +119,7 @@ class PostRegistrationRemoteDataSourceImpl
       }
     } catch (e) {
       if (e is DioException) {
-        throw ServerException(message: e.message ?? tr('common.error_network'));
+        throw businessErrorFrom(e);
       }
       if (e is AppException) rethrow;
       throw ServerException(message: e.toString());
@@ -143,7 +145,7 @@ class PostRegistrationRemoteDataSourceImpl
     } catch (e) {
       if (e is DioException) {
         if (e.type == DioExceptionType.cancel) rethrow;
-        throw ServerException(message: e.message ?? tr('common.error_network'));
+        throw businessErrorFrom(e);
       }
       if (e is AppException) rethrow;
       throw ServerException(message: e.toString());
@@ -164,7 +166,29 @@ class PostRegistrationRemoteDataSourceImpl
     } catch (e) {
       AppLogger.e('Error en completeStep1', tag: _tag, error: e);
       if (e is DioException) {
-        throw ServerException(message: e.message ?? tr('common.error_network'));
+        throw businessErrorFrom(e);
+      }
+      if (e is AppException) rethrow;
+      throw ServerException(message: e.toString());
+    }
+  }
+
+  @override
+  Future<void> cancelPendingMembershipRequest({required String userId}) async {
+    try {
+      final response = await _dio.post(
+        '$_baseUrl${ApiEndpoints.users}/$userId/post-registration/membership-request/cancel',
+      );
+
+      if (response.statusCode != 200 && response.statusCode != 201) {
+        throw ServerException(
+          message: tr('post_registration.errors.cancel_membership_request'),
+        );
+      }
+    } catch (e) {
+      AppLogger.e('Error al cancelar solicitud pendiente', tag: _tag, error: e);
+      if (e is DioException) {
+        throw businessErrorFrom(e);
       }
       if (e is AppException) rethrow;
       throw ServerException(message: e.toString());

@@ -1,10 +1,11 @@
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:sacdia_app/core/widgets/sac_profile_image.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:sacdia_app/core/utils/responsive.dart';
 
-import '../../../../core/theme/app_colors.dart';
+import 'package:sacdia_app/core/theme/sac_accent.dart';
 import '../../../../core/theme/sac_colors.dart';
+import 'package:sacdia_app/core/theme/app_theme.dart';
 
 /// Placeholder de iniciales cuando la foto 404 o no existe.
 class _AvatarInitials extends StatelessWidget {
@@ -45,14 +46,16 @@ class _AvatarInitials extends StatelessWidget {
 /// - Nombre en negro, email en gris secundario
 class ProfileHeader extends StatelessWidget {
   final String name;
-  final String email;
+
+  /// Nulo en perfiles de dependientes (sin cuenta, sin correo).
+  final String? email;
   final String? avatar;
   final VoidCallback? onEditPhoto;
 
   const ProfileHeader({
     super.key,
     required this.name,
-    required this.email,
+    this.email,
     this.avatar,
     this.onEditPhoto,
   });
@@ -78,7 +81,7 @@ class ProfileHeader extends StatelessWidget {
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   border: Border.all(
-                    color: AppColors.primary,
+                    color: SacAccent.of(context).color,
                     width: 2.5,
                   ),
                 ),
@@ -87,7 +90,7 @@ class ProfileHeader extends StatelessWidget {
                     width: avatarRadius * 2,
                     height: avatarRadius * 2,
                     child: avatar != null
-                        ? CachedNetworkImage(
+                        ? SacProfileImage(
                             imageUrl: avatar!,
                             fit: BoxFit.cover,
                             memCacheWidth: 176,
@@ -158,20 +161,22 @@ class ProfileHeader extends StatelessWidget {
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
           ),
-          const SizedBox(height: 4),
+          if (email != null && email!.isNotEmpty) ...[
+            const SizedBox(height: 4),
 
-          // ── Email ──────────────────────────────────────────────
-          Text(
-            email,
-            style: TextStyle(
-              fontSize: 14,
-              color: c.textSecondary,
-              fontWeight: FontWeight.w400,
+            // ── Email ──────────────────────────────────────────────
+            Text(
+              email!,
+              style: TextStyle(
+                fontSize: SacFontSize.titleSmall,
+                color: c.textSecondary,
+                fontWeight: FontWeight.w400,
+              ),
+              textAlign: TextAlign.center,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
             ),
-            textAlign: TextAlign.center,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
+          ],
         ],
       ),
     );

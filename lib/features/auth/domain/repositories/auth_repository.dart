@@ -1,6 +1,9 @@
 import 'package:dartz/dartz.dart';
+import '../../../../core/auth/social_credential.dart';
 import '../../../../core/errors/failures.dart';
+import '../entities/delete_account_reauth.dart';
 import '../entities/user_entity.dart';
+import '../entities/mfa.dart';
 
 /// Interfaz del repositorio de autenticación para la capa de dominio
 abstract class AuthRepository {
@@ -10,9 +13,9 @@ abstract class AuthRepository {
   /// Obtiene el usuario actual o null si no hay sesión
   Future<Either<Failure, UserEntity?>> getCurrentUser();
 
-  /// Inicia sesión con email y contraseña
-  Future<Either<Failure, UserEntity>> signInWithEmailAndPassword({
-    required String email,
+  /// Inicia sesión con correo o usuario (handle) y contraseña.
+  Future<Either<Failure, UserEntity>> signInWithIdentifier({
+    required String identifier,
     required String password,
   });
 
@@ -23,6 +26,9 @@ abstract class AuthRepository {
     required String name,
     required String paternalSurname,
     required String maternalSurname,
+    required String acceptedTermsVersion,
+    required String acceptedPrivacyVersion,
+    String? birthday,
   });
 
   /// Cierra la sesión del usuario actual
@@ -31,14 +37,17 @@ abstract class AuthRepository {
   /// Solicita un correo de recuperación de contraseña
   Future<Either<Failure, void>> resetPassword(String email);
 
-  /// Actualiza la contraseña del usuario
-  Future<Either<Failure, UserEntity>> updatePassword(
+  /// Actualiza la contraseña del usuario. El servidor revoca todas las sesiones
+  /// al aceptarla: no hay usuario que devolver.
+  Future<Either<Failure, void>> updatePassword(
       String currentPassword, String newPassword);
 
-  /// Inicia sesión con Google OAuth
+  /// Inicia sesión con Google (SDK nativo). Devuelve [SocialSignInCancelledFailure]
+  /// si el usuario cancela.
   Future<Either<Failure, UserEntity>> signInWithGoogle();
 
-  /// Inicia sesión con Apple OAuth
+  /// Inicia sesión con Apple (SDK nativo). Devuelve [SocialSignInCancelledFailure]
+  /// si el usuario cancela.
   Future<Either<Failure, UserEntity>> signInWithApple();
 
   /// Obtiene el estado de completitud del post-registro
@@ -50,19 +59,17 @@ abstract class AuthRepository {
   /// Cambia el contexto activo de autorización del usuario.
   Future<Either<Failure, void>> switchContext(String assignmentId);
 
-  /// Procesa el callback OAuth: envía el session_token opaco de Better Auth
-  /// al backend (`POST /auth/oauth/callback`) y recibe el JWT HS256 de SACDIA.
-  ///
-  /// Llamar desde [AuthNotifier.processOAuthDeepLink] al interceptar el deep link
-  /// `io.sacdia.app://auth/callback?session_token=...&provider=...`.
-  Future<Either<Failure, UserEntity>> handleOAuthCallback({
-    required String sessionToken,
-    required String provider,
-  });
+  /// Envía el código de verificación en dos pasos. `Right(verified)` deja la
+  /// sesión completa; `Right(invalidCode)` si el código no es válido.
+  Future<Either<Failure, MfaVerifyResult>> verifyMfa(String code);
 
   /// Elimina permanentemente la cuenta del usuario autenticado.
   ///
-  /// Requiere la contraseña actual para verificación server-side.
+  /// Requiere reautenticación server-side: la contraseña actual o un idToken
+  /// fresco del proveedor social ([DeleteAccountReauth]).
   /// El backend aplica cascada: revoca sesiones, borra PII, archiva audit log.
-  Future<Either<Failure, void>> deleteAccount(String password);
+  Future<Either<Failure, void>> deleteAccount(DeleteAccountReauth reauth);
+
+  /// Proveedores sociales vinculados a la cuenta del usuario autenticado.
+  Future<Either<Failure, List<SocialProvider>>> getConnectedProviders();
 }

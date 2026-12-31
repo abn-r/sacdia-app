@@ -1,10 +1,13 @@
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:sacdia_app/core/widgets/sac_pressable.dart';
+import 'package:sacdia_app/core/widgets/sac_profile_image.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:sacdia_app/core/theme/app_colors.dart';
+import 'package:sacdia_app/core/widgets/sac_tone.dart';
 import 'package:sacdia_app/core/theme/sac_colors.dart';
 import 'package:sacdia_app/core/utils/responsive.dart';
+import 'package:sacdia_app/core/theme/app_theme.dart';
 
 /// Encabezado de bienvenida del dashboard - Estilo "Scout Vibrante"
 ///
@@ -19,23 +22,31 @@ class WelcomeHeader extends StatelessWidget {
   /// Si es null, el icono de campana no se muestra.
   final VoidCallback? onNotificationsTap;
 
+  /// Conteo de notificaciones no leídas mostrado sobre la campana.
+  final int unreadNotificationsCount;
+
   /// Callback opcional para abrir el sheet «Más» desde la barra de acciones.
   /// Si es null, el botón Más no se muestra.
   final VoidCallback? onMoreTap;
+
+  /// Línea opcional bajo el nombre (p. ej. el selector de club del inicio).
+  final Widget? subtitle;
 
   const WelcomeHeader({
     super.key,
     required this.userName,
     this.userAvatar,
     this.onNotificationsTap,
+    this.unreadNotificationsCount = 0,
     this.onMoreTap,
+    this.subtitle,
   });
 
   String _getGreeting() {
     final hour = DateTime.now().hour;
-    if (hour < 12) return '¡Buenos días';
-    if (hour < 18) return '¡Buenas tardes';
-    return '¡Buenas noches';
+    if (hour < 12) return 'dashboard.greeting.morning'.tr();
+    if (hour < 18) return 'dashboard.greeting.afternoon'.tr();
+    return 'dashboard.greeting.evening'.tr();
   }
 
   @override
@@ -46,7 +57,7 @@ class WelcomeHeader extends StatelessWidget {
     final hPad = Responsive.horizontalPadding(context);
 
     return Padding(
-      padding: EdgeInsets.fromLTRB(hPad, 16, hPad, 8),
+      padding: EdgeInsets.fromLTRB(hPad, 16, hPad, 0),
       child: Row(
         children: [
           // Greeting and name
@@ -55,14 +66,14 @@ class WelcomeHeader extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '$greeting,',
+                  greeting,
                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                         color: context.sac.textSecondary,
                       ),
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  '$firstName!',
+                  'dashboard.greeting_name'.tr(namedArgs: {'name': firstName}),
                   style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                         fontWeight: FontWeight.w700,
                         color: context.sac.text,
@@ -70,6 +81,7 @@ class WelcomeHeader extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
+                if (subtitle != null) subtitle!,
               ],
             ),
           ),
@@ -79,28 +91,68 @@ class WelcomeHeader extends StatelessWidget {
             Semantics(
               button: true,
               label: 'nav.more'.tr(),
-              child: IconButton(
-                onPressed: onMoreTap,
-                icon: HugeIcon(
-                  icon: HugeIcons.strokeRoundedMoreHorizontal,
-                  size: 24,
-                  color: AppColors.lightText,
+              child: SacPressable(
+                listenOnly: true,
+                child: IconButton(
+                  enableFeedback: false,
+                  onPressed: onMoreTap,
+                  icon: HugeIcon(
+                    icon: HugeIcons.strokeRoundedMoreHorizontal,
+                    size: 24,
+                    color: context.sac.text,
+                  ),
+                  tooltip: 'nav.more'.tr(),
                 ),
-                tooltip: 'nav.more'.tr(),
               ),
             ),
           ],
 
           // Botón de notificaciones
           if (onNotificationsTap != null) ...[
-            IconButton(
-              onPressed: onNotificationsTap,
-              icon: HugeIcon(
-                icon: HugeIcons.strokeRoundedNotification01,
-                size: 24,
-                color: context.sac.text,
-              ),
-              tooltip: tr('dashboard.notifications_tooltip'),
+            Stack(
+              clipBehavior: Clip.none,
+              children: [
+                SacPressable(
+                  listenOnly: true,
+                  child: IconButton(
+                    enableFeedback: false,
+                    onPressed: onNotificationsTap,
+                    icon: HugeIcon(
+                      icon: HugeIcons.strokeRoundedNotification01,
+                      size: 24,
+                      color: context.sac.text,
+                    ),
+                    tooltip: tr('dashboard.notifications_tooltip'),
+                  ),
+                ),
+                if (unreadNotificationsCount > 0)
+                  Positioned(
+                    top: 4,
+                    right: 4,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 4,
+                        vertical: 1,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.error,
+                        borderRadius: BorderRadius.circular(AppTheme.radiusXS),
+                      ),
+                      constraints: const BoxConstraints(minWidth: 16),
+                      child: Text(
+                        unreadNotificationsCount > 99
+                            ? '99+'
+                            : '$unreadNotificationsCount',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: SacFontSize.micro,
+                          fontWeight: FontWeight.w700,
+                        ),
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+                  ),
+              ],
             ),
           ],
 
@@ -112,7 +164,7 @@ class WelcomeHeader extends StatelessWidget {
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 border: Border.all(
-                  color: AppColors.primaryLight,
+                  color: SacTonePalette.of(context, SacTone.accent).container,
                   width: 2,
                 ),
               ),
@@ -123,7 +175,7 @@ class WelcomeHeader extends StatelessWidget {
               child: RepaintBoundary(
                 child: ClipOval(
                   child: userAvatar != null && userAvatar!.isNotEmpty
-                      ? CachedNetworkImage(
+                      ? SacProfileImage(
                           imageUrl: userAvatar!,
                           fit: BoxFit.cover,
                           memCacheWidth: 132,
@@ -152,15 +204,18 @@ class _AvatarFallback extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // The accent tone is theme-aware: the pastel in light, a tint over the
+    // dark surface in dark (the pastel glares there).
+    final tone = SacTonePalette.of(context, SacTone.accent);
     return Container(
-      color: AppColors.primaryLight,
+      color: tone.container,
       alignment: Alignment.center,
       child: Text(
         initial.isNotEmpty ? initial[0].toUpperCase() : 'U',
-        style: const TextStyle(
-          fontSize: 18,
+        style: TextStyle(
+          fontSize: SacFontSize.headlineSmall,
           fontWeight: FontWeight.w700,
-          color: AppColors.primary,
+          color: tone.onContainer,
         ),
       ),
     );

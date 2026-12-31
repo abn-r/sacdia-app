@@ -19,6 +19,9 @@ class SignUp implements UseCase<UserEntity, SignUpParams> {
       name: params.name,
       paternalSurname: params.paternalSurname,
       maternalSurname: params.maternalSurname,
+      acceptedTermsVersion: params.acceptedTermsVersion,
+      acceptedPrivacyVersion: params.acceptedPrivacyVersion,
+      birthday: params.birthday,
     );
   }
 }
@@ -31,15 +34,35 @@ class SignUpParams extends Equatable {
   final String paternalSurname;
   final String maternalSurname;
 
+  /// Versiones vigentes de los documentos legales que el usuario aceptó
+  /// (las que devolvió `GET /legal/current` al abrir el registro).
+  final String acceptedTermsVersion;
+  final String acceptedPrivacyVersion;
+
+  /// Fecha de nacimiento `YYYY-MM-DD`. El backend la usa solo para el filtro de
+  /// edad mínima (`AUTH_REGISTRATION_AGE_BELOW_MINIMUM`); no se guarda.
+  final String? birthday;
+
   const SignUpParams({
     required this.email,
     required this.password,
     required this.name,
     required this.paternalSurname,
     required this.maternalSurname,
+    required this.acceptedTermsVersion,
+    required this.acceptedPrivacyVersion,
+    this.birthday,
   });
 
   @override
-  List<Object> get props =>
-      [email, password, name, paternalSurname, maternalSurname];
+  List<Object?> get props => [
+        email,
+        password,
+        name,
+        paternalSurname,
+        maternalSurname,
+        acceptedTermsVersion,
+        acceptedPrivacyVersion,
+        birthday,
+      ];
 }

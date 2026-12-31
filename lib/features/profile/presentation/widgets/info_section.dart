@@ -1,8 +1,11 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:sacdia_app/core/widgets/sac_pressable.dart';
 import 'package:hugeicons/hugeicons.dart';
 
 import '../../../../core/theme/sac_colors.dart';
+import 'package:sacdia_app/core/utils/icon_helper.dart';
+import 'package:sacdia_app/core/theme/app_theme.dart';
 
 /// Sección de información estilo iOS grouped list.
 /// Sin Card — agrupación de filas con Divider fino, header en uppercase.
@@ -27,7 +30,7 @@ class InfoSection extends StatelessWidget {
           child: Text(
             title.toUpperCase(),
             style: TextStyle(
-              fontSize: 11,
+              fontSize: SacFontSize.labelSmall,
               fontWeight: FontWeight.w600,
               color: context.sac.textTertiary,
               letterSpacing: 0.8,
@@ -38,7 +41,7 @@ class InfoSection extends StatelessWidget {
         Container(
           decoration: BoxDecoration(
             color: context.sac.surface,
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(AppTheme.radiusMD),
             border: Border.all(
               color: context.sac.border,
               width: 1,
@@ -71,7 +74,7 @@ class InfoSection extends StatelessWidget {
 
 /// Modelo para un elemento de información
 class InfoItem {
-  final dynamic icon;
+  final HugeIconData icon;
   final String label;
   final String? value;
   final VoidCallback? onTap;
@@ -97,11 +100,11 @@ class _InfoItemWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
+    return SacInkWell(
       onTap: item.onTap,
       borderRadius: BorderRadius.vertical(
-        top: isFirst ? const Radius.circular(14) : Radius.zero,
-        bottom: isLast ? const Radius.circular(14) : Radius.zero,
+        top: isFirst ? const Radius.circular(AppTheme.radiusMD) : Radius.zero,
+        bottom: isLast ? const Radius.circular(AppTheme.radiusMD) : Radius.zero,
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
@@ -109,23 +112,18 @@ class _InfoItemWidget extends StatelessWidget {
           children: [
             // ícono en contenedor neutro — estilo iOS SF Symbol container
             Container(
+              alignment: Alignment.center,
               width: 32,
               height: 32,
               decoration: BoxDecoration(
                 color: context.sac.surfaceVariant,
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(AppTheme.radiusXS),
               ),
-              child: item.icon is IconData
-                  ? Icon(
-                      item.icon as IconData,
-                      color: context.sac.textSecondary,
-                      size: 17,
-                    )
-                  : HugeIcon(
-                      icon: item.icon,
-                      color: context.sac.textSecondary,
-                      size: 17,
-                    ),
+              child: HugeIcon(
+                icon: item.icon,
+                color: context.sac.textSecondary,
+                size: 17,
+              ),
             ),
             const SizedBox(width: 12),
             // Label + Valor
@@ -136,7 +134,7 @@ class _InfoItemWidget extends StatelessWidget {
                   Text(
                     item.label,
                     style: TextStyle(
-                      fontSize: 11,
+                      fontSize: SacFontSize.labelSmall,
                       fontWeight: FontWeight.w500,
                       color: context.sac.textTertiary,
                     ),
@@ -146,12 +144,12 @@ class _InfoItemWidget extends StatelessWidget {
                     item.value ?? 'profile.info_section.not_specified'.tr(),
                     style: item.value != null
                         ? TextStyle(
-                            fontSize: 14,
+                            fontSize: SacFontSize.titleSmall,
                             fontWeight: FontWeight.w500,
                             color: context.sac.text,
                           )
                         : TextStyle(
-                            fontSize: 14,
+                            fontSize: SacFontSize.titleSmall,
                             fontWeight: FontWeight.w400,
                             color: context.sac.textTertiary,
                             fontStyle: FontStyle.italic,
@@ -163,8 +161,8 @@ class _InfoItemWidget extends StatelessWidget {
               ),
             ),
             if (item.onTap != null)
-              Icon(
-                Icons.chevron_right,
+              HugeIcon(
+                icon: HugeIcons.strokeRoundedArrowRight01,
                 color: context.sac.textTertiary,
                 size: 18,
               ),

@@ -1,14 +1,20 @@
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:easy_localization/easy_localization.dart';
+import 'package:sacdia_app/core/widgets/sac_empty_state.dart';
 import 'package:flutter/material.dart';
+import 'package:hugeicons/hugeicons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:sacdia_app/core/theme/app_colors.dart';
+import 'package:sacdia_app/core/theme/sac_colors.dart';
 import 'package:sacdia_app/core/widgets/sac_loading.dart';
+import 'package:sacdia_app/core/widgets/sac_back_button.dart';
+import 'package:sacdia_app/core/widgets/sac_button.dart';
 
 import '../../domain/entities/honor.dart';
 import '../../domain/entities/user_honor.dart';
 import '../providers/honors_providers.dart';
+import '../widgets/honor_badge_image.dart';
+import 'package:sacdia_app/core/theme/app_theme.dart';
 
 // ── Label helpers ─────────────────────────────────────────────────────────────
 
@@ -51,9 +57,9 @@ class HonorCompletionView extends ConsumerWidget {
 
     // Show loading while userHonorsProvider is still fetching
     if (userHonorsAsync.isLoading) {
-      return const Scaffold(
-        backgroundColor: Colors.white,
-        body: Center(child: SacLoading()),
+      return Scaffold(
+        backgroundColor: context.sac.surface,
+        body: const Center(child: SacLoading()),
       );
     }
 
@@ -94,40 +100,22 @@ class _ErrorScaffold extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.sac;
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: c.surface,
       appBar: AppBar(
+        automaticallyImplyLeading: false,
+        leading: sacAutoBackButton(context),
         backgroundColor: AppColors.success,
-        foregroundColor: Colors.white,
+        foregroundColor: c.onSuccess,
         elevation: 0,
       ),
-      body: Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const Icon(
-              Icons.error_outline_rounded,
-              size: 48,
-              color: AppColors.success,
-            ),
-            const SizedBox(height: 16),
-            Text(
-              message,
-              style: const TextStyle(
-                fontSize: 15,
-                color: Color(0xFF64748B),
-              ),
-            ),
-            const SizedBox(height: 20),
-            TextButton(
-              onPressed: () => context.pop(),
-              child: Text(
-                'honors.completion.back'.tr(),
-                style: const TextStyle(color: AppColors.info, fontSize: 14),
-              ),
-            ),
-          ],
-        ),
+      body: SacEmptyState(
+        icon: HugeIcons.strokeRoundedAlert02,
+        title: message,
+        actionLabel: 'honors.completion.back'.tr(),
+        actionVariant: SacButtonVariant.outline,
+        onAction: () => context.pop(),
       ),
     );
   }
@@ -147,17 +135,20 @@ class _CompletionBody extends StatelessWidget {
     final completionDate = userHonor.validatedAt ?? userHonor.date;
     final enrollmentDate = userHonor.date;
     final duration = _durationLabel(enrollmentDate, completionDate);
+    final c = context.sac;
 
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: c.surface,
       body: CustomScrollView(
         slivers: [
           // ── Green header SliverAppBar ──────────────────────────
           SliverAppBar(
+            automaticallyImplyLeading: false,
+            leading: sacAutoBackButton(context),
             expandedHeight: 210,
             pinned: true,
             backgroundColor: AppColors.success,
-            foregroundColor: Colors.white,
+            foregroundColor: c.onSuccess,
             elevation: 0,
             flexibleSpace: FlexibleSpaceBar(
               background: Container(
@@ -168,15 +159,16 @@ class _CompletionBody extends StatelessWidget {
                     children: [
                       // 72px white circle with checkmark
                       Container(
+                        alignment: Alignment.center,
                         width: 72,
                         height: 72,
                         decoration: BoxDecoration(
-                          color: Colors.white.withAlpha(51),
+                          color: c.onSuccess.withAlpha(51),
                           shape: BoxShape.circle,
                         ),
-                        child: const Icon(
-                          Icons.check_rounded,
-                          color: Colors.white,
+                        child: HugeIcon(
+                          icon: HugeIcons.strokeRoundedTick02,
+                          color: c.onSuccess,
                           size: 40,
                         ),
                       ),
@@ -185,10 +177,10 @@ class _CompletionBody extends StatelessWidget {
                       // Title
                       Text(
                         'honors.completion.title'.tr(),
-                        style: const TextStyle(
-                          fontSize: 22,
+                        style: TextStyle(
+                          fontSize: SacFontSize.headlineLarge,
                           fontWeight: FontWeight.w800,
-                          color: Colors.white,
+                          color: c.onSuccess,
                           letterSpacing: -0.3,
                         ),
                       ),
@@ -196,10 +188,10 @@ class _CompletionBody extends StatelessWidget {
 
                       // Completion date subtitle
                       Text(
-                        '$honorName \u2022 ${DateFormat('d MMM yyyy', 'es').format(completionDate)}',
+                        '$honorName \u2022 ${DateFormat('d MMM yyyy').format(completionDate)}',
                         style: TextStyle(
-                          fontSize: 12,
-                          color: Colors.white.withAlpha(179),
+                          fontSize: SacFontSize.bodySmall,
+                          color: c.onSuccess.withAlpha(179),
                         ),
                       ),
                     ],
@@ -222,10 +214,10 @@ class _CompletionBody extends StatelessWidget {
                   // Honor name
                   Text(
                     honorName,
-                    style: const TextStyle(
-                      fontSize: 18,
+                    style: TextStyle(
+                      fontSize: SacFontSize.headlineSmall,
                       fontWeight: FontWeight.w800,
-                      color: AppColors.lightText,
+                      color: c.text,
                     ),
                     textAlign: TextAlign.center,
                   ),
@@ -244,57 +236,19 @@ class _CompletionBody extends StatelessWidget {
                   const SizedBox(height: 32),
 
                   // Primary CTA — "Ver más especialidades"
-                  SizedBox(
-                    width: double.infinity,
-                    child: FilledButton(
-                      onPressed: () {
-                        // Pop to catalog — go back until we leave the honor flow
-                        context.pop();
-                      },
-                      style: FilledButton.styleFrom(
-                        backgroundColor: AppColors.info,
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(vertical: 15),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        elevation: 0,
-                      ),
-                      child: Text(
-                        'honors.completion.see_more'.tr(),
-                        style: const TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
+                  SacButton.primary(
+                    text: 'honors.completion.see_more'.tr(),
+                    backgroundColor: AppColors.info,
+                    onPressed: () {
+                      context.pop();
+                    },
                   ),
                   const SizedBox(height: 10),
-
-                  // Secondary — "Volver"
-                  SizedBox(
-                    width: double.infinity,
-                    child: OutlinedButton(
-                      onPressed: () => context.pop(),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: const Color(0xFF64748B),
-                        side: const BorderSide(
-                          color: Color(0xFFE1E6E7),
-                          width: 1.5,
-                        ),
-                        padding: const EdgeInsets.symmetric(vertical: 15),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
-                      child: Text(
-                        'honors.completion.back'.tr(),
-                        style: const TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
+                  SacButton.outline(
+                    text: 'honors.completion.back'.tr(),
+                    textColor: c.textSecondary,
+                    borderColor: c.border,
+                    onPressed: () => context.pop(),
                   ),
                 ],
               ),
@@ -319,7 +273,7 @@ class _CompletionBody extends StatelessWidget {
 
 // ── Honor Badge ───────────────────────────────────────────────────────────────
 
-/// 88px yellow circle with the honor image or a trophy fallback.
+/// 88px yellow circle with the honor image or a medal fallback.
 class _HonorBadge extends StatelessWidget {
   final Honor? honor;
   final UserHonor userHonor;
@@ -334,32 +288,18 @@ class _HonorBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return HonorBadgeImage(
+      imageUrl: _imageUrl,
       width: 88,
       height: 88,
-      decoration: const BoxDecoration(
-        color: AppColors.accent,
-        shape: BoxShape.circle,
-      ),
-      child: _imageUrl != null
-          ? ClipOval(
-              child: CachedNetworkImage(
-                imageUrl: _imageUrl!,
-                fit: BoxFit.contain,
-                memCacheWidth: 264,
-                memCacheHeight: 264,
-                errorWidget: (_, __, ___) => const Icon(
-                  Icons.emoji_events_rounded,
-                  color: Colors.white,
-                  size: 42,
-                ),
-              ),
-            )
-          : const Icon(
-              Icons.emoji_events_rounded,
-              color: Colors.white,
-              size: 42,
-            ),
+      padding: const EdgeInsets.all(3),
+      // Height only: fixing both sides decodes the patch into a forced square
+      // and flattens any artwork that is not one.
+      memCacheHeight: 264,
+      fallbackColor: Colors.white,
+      fallbackBackgroundColor: AppColors.accent,
+      fallbackIconSize: 42,
+      fallbackBorderRadius: BorderRadius.circular(AppTheme.radiusLG),
     );
   }
 }
@@ -414,12 +354,12 @@ class _StatusPill extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
       decoration: BoxDecoration(
         color: color.withAlpha(25),
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(AppTheme.radiusXS),
       ),
       child: Text(
         label,
         style: TextStyle(
-          fontSize: 11,
+          fontSize: SacFontSize.labelSmall,
           fontWeight: FontWeight.w700,
           color: color,
         ),
@@ -443,11 +383,12 @@ class _StatsCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.sac;
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 12),
       decoration: BoxDecoration(
-        color: const Color(0xFFFAFBFB),
-        borderRadius: BorderRadius.circular(12),
+        color: c.surfaceVariant,
+        borderRadius: BorderRadius.circular(AppTheme.radiusSM),
       ),
       child: IntrinsicHeight(
         child: Row(
@@ -460,22 +401,22 @@ class _StatsCard extends StatelessWidget {
             ),
 
             // Divider
-            const VerticalDivider(
-              color: Color(0xFFE1E6E7),
+            VerticalDivider(
+              color: c.divider,
               thickness: 1,
               width: 1,
             ),
 
             // Enrollment date — sacRed
             _StatItem(
-              value: DateFormat('d MMM', 'es').format(enrollmentDate),
+              value: DateFormat('d MMM').format(enrollmentDate),
               label: 'honors.completion.stat_enrollment'.tr(),
               color: AppColors.error,
             ),
 
             // Divider
-            const VerticalDivider(
-              color: Color(0xFFE1E6E7),
+            VerticalDivider(
+              color: c.divider,
               thickness: 1,
               width: 1,
             ),
@@ -515,7 +456,7 @@ class _StatItem extends StatelessWidget {
           Text(
             value,
             style: TextStyle(
-              fontSize: 20,
+              fontSize: SacFontSize.headlineMedium,
               fontWeight: FontWeight.w800,
               color: color,
             ),
@@ -523,9 +464,9 @@ class _StatItem extends StatelessWidget {
           const SizedBox(height: 2),
           Text(
             label,
-            style: const TextStyle(
-              fontSize: 10,
-              color: Color(0xFF94A3B8),
+            style: TextStyle(
+              fontSize: SacFontSize.caption,
+              color: context.sac.textTertiary,
             ),
             textAlign: TextAlign.center,
           ),

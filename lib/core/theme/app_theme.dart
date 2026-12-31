@@ -1,37 +1,66 @@
 import 'package:flutter/material.dart';
 import 'package:sacdia_app/core/theme/app_colors.dart';
+import 'package:sacdia_app/core/theme/sac_accent.dart';
+import 'package:sacdia_app/core/theme/sac_font_size.dart';
+
+export 'package:sacdia_app/core/theme/sac_font_size.dart';
 
 /// SACDIA Design System - ThemeData "Scout Vibrante"
 ///
 /// Minimalista con fondos blancos, acentos vibrantes,
-/// cards redondeadas (16px), botones (12px), inputs (12px).
+/// cards redondeadas (14px), botones (12px), inputs (12px).
 class AppTheme {
   AppTheme._();
 
   // Constantes de diseño
+  static const double radiusHairline = 2.0;
+  static const double radius2XS = 4.0;
   static const double radiusXS = 8.0;
   static const double radiusSM = 12.0;
-  static const double radiusMD = 16.0;
+  static const double radiusMD = 14.0;
   static const double radiusLG = 20.0;
   static const double radiusXL = 24.0;
   static const double radiusFull = 100.0;
+
+  /// Opacidad de un control deshabilitado: conserva sus colores y se atenúa,
+  /// así un botón primario deshabilitado se sigue leyendo como primario.
+  static const double disabledOpacity = 0.4;
 
   static const double elevationNone = 0.0;
   static const double elevationSM = 1.0;
   static const double elevationMD = 2.0;
 
+  /// Quita el ink de Material (splash y mancha al mantener presionado).
+  /// El feedback de presión vive en [SacPressable] / [SacInkWell] / [SacCard].
+  static const WidgetStateProperty<Color?> _noOverlay =
+      WidgetStatePropertyAll(Colors.transparent);
+
+  static ButtonStyle withoutInk(ButtonStyle style) {
+    return style.copyWith(
+      splashFactory: NoSplash.splashFactory,
+      overlayColor: _noOverlay,
+    );
+  }
+
   /// Tema claro - fondos blancos, acentos indigo/emerald/amber
-  static ThemeData get lightTheme {
+  static ThemeData get lightTheme => buildLight(SacAccent.logoBlue);
+
+  static ThemeData buildLight(SacAccent accent) {
     return ThemeData(
       brightness: Brightness.light,
+      extensions: <ThemeExtension<dynamic>>[accent],
       useMaterial3: true,
+      splashFactory: NoSplash.splashFactory,
+      splashColor: Colors.transparent,
+      highlightColor: Colors.transparent,
+      hoverColor: Colors.transparent,
       // SF Pro Text is native on iOS; falls back gracefully to system font on Android.
       fontFamily: '.SF Pro Text',
-      colorScheme: const ColorScheme.light(
-        primary: AppColors.primary,
-        onPrimary: Colors.white,
-        primaryContainer: AppColors.primaryLight,
-        onPrimaryContainer: AppColors.primaryDark,
+      colorScheme: ColorScheme.light(
+        primary: accent.color,
+        onPrimary: accent.onColor,
+        primaryContainer: accent.light,
+        onPrimaryContainer: accent.dark,
         secondary: AppColors.secondary,
         onSecondary: Colors.white,
         secondaryContainer: AppColors.secondaryLight,
@@ -57,72 +86,72 @@ class AppTheme {
       textTheme: const TextTheme(
         // Display - Headers de pantalla principal (28px bold)
         displayLarge: TextStyle(
-          fontSize: 32,
+          fontSize: SacFontSize.displayLarge,
           fontWeight: FontWeight.w700,
           color: AppColors.lightText,
           letterSpacing: -0.5,
         ),
         displayMedium: TextStyle(
-          fontSize: 28,
+          fontSize: SacFontSize.displayMedium,
           fontWeight: FontWeight.w700,
           color: AppColors.lightText,
           letterSpacing: -0.5,
         ),
         displaySmall: TextStyle(
-          fontSize: 24,
+          fontSize: SacFontSize.displaySmall,
           fontWeight: FontWeight.w700,
           color: AppColors.lightText,
         ),
 
         // Headline - Títulos de sección (20px semibold)
         headlineLarge: TextStyle(
-          fontSize: 22,
+          fontSize: SacFontSize.headlineLarge,
           fontWeight: FontWeight.w600,
           color: AppColors.lightText,
         ),
         headlineMedium: TextStyle(
-          fontSize: 20,
+          fontSize: SacFontSize.headlineMedium,
           fontWeight: FontWeight.w600,
           color: AppColors.lightText,
         ),
         headlineSmall: TextStyle(
-          fontSize: 18,
+          fontSize: SacFontSize.headlineSmall,
           fontWeight: FontWeight.w600,
           color: AppColors.lightText,
         ),
 
         // Title - Títulos de cards (16px medium)
         titleLarge: TextStyle(
-          fontSize: 18,
+          fontSize: SacFontSize.titleLarge,
           fontWeight: FontWeight.w500,
           color: AppColors.lightText,
         ),
         titleMedium: TextStyle(
-          fontSize: 16,
+          fontSize: SacFontSize.titleMedium,
           fontWeight: FontWeight.w500,
           color: AppColors.lightText,
         ),
         titleSmall: TextStyle(
-          fontSize: 14,
+          fontSize: SacFontSize.titleSmall,
           fontWeight: FontWeight.w500,
           color: AppColors.lightText,
         ),
 
         // Body - Contenido general (14px regular)
         bodyLarge: TextStyle(
-          fontSize: 16,
+          fontSize: SacFontSize.titleMedium,
           fontWeight: FontWeight.w400,
           color: AppColors.lightText,
           height: 1.5,
         ),
         bodyMedium: TextStyle(
-          fontSize: 14,
+          fontSize: SacFontSize.bodyMedium,
           fontWeight: FontWeight.w400,
           color: AppColors.lightText,
           height: 1.5,
         ),
         bodySmall: TextStyle(
-          fontSize: 12,
+          fontSize: SacFontSize.bodySmall,
           fontWeight: FontWeight.w400,
           color: AppColors.lightTextSecondary,
           height: 1.5,
@@ -130,17 +159,17 @@ class AppTheme {
 
         // Label - Botones, badges, chips
         labelLarge: TextStyle(
-          fontSize: 14,
+          fontSize: SacFontSize.titleSmall,
           fontWeight: FontWeight.w600,
           color: AppColors.lightText,
         ),
         labelMedium: TextStyle(
-          fontSize: 12,
+          fontSize: SacFontSize.bodySmall,
           fontWeight: FontWeight.w500,
           color: AppColors.lightTextSecondary,
         ),
         labelSmall: TextStyle(
-          fontSize: 10,
+          fontSize: SacFontSize.labelSmall,
           fontWeight: FontWeight.w500,
           color: AppColors.lightTextTertiary,
         ),
@@ -156,7 +185,7 @@ class AppTheme {
         titleTextStyle: TextStyle(
           fontSize: 20,
           fontWeight: FontWeight.w700,
-          color: AppColors.primary,
+          color: AppColors.lightText,
         ),
       ),
 
@@ -173,9 +202,9 @@ class AppTheme {
 
       // Botón primario elevado
       elevatedButtonTheme: ElevatedButtonThemeData(
-        style: ElevatedButton.styleFrom(
-          backgroundColor: AppColors.primary,
-          foregroundColor: Colors.white,
+        style: withoutInk(ElevatedButton.styleFrom(
+          backgroundColor: accent.color,
+          foregroundColor: accent.onColor,
           elevation: elevationNone,
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
           minimumSize: const Size(0, 48),
@@ -186,14 +215,14 @@ class AppTheme {
             fontSize: 16,
             fontWeight: FontWeight.w600,
           ),
-        ),
+        )),
       ),
 
       // Botón outlined
       outlinedButtonTheme: OutlinedButtonThemeData(
-        style: OutlinedButton.styleFrom(
-          foregroundColor: AppColors.primary,
-          side: const BorderSide(color: AppColors.primary, width: 1.5),
+        style: withoutInk(OutlinedButton.styleFrom(
+          foregroundColor: accent.color,
+          side: BorderSide(color: accent.color, width: 1.5),
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
           minimumSize: const Size(0, 48),
           shape: RoundedRectangleBorder(
@@ -203,32 +232,46 @@ class AppTheme {
             fontSize: 16,
             fontWeight: FontWeight.w600,
           ),
-        ),
+        )),
       ),
 
       // Botón texto / ghost
       textButtonTheme: TextButtonThemeData(
-        style: TextButton.styleFrom(
-          foregroundColor: AppColors.primary,
+        style: withoutInk(TextButton.styleFrom(
+          foregroundColor: accent.color,
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           textStyle: const TextStyle(
             fontSize: 14,
             fontWeight: FontWeight.w600,
           ),
-        ),
+        )),
+      ),
+
+      iconButtonTheme: IconButtonThemeData(
+        style: withoutInk(const ButtonStyle()),
+      ),
+      tabBarTheme: const TabBarThemeData(
+        splashFactory: NoSplash.splashFactory,
+        overlayColor: _noOverlay,
+      ),
+      segmentedButtonTheme: SegmentedButtonThemeData(
+        style: withoutInk(const ButtonStyle()),
+      ),
+      menuButtonTheme: MenuButtonThemeData(
+        style: withoutInk(const ButtonStyle()),
       ),
 
       // Filled button (para variantes)
       filledButtonTheme: FilledButtonThemeData(
-        style: FilledButton.styleFrom(
-          backgroundColor: AppColors.primary,
-          foregroundColor: Colors.white,
+        style: withoutInk(FilledButton.styleFrom(
+          backgroundColor: accent.color,
+          foregroundColor: accent.onColor,
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
           minimumSize: const Size(0, 48),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(radiusSM),
           ),
-        ),
+        )),
       ),
 
       // Campos de texto - radius 12, borde sutil
@@ -245,7 +288,7 @@ class AppTheme {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(radiusSM),
-          borderSide: const BorderSide(color: AppColors.primary, width: 2),
+          borderSide: BorderSide(color: accent.color, width: 2),
         ),
         errorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(radiusSM),
@@ -265,8 +308,8 @@ class AppTheme {
           color: AppColors.lightTextSecondary,
           fontSize: 14,
         ),
-        floatingLabelStyle: const TextStyle(
-          color: AppColors.primary,
+        floatingLabelStyle: TextStyle(
+          color: accent.color,
           fontSize: 14,
           fontWeight: FontWeight.w500,
         ),
@@ -275,7 +318,7 @@ class AppTheme {
       // Chips
       chipTheme: ChipThemeData(
         backgroundColor: AppColors.lightSurfaceVariant,
-        selectedColor: AppColors.primaryLight,
+        selectedColor: accent.light,
         labelStyle: const TextStyle(
           fontSize: 13,
           fontWeight: FontWeight.w500,
@@ -296,9 +339,9 @@ class AppTheme {
       ),
 
       // Bottom Navigation
-      bottomNavigationBarTheme: const BottomNavigationBarThemeData(
+      bottomNavigationBarTheme: BottomNavigationBarThemeData(
         backgroundColor: AppColors.lightSurface,
-        selectedItemColor: AppColors.primary,
+        selectedItemColor: accent.color,
         unselectedItemColor: AppColors.lightTextTertiary,
         type: BottomNavigationBarType.fixed,
         elevation: 0,
@@ -315,18 +358,19 @@ class AppTheme {
       // Navigation Bar (M3)
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: AppColors.lightSurface,
-        indicatorColor: AppColors.primaryLight,
+        indicatorColor: accent.light,
         surfaceTintColor: Colors.transparent,
+        overlayColor: _noOverlay,
         elevation: 0,
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.selected)) {
-            return const TextStyle(
+            return TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w600,
-              color: AppColors.primary,
+              color: accent.color,
             );
           }
-          return const TextStyle(
+          return TextStyle(
             fontSize: 12,
             fontWeight: FontWeight.w400,
             color: AppColors.lightTextTertiary,
@@ -334,12 +378,12 @@ class AppTheme {
         }),
         iconTheme: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.selected)) {
-            return const IconThemeData(
-              color: AppColors.primary,
+            return IconThemeData(
+              color: accent.color,
               size: 24,
             );
           }
-          return const IconThemeData(
+          return IconThemeData(
             color: AppColors.lightTextTertiary,
             size: 24,
           );
@@ -387,20 +431,22 @@ class AppTheme {
 
       // Switch
       switchTheme: SwitchThemeData(
+        overlayColor: _noOverlay,
         thumbColor: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.selected)) return Colors.white;
           return AppColors.lightTextTertiary;
         }),
         trackColor: WidgetStateProperty.resolveWith((states) {
-          if (states.contains(WidgetState.selected)) return AppColors.primary;
+          if (states.contains(WidgetState.selected)) return accent.color;
           return AppColors.lightBorder;
         }),
       ),
 
       // Checkbox
       checkboxTheme: CheckboxThemeData(
+        overlayColor: _noOverlay,
         fillColor: WidgetStateProperty.resolveWith((states) {
-          if (states.contains(WidgetState.selected)) return AppColors.primary;
+          if (states.contains(WidgetState.selected)) return accent.color;
           return Colors.transparent;
         }),
         shape: RoundedRectangleBorder(
@@ -410,16 +456,16 @@ class AppTheme {
       ),
 
       // FloatingActionButton
-      floatingActionButtonTheme: const FloatingActionButtonThemeData(
-        backgroundColor: AppColors.primary,
-        foregroundColor: Colors.white,
+      floatingActionButtonTheme: FloatingActionButtonThemeData(
+        backgroundColor: accent.color,
+        foregroundColor: accent.onColor,
         elevation: 2,
         shape: CircleBorder(),
       ),
 
       // Progress indicators
-      progressIndicatorTheme: const ProgressIndicatorThemeData(
-        color: AppColors.primary,
+      progressIndicatorTheme: ProgressIndicatorThemeData(
+        color: accent.color,
         linearTrackColor: AppColors.lightBorderLight,
         circularTrackColor: AppColors.lightBorderLight,
       ),
@@ -427,17 +473,25 @@ class AppTheme {
   }
 
   /// Tema oscuro - Slate backgrounds, mismos acentos vibrantes
-  static ThemeData get darkTheme {
+  static ThemeData get darkTheme => buildDark(SacAccent.logoBlue);
+
+  static ThemeData buildDark(SacAccent accent) {
+    accent = accent.forBrightness(Brightness.dark);
     return ThemeData(
       brightness: Brightness.dark,
+      extensions: <ThemeExtension<dynamic>>[accent],
       useMaterial3: true,
+      splashFactory: NoSplash.splashFactory,
+      splashColor: Colors.transparent,
+      highlightColor: Colors.transparent,
+      hoverColor: Colors.transparent,
       // SF Pro Text is native on iOS; falls back gracefully to system font on Android.
       fontFamily: '.SF Pro Text',
-      colorScheme: const ColorScheme.dark(
-        primary: AppColors.primary,
-        onPrimary: Colors.white,
-        primaryContainer: AppColors.primaryDark,
-        onPrimaryContainer: AppColors.primaryLight,
+      colorScheme: ColorScheme.dark(
+        primary: accent.color,
+        onPrimary: accent.onColor,
+        primaryContainer: accent.dark,
+        onPrimaryContainer: accent.light,
         secondary: AppColors.secondary,
         onSecondary: Colors.white,
         secondaryContainer: AppColors.secondaryDark,
@@ -462,82 +516,82 @@ class AppTheme {
       // Tipografía - mismos estilos, colores dark
       textTheme: const TextTheme(
         displayLarge: TextStyle(
-          fontSize: 32,
+          fontSize: SacFontSize.displayLarge,
           fontWeight: FontWeight.w700,
           color: AppColors.darkText,
           letterSpacing: -0.5,
         ),
         displayMedium: TextStyle(
-          fontSize: 28,
+          fontSize: SacFontSize.displayMedium,
           fontWeight: FontWeight.w700,
           color: AppColors.darkText,
           letterSpacing: -0.5,
         ),
         displaySmall: TextStyle(
-          fontSize: 24,
+          fontSize: SacFontSize.displaySmall,
           fontWeight: FontWeight.w700,
           color: AppColors.darkText,
         ),
         headlineLarge: TextStyle(
-          fontSize: 22,
+          fontSize: SacFontSize.headlineLarge,
           fontWeight: FontWeight.w600,
           color: AppColors.darkText,
         ),
         headlineMedium: TextStyle(
-          fontSize: 20,
+          fontSize: SacFontSize.headlineMedium,
           fontWeight: FontWeight.w600,
           color: AppColors.darkText,
         ),
         headlineSmall: TextStyle(
-          fontSize: 18,
+          fontSize: SacFontSize.headlineSmall,
           fontWeight: FontWeight.w600,
           color: AppColors.darkText,
         ),
         titleLarge: TextStyle(
-          fontSize: 18,
+          fontSize: SacFontSize.titleLarge,
           fontWeight: FontWeight.w500,
           color: AppColors.darkText,
         ),
         titleMedium: TextStyle(
-          fontSize: 16,
+          fontSize: SacFontSize.titleMedium,
           fontWeight: FontWeight.w500,
           color: AppColors.darkText,
         ),
         titleSmall: TextStyle(
-          fontSize: 14,
+          fontSize: SacFontSize.titleSmall,
           fontWeight: FontWeight.w500,
           color: AppColors.darkText,
         ),
         bodyLarge: TextStyle(
-          fontSize: 16,
+          fontSize: SacFontSize.titleMedium,
           fontWeight: FontWeight.w400,
           color: AppColors.darkText,
           height: 1.5,
         ),
         bodyMedium: TextStyle(
-          fontSize: 14,
+          fontSize: SacFontSize.bodyMedium,
           fontWeight: FontWeight.w400,
           color: AppColors.darkText,
           height: 1.5,
         ),
         bodySmall: TextStyle(
-          fontSize: 12,
+          fontSize: SacFontSize.bodySmall,
           fontWeight: FontWeight.w400,
           color: AppColors.darkTextSecondary,
           height: 1.5,
         ),
         labelLarge: TextStyle(
-          fontSize: 14,
+          fontSize: SacFontSize.titleSmall,
           fontWeight: FontWeight.w600,
           color: AppColors.darkText,
         ),
         labelMedium: TextStyle(
-          fontSize: 12,
+          fontSize: SacFontSize.bodySmall,
           fontWeight: FontWeight.w500,
           color: AppColors.darkTextSecondary,
         ),
         labelSmall: TextStyle(
-          fontSize: 10,
+          fontSize: SacFontSize.labelSmall,
           fontWeight: FontWeight.w500,
           color: AppColors.darkTextTertiary,
         ),
@@ -553,7 +607,7 @@ class AppTheme {
         titleTextStyle: TextStyle(
           fontSize: 20,
           fontWeight: FontWeight.w700,
-          color: AppColors.primary,
+          color: AppColors.darkText,
         ),
       ),
 
@@ -570,9 +624,9 @@ class AppTheme {
 
       // Botones dark
       elevatedButtonTheme: ElevatedButtonThemeData(
-        style: ElevatedButton.styleFrom(
-          backgroundColor: AppColors.primary,
-          foregroundColor: Colors.white,
+        style: withoutInk(ElevatedButton.styleFrom(
+          backgroundColor: accent.color,
+          foregroundColor: accent.onColor,
           elevation: elevationNone,
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
           minimumSize: const Size(0, 48),
@@ -583,13 +637,13 @@ class AppTheme {
             fontSize: 16,
             fontWeight: FontWeight.w600,
           ),
-        ),
+        )),
       ),
 
       outlinedButtonTheme: OutlinedButtonThemeData(
-        style: OutlinedButton.styleFrom(
-          foregroundColor: AppColors.primary,
-          side: const BorderSide(color: AppColors.primary, width: 1.5),
+        style: withoutInk(OutlinedButton.styleFrom(
+          foregroundColor: accent.color,
+          side: BorderSide(color: accent.color, width: 1.5),
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
           minimumSize: const Size(0, 48),
           shape: RoundedRectangleBorder(
@@ -599,18 +653,32 @@ class AppTheme {
             fontSize: 16,
             fontWeight: FontWeight.w600,
           ),
-        ),
+        )),
       ),
 
       textButtonTheme: TextButtonThemeData(
-        style: TextButton.styleFrom(
-          foregroundColor: AppColors.primary,
+        style: withoutInk(TextButton.styleFrom(
+          foregroundColor: accent.color,
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           textStyle: const TextStyle(
             fontSize: 14,
             fontWeight: FontWeight.w600,
           ),
-        ),
+        )),
+      ),
+
+      iconButtonTheme: IconButtonThemeData(
+        style: withoutInk(const ButtonStyle()),
+      ),
+      tabBarTheme: const TabBarThemeData(
+        splashFactory: NoSplash.splashFactory,
+        overlayColor: _noOverlay,
+      ),
+      segmentedButtonTheme: SegmentedButtonThemeData(
+        style: withoutInk(const ButtonStyle()),
+      ),
+      menuButtonTheme: MenuButtonThemeData(
+        style: withoutInk(const ButtonStyle()),
       ),
 
       // Input dark
@@ -627,7 +695,7 @@ class AppTheme {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(radiusSM),
-          borderSide: const BorderSide(color: AppColors.primary, width: 2),
+          borderSide: BorderSide(color: accent.color, width: 2),
         ),
         errorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(radiusSM),
@@ -647,8 +715,8 @@ class AppTheme {
           color: AppColors.darkTextSecondary,
           fontSize: 14,
         ),
-        floatingLabelStyle: const TextStyle(
-          color: AppColors.primary,
+        floatingLabelStyle: TextStyle(
+          color: accent.color,
           fontSize: 14,
           fontWeight: FontWeight.w500,
         ),
@@ -657,7 +725,7 @@ class AppTheme {
       // Chips dark
       chipTheme: ChipThemeData(
         backgroundColor: AppColors.darkSurfaceVariant,
-        selectedColor: AppColors.primaryDark,
+        selectedColor: accent.dark,
         labelStyle: const TextStyle(
           fontSize: 13,
           fontWeight: FontWeight.w500,
@@ -678,9 +746,9 @@ class AppTheme {
       ),
 
       // Bottom Navigation dark
-      bottomNavigationBarTheme: const BottomNavigationBarThemeData(
+      bottomNavigationBarTheme: BottomNavigationBarThemeData(
         backgroundColor: AppColors.darkSurface,
-        selectedItemColor: AppColors.primary,
+        selectedItemColor: accent.color,
         unselectedItemColor: AppColors.darkTextSecondary,
         type: BottomNavigationBarType.fixed,
         elevation: 0,
@@ -689,18 +757,19 @@ class AppTheme {
       // Navigation Bar dark
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: AppColors.darkSurface,
-        indicatorColor: AppColors.primaryDark,
+        indicatorColor: accent.dark,
         surfaceTintColor: Colors.transparent,
+        overlayColor: _noOverlay,
         elevation: 0,
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.selected)) {
-            return const TextStyle(
+            return TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w600,
               color: Colors.white,
             );
           }
-          return const TextStyle(
+          return TextStyle(
             fontSize: 12,
             fontWeight: FontWeight.w400,
             color: AppColors.darkTextSecondary,
@@ -708,9 +777,9 @@ class AppTheme {
         }),
         iconTheme: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.selected)) {
-            return const IconThemeData(color: Colors.white, size: 24);
+            return IconThemeData(color: Colors.white, size: 24);
           }
-          return const IconThemeData(
+          return IconThemeData(
             color: AppColors.darkText,
             size: 24,
           );
@@ -761,20 +830,22 @@ class AppTheme {
 
       // Switch dark
       switchTheme: SwitchThemeData(
+        overlayColor: _noOverlay,
         thumbColor: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.selected)) return Colors.white;
           return AppColors.darkTextTertiary;
         }),
         trackColor: WidgetStateProperty.resolveWith((states) {
-          if (states.contains(WidgetState.selected)) return AppColors.primary;
+          if (states.contains(WidgetState.selected)) return accent.color;
           return AppColors.darkBorder;
         }),
       ),
 
       // Checkbox dark
       checkboxTheme: CheckboxThemeData(
+        overlayColor: _noOverlay,
         fillColor: WidgetStateProperty.resolveWith((states) {
-          if (states.contains(WidgetState.selected)) return AppColors.primary;
+          if (states.contains(WidgetState.selected)) return accent.color;
           return Colors.transparent;
         }),
         shape: RoundedRectangleBorder(
@@ -784,16 +855,16 @@ class AppTheme {
       ),
 
       // FAB dark
-      floatingActionButtonTheme: const FloatingActionButtonThemeData(
-        backgroundColor: AppColors.primary,
-        foregroundColor: Colors.white,
+      floatingActionButtonTheme: FloatingActionButtonThemeData(
+        backgroundColor: accent.color,
+        foregroundColor: accent.onColor,
         elevation: 2,
         shape: CircleBorder(),
       ),
 
       // Progress indicators dark
-      progressIndicatorTheme: const ProgressIndicatorThemeData(
-        color: AppColors.primary,
+      progressIndicatorTheme: ProgressIndicatorThemeData(
+        color: accent.color,
         linearTrackColor: AppColors.darkSurfaceVariant,
         circularTrackColor: AppColors.darkSurfaceVariant,
       ),
@@ -810,22 +881,18 @@ class AppTheme {
   // se aplica mediante un [PageTransitionsTheme] con un builder que devuelve
   // el child sin animar.
 
-  /// Color primario reforzado para alto contraste.
-  ///
-  /// El `primary` original (#F06151) aprobado en light mode contra blanco
-  /// tiene ~3.5:1 contra blanco — insuficiente para AAA. Usamos el tono
-  /// `primaryDark` (#D94A3B) que alcanza mayor contraste. Para dark mode
-  /// se refuerza con un rojo más luminoso.
-  static const Color _hcPrimaryLight = AppColors.primaryDark; // #D94A3B
-  static const Color _hcPrimaryDark = Color(0xFFFF8577); // red-300ish
+  static ThemeData get lightHighContrastTheme =>
+      lightHighContrast(SacAccent.logoBlue);
 
   /// Tema claro alto contraste — superficie blanca pura, texto negro puro,
-  /// bordes gruesos (2.0), sin transparencias.
-  static ThemeData get lightHighContrastTheme {
-    final base = lightTheme;
+  /// bordes gruesos (2.0), sin transparencias. El acento se empuja hasta
+  /// 4.5:1 contra blanco, conservando el tono elegido.
+  static ThemeData lightHighContrast(SacAccent accent) {
+    final base = buildLight(accent);
+    final hc = accent.forHighContrast(Brightness.light);
     final hcScheme = base.colorScheme.copyWith(
-      primary: _hcPrimaryLight,
-      onPrimary: Colors.white,
+      primary: hc.color,
+      onPrimary: hc.onColor,
       secondary: AppColors.secondaryDark,
       onSecondary: Colors.white,
       error: AppColors.errorDark,
@@ -838,6 +905,7 @@ class AppTheme {
     );
 
     return base.copyWith(
+      extensions: <ThemeExtension<dynamic>>[hc],
       colorScheme: hcScheme,
       scaffoldBackgroundColor: Colors.white,
       cardTheme: base.cardTheme.copyWith(
@@ -853,8 +921,8 @@ class AppTheme {
         space: 2,
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
-        style: OutlinedButton.styleFrom(
-          foregroundColor: _hcPrimaryLight,
+        style: withoutInk(OutlinedButton.styleFrom(
+          foregroundColor: hc.color,
           side: const BorderSide(color: Colors.black, width: 2),
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
           minimumSize: const Size(0, 48),
@@ -865,7 +933,7 @@ class AppTheme {
             fontSize: 16,
             fontWeight: FontWeight.w700,
           ),
-        ),
+        )),
       ),
       inputDecorationTheme: base.inputDecorationTheme.copyWith(
         fillColor: Colors.white,
@@ -879,7 +947,7 @@ class AppTheme {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(radiusSM),
-          borderSide: const BorderSide(color: _hcPrimaryLight, width: 3),
+          borderSide: BorderSide(color: hc.color, width: 3),
         ),
         errorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(radiusSM),
@@ -894,7 +962,7 @@ class AppTheme {
       ),
       chipTheme: base.chipTheme.copyWith(
         backgroundColor: Colors.white,
-        selectedColor: _hcPrimaryLight,
+        selectedColor: hc.color,
         labelStyle: const TextStyle(
           fontSize: 13,
           fontWeight: FontWeight.w700,
@@ -917,11 +985,15 @@ class AppTheme {
 
   /// Tema oscuro alto contraste — negro puro, texto blanco puro,
   /// bordes gruesos (2.0), sin transparencias.
-  static ThemeData get darkHighContrastTheme {
-    final base = darkTheme;
+  static ThemeData get darkHighContrastTheme =>
+      darkHighContrast(SacAccent.logoBlue);
+
+  static ThemeData darkHighContrast(SacAccent accent) {
+    final base = buildDark(accent);
+    final hc = accent.forHighContrast(Brightness.dark);
     final hcScheme = base.colorScheme.copyWith(
-      primary: _hcPrimaryDark,
-      onPrimary: Colors.black,
+      primary: hc.color,
+      onPrimary: hc.onColor,
       secondary: AppColors.secondaryLight,
       onSecondary: Colors.black,
       error: AppColors.errorLight,
@@ -934,6 +1006,7 @@ class AppTheme {
     );
 
     return base.copyWith(
+      extensions: <ThemeExtension<dynamic>>[hc],
       colorScheme: hcScheme,
       scaffoldBackgroundColor: Colors.black,
       cardTheme: base.cardTheme.copyWith(
@@ -949,8 +1022,8 @@ class AppTheme {
         space: 2,
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
-        style: OutlinedButton.styleFrom(
-          foregroundColor: _hcPrimaryDark,
+        style: withoutInk(OutlinedButton.styleFrom(
+          foregroundColor: hc.color,
           side: const BorderSide(color: Colors.white, width: 2),
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
           minimumSize: const Size(0, 48),
@@ -961,7 +1034,7 @@ class AppTheme {
             fontSize: 16,
             fontWeight: FontWeight.w700,
           ),
-        ),
+        )),
       ),
       inputDecorationTheme: base.inputDecorationTheme.copyWith(
         fillColor: Colors.black,
@@ -975,7 +1048,7 @@ class AppTheme {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(radiusSM),
-          borderSide: const BorderSide(color: _hcPrimaryDark, width: 3),
+          borderSide: BorderSide(color: hc.color, width: 3),
         ),
         errorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(radiusSM),
@@ -990,7 +1063,7 @@ class AppTheme {
       ),
       chipTheme: base.chipTheme.copyWith(
         backgroundColor: Colors.black,
-        selectedColor: _hcPrimaryDark,
+        selectedColor: hc.color,
         labelStyle: const TextStyle(
           fontSize: 13,
           fontWeight: FontWeight.w700,
@@ -1036,12 +1109,13 @@ class AppTheme {
     required Brightness brightness,
     required bool highContrast,
     required bool reduceMotion,
+    SacAccent accent = SacAccent.logoBlue,
   }) {
     final ThemeData base;
     if (brightness == Brightness.dark) {
-      base = highContrast ? darkHighContrastTheme : darkTheme;
+      base = highContrast ? darkHighContrast(accent) : buildDark(accent);
     } else {
-      base = highContrast ? lightHighContrastTheme : lightTheme;
+      base = highContrast ? lightHighContrast(accent) : buildLight(accent);
     }
     return _withMotionPreference(base, reduceMotion);
   }

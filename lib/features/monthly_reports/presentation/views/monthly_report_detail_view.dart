@@ -2,621 +2,300 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hugeicons/hugeicons.dart';
-import 'package:sacdia_app/core/theme/app_colors.dart';
-import 'package:sacdia_app/core/utils/icon_helper.dart';
+import 'package:sacdia_app/core/errors/user_error_message.dart';
+import 'package:sacdia_app/core/theme/sac_accent.dart';
 import 'package:sacdia_app/core/theme/sac_colors.dart';
 import 'package:sacdia_app/core/utils/app_logger.dart';
+import 'package:sacdia_app/core/utils/icon_helper.dart';
 import 'package:sacdia_app/core/widgets/sac_button.dart';
-import 'package:sacdia_app/core/widgets/sac_loading.dart';
+import 'package:sacdia_app/core/widgets/sac_error_state.dart';
 import 'package:sacdia_app/core/widgets/sac_pdf_viewer.dart';
+import 'package:sacdia_app/core/widgets/sac_pressable.dart';
+import 'package:sacdia_app/core/widgets/sac_snack_bar.dart';
+import 'package:sacdia_app/core/widgets/sac_top_bar.dart';
 
 import '../../domain/entities/monthly_report.dart';
 import '../providers/monthly_reports_providers.dart';
+import '../widgets/monthly_report_draft_index.dart';
+import '../widgets/monthly_report_figures.dart';
+import '../widgets/monthly_report_motion.dart';
+import '../widgets/monthly_report_state_panel.dart';
+import 'monthly_report_manual_data_form_view.dart';
 
 const _tag = 'MonthlyReportDetailView';
 
-/// Vista de detalle de un informe mensual.
-class MonthlyReportDetailView extends ConsumerWidget {
-  final int reportId;
+/// La única acción fija de cada estado. El club nunca envía el informe: al
+/// cerrar el mes el sistema lo genera y lo entrega solo.
+enum _PrimaryAction { fill, viewPdf, fix, none }
+
+_PrimaryAction _primaryActionOf(MonthlyReport report) =>
+    switch (report.reportStatus) {
+      MonthlyReportStatus.draft => _PrimaryAction.fill,
+      MonthlyReportStatus.generated ||
+      MonthlyReportStatus.submitted ||
+      MonthlyReportStatus.approved =>
+        _PrimaryAction.viewPdf,
+      MonthlyReportStatus.rejected => _PrimaryAction.fix,
+      MonthlyReportStatus.closedUndelivered => _PrimaryAction.none,
+    };
+
+class MonthlyReportDetailView extends ConsumerStatefulWidget {
+  final String reportId;
 
   const MonthlyReportDetailView({super.key, required this.reportId});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final reportAsync = ref.watch(monthlyReportDetailProvider(reportId));
-    final c = context.sac;
+  ConsumerState<MonthlyReportDetailView> createState() =>
+      _MonthlyReportDetailViewState();
+}
+
+class _MonthlyReportDetailViewState
+    extends ConsumerState<MonthlyReportDetailView> {
+  bool _isOpeningPdf = false;
+
+  Future<void> _openForm(
+    MonthlyReport report, [
+    MonthlyReportManualSection? section,
+  ]) async {
+    final target = section ??
+        report.pendingManualSections.firstOrNull ??
+        MonthlyReportManualSection.values.first;
+    await MonthlyReportManualDataFormView.show(
+      context,
+      report,
+      section: target,
+    );
+    // El formulario guarda sin refrescar nada: se actualiza una vez al cerrar.
+    ref.invalidate(monthlyReportDetailProvider(report.id));
+    ref.invalidate(monthlyReportsByEnrollmentProvider);
+    ref.invalidate(visibleMonthlyReportsProvider);
+  }
+
+  Future<void> _openPdf(MonthlyReport report) async {
+    setState(() => _isOpeningPdf = true);
+    try {
+      SacSnackBar.show(context, 'monthly_reports.detail.downloading_pdf'.tr(),
+          duration: const Duration(seconds: 30),
+          behavior: SnackBarBehavior.fixed);
+      final localPath = await ref.read(
+        monthlyReportPdfProvider(report.id).future,
+      );
+      if (!mounted) return;
+      SacSnackBar.hide(context);
+      SacPdfViewer.show(
+        context,
+        pdfSource: localPath,
+        title: 'monthly_reports.detail.pdf_viewer_title'.tr(),
+      );
+    } catch (e) {
+      AppLogger.w(
+        'Error al abrir PDF del informe mensual',
+        tag: _tag,
+        error: e,
+      );
+      if (!mounted) return;
+      SacSnackBar.hide(context);
+      SacSnackBar.show(
+          context,
+          'monthly_reports.detail.pdf_error'.tr(
+            namedArgs: {'error': userErrorMessage(e)},
+          ),
+          behavior: SnackBarBehavior.fixed);
+    } finally {
+      if (mounted) setState(() => _isOpeningPdf = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final reportAsync = ref.watch(monthlyReportDetailProvider(widget.reportId));
+    final report = reportAsync.value;
+    final primary = report == null ? null : _primaryActionOf(report);
 
     return Scaffold(
-      backgroundColor: c.background,
-      appBar: AppBar(
-        backgroundColor: c.background,
-        surfaceTintColor: Colors.transparent,
-        title: Text(
-          'monthly_reports.detail.title'.tr(),
-          style: TextStyle(
-            fontWeight: FontWeight.w700,
-            fontSize: 18,
-            color: c.text,
-          ),
-        ),
-        centerTitle: false,
-        leading: IconButton(
-          icon: HugeIcon(
-            icon: HugeIcons.strokeRoundedArrowLeft01,
-            color: c.text,
-            size: 22,
-          ),
-          onPressed: () => Navigator.of(context).pop(),
-        ),
+      extendBodyBehindAppBar: true,
+      backgroundColor: context.sac.background,
+      appBar: SacTopBar(
+        title: report == null
+            ? 'monthly_reports.detail.title'.tr()
+            : '${report.monthName} ${report.year}',
+        frosted: true,
         actions: [
-          _PdfButton(reportId: reportId),
-          const SizedBox(width: 4),
-        ],
-      ),
-      body: reportAsync.when(
-        loading: () => const Center(child: SacLoading()),
-        error: (e, _) => _ErrorBody(
-          message: e.toString().replaceFirst('Exception: ', ''),
-          onRetry: () => ref.invalidate(monthlyReportDetailProvider(reportId)),
-        ),
-        data: (report) => _ReportDetail(report: report, reportId: reportId),
-      ),
-    );
-  }
-}
-
-// ── PDF Button ────────────────────────────────────────────────────────────────
-
-// NOTE: The PDF call is intentionally separate from the detail call.
-// The backend endpoint (GET /monthly-reports/:reportId/pdf) generates the PDF
-// on demand and streams raw application/pdf bytes — it does not return a signed
-// URL or a JSON payload. There is no pdfUrl field in the detail response.
-// monthlyReportPdfProvider downloads the PDF via the authenticated Dio client
-// (Bearer token in Authorization header, never in the URL), saves it to a temp
-// file, and passes the local path to SacPdfViewer. The provider is only
-// invoked on user interaction (tap), never at page load.
-
-class _PdfButton extends ConsumerWidget {
-  final int reportId;
-
-  const _PdfButton({required this.reportId});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    return IconButton(
-      icon: const HugeIcon(
-        icon: HugeIcons.strokeRoundedPdf01,
-        color: AppColors.primary,
-        size: 22,
-      ),
-      tooltip: 'monthly_reports.detail.download_pdf_tooltip'.tr(),
-      onPressed: () => _openPdf(context, ref),
-    );
-  }
-
-  Future<void> _openPdf(BuildContext context, WidgetRef ref) async {
-    try {
-      // Show a loading indicator while downloading.
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('monthly_reports.detail.downloading_pdf'.tr()),
-            duration: const Duration(seconds: 30),
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
-      }
-
-      final localPath =
-          await ref.read(monthlyReportPdfProvider(reportId).future);
-
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).hideCurrentSnackBar();
-        SacPdfViewer.show(
-          context,
-          pdfSource: localPath,
-          title: 'monthly_reports.detail.pdf_viewer_title'.tr(),
-        );
-      }
-    } catch (e) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).hideCurrentSnackBar();
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              'monthly_reports.detail.pdf_error'.tr(namedArgs: {
-                'error': e.toString().replaceFirst('Exception: ', ''),
-              }),
-            ),
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
-      }
-    }
-  }
-}
-
-// ── Report Detail ─────────────────────────────────────────────────────────────
-
-class _ReportDetail extends ConsumerWidget {
-  final MonthlyReport report;
-  final int reportId;
-
-  const _ReportDetail({required this.report, required this.reportId});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    return ListView(
-      padding: const EdgeInsets.all(20),
-      children: [
-        // ── Header ─────────────────────────────────────────────────────
-        _ReportHeaderCard(report: report),
-        const SizedBox(height: 20),
-
-        // ── Datos automáticos ───────────────────────────────────────────
-        _SectionTitle(title: 'monthly_reports.detail.section_auto_data'.tr()),
-        const SizedBox(height: 12),
-        _AutoDataGrid(report: report),
-        const SizedBox(height: 20),
-
-        // ── Datos manuales ──────────────────────────────────────────────
-        if (report.newMembers != null ||
-            report.droppedMembers != null ||
-            report.notes != null) ...[
-          _SectionTitle(
-              title: 'monthly_reports.detail.section_manual_data'.tr()),
-          const SizedBox(height: 12),
-          _ManualDataCard(report: report),
-          const SizedBox(height: 20),
-        ],
-
-        // ── PDF button at bottom ────────────────────────────────────────
-        SacButton.outline(
-          text: 'monthly_reports.detail.view_pdf_button'.tr(),
-          icon: HugeIcons.strokeRoundedPdf01,
-          onPressed: () async {
-            try {
-              if (context.mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content:
-                        Text('monthly_reports.detail.downloading_pdf'.tr()),
-                    duration: const Duration(seconds: 30),
-                    behavior: SnackBarBehavior.floating,
-                  ),
-                );
-              }
-
-              final localPath =
-                  await ref.read(monthlyReportPdfProvider(reportId).future);
-
-              if (context.mounted) {
-                ScaffoldMessenger.of(context).hideCurrentSnackBar();
-                SacPdfViewer.show(
-                  context,
-                  pdfSource: localPath,
-                  title: 'monthly_reports.detail.pdf_viewer_title'.tr(),
-                );
-              }
-            } catch (e) {
-              AppLogger.w('Error al abrir PDF del informe mensual',
-                  tag: _tag, error: e);
-              if (context.mounted) {
-                ScaffoldMessenger.of(context).hideCurrentSnackBar();
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(
-                      'monthly_reports.detail.pdf_error'.tr(namedArgs: {
-                        'error': e.toString().replaceFirst('Exception: ', ''),
-                      }),
-                    ),
-                    behavior: SnackBarBehavior.floating,
-                  ),
-                );
-              }
-            }
-          },
-        ),
-        const SizedBox(height: 40),
-      ],
-    );
-  }
-}
-
-// ── Report Header Card ────────────────────────────────────────────────────────
-
-class _ReportHeaderCard extends StatelessWidget {
-  final MonthlyReport report;
-
-  const _ReportHeaderCard({required this.report});
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.sac;
-    final statusCfg = _statusConfig(report.reportStatus);
-
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: c.surface,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: c.border),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 52,
-            height: 52,
-            decoration: BoxDecoration(
-              color: statusCfg.bg,
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Center(
-              child: Text(
-                report.month.toString().padLeft(2, '0'),
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w800,
-                  color: statusCfg.fg,
+          // El PDF sigue a un toque aunque la acción fija sea otra.
+          if (report != null &&
+              report.canDownloadPdf &&
+              primary != _PrimaryAction.viewPdf)
+            SacPressable(
+              listenOnly: true,
+              child: IconButton(
+                enableFeedback: false,
+                tooltip: 'monthly_reports.detail.download_pdf_tooltip'.tr(),
+                onPressed: _isOpeningPdf ? null : () => _openPdf(report),
+                icon: HugeIcon(
+                  icon: HugeIcons.strokeRoundedPdf01,
+                  size: 22,
+                  color: context.sac.text,
                 ),
               ),
             ),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+        ],
+      ),
+      body: SacFrostedVeil(
+        child: Builder(
+          builder: (context) => reportAsync.when(
+            loading: () => const MonthlyReportDetailSkeleton(),
+            error: (e, _) => SacErrorState(
+              title: 'common.error_state.title'.tr(),
+              message: userErrorMessage(e),
+              onRetry: () =>
+                  ref.invalidate(monthlyReportDetailProvider(widget.reportId)),
+            ),
+            data: (report) => Column(
               children: [
-                Text(
-                  '${report.monthName} ${report.year}',
-                  style: TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w800,
-                    color: c.text,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: statusCfg.bg,
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Text(
-                    report.reportStatus.label,
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      color: statusCfg.fg,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  _StatusConfig _statusConfig(MonthlyReportStatus status) {
-    switch (status) {
-      case MonthlyReportStatus.approved:
-        return _StatusConfig(
-            bg: AppColors.secondaryLight, fg: AppColors.secondaryDark);
-      case MonthlyReportStatus.rejected:
-        return _StatusConfig(bg: AppColors.errorLight, fg: AppColors.errorDark);
-      case MonthlyReportStatus.submitted:
-        return _StatusConfig(
-            bg: AppColors.primaryLight, fg: AppColors.primaryDark);
-      case MonthlyReportStatus.draft:
-        return _StatusConfig(
-            bg: AppColors.accentLight, fg: AppColors.accentDark);
-    }
-  }
-}
-
-class _StatusConfig {
-  final Color bg;
-  final Color fg;
-
-  const _StatusConfig({required this.bg, required this.fg});
-}
-
-// ── Auto Data Grid ────────────────────────────────────────────────────────────
-
-class _AutoDataGrid extends StatelessWidget {
-  final MonthlyReport report;
-
-  const _AutoDataGrid({required this.report});
-
-  @override
-  Widget build(BuildContext context) {
-    // Replaced GridView(shrinkWrap: true) with Column+Row since this grid
-    // always renders exactly 4 bounded stat cards inside a parent ListView.
-    // shrinkWrap inside a ListView causes O(n²) layout — Column is O(n).
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(
-                child: _StatCard(
-                  icon: HugeIcons.strokeRoundedCalendar01,
-                  label: 'monthly_reports.detail.stat_activities'.tr(),
-                  value: report.totalActivities?.toString() ?? '—',
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: _StatCard(
-                  icon: HugeIcons.strokeRoundedUserMultiple,
-                  label: 'monthly_reports.detail.stat_total_attendance'.tr(),
-                  value: report.totalAttendance?.toString() ?? '—',
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 12),
-        IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(
-                child: _StatCard(
-                  icon: HugeIcons.strokeRoundedUser,
-                  label: 'monthly_reports.detail.stat_members'.tr(),
-                  value: report.totalMembers?.toString() ?? '—',
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: _StatCard(
-                  icon: HugeIcons.strokeRoundedAnalytics01,
-                  label: 'monthly_reports.detail.stat_attendance_rate'.tr(),
-                  value: report.attendanceRate != null
-                      ? '${report.attendanceRate!.toStringAsFixed(1)}%'
-                      : '—',
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _StatCard extends StatelessWidget {
-  final HugeIconData icon;
-  final String label;
-  final String value;
-
-  const _StatCard({
-    required this.icon,
-    required this.label,
-    required this.value,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.sac;
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: c.surface,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: c.border),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          HugeIcon(icon: icon, color: AppColors.primary, size: 18),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                value,
-                style: TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.w800,
-                  color: c.text,
-                  height: 1,
-                ),
-              ),
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 11,
-                  color: c.textTertiary,
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// ── Manual Data Card ──────────────────────────────────────────────────────────
-
-class _ManualDataCard extends StatelessWidget {
-  final MonthlyReport report;
-
-  const _ManualDataCard({required this.report});
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.sac;
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: c.surface,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: c.border),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (report.newMembers != null)
-            _InfoRow(
-              icon: HugeIcons.strokeRoundedUserAdd01,
-              label: 'monthly_reports.detail.label_new_members'.tr(),
-              value: report.newMembers.toString(),
-              valueColor: AppColors.secondary,
-            ),
-          if (report.newMembers != null && report.droppedMembers != null)
-            Divider(height: 20, color: c.divider),
-          if (report.droppedMembers != null)
-            _InfoRow(
-              icon: HugeIcons.strokeRoundedCancel01,
-              label: 'monthly_reports.detail.label_dropped_members'.tr(),
-              value: report.droppedMembers.toString(),
-              valueColor: AppColors.error,
-            ),
-          if (report.notes != null) ...[
-            Divider(height: 20, color: c.divider),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                HugeIcon(
-                  icon: HugeIcons.strokeRoundedNoteEdit,
-                  color: c.textTertiary,
-                  size: 16,
-                ),
-                const SizedBox(width: 10),
                 Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'monthly_reports.detail.label_notes'.tr(),
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: c.textTertiary,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        report.notes!,
-                        style: TextStyle(
-                          fontSize: 14,
-                          color: c.text,
-                          height: 1.4,
-                        ),
-                      ),
-                    ],
+                  child: RefreshIndicator(
+                    color: SacAccent.of(context).color,
+                    onRefresh: () async =>
+                        ref.invalidate(monthlyReportDetailProvider(report.id)),
+                    child: _ReportBody(
+                      report: report,
+                      onOpenSection: (section) => _openForm(report, section),
+                    ),
                   ),
+                ),
+                _PrimaryActionBar(
+                  report: report,
+                  isOpeningPdf: _isOpeningPdf,
+                  onFill: () => _openForm(report),
+                  onViewPdf: () => _openPdf(report),
                 ),
               ],
             ),
-          ],
-        ],
+          ),
+        ),
       ),
     );
   }
 }
 
-class _InfoRow extends StatelessWidget {
-  final HugeIconData icon;
-  final String label;
-  final String value;
-  final Color? valueColor;
+class _ReportBody extends ConsumerWidget {
+  final MonthlyReport report;
+  final ValueChanged<MonthlyReportManualSection> onOpenSection;
 
-  const _InfoRow({
-    required this.icon,
-    required this.label,
-    required this.value,
-    this.valueColor,
-  });
+  const _ReportBody({required this.report, required this.onOpenSection});
 
   @override
-  Widget build(BuildContext context) {
-    final c = context.sac;
-    return Row(
+  Widget build(BuildContext context, WidgetRef ref) {
+    final dueDay = ref.watch(monthlyReportDueDayProvider);
+    final status = report.reportStatus;
+    final comment = report.reviewComment;
+
+    final children = <Widget>[
+      Padding(
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+        child: MonthlyReportStatePanel(report: report, dueDay: dueDay),
+      ),
+      if (status == MonthlyReportStatus.draft) ...[
+        MonthlyReportManualGroup(report: report, onOpen: onOpenSection),
+        _DraftAutoGroup(report: report),
+      ] else if (status == MonthlyReportStatus.rejected) ...[
+        if (comment != null && comment.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
+            child: MonthlyReportReviewQuote(comment: comment),
+          ),
+        MonthlyReportManualGroup(report: report, onOpen: onOpenSection),
+      ] else if (status == MonthlyReportStatus.closedUndelivered) ...[
+        // Nunca se generó: no hay cifras ni PDF que mostrar.
+      ] else ...[
+        MonthlyReportFiguresBox(report: report),
+        MonthlyReportSectionGroups(report: report),
+      ],
+    ];
+
+    return ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: SacTopBar.paddingBelowBar(
+          context, const EdgeInsets.only(top: 0, bottom: 32)),
       children: [
-        HugeIcon(icon: icon, color: c.textTertiary, size: 16),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Text(
-            label,
-            style: TextStyle(fontSize: 14, color: c.textSecondary),
-          ),
-        ),
-        Text(
-          value,
-          style: TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.w700,
-            color: valueColor ?? c.text,
-          ),
-        ),
+        for (var i = 0; i < children.length; i++)
+          MonthlyReportEntrance(index: i, child: children[i]),
       ],
     );
   }
 }
 
-// ── Section Title ─────────────────────────────────────────────────────────────
+/// Lo que el sistema calcula en vivo mientras el informe es borrador.
+class _DraftAutoGroup extends ConsumerWidget {
+  final MonthlyReport report;
 
-class _SectionTitle extends StatelessWidget {
-  final String title;
-
-  const _SectionTitle({required this.title});
+  const _DraftAutoGroup({required this.report});
 
   @override
-  Widget build(BuildContext context) {
-    return Text(
-      title,
-      style: TextStyle(
-        fontSize: 14,
-        fontWeight: FontWeight.w700,
-        color: context.sac.textSecondary,
+  Widget build(BuildContext context, WidgetRef ref) {
+    final preview = ref.watch(
+      monthlyReportPreviewProvider(
+        MonthlyReportPreviewParams(
+          enrollmentId: report.enrollmentId,
+          month: report.month,
+          year: report.year,
+        ),
       ),
     );
+    return MonthlyReportAutoGroup(snapshot: preview.value?.snapshot);
   }
 }
 
-// ── Error body ────────────────────────────────────────────────────────────────
+class _PrimaryActionBar extends ConsumerWidget {
+  final MonthlyReport report;
+  final bool isOpeningPdf;
+  final VoidCallback onFill;
+  final VoidCallback onViewPdf;
 
-class _ErrorBody extends StatelessWidget {
-  final String message;
-  final VoidCallback? onRetry;
-
-  const _ErrorBody({required this.message, this.onRetry});
+  const _PrimaryActionBar({
+    required this.report,
+    required this.isOpeningPdf,
+    required this.onFill,
+    required this.onViewPdf,
+  });
 
   @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const HugeIcon(
-              icon: HugeIcons.strokeRoundedAlert02,
-              size: 48,
-              color: AppColors.error,
-            ),
-            const SizedBox(height: 16),
-            Text(
-              message,
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 14),
-            ),
-            const SizedBox(height: 16),
-            SacButton.primary(
-              text: 'common.retry'.tr(),
-              icon: HugeIcons.strokeRoundedRefresh,
-              onPressed: onRetry,
-            ),
-          ],
-        ),
+  Widget build(BuildContext context, WidgetRef ref) {
+    final busy = ref.watch(monthlyReportMutationProvider).isLoading;
+    final action = _primaryActionOf(report);
+
+    final String text;
+    final HugeIconData icon;
+    final VoidCallback onPressed;
+    switch (action) {
+      case _PrimaryAction.fill:
+        text = report.pendingManualSections.isEmpty
+            ? 'monthly_reports.actions.review_data'.tr()
+            : 'monthly_reports.actions.fill_pending'.tr();
+        icon = HugeIcons.strokeRoundedNoteEdit;
+        onPressed = onFill;
+      case _PrimaryAction.viewPdf:
+        text = isOpeningPdf
+            ? 'monthly_reports.detail.downloading_pdf'.tr()
+            : 'monthly_reports.detail.view_pdf_button'.tr();
+        icon = HugeIcons.strokeRoundedPdf01;
+        onPressed = onViewPdf;
+      case _PrimaryAction.fix:
+        text = 'monthly_reports.actions.fix_and_resend'.tr();
+        icon = HugeIcons.strokeRoundedNoteEdit;
+        onPressed = onFill;
+      case _PrimaryAction.none:
+        return const SizedBox.shrink();
+    }
+
+    return MonthlyReportFrostBar(
+      child: SacButton.primary(
+        key: ValueKey('monthly-report-action-${action.name}'),
+        text: text,
+        icon: icon,
+        onPressed: busy || (action == _PrimaryAction.viewPdf && isOpeningPdf)
+            ? null
+            : onPressed,
       ),
     );
   }

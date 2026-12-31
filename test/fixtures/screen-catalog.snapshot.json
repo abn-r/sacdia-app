@@ -1,0 +1,304 @@
+{
+  "version": 1,
+  "aliases": {
+    "admin": [
+      "admin",
+      "assistant-admin"
+    ],
+    "assistant-admin": [
+      "assistant-admin",
+      "admin"
+    ],
+    "assistant-dia": [
+      "director-lf",
+      "assistant-lf",
+      "director-union",
+      "assistant-union",
+      "director-dia",
+      "assistant-dia"
+    ],
+    "assistant-lf": [
+      "director-lf",
+      "assistant-lf",
+      "director-union",
+      "assistant-union",
+      "director-dia",
+      "assistant-dia"
+    ],
+    "assistant-union": [
+      "director-lf",
+      "assistant-lf",
+      "director-union",
+      "assistant-union",
+      "director-dia",
+      "assistant-dia"
+    ],
+    "coordinator": [
+      "coordinator",
+      "zone-coordinator",
+      "general-coordinator",
+      "director-lf",
+      "assistant-lf"
+    ],
+    "director-dia": [
+      "director-lf",
+      "assistant-lf",
+      "director-union",
+      "assistant-union",
+      "director-dia",
+      "assistant-dia"
+    ],
+    "director-lf": [
+      "director-lf",
+      "assistant-lf",
+      "director-union",
+      "assistant-union",
+      "director-dia",
+      "assistant-dia"
+    ],
+    "director-union": [
+      "director-lf",
+      "assistant-lf",
+      "director-union",
+      "assistant-union",
+      "director-dia",
+      "assistant-dia"
+    ],
+    "general-coordinator": [
+      "general-coordinator"
+    ],
+    "pastor": [
+      "pastor"
+    ],
+    "super-admin": [
+      "super-admin"
+    ],
+    "user": [
+      "user"
+    ],
+    "zone-coordinator": [
+      "zone-coordinator",
+      "general-coordinator"
+    ]
+  },
+  "screens": [
+    {
+      "id": "activities",
+      "surfaces": ["admin", "app"],
+      "viewAny": { "permissions": ["activities:read"] },
+      "capabilities": [
+        { "id": "create", "kind": "button", "gate": { "permissions": ["activities:create"] } },
+        { "id": "update", "kind": "button", "gate": { "permissions": ["activities:update"] } }
+      ]
+    },
+    {
+      "id": "annual-folders-rankings",
+      "surfaces": ["admin", "app"],
+      "viewAny": { "permissions": ["rankings:read"] },
+      "capabilities": []
+    },
+    {
+      "id": "annual_continuations",
+      "surfaces": ["admin", "app"],
+      "viewAny": { "permissions": ["club_members:approve"], "capability": "club_members.annual_continuations" },
+      "capabilities": [
+        { "id": "enroll", "kind": "button", "gate": { "permissions": ["club_members:approve"], "capability": "club_members.annual_continuations" } }
+      ]
+    },
+    {
+      "id": "app-classes",
+      "surfaces": ["app"],
+      "viewAny": { "permissions": ["classes:read"] },
+      "capabilities": []
+    },
+    {
+      "id": "app-club",
+      "surfaces": ["app"],
+      "viewAny": { "permissions": ["clubs:update"] },
+      "capabilities": []
+    },
+    {
+      "id": "app-grouped-class",
+      "surfaces": ["app"],
+      "viewAny": { "permissions": ["classes:submit_progress"] },
+      "capabilities": []
+    },
+    {
+      "id": "app-investiture-authorizer",
+      "surfaces": ["app"],
+      "viewAny": { "capability": "investiture.authorize_requests" },
+      "capabilities": []
+    },
+    {
+      "id": "app-materials",
+      "surfaces": ["app"],
+      "viewAny": { "permissions": ["materiales:create", "materiales:upload-receipt"] },
+      "capabilities": []
+    },
+    {
+      "id": "app-materials-new",
+      "surfaces": ["app"],
+      "viewAny": { "permissions": ["materiales:create"] },
+      "capabilities": []
+    },
+    {
+      "id": "app-members",
+      "surfaces": ["app"],
+      "viewAny": { "permissions": ["club_roles:read", "users:read_detail"] },
+      "capabilities": []
+    },
+    {
+      "id": "app-section-investiture",
+      "surfaces": ["app"],
+      "viewAny": { "capability": "investiture.board" },
+      "capabilities": []
+    },
+    {
+      "id": "app-units",
+      "surfaces": ["app"],
+      "viewAny": { "permissions": ["units:read"] },
+      "capabilities": []
+    },
+    {
+      "id": "campamentos-list-local",
+      "surfaces": ["admin", "app"],
+      "viewAny": { "permissions": ["camporees:read"] },
+      "capabilities": [
+        { "id": "create", "kind": "button", "gate": { "permissions": ["camporees:create"] } },
+        { "id": "delete", "kind": "button", "gate": { "permissions": ["camporees:delete"] } },
+        { "id": "events.create", "kind": "button", "gate": { "permissions": ["camporee_events:create"] } },
+        { "id": "events.delete", "kind": "button", "gate": { "permissions": ["camporee_events:delete"] } },
+        { "id": "events.update", "kind": "button", "gate": { "permissions": ["camporee_events:update"] } },
+        { "id": "orders.configure_offering", "kind": "section", "gate": { "permissions": ["camporee-orders:offering-configure"] } },
+        { "id": "scoring.read", "kind": "section", "gate": { "permissions": ["camporee_events:read"] } },
+        { "id": "supplies.configure", "kind": "button", "gate": { "permissions": ["camporee-supplies:configure"] } },
+        { "id": "supplies.deliver", "kind": "button", "gate": { "permissions": ["camporee-supplies:deliver"] } },
+        { "id": "supplies.review_pay", "kind": "button", "gate": { "permissions": ["camporee-supplies:review-pay"] } },
+        { "id": "update", "kind": "button", "gate": { "permissions": ["camporees:update"] } },
+        { "id": "venues.create", "kind": "button", "gate": { "permissions": ["camporee_events:create"] } },
+        { "id": "venues.delete", "kind": "button", "gate": { "permissions": ["camporee_events:delete"] } },
+        { "id": "venues.update", "kind": "button", "gate": { "permissions": ["camporee_events:update"] } }
+      ]
+    },
+    {
+      "id": "club-inventory",
+      "surfaces": ["admin", "app"],
+      "viewAny": { "permissions": ["inventory:read"] },
+      "capabilities": [
+        { "id": "create", "kind": "button", "gate": { "permissions": ["inventory:create"] } },
+        { "id": "delete", "kind": "button", "gate": { "permissions": ["inventory:delete"] } },
+        { "id": "update", "kind": "button", "gate": { "permissions": ["inventory:update"] } }
+      ]
+    },
+    {
+      "id": "clubs-evidence-folders-list",
+      "surfaces": ["admin", "app"],
+      "viewAny": { "permissions": ["evidence_folders:read"] },
+      "capabilities": []
+    },
+    {
+      "id": "coordinator-hub",
+      "surfaces": ["app"],
+      "viewAny": { "capability": "coordination.hub_view" },
+      "capabilities": []
+    },
+    {
+      "id": "finances",
+      "surfaces": ["admin", "app"],
+      "viewAny": { "permissions": ["finances:read"] },
+      "capabilities": [
+        { "id": "create", "kind": "button", "gate": { "permissions": ["finances:create"] } },
+        { "id": "delete", "kind": "button", "gate": { "permissions": ["finances:delete"] } },
+        { "id": "update", "kind": "button", "gate": { "permissions": ["finances:update"] } }
+      ]
+    },
+    {
+      "id": "insurance-by-section",
+      "surfaces": ["admin", "app"],
+      "viewAny": { "permissions": ["insurance:read"] },
+      "capabilities": []
+    },
+    {
+      "id": "reports-list",
+      "surfaces": ["admin", "app"],
+      "viewAny": { "permissions": ["reports:read"] },
+      "capabilities": []
+    },
+    {
+      "id": "resources-list",
+      "surfaces": ["admin", "app"],
+      "viewAny": { "permissions": ["resources:read"] },
+      "capabilities": [
+        { "id": "create", "kind": "button", "gate": { "permissions": ["resources:create"] } },
+        { "id": "delete", "kind": "button", "gate": { "permissions": ["resources:delete"] } },
+        { "id": "update", "kind": "button", "gate": { "permissions": ["resources:update"] } }
+      ]
+    },
+    {
+      "id": "supervision-annual-progress",
+      "surfaces": ["app"],
+      "viewAny": { "capability": "annual_progress.view_territory" },
+      "capabilities": []
+    },
+    {
+      "id": "supervision-clubs",
+      "surfaces": ["app"],
+      "viewAny": { "capability": "clubs.view_territory" },
+      "capabilities": []
+    },
+    {
+      "id": "supervision-enrollments",
+      "surfaces": ["app"],
+      "viewAny": { "capability": "club_enrollments.validate" },
+      "capabilities": []
+    },
+    {
+      "id": "supervision-folders",
+      "surfaces": ["app"],
+      "viewAny": { "capability": "folders.view" },
+      "capabilities": []
+    },
+    {
+      "id": "supervision-hub",
+      "surfaces": ["app"],
+      "viewAny": { "capability": "supervision.app_view" },
+      "capabilities": []
+    },
+    {
+      "id": "supervision-operations",
+      "surfaces": ["app"],
+      "viewAny": { "capability": "analytics.operations_dashboard" },
+      "capabilities": []
+    },
+    {
+      "id": "supervision-reports",
+      "surfaces": ["app"],
+      "viewAny": { "capability": "reports.view_territory" },
+      "capabilities": []
+    },
+    {
+      "id": "supervision-requests",
+      "surfaces": ["app"],
+      "viewAny": { "capability": "requests.review_territory" },
+      "capabilities": []
+    },
+    {
+      "id": "supervision-union-camporee-approvals",
+      "surfaces": ["app"],
+      "viewAny": { "capability": "union_camporees.approve_registrations" },
+      "capabilities": []
+    },
+    {
+      "id": "supervision-union-camporee-orders",
+      "surfaces": ["app"],
+      "viewAny": { "capability": "camporee_orders.configure_offering" },
+      "capabilities": []
+    },
+    {
+      "id": "supervision-union-camporees",
+      "surfaces": ["app"],
+      "viewAny": { "capability": "union_camporees.approve_registrations" },
+      "capabilities": []
+    }
+  ]
+}

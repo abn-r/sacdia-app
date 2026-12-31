@@ -20,6 +20,9 @@ class ApiEndpoints {
   // ── Users ─────────────────────────────────────────────────────────────────
   static const String users = '/users';
 
+  // ── Guardianships (Mi familia) ────────────────────────────────────────────
+  static const String guardianships = '/guardianships';
+
   // ── Clubs ─────────────────────────────────────────────────────────────────
   static const String clubs = '/clubs';
 
@@ -39,17 +42,23 @@ class ApiEndpoints {
   // ── Honors ────────────────────────────────────────────────────────────────
   static const String honors = '/honors';
 
+  // ── Instructors ───────────────────────────────────────────────────────────
+  /// Search people of the caller's Local Field to name as an instructor.
+  static const String instructorCandidates = '/instructor-candidates';
+
   // ── Achievements ──────────────────────────────────────────────────────────
   static const String achievements = '/achievements';
 
   // ── Activities ────────────────────────────────────────────────────────────
   static const String activities = '/activities';
+  static const String activitiesSeries = '/activity-series';
 
   // ── Finances ──────────────────────────────────────────────────────────────
   static const String finances = '/finances';
 
   // ── Camporees ─────────────────────────────────────────────────────────────
   static const String camporees = '/camporees';
+  static const String unionCamporees = '/union-camporees';
 
   // ── Annual Folders ────────────────────────────────────────────────────────
   static const String annualFolders = '/annual-folders';
@@ -60,8 +69,9 @@ class ApiEndpoints {
   // ── Members / Enrollment ──────────────────────────────────────────────────
   static const String enrollments = '/enrollments';
 
-  // ── Investiture ───────────────────────────────────────────────────────────
-  static const String investiture = '/investiture';
+  // ── Annual Continuations ──────────────────────────────────────────────────
+  /// Appended to `$clubSections/$sectionId` for the annual continuation list.
+  static const String annualContinuations = '/annual-continuations';
 
   // ── Validation ────────────────────────────────────────────────────────────
   static const String validation = '/validation';
@@ -89,11 +99,24 @@ class ApiEndpoints {
   static const String dataExport = '/users/me/data-export';
   static const String dataExports = '/users/me/data-exports';
 
+  // ── Legal (Terms / Privacy acceptance) ────────────────────────────────────
+  static const String legal = '/legal';
+
   // ── Notifications ─────────────────────────────────────────────────────────
   static const String notifications = '/notifications';
 
   // ── Evidence Review ────────────────────────────────────────────────────────
   static const String evidenceReview = '/evidence-review';
+
+  // ── Coordination ─────────────────────────────────────────────────────────
+  static const String coordination = '/coordination';
+
+  // ── Supervision ──────────────────────────────────────────────────────────
+  static const String supervision = '/supervision';
+  static const String clubEnrollments = '/club-enrollments';
+
+  // ── Certificate Bulk Imports ─────────────────────────────────────────────
+  static const String certificateBulkImports = '/certificate-bulk-imports';
 
   // ── Admin Analytics ───────────────────────────────────────────────────────
   static const String adminAnalytics = '/admin/analytics';
@@ -104,4 +127,15 @@ class ApiEndpoints {
   // ── Rankings ─────────────────────────────────────────────────────────────
   static const String memberRankings = '/member-rankings';
   static const String sectionRankings = '/section-rankings';
+
+  // ── Materials ────────────────────────────────────────────────────────────
+  static const String materials = '/materials';
+
+  // ── Field Payment Orders ─────────────────────────────────────────────────
+  static const String paymentOrders = '/payment-orders';
+
+  // ── Pedidos de camporee (merchandise; no confundir con inscripción) ──────
+  static const String camporeeOrders = '/camporee-orders';
+  static const String camporeeOrderProducts = '/camporee-order-products';
+  static const String paymentObligations = '/payment-obligations';
 }

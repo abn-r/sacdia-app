@@ -1,18 +1,29 @@
 import 'package:dio/dio.dart';
 import 'package:easy_localization/easy_localization.dart';
 import '../../../../core/constants/api_endpoints.dart';
+import '../../../../core/errors/authorization_stale.dart';
 import '../../../../core/errors/exceptions.dart';
 import '../../../../core/utils/app_logger.dart';
 import '../../domain/entities/evidence_review_item.dart';
-import '../../domain/entities/camporee_approval.dart';
+import '../models/consent_pending_page_model.dart';
 import '../models/coordinator_club_model.dart';
+import '../models/coordinator_scope_model.dart';
 import '../models/sla_dashboard_model.dart';
 import '../models/evidence_review_model.dart';
-import '../models/camporee_approval_model.dart';
 
 /// Interfaz para la fuente de datos remota del coordinador.
 abstract class CoordinatorRemoteDataSource {
-  /// GET /clubs?localFieldId=...
+  /// GET /coordination/me/scope
+  Future<CoordinatorScopeModel> getMyScope({CancelToken? cancelToken});
+
+  /// GET /coordination/me/consent-pending?limit=&offset=
+  Future<ConsentPendingPageModel> getConsentPending({
+    int limit = 50,
+    int offset = 0,
+    CancelToken? cancelToken,
+  });
+
+  /// Lista los clubs agrupando las secciones de /coordination/me/scope.
   Future<List<CoordinatorClubModel>> listClubs({
     int? localFieldId,
     CancelToken? cancelToken,
@@ -22,9 +33,9 @@ abstract class CoordinatorRemoteDataSource {
   Future<SlaDashboardModel> getSlaDashboard({CancelToken? cancelToken});
 
   /// GET /evidence-review/pending?page=1&limit=20&type=class|honor
-  Future<List<EvidenceReviewItemModel>> getPendingEvidence({
+  Future<EvidenceReviewPageModel> getPendingEvidence({
     int page = 1,
-    int limit = 20,
+    int limit = kPendingEvidencePageSize,
     EvidenceReviewType? type,
     CancelToken? cancelToken,
   });
@@ -62,78 +73,6 @@ abstract class CoordinatorRemoteDataSource {
     required EvidenceReviewType type,
     required String rejectionReason,
   });
-
-  // ── Camporee list ─────────────────────────────────────────────────────────
-
-  /// GET /camporees?active=true
-  Future<List<CamporeeItemModel>> listLocalCamporees({
-    bool activeOnly = true,
-    CancelToken? cancelToken,
-  });
-
-  /// GET /camporees/union
-  Future<List<CamporeeItemModel>> listUnionCamporees({
-    CancelToken? cancelToken,
-  });
-
-  // ── Camporee pending approvals ────────────────────────────────────────────
-
-  /// GET /camporees/:camporeeId/pending
-  Future<CamporeePendingApprovalsModel> getLocalCamporeePending(
-    int camporeeId, {
-    CancelToken? cancelToken,
-  });
-
-  /// GET /camporees/union/:camporeeId/pending
-  Future<CamporeePendingApprovalsModel> getUnionCamporeePending(
-    int camporeeId, {
-    CancelToken? cancelToken,
-  });
-
-  // ── Club enrollment approve/reject ────────────────────────────────────────
-
-  /// PATCH /camporees/:camporeeId/clubs/:camporeeClubId/approve
-  Future<void> approveCamporeeClub({
-    required int camporeeId,
-    required int camporeeClubId,
-    required CamporeeScope scope,
-  });
-
-  /// PATCH /camporees/:camporeeId/clubs/:camporeeClubId/reject
-  Future<void> rejectCamporeeClub({
-    required int camporeeId,
-    required int camporeeClubId,
-    required CamporeeScope scope,
-    String? rejectionReason,
-  });
-
-  // ── Member enrollment approve/reject ──────────────────────────────────────
-
-  /// PATCH /camporees/:camporeeId/members/:camporeeMemberId/approve
-  Future<void> approveCamporeeMember({
-    required int camporeeId,
-    required int camporeeMemberId,
-    required CamporeeScope scope,
-  });
-
-  /// PATCH /camporees/:camporeeId/members/:camporeeMemberId/reject
-  Future<void> rejectCamporeeMember({
-    required int camporeeId,
-    required int camporeeMemberId,
-    required CamporeeScope scope,
-    String? rejectionReason,
-  });
-
-  // ── Payment approve/reject ────────────────────────────────────────────────
-
-  /// PATCH /camporees/payments/:camporeePaymentId/approve
-  Future<void> approveCamporeePayment({required String camporeePaymentId});
-
-  /// PATCH /camporees/payments/:camporeePaymentId/reject
-  Future<void> rejectCamporeePayment({
-    required String camporeePaymentId,
-    String? rejectionReason,
-  });
 }
 
 /// Implementación de la fuente de datos remota del coordinador.
@@ -152,25 +91,37 @@ class CoordinatorRemoteDataSourceImpl implements CoordinatorRemoteDataSource {
   Never _rethrow(Object e) {
     if (e is DioException) {
       if (e.type == DioExceptionType.cancel) throw e;
+      // Rechazo local por autorización obsoleta: conserva mensaje y código.
+      if (isAuthorizationStale(e)) throw authorizationStaleException(e);
       final msg = _extractDioMessage(e);
       final code = e.response?.statusCode;
+      // Código de negocio (`GUARD_CLUB_SCOPE_REQUIRED`, ...): la UI decide por
+      // él, nunca por el mensaje. `details` no se lee.
+      final data = e.response?.data;
+      final errorCode = data is Map ? data['code']?.toString() : null;
       if (code == 403) {
         throw AuthException(
           message: 'No tienes permiso para realizar esta acción',
           code: code,
+          errorCode: errorCode,
         );
       }
       if (code == 404) {
-        throw ServerException(message: 'Recurso no encontrado', code: code);
+        throw ServerException(
+          message: 'Recurso no encontrado',
+          code: code,
+          errorCode: errorCode,
+        );
       }
       if (code == 409) {
         throw ServerException(
           message:
               msg.isNotEmpty ? msg : 'El recurso no está en el estado correcto',
           code: code,
+          errorCode: errorCode,
         );
       }
-      throw ServerException(message: msg, code: code);
+      throw ServerException(message: msg, code: code, errorCode: errorCode);
     }
     if (e is ServerException || e is AuthException) throw e;
     throw ServerException(message: e.toString());
@@ -189,31 +140,74 @@ class CoordinatorRemoteDataSourceImpl implements CoordinatorRemoteDataSource {
     return e.message ?? tr('common.error_network');
   }
 
-  List<T> _parseList<T>(
-    dynamic raw,
-    T Function(Map<String, dynamic>) fromJson,
-  ) {
-    final List<dynamic> list;
-    if (raw is List) {
-      list = raw;
-    } else if (raw is Map && raw['data'] is List) {
-      list = raw['data'] as List;
-    } else if (raw is Map &&
-        raw['data'] is Map &&
-        (raw['data'] as Map)['data'] is List) {
-      list = (raw['data'] as Map)['data'] as List;
-    } else {
-      list = [];
-    }
-    return list
-        .whereType<Map<String, dynamic>>()
-        .map((e) => fromJson(e))
-        .toList();
-  }
-
   bool _isOk(int? code) => code == 200 || code == 201 || code == 204;
 
-  // ── GET /clubs ───────────────────────────────────────────────────────────────
+  // ── GET /coordination/me/scope ─────────────────────────────────────────────
+
+  @override
+  Future<CoordinatorScopeModel> getMyScope({CancelToken? cancelToken}) async {
+    try {
+      final response = await _dio.get(
+        '$_baseUrl${ApiEndpoints.coordination}/me/scope',
+        cancelToken: cancelToken,
+      );
+
+      if (_isOk(response.statusCode)) {
+        final raw = response.data;
+        final data = raw is Map
+            ? raw['data'] is Map
+                ? Map<String, dynamic>.from(raw['data'] as Map)
+                : Map<String, dynamic>.from(raw)
+            : <String, dynamic>{};
+
+        return CoordinatorScopeModel.fromJson(data);
+      }
+      throw ServerException(
+        message: tr('coordinator.errors.fetch_scope'),
+        code: response.statusCode,
+      );
+    } catch (e) {
+      AppLogger.e('Error en getMyScope (coordinator)', tag: _tag, error: e);
+      _rethrow(e);
+    }
+  }
+
+  // ── GET /coordination/me/consent-pending ───────────────────────────────────
+
+  @override
+  Future<ConsentPendingPageModel> getConsentPending({
+    int limit = 50,
+    int offset = 0,
+    CancelToken? cancelToken,
+  }) async {
+    try {
+      final response = await _dio.get(
+        '$_baseUrl${ApiEndpoints.coordination}/me/consent-pending',
+        queryParameters: {'limit': limit, 'offset': offset},
+        cancelToken: cancelToken,
+      );
+
+      if (_isOk(response.statusCode)) {
+        final raw = response.data;
+        final data = raw is Map
+            ? raw['data'] is Map
+                ? Map<String, dynamic>.from(raw['data'] as Map)
+                : Map<String, dynamic>.from(raw)
+            : <String, dynamic>{};
+        return ConsentPendingPageModel.fromJson(data);
+      }
+      throw ServerException(
+        message: tr('coordinator.errors.fetch_consent_pending'),
+        code: response.statusCode,
+      );
+    } catch (e) {
+      AppLogger.e('Error en getConsentPending (coordinator)',
+          tag: _tag, error: e);
+      _rethrow(e);
+    }
+  }
+
+  // ── GET /coordination/me/scope → clubs agrupados ───────────────────────────
 
   @override
   Future<List<CoordinatorClubModel>> listClubs({
@@ -222,28 +216,11 @@ class CoordinatorRemoteDataSourceImpl implements CoordinatorRemoteDataSource {
   }) async {
     try {
       AppLogger.i(
-        'Listando clubs para coordinador (localFieldId=$localFieldId)',
+        'Listando clubs para coordinador desde scope efectivo',
         tag: _tag,
       );
-      final queryParams = <String, dynamic>{};
-      if (localFieldId != null) queryParams['localFieldId'] = localFieldId;
-
-      final response = await _dio.get(
-        '$_baseUrl${ApiEndpoints.clubs}',
-        queryParameters: queryParams.isEmpty ? null : queryParams,
-        cancelToken: cancelToken,
-      );
-
-      if (_isOk(response.statusCode)) {
-        return _parseList(
-          response.data,
-          CoordinatorClubModel.fromJson,
-        );
-      }
-      throw ServerException(
-        message: tr('coordinator.clubs.error_load'),
-        code: response.statusCode,
-      );
+      final scope = await getMyScope(cancelToken: cancelToken);
+      return CoordinatorClubModel.fromSections(scope.sections);
     } catch (e) {
       AppLogger.e('Error en listClubs (coordinator)', tag: _tag, error: e);
       _rethrow(e);
@@ -261,9 +238,14 @@ class CoordinatorRemoteDataSourceImpl implements CoordinatorRemoteDataSource {
       );
 
       if (_isOk(response.statusCode)) {
-        final data = response.data is Map
-            ? response.data as Map<String, dynamic>
-            : (response.data['data'] as Map<String, dynamic>? ?? {});
+        // El backend responde `{ status, data: SlaDashboardDto }`; sin
+        // desempaquetar, todos los KPIs quedaban en 0.
+        final raw = response.data;
+        final data = raw is Map<String, dynamic>
+            ? (raw['data'] is Map<String, dynamic>
+                ? raw['data'] as Map<String, dynamic>
+                : raw)
+            : const <String, dynamic>{};
         return SlaDashboardModel.fromJson(data);
       }
       throw ServerException(
@@ -279,9 +261,9 @@ class CoordinatorRemoteDataSourceImpl implements CoordinatorRemoteDataSource {
   // ── GET /evidence-review/pending ─────────────────────────────────────────────
 
   @override
-  Future<List<EvidenceReviewItemModel>> getPendingEvidence({
+  Future<EvidenceReviewPageModel> getPendingEvidence({
     int page = 1,
-    int limit = 20,
+    int limit = kPendingEvidencePageSize,
     EvidenceReviewType? type,
     CancelToken? cancelToken,
   }) async {
@@ -301,7 +283,11 @@ class CoordinatorRemoteDataSourceImpl implements CoordinatorRemoteDataSource {
       );
 
       if (_isOk(response.statusCode)) {
-        return _parseList(response.data, EvidenceReviewItemModel.fromJson);
+        return EvidenceReviewPageModel.fromResponse(
+          response.data,
+          page: page,
+          limit: limit,
+        );
       }
       throw ServerException(
         message: tr('coordinator.errors.fetch_pending_evidence'),
@@ -354,8 +340,10 @@ class CoordinatorRemoteDataSourceImpl implements CoordinatorRemoteDataSource {
   }) async {
     try {
       final body = <String, dynamic>{};
+      // ApproveEvidenceDto names it `comments`; the backend rejects unknown
+      // fields with a 400.
       if (comment != null && comment.isNotEmpty) {
-        body['comment'] = comment;
+        body['comments'] = comment;
       }
 
       final response = await _dio.post(
@@ -451,296 +439,4 @@ class CoordinatorRemoteDataSourceImpl implements CoordinatorRemoteDataSource {
       _rethrow(e);
     }
   }
-
-  // ── GET /camporees?active=true ───────────────────────────────────────────────
-
-  @override
-  Future<List<CamporeeItemModel>> listLocalCamporees({
-    bool activeOnly = true,
-    CancelToken? cancelToken,
-  }) async {
-    try {
-      final response = await _dio.get(
-        '$_baseUrl${ApiEndpoints.camporees}',
-        queryParameters: activeOnly ? {'active': 'true'} : {},
-        cancelToken: cancelToken,
-      );
-
-      if (_isOk(response.statusCode)) {
-        return _parseList(
-          response.data,
-          (json) =>
-              CamporeeItemModel.fromJson(json, scope: CamporeeScope.local),
-        );
-      }
-      throw ServerException(
-        message: tr('coordinator.errors.fetch_local_camporees'),
-        code: response.statusCode,
-      );
-    } catch (e) {
-      AppLogger.e('Error en listLocalCamporees', tag: _tag, error: e);
-      _rethrow(e);
-    }
-  }
-
-  // ── GET /camporees/union ─────────────────────────────────────────────────────
-
-  @override
-  Future<List<CamporeeItemModel>> listUnionCamporees({
-    CancelToken? cancelToken,
-  }) async {
-    try {
-      final response = await _dio.get(
-        '$_baseUrl${ApiEndpoints.camporees}/union',
-        cancelToken: cancelToken,
-      );
-
-      if (_isOk(response.statusCode)) {
-        return _parseList(
-          response.data,
-          (json) =>
-              CamporeeItemModel.fromJson(json, scope: CamporeeScope.union),
-        );
-      }
-      throw ServerException(
-        message: tr('coordinator.errors.fetch_union_camporees'),
-        code: response.statusCode,
-      );
-    } catch (e) {
-      AppLogger.e('Error en listUnionCamporees', tag: _tag, error: e);
-      _rethrow(e);
-    }
-  }
-
-  // ── GET /camporees/:camporeeId/pending ───────────────────────────────────────
-
-  @override
-  Future<CamporeePendingApprovalsModel> getLocalCamporeePending(
-    int camporeeId, {
-    CancelToken? cancelToken,
-  }) async {
-    try {
-      final response = await _dio.get(
-        '$_baseUrl${ApiEndpoints.camporees}/$camporeeId/pending',
-        cancelToken: cancelToken,
-      );
-
-      if (_isOk(response.statusCode)) {
-        final data = response.data is Map<String, dynamic>
-            ? response.data as Map<String, dynamic>
-            : <String, dynamic>{};
-        return CamporeePendingApprovalsModel.fromJson(
-          data,
-          camporeeId: camporeeId,
-        );
-      }
-      throw ServerException(
-        message: tr('coordinator.errors.fetch_local_pending'),
-        code: response.statusCode,
-      );
-    } catch (e) {
-      AppLogger.e('Error en getLocalCamporeePending', tag: _tag, error: e);
-      _rethrow(e);
-    }
-  }
-
-  // ── GET /camporees/union/:camporeeId/pending ─────────────────────────────────
-
-  @override
-  Future<CamporeePendingApprovalsModel> getUnionCamporeePending(
-    int camporeeId, {
-    CancelToken? cancelToken,
-  }) async {
-    try {
-      final response = await _dio.get(
-        '$_baseUrl${ApiEndpoints.camporees}/union/$camporeeId/pending',
-        cancelToken: cancelToken,
-      );
-
-      if (_isOk(response.statusCode)) {
-        final data = response.data is Map<String, dynamic>
-            ? response.data as Map<String, dynamic>
-            : <String, dynamic>{};
-        return CamporeePendingApprovalsModel.fromJson(
-          data,
-          camporeeId: camporeeId,
-        );
-      }
-      throw ServerException(
-        message: tr('coordinator.errors.fetch_union_pending'),
-        code: response.statusCode,
-      );
-    } catch (e) {
-      AppLogger.e('Error en getUnionCamporeePending', tag: _tag, error: e);
-      _rethrow(e);
-    }
-  }
-
-  // ── Club approve ─────────────────────────────────────────────────────────────
-
-  @override
-  Future<void> approveCamporeeClub({
-    required int camporeeId,
-    required int camporeeClubId,
-    required CamporeeScope scope,
-  }) async {
-    try {
-      final prefix = _scopePrefix(scope);
-      final response = await _dio.patch(
-        '$_baseUrl${ApiEndpoints.camporees}$prefix/$camporeeId/clubs/$camporeeClubId/approve',
-      );
-
-      if (_isOk(response.statusCode)) return;
-      throw ServerException(
-        message: tr('coordinator.errors.approve_camporee_club'),
-        code: response.statusCode,
-      );
-    } catch (e) {
-      AppLogger.e('Error en approveCamporeeClub', tag: _tag, error: e);
-      _rethrow(e);
-    }
-  }
-
-  // ── Club reject ──────────────────────────────────────────────────────────────
-
-  @override
-  Future<void> rejectCamporeeClub({
-    required int camporeeId,
-    required int camporeeClubId,
-    required CamporeeScope scope,
-    String? rejectionReason,
-  }) async {
-    try {
-      final prefix = _scopePrefix(scope);
-      final response = await _dio.patch(
-        '$_baseUrl${ApiEndpoints.camporees}$prefix/$camporeeId/clubs/$camporeeClubId/reject',
-        data: rejectionReason != null
-            ? {'rejection_reason': rejectionReason}
-            : <String, dynamic>{},
-      );
-
-      if (_isOk(response.statusCode)) return;
-      throw ServerException(
-        message: tr('coordinator.errors.reject_camporee_club'),
-        code: response.statusCode,
-      );
-    } catch (e) {
-      AppLogger.e('Error en rejectCamporeeClub', tag: _tag, error: e);
-      _rethrow(e);
-    }
-  }
-
-  // ── Member approve ───────────────────────────────────────────────────────────
-
-  @override
-  Future<void> approveCamporeeMember({
-    required int camporeeId,
-    required int camporeeMemberId,
-    required CamporeeScope scope,
-  }) async {
-    try {
-      final prefix = _scopePrefix(scope);
-      final response = await _dio.patch(
-        '$_baseUrl${ApiEndpoints.camporees}$prefix/$camporeeId/members/$camporeeMemberId/approve',
-      );
-
-      if (_isOk(response.statusCode)) return;
-      throw ServerException(
-        message: tr('coordinator.errors.approve_camporee_member'),
-        code: response.statusCode,
-      );
-    } catch (e) {
-      AppLogger.e('Error en approveCamporeeMember', tag: _tag, error: e);
-      _rethrow(e);
-    }
-  }
-
-  // ── Member reject ────────────────────────────────────────────────────────────
-
-  @override
-  Future<void> rejectCamporeeMember({
-    required int camporeeId,
-    required int camporeeMemberId,
-    required CamporeeScope scope,
-    String? rejectionReason,
-  }) async {
-    try {
-      final prefix = _scopePrefix(scope);
-      final response = await _dio.patch(
-        '$_baseUrl${ApiEndpoints.camporees}$prefix/$camporeeId/members/$camporeeMemberId/reject',
-        data: rejectionReason != null
-            ? {'rejection_reason': rejectionReason}
-            : <String, dynamic>{},
-      );
-
-      if (_isOk(response.statusCode)) return;
-      throw ServerException(
-        message: tr('coordinator.errors.reject_camporee_member'),
-        code: response.statusCode,
-      );
-    } catch (e) {
-      AppLogger.e('Error en rejectCamporeeMember', tag: _tag, error: e);
-      _rethrow(e);
-    }
-  }
-
-  // ── Payment approve ──────────────────────────────────────────────────────────
-
-  @override
-  Future<void> approveCamporeePayment({
-    required String camporeePaymentId,
-  }) async {
-    try {
-      // Payment approval route does NOT use camporeeId prefix.
-      // PATCH /camporees/payments/:camporeePaymentId/approve
-      final response = await _dio.patch(
-        '$_baseUrl${ApiEndpoints.camporees}/payments/$camporeePaymentId/approve',
-      );
-
-      if (_isOk(response.statusCode)) return;
-      throw ServerException(
-        message: tr('coordinator.errors.approve_camporee_payment'),
-        code: response.statusCode,
-      );
-    } catch (e) {
-      AppLogger.e('Error en approveCamporeePayment', tag: _tag, error: e);
-      _rethrow(e);
-    }
-  }
-
-  // ── Payment reject ───────────────────────────────────────────────────────────
-
-  @override
-  Future<void> rejectCamporeePayment({
-    required String camporeePaymentId,
-    String? rejectionReason,
-  }) async {
-    try {
-      final response = await _dio.patch(
-        '$_baseUrl${ApiEndpoints.camporees}/payments/$camporeePaymentId/reject',
-        data: rejectionReason != null
-            ? {'rejection_reason': rejectionReason}
-            : <String, dynamic>{},
-      );
-
-      if (_isOk(response.statusCode)) return;
-      throw ServerException(
-        message: tr('coordinator.errors.reject_camporee_payment'),
-        code: response.statusCode,
-      );
-    } catch (e) {
-      AppLogger.e('Error en rejectCamporeePayment', tag: _tag, error: e);
-      _rethrow(e);
-    }
-  }
-
-  // ── Helpers ──────────────────────────────────────────────────────────────────
-
-  /// Union routes use /union as an intermediate segment.
-  /// Local routes use no intermediate segment.
-  ///
-  /// Local: /camporees/:id/clubs/:cid/approve
-  /// Union: /camporees/union/:id/clubs/:cid/approve
-  String _scopePrefix(CamporeeScope scope) =>
-      scope == CamporeeScope.union ? '/union' : '';
 }

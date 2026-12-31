@@ -1,33 +1,68 @@
 import 'package:dio/dio.dart';
 import 'package:easy_localization/easy_localization.dart';
 import '../../../../core/constants/api_endpoints.dart';
+import '../../../../core/errors/authorization_stale.dart';
 import '../../../../core/errors/exceptions.dart';
 import '../../../../core/models/paginated_result.dart';
 import '../../../../core/utils/app_logger.dart';
+import '../../domain/entities/camporee_score_submission.dart';
+import '../models/camporee_judge_assignment_model.dart';
+import '../models/camporee_leaderboard_model.dart';
+import '../models/camporee_score_breakdown_model.dart';
 import '../models/camporee_model.dart';
+import '../models/camporee_event_model.dart';
 import '../models/camporee_member_model.dart';
 import '../models/camporee_payment_model.dart';
+import '../models/camporee_official_score_model.dart';
+import '../models/camporee_rubric_model.dart';
+import '../models/camporee_section_registration_model.dart';
 
 /// Interfaz para la fuente de datos remota de camporees
 abstract class CamporeesRemoteDataSource {
   /// Obtiene la lista de camporees, opcionalmente filtrando por activos.
   /// GET /api/v1/camporees
-  Future<List<CamporeeModel>> getCamporees(
-      {bool? active, CancelToken? cancelToken});
+  Future<List<CamporeeModel>> getCamporees({
+    bool? active,
+    int? clubTypeId,
+    CancelToken? cancelToken,
+  });
 
   /// Obtiene el detalle de un camporee.
   /// GET /api/v1/camporees/:camporeeId
   Future<CamporeeModel> getCamporeeDetail(int camporeeId,
       {CancelToken? cancelToken});
 
+  /// Obtiene la inscripción contextual de la sección activa.
+  /// GET /api/v1/camporees/:camporeeId/section-registration
+  Future<CamporeeSectionRegistrationModel> getActiveSectionRegistration(
+    int camporeeId,
+  );
+
+  /// Inscribe la sección activa sin aceptar IDs controlados por el cliente.
+  /// POST /api/v1/camporees/:camporeeId/section-registration
+  Future<CamporeeSectionRegistrationModel> registerActiveSection(
+    int camporeeId,
+  );
+
+  /// Obtiene preview seguro de eventos registrados de un camporee.
+  /// GET /api/v1/local-camporees/:camporeeId/events/preview
+  /// GET /api/v1/union-camporees/:camporeeId/events/preview
+  Future<List<CamporeeEventModel>> getCamporeeEvents(
+    int camporeeId, {
+    String camporeeType = 'local',
+    CancelToken? cancelToken,
+  });
+
   /// Registra un miembro en un camporee.
   /// POST /api/v1/camporees/:camporeeId/register
+  /// El backend infiere el tipo de camporee desde el endpoint; camporeeType se
+  /// mantiene opcional por compatibilidad con despliegues anteriores.
   Future<CamporeeMemberModel> registerMember(
     int camporeeId, {
     required String userId,
-    required String camporeeType,
+    String? camporeeType,
     String? clubName,
-    int? insuranceId,
+    required int insuranceId,
   });
 
   /// Obtiene los miembros inscritos en un camporee (respuesta paginada).
@@ -46,12 +81,9 @@ abstract class CamporeesRemoteDataSource {
 
   // ── Payments ────────────────────────────────────────────────────────────────
 
-  /// Inscribe un club en un camporee.
-  /// POST /api/v1/camporees/:camporeeId/clubs
-  Future<CamporeeEnrolledClubModel> enrollClub(
-    int camporeeId, {
-    required int clubSectionId,
-  });
+  /// Inscribe la sección activa del director en un camporee local.
+  /// POST /api/v1/camporees/:camporeeId/section-registration
+  Future<CamporeeEnrolledClubModel> enrollClub(int camporeeId);
 
   /// Obtiene los clubes inscritos en un camporee.
   /// GET /api/v1/camporees/:camporeeId/clubs
@@ -82,6 +114,60 @@ abstract class CamporeesRemoteDataSource {
   /// GET /api/v1/camporees/:camporeeId/payments
   Future<List<CamporeePaymentModel>> getCamporeePayments(int camporeeId,
       {CancelToken? cancelToken});
+
+  /// Obtiene asignaciones del juez autenticado.
+  /// GET /api/v1/camporee-judges/me/assignments
+  Future<List<CamporeeJudgeAssignmentModel>> getMyJudgeAssignments({
+    CancelToken? cancelToken,
+  });
+
+  /// Obtiene la clasificación oficial de un camporee.
+  /// GET /api/v1/local-camporees/:camporeeId/leaderboard
+  /// GET /api/v1/union-camporees/:camporeeId/leaderboard
+  Future<CamporeeLeaderboardModel> getCamporeeLeaderboard(
+    int camporeeId, {
+    String camporeeType = 'local',
+    CancelToken? cancelToken,
+  });
+
+  /// Puntos por evento de cada sección visible, con comentarios del juez.
+  /// GET /api/v1/local-camporees/:camporeeId/score-breakdown
+  /// GET /api/v1/union-camporees/:camporeeId/score-breakdown
+  Future<CamporeeScoreBreakdownModel> getCamporeeScoreBreakdown(
+    int camporeeId, {
+    String camporeeType = 'local',
+    CancelToken? cancelToken,
+  });
+
+  /// Adjuntos activos del evento con URLs firmadas recién emitidas.
+  /// GET /api/v1/camporee-events/:eventId/attachments
+  Future<List<CamporeeEventAttachmentModel>> getCamporeeEventAttachments(
+    int eventId, {
+    CancelToken? cancelToken,
+  });
+
+  /// Obtiene las rúbricas activas y el mínimo del evento.
+  /// GET /api/v1/camporee-events/:eventId/rubrics
+  Future<CamporeeEventRubricSheetModel> getCamporeeEventRubrics(
+    int eventId, {
+    CancelToken? cancelToken,
+  });
+
+  /// Lee el puntaje oficial activo de una sección, o null si aún no existe.
+  /// GET /api/v1/camporee-events/:eventId/sections/:clubSectionId/score
+  Future<CamporeeOfficialScoreModel?> getCamporeeOfficialScore(
+    int eventId,
+    int clubSectionId, {
+    CancelToken? cancelToken,
+  });
+
+  /// Envía puntaje oficial del juez principal para una sección/evento.
+  /// POST /api/v1/camporee-events/:eventId/sections/:clubSectionId/scores
+  Future<void> submitCamporeeEventScore(
+    int eventId,
+    int clubSectionId, {
+    required CamporeeScoreSubmission submission,
+  });
 }
 
 /// Implementación de la fuente de datos remota de camporees.
@@ -102,10 +188,16 @@ class CamporeesRemoteDataSourceImpl implements CamporeesRemoteDataSource {
 
   Never _rethrow(Object e) {
     if (e is DioException) {
+      if (e.error is AppException) {
+        throw e.error as AppException;
+      }
+      // Rechazo local por autorización obsoleta: conserva mensaje y código,
+      // así la UI no lo confunde con un 403 de negocio (p. ej. el seguro).
+      if (isAuthorizationStale(e)) throw authorizationStaleException(e);
       final msg = _extractDioMessage(e);
       throw ServerException(message: msg, code: e.response?.statusCode);
     }
-    if (e is ServerException || e is AuthException) throw e;
+    if (e is AppException) throw e;
     throw ServerException(message: e.toString());
   }
 
@@ -123,14 +215,45 @@ class CamporeesRemoteDataSourceImpl implements CamporeesRemoteDataSource {
     return e.message ?? tr('common.error_network');
   }
 
+  List<dynamic> _extractList(dynamic responseData) {
+    if (responseData is Map && responseData['data'] is List) {
+      return responseData['data'] as List<dynamic>;
+    }
+    if (responseData is List) return responseData;
+    return const [];
+  }
+
+  Map<String, dynamic> _extractObject(dynamic responseData) {
+    if (responseData is! Map) {
+      throw FormatException(
+        'Expected an object response, got ${responseData.runtimeType}',
+      );
+    }
+    final map = Map<String, dynamic>.from(responseData);
+    if (map.containsKey('data')) {
+      final data = map['data'];
+      if (data is Map) return Map<String, dynamic>.from(data);
+      throw FormatException('Expected data to contain an object');
+    }
+    return map;
+  }
+
   // ── GET /api/v1/camporees ────────────────────────────────────────────────────
 
   @override
-  Future<List<CamporeeModel>> getCamporees(
-      {bool? active, CancelToken? cancelToken}) async {
+  Future<List<CamporeeModel>> getCamporees({
+    bool? active,
+    int? clubTypeId,
+    CancelToken? cancelToken,
+  }) async {
     try {
-      final queryParams = <String, dynamic>{};
+      final queryParams = <String, dynamic>{
+        // La lista parte vigentes e histórico del mismo alcance.
+        // El default del API es 20 y dejaría fuera camporees viejos.
+        'limit': 100,
+      };
       if (active != null) queryParams['active'] = active;
+      if (clubTypeId != null) queryParams['club_type_id'] = clubTypeId;
 
       final response = await _dio.get(
         '$_baseUrl${ApiEndpoints.camporees}',
@@ -191,23 +314,130 @@ class CamporeesRemoteDataSourceImpl implements CamporeesRemoteDataSource {
     }
   }
 
+  // ── GET /api/v1/camporees/:camporeeId/section-registration ───────────────
+
+  @override
+  Future<CamporeeSectionRegistrationModel> getActiveSectionRegistration(
+    int camporeeId,
+  ) async {
+    try {
+      final response = await _dio.get(
+        '$_baseUrl${ApiEndpoints.camporees}/$camporeeId/section-registration',
+      );
+
+      if (response.statusCode == 200 || response.statusCode == 201) {
+        return CamporeeSectionRegistrationModel.fromJson(
+          _extractObject(response.data),
+        );
+      }
+
+      throw ServerException(
+        message: 'Unable to fetch active section registration',
+        code: response.statusCode,
+      );
+    } catch (e) {
+      AppLogger.e(
+        'Error en getActiveSectionRegistration',
+        tag: _tag,
+        error: e,
+      );
+      _rethrow(e);
+    }
+  }
+
+  // ── POST /api/v1/camporees/:camporeeId/section-registration ──────────────
+
+  @override
+  Future<CamporeeSectionRegistrationModel> registerActiveSection(
+    int camporeeId,
+  ) async {
+    try {
+      final response = await _dio.post(
+        '$_baseUrl${ApiEndpoints.camporees}/$camporeeId/section-registration',
+      );
+
+      if (response.statusCode == 200 || response.statusCode == 201) {
+        return CamporeeSectionRegistrationModel.fromJson(
+          _extractObject(response.data),
+        );
+      }
+
+      throw ServerException(
+        message: 'Unable to register active section',
+        code: response.statusCode,
+      );
+    } catch (e) {
+      AppLogger.e('Error en registerActiveSection', tag: _tag, error: e);
+      _rethrow(e);
+    }
+  }
+
+  // ── GET /api/v1/{local|union}-camporees/:camporeeId/events/preview ────────
+
+  @override
+  Future<List<CamporeeEventModel>> getCamporeeEvents(
+    int camporeeId, {
+    String camporeeType = 'local',
+    CancelToken? cancelToken,
+  }) async {
+    try {
+      final camporeePath =
+          camporeeType == 'union' ? 'union-camporees' : 'local-camporees';
+      final response = await _dio.get(
+        '$_baseUrl/$camporeePath/$camporeeId/events/preview',
+        cancelToken: cancelToken,
+      );
+
+      if (response.statusCode == 200 || response.statusCode == 201) {
+        final responseData = response.data;
+        final List<dynamic> data;
+        if (responseData is Map && responseData['data'] is List) {
+          data = responseData['data'] as List<dynamic>;
+        } else if (responseData is List) {
+          data = responseData;
+        } else {
+          data = const [];
+        }
+
+        return data
+            .whereType<Map>()
+            .map(
+              (item) =>
+                  CamporeeEventModel.fromJson(Map<String, dynamic>.from(item)),
+            )
+            .toList();
+      }
+
+      throw ServerException(
+        message: tr('camporees.errors.fetch_events'),
+        code: response.statusCode,
+      );
+    } catch (e) {
+      if (e is DioException && e.type == DioExceptionType.cancel) rethrow;
+      AppLogger.e('Error en getCamporeeEvents', tag: _tag, error: e);
+      _rethrow(e);
+    }
+  }
+
   // ── POST /api/v1/camporees/:camporeeId/register ──────────────────────────────
 
   @override
   Future<CamporeeMemberModel> registerMember(
     int camporeeId, {
     required String userId,
-    required String camporeeType,
+    String? camporeeType,
     String? clubName,
-    int? insuranceId,
+    required int insuranceId,
   }) async {
     try {
       final body = <String, dynamic>{
         'user_id': userId,
-        'camporee_type': camporeeType,
       };
+      if (camporeeType != null && camporeeType.isNotEmpty) {
+        body['camporee_type'] = camporeeType;
+      }
       if (clubName != null) body['club_name'] = clubName;
-      if (insuranceId != null) body['insurance_id'] = insuranceId;
+      body['insurance_id'] = insuranceId;
 
       final response = await _dio.post(
         '$_baseUrl${ApiEndpoints.camporees}/$camporeeId/register',
@@ -331,17 +561,13 @@ class CamporeesRemoteDataSourceImpl implements CamporeesRemoteDataSource {
     }
   }
 
-  // ── POST /api/v1/camporees/:camporeeId/clubs ──────────────────────────────
+  // ── POST /api/v1/camporees/:camporeeId/section-registration ─────────────
 
   @override
-  Future<CamporeeEnrolledClubModel> enrollClub(
-    int camporeeId, {
-    required int clubSectionId,
-  }) async {
+  Future<CamporeeEnrolledClubModel> enrollClub(int camporeeId) async {
     try {
       final response = await _dio.post(
-        '$_baseUrl${ApiEndpoints.camporees}/$camporeeId/clubs',
-        data: {'club_section_id': clubSectionId},
+        '$_baseUrl${ApiEndpoints.camporees}/$camporeeId/section-registration',
       );
 
       if (response.statusCode == 200 || response.statusCode == 201) {
@@ -416,7 +642,7 @@ class CamporeesRemoteDataSourceImpl implements CamporeesRemoteDataSource {
       };
       if (reference != null) body['reference'] = reference;
       if (paymentDate != null) {
-        body['payment_date'] = paymentDate.toIso8601String();
+        body['paid_at'] = paymentDate.toIso8601String();
       }
       if (notes != null) body['notes'] = notes;
 
@@ -516,6 +742,235 @@ class CamporeesRemoteDataSourceImpl implements CamporeesRemoteDataSource {
     } catch (e) {
       if (e is DioException && e.type == DioExceptionType.cancel) rethrow;
       AppLogger.e('Error en getCamporeePayments', tag: _tag, error: e);
+      _rethrow(e);
+    }
+  }
+
+  // ── GET /api/v1/camporee-judges/me/assignments ───────────────────────────
+
+  @override
+  Future<List<CamporeeJudgeAssignmentModel>> getMyJudgeAssignments({
+    CancelToken? cancelToken,
+  }) async {
+    try {
+      final response = await _dio.get(
+        '$_baseUrl/camporee-judges/me/assignments',
+        cancelToken: cancelToken,
+      );
+
+      if (response.statusCode == 200 || response.statusCode == 201) {
+        return _extractList(response.data)
+            .whereType<Map<String, dynamic>>()
+            .map(CamporeeJudgeAssignmentModel.fromJson)
+            .toList();
+      }
+
+      throw ServerException(
+        message: tr('camporees.errors.fetch_judge_assignments'),
+        code: response.statusCode,
+      );
+    } catch (e) {
+      if (e is DioException && e.type == DioExceptionType.cancel) rethrow;
+      AppLogger.e('Error en getMyJudgeAssignments', tag: _tag, error: e);
+      _rethrow(e);
+    }
+  }
+
+  // ── GET /api/v1/{local|union}-camporees/:camporeeId/leaderboard ───────────
+
+  @override
+  Future<CamporeeLeaderboardModel> getCamporeeLeaderboard(
+    int camporeeId, {
+    String camporeeType = 'local',
+    CancelToken? cancelToken,
+  }) async {
+    try {
+      final camporeePath =
+          camporeeType == 'union' ? 'union-camporees' : 'local-camporees';
+      final response = await _dio.get(
+        '$_baseUrl/$camporeePath/$camporeeId/leaderboard',
+        cancelToken: cancelToken,
+      );
+
+      if (response.statusCode == 200 || response.statusCode == 201) {
+        return CamporeeLeaderboardModel.fromJson(
+          _extractObject(response.data),
+        );
+      }
+
+      throw ServerException(
+        message: tr('camporees.errors.fetch_leaderboard'),
+        code: response.statusCode,
+      );
+    } catch (e) {
+      if (e is DioException && e.type == DioExceptionType.cancel) rethrow;
+      AppLogger.e('Error en getCamporeeLeaderboard', tag: _tag, error: e);
+      _rethrow(e);
+    }
+  }
+
+  // ── GET /api/v1/{local|union}-camporees/:camporeeId/score-breakdown ──────
+
+  @override
+  Future<CamporeeScoreBreakdownModel> getCamporeeScoreBreakdown(
+    int camporeeId, {
+    String camporeeType = 'local',
+    CancelToken? cancelToken,
+  }) async {
+    try {
+      final camporeePath =
+          camporeeType == 'union' ? 'union-camporees' : 'local-camporees';
+      final response = await _dio.get(
+        '$_baseUrl/$camporeePath/$camporeeId/score-breakdown',
+        cancelToken: cancelToken,
+      );
+
+      if (response.statusCode == 200 || response.statusCode == 201) {
+        return CamporeeScoreBreakdownModel.fromJson(
+          _extractObject(response.data),
+        );
+      }
+
+      throw ServerException(
+        message: tr('camporees.errors.fetch_score_breakdown'),
+        code: response.statusCode,
+      );
+    } catch (e) {
+      if (e is DioException && e.type == DioExceptionType.cancel) rethrow;
+      AppLogger.e('Error en getCamporeeScoreBreakdown', tag: _tag, error: e);
+      _rethrow(e);
+    }
+  }
+
+  // ── GET /api/v1/camporee-events/:eventId/attachments ─────────────────────
+
+  @override
+  Future<List<CamporeeEventAttachmentModel>> getCamporeeEventAttachments(
+    int eventId, {
+    CancelToken? cancelToken,
+  }) async {
+    try {
+      final response = await _dio.get(
+        '$_baseUrl/camporee-events/$eventId/attachments',
+        cancelToken: cancelToken,
+      );
+
+      if (response.statusCode == 200 || response.statusCode == 201) {
+        final body = response.data;
+        final data = body is Map<String, dynamic> ? body['data'] : body;
+        if (data is! List) return const [];
+        return data
+            .whereType<Map>()
+            .map(
+              (item) => CamporeeEventAttachmentModel.fromJson(
+                Map<String, dynamic>.from(item),
+              ),
+            )
+            .where((item) => item.url.isNotEmpty)
+            .toList();
+      }
+
+      throw ServerException(
+        message: tr('camporees.errors.fetch_event_attachments'),
+        code: response.statusCode,
+      );
+    } catch (e) {
+      if (e is DioException && e.type == DioExceptionType.cancel) rethrow;
+      AppLogger.e('Error en getCamporeeEventAttachments', tag: _tag, error: e);
+      _rethrow(e);
+    }
+  }
+
+  // ── GET /api/v1/camporee-events/:eventId/rubrics ─────────────────────────
+
+  @override
+  Future<CamporeeEventRubricSheetModel> getCamporeeEventRubrics(
+    int eventId, {
+    CancelToken? cancelToken,
+  }) async {
+    try {
+      final response = await _dio.get(
+        '$_baseUrl/camporee-events/$eventId/rubrics',
+        cancelToken: cancelToken,
+      );
+
+      if (response.statusCode == 200 || response.statusCode == 201) {
+        return CamporeeEventRubricSheetModel.fromEnvelope(response.data);
+      }
+
+      throw ServerException(
+        message: tr('camporees.errors.fetch_event_rubrics'),
+        code: response.statusCode,
+      );
+    } catch (e) {
+      if (e is DioException && e.type == DioExceptionType.cancel) rethrow;
+      AppLogger.e('Error en getCamporeeEventRubrics', tag: _tag, error: e);
+      _rethrow(e);
+    }
+  }
+
+  // ── GET /api/v1/camporee-events/:eventId/sections/:sectionId/score ────────
+
+  @override
+  Future<CamporeeOfficialScoreModel?> getCamporeeOfficialScore(
+    int eventId,
+    int clubSectionId, {
+    CancelToken? cancelToken,
+  }) async {
+    try {
+      final response = await _dio.get(
+        '$_baseUrl/camporee-events/$eventId/sections/$clubSectionId/score',
+        cancelToken: cancelToken,
+      );
+
+      if (response.statusCode == 200 || response.statusCode == 201) {
+        final body = response.data;
+        if (body is! Map) return null;
+        final data = body['data'];
+        if (data == null) return null;
+        if (data is Map) {
+          return CamporeeOfficialScoreModel.fromJson(
+            Map<String, dynamic>.from(data),
+          );
+        }
+        return null;
+      }
+
+      throw ServerException(
+        message: tr('camporees.errors.fetch_official_score'),
+        code: response.statusCode,
+      );
+    } catch (e) {
+      if (e is DioException && e.type == DioExceptionType.cancel) rethrow;
+      AppLogger.e('Error en getCamporeeOfficialScore', tag: _tag, error: e);
+      _rethrow(e);
+    }
+  }
+
+  // ── POST /api/v1/camporee-events/:eventId/sections/:sectionId/scores ──────
+
+  @override
+  Future<void> submitCamporeeEventScore(
+    int eventId,
+    int clubSectionId, {
+    required CamporeeScoreSubmission submission,
+  }) async {
+    try {
+      final response = await _dio.post(
+        '$_baseUrl/camporee-events/$eventId/sections/$clubSectionId/scores',
+        data: submission.toJson(),
+      );
+
+      if (response.statusCode == 200 || response.statusCode == 201) {
+        return;
+      }
+
+      throw ServerException(
+        message: tr('camporees.errors.submit_score'),
+        code: response.statusCode,
+      );
+    } catch (e) {
+      AppLogger.e('Error en submitCamporeeEventScore', tag: _tag, error: e);
       _rethrow(e);
     }
   }

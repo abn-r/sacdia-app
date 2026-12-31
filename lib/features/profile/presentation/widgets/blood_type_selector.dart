@@ -1,35 +1,12 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:sacdia_app/core/widgets/sac_pressable.dart';
+import 'package:sacdia_app/core/utils/blood_type.dart';
+import 'package:sacdia_app/core/widgets/sac_sheet.dart';
+import 'package:sacdia_app/core/theme/app_theme.dart';
+import 'package:sacdia_app/core/widgets/sac_button.dart';
 
-/// Tipos de sangre soportados por el backend (`enum blood_type` en Prisma).
-///
-/// - [display] es el valor visible al usuario y el que vuelve del backend
-///   en GET (`'A+'`, `'O-'`, etc.) — ya viene mapeado por Prisma vía `@map`.
-/// - [apiKey] es la key TypeScript del enum que el backend espera en PATCH
-///   `/users/:id` con campo `blood` (validado por `@IsEnum(blood_type)`).
-enum BloodType {
-  aPos('A+', 'A_POSITIVE'),
-  aNeg('A-', 'A_NEGATIVE'),
-  bPos('B+', 'B_POSITIVE'),
-  bNeg('B-', 'B_NEGATIVE'),
-  abPos('AB+', 'AB_POSITIVE'),
-  abNeg('AB-', 'AB_NEGATIVE'),
-  oPos('O+', 'O_POSITIVE'),
-  oNeg('O-', 'O_NEGATIVE');
-
-  const BloodType(this.display, this.apiKey);
-
-  final String display;
-  final String apiKey;
-
-  static BloodType? fromDisplay(String? value) {
-    if (value == null || value.isEmpty) return null;
-    for (final t in BloodType.values) {
-      if (t.display == value) return t;
-    }
-    return null;
-  }
-}
+export 'package:sacdia_app/core/utils/blood_type.dart' show BloodType;
 
 /// Bottomsheet para elegir tipo de sangre.
 ///
@@ -38,7 +15,7 @@ Future<BloodType?> showBloodTypeSelector(
   BuildContext context, {
   BloodType? current,
 }) {
-  return showModalBottomSheet<BloodType>(
+  return showSacSheet<BloodType>(
     context: context,
     isScrollControlled: false,
     showDragHandle: true,
@@ -91,6 +68,13 @@ class _BloodTypeSheet extends StatelessWidget {
                 );
               }).toList(),
             ),
+            if (current == null)
+              Center(
+                child: SacButton.text(
+                  text: 'profile.medical_info.blood_type_unknown'.tr(),
+                  onPressed: () => Navigator.of(context).pop(),
+                ),
+              ),
           ],
         ),
       ),
@@ -114,15 +98,16 @@ class _BloodChip extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     return Material(
       color: selected ? scheme.primary : scheme.surfaceContainerHigh,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      child: InkWell(
+      shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppTheme.radiusSM)),
+      child: SacInkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppTheme.radiusSM),
         child: Center(
           child: Text(
             label,
             style: TextStyle(
-              fontSize: 16,
+              fontSize: SacFontSize.titleMedium,
               fontWeight: FontWeight.w800,
               color: selected ? scheme.onPrimary : scheme.onSurface,
               letterSpacing: 0.4,

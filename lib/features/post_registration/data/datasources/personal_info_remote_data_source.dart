@@ -1,16 +1,114 @@
 import 'package:dio/dio.dart';
 import 'package:easy_localization/easy_localization.dart';
 import '../../../../core/constants/api_endpoints.dart';
+import '../../../../core/errors/business_error.dart';
 import '../models/emergency_contact_model.dart';
-import '../models/legal_representative_model.dart';
 import '../models/allergy_model.dart';
 import '../models/disease_model.dart';
 import '../models/medicine_model.dart';
 import '../models/relationship_type_model.dart';
 import '../../../../core/utils/app_logger.dart';
 
+// ---------------------------------------------------------------------------
+// DTO de entrada para PUT — shape nueva del backend
+// ---------------------------------------------------------------------------
+
+/// Entrada de alergia para PUT /users/:id/allergies
+class AllergyEntry {
+  final int id;
+  final AllergySeverity severity;
+
+  /// Solo en la entrada «Otra»: lo que escribió la persona.
+  final String? otherText;
+
+  const AllergyEntry({
+    required this.id,
+    required this.severity,
+    this.otherText,
+  });
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'severity': severity.name,
+        if (otherText != null) 'other_text': otherText,
+      };
+}
+
+/// Entrada de enfermedad para PUT /users/:id/diseases
+class DiseaseEntry {
+  final int id;
+  final int? sinceYear;
+
+  const DiseaseEntry({required this.id, this.sinceYear});
+
+  Map<String, dynamic> toJson() {
+    final map = <String, dynamic>{'id': id};
+    if (sinceYear != null) map['since_year'] = sinceYear;
+    return map;
+  }
+}
+
+/// Entrada de medicamento para PUT /users/:id/medicines
+class MedicineEntry {
+  final int id;
+  final String? dose;
+
+  /// Solo en la entrada «Otro»: lo que escribió la persona.
+  final String? otherText;
+
+  const MedicineEntry({required this.id, this.dose, this.otherText});
+
+  Map<String, dynamic> toJson() {
+    final map = <String, dynamic>{'id': id};
+    if (dose != null) map['dose'] = dose;
+    if (otherText != null) map['other_text'] = otherText;
+    return map;
+  }
+}
+
+/// Snapshot mínimo de datos personales devuelto por GET /users/:id.
+///
+/// El post-registro lo usa para rehidratar el formulario al volver al paso 2.
+class PersonalInfoSnapshot {
+  final String? gender;
+  final DateTime? birthdate;
+  final bool baptized;
+  final DateTime? baptismDate;
+  final String? blood;
+
+  const PersonalInfoSnapshot({
+    this.gender,
+    this.birthdate,
+    this.baptized = false,
+    this.baptismDate,
+    this.blood,
+  });
+
+  factory PersonalInfoSnapshot.fromJson(Map<String, dynamic> json) {
+    DateTime? parseDate(dynamic value) {
+      if (value == null) return null;
+      if (value is DateTime) return value;
+      if (value is String && value.trim().isNotEmpty) {
+        return DateTime.tryParse(value);
+      }
+      return null;
+    }
+
+    return PersonalInfoSnapshot(
+      gender: json['gender'] as String?,
+      birthdate: parseDate(json['birthday']),
+      baptized: json['baptism'] as bool? ?? false,
+      baptismDate: parseDate(json['baptism_date']),
+      blood: json['blood'] as String?,
+    );
+  }
+}
+
 /// Interface del data source remoto para información personal
 abstract class PersonalInfoRemoteDataSource {
+  Future<PersonalInfoSnapshot> getPersonalInfo(String userId,
+      {CancelToken? cancelToken});
+
   Future<void> updatePersonalInfo(
     String userId, {
     String? gender,
@@ -29,28 +127,26 @@ abstract class PersonalInfoRemoteDataSource {
   Future<void> deleteEmergencyContact(String userId, int contactId);
   Future<List<RelationshipTypeModel>> getRelationshipTypes(
       {CancelToken? cancelToken});
-  Future<bool> checkLegalRepresentativeRequired(String userId,
-      {CancelToken? cancelToken});
-  Future<LegalRepresentativeModel> createLegalRepresentative(
-      String userId, LegalRepresentativeModel representative);
-  Future<LegalRepresentativeModel?> getLegalRepresentative(String userId,
-      {CancelToken? cancelToken});
-  Future<LegalRepresentativeModel> updateLegalRepresentative(
-      String userId, LegalRepresentativeModel representative);
   Future<List<AllergyModel>> getAllergiesCatalog({CancelToken? cancelToken});
   Future<List<AllergyModel>> getUserAllergies(String userId,
       {CancelToken? cancelToken});
-  Future<void> saveUserAllergies(String userId, List<int> allergyIds);
+
+  /// Guarda alergias con severidad. Shape nueva: `{ allergies: [{id, severity}] }`
+  Future<void> saveUserAllergies(String userId, List<AllergyEntry> entries);
   Future<void> deleteUserAllergy(String userId, int allergyId);
   Future<List<DiseaseModel>> getDiseasesCatalog({CancelToken? cancelToken});
   Future<List<DiseaseModel>> getUserDiseases(String userId,
       {CancelToken? cancelToken});
-  Future<void> saveUserDiseases(String userId, List<int> diseaseIds);
+
+  /// Guarda enfermedades con since_year. Shape nueva: `{ diseases: [{id, since_year?}] }`
+  Future<void> saveUserDiseases(String userId, List<DiseaseEntry> entries);
   Future<void> deleteUserDisease(String userId, int diseaseId);
   Future<List<MedicineModel>> getMedicinesCatalog({CancelToken? cancelToken});
   Future<List<MedicineModel>> getUserMedicines(String userId,
       {CancelToken? cancelToken});
-  Future<void> saveUserMedicines(String userId, List<int> medicineIds);
+
+  /// Guarda medicamentos con dosis. Shape nueva: `{ medicines: [{id, dose?}] }`
+  Future<void> saveUserMedicines(String userId, List<MedicineEntry> entries);
   Future<void> deleteUserMedicine(String userId, int medicineId);
   Future<void> completeStep2(String userId);
 }
@@ -75,6 +171,34 @@ class PersonalInfoRemoteDataSourceImpl implements PersonalInfoRemoteDataSource {
       if (data is List) return data;
     }
     return [];
+  }
+
+  Map<String, dynamic> _extractMap(dynamic responseData) {
+    if (responseData is Map<String, dynamic>) {
+      final data = responseData['data'];
+      if (data is Map<String, dynamic>) return data;
+      return responseData;
+    }
+    return const {};
+  }
+
+  @override
+  Future<PersonalInfoSnapshot> getPersonalInfo(
+    String userId, {
+    CancelToken? cancelToken,
+  }) async {
+    try {
+      final response = await dio.get(
+        '$_baseUrl${ApiEndpoints.users}/$userId',
+        cancelToken: cancelToken,
+      );
+
+      return PersonalInfoSnapshot.fromJson(_extractMap(response.data));
+    } on DioException catch (e) {
+      if (e.type == DioExceptionType.cancel) rethrow;
+      throw Exception(
+          '${tr('post_registration.personal_info.errors.fetch_personal_info')}: ${e.message}');
+    }
   }
 
   @override
@@ -106,8 +230,14 @@ class PersonalInfoRemoteDataSourceImpl implements PersonalInfoRemoteDataSource {
     } on DioException catch (e) {
       AppLogger.e('Error PATCH /users/$userId',
           tag: _tag, error: e.response?.data ?? e.message);
-      throw Exception(
-          '${tr('post_registration.personal_info.errors.update_personal_info')}: ${e.message}');
+      // Conserva el `code` de negocio (p. ej. USER_BIRTHDAY_CHANGE_REQUIRES_GUARDIAN)
+      // para que la pantalla lo traduzca.
+      throw businessErrorFrom(
+        e,
+        fallbackMessage: tr(
+          'post_registration.personal_info.errors.update_personal_info',
+        ),
+      );
     }
   }
 
@@ -129,6 +259,8 @@ class PersonalInfoRemoteDataSourceImpl implements PersonalInfoRemoteDataSource {
           .toList();
     } on DioException catch (e) {
       if (e.type == DioExceptionType.cancel) rethrow;
+      // Un 403 conserva su tipo: la vista distingue «aún sin acceso» de un fallo.
+      if (e.response?.statusCode == 403) throw businessErrorFrom(e);
       throw Exception(
           '${tr('post_registration.personal_info.errors.fetch_emergency_contacts')}: ${e.message}');
     }
@@ -214,92 +346,6 @@ class PersonalInfoRemoteDataSourceImpl implements PersonalInfoRemoteDataSource {
   }
 
   @override
-  Future<bool> checkLegalRepresentativeRequired(
-    String userId, {
-    CancelToken? cancelToken,
-  }) async {
-    try {
-      final response = await dio.get(
-        '$_baseUrl${ApiEndpoints.users}/$userId/requires-legal-representative',
-        cancelToken: cancelToken,
-      );
-
-      return response.data['required'] as bool;
-    } on DioException catch (e) {
-      if (e.type == DioExceptionType.cancel) rethrow;
-      throw Exception(
-          '${tr('post_registration.personal_info.errors.verify_legal_representative')}: ${e.message}');
-    }
-  }
-
-  @override
-  Future<LegalRepresentativeModel> createLegalRepresentative(
-    String userId,
-    LegalRepresentativeModel representative,
-  ) async {
-    try {
-      final response = await dio.post(
-        '$_baseUrl${ApiEndpoints.users}/$userId/legal-representative',
-        data: representative.toJson(),
-      );
-
-      return LegalRepresentativeModel.fromJson(
-          response.data as Map<String, dynamic>);
-    } on DioException catch (e) {
-      throw Exception(
-          '${tr('post_registration.personal_info.errors.create_legal_representative')}: ${e.message}');
-    }
-  }
-
-  @override
-  Future<LegalRepresentativeModel?> getLegalRepresentative(
-    String userId, {
-    CancelToken? cancelToken,
-  }) async {
-    try {
-      final response = await dio.get(
-        '$_baseUrl${ApiEndpoints.users}/$userId/legal-representative',
-        cancelToken: cancelToken,
-      );
-
-      final responseData = response.data;
-      if (responseData == null) return null;
-
-      if (responseData is Map<String, dynamic>) {
-        final data = responseData['data'];
-        if (data == null) return null;
-        return LegalRepresentativeModel.fromJson(data as Map<String, dynamic>);
-      }
-
-      return null;
-    } on DioException catch (e) {
-      if (e.type == DioExceptionType.cancel) rethrow;
-      if (e.response?.statusCode == 404) return null;
-      throw Exception(
-          '${tr('post_registration.personal_info.errors.fetch_legal_representative')}: ${e.message}');
-    }
-  }
-
-  @override
-  Future<LegalRepresentativeModel> updateLegalRepresentative(
-    String userId,
-    LegalRepresentativeModel representative,
-  ) async {
-    try {
-      final response = await dio.patch(
-        '$_baseUrl${ApiEndpoints.users}/$userId/legal-representative',
-        data: representative.toJson(),
-      );
-
-      return LegalRepresentativeModel.fromJson(
-          response.data as Map<String, dynamic>);
-    } on DioException catch (e) {
-      throw Exception(
-          '${tr('post_registration.personal_info.errors.update_legal_representative')}: ${e.message}');
-    }
-  }
-
-  @override
   Future<List<AllergyModel>> getAllergiesCatalog({
     CancelToken? cancelToken,
   }) async {
@@ -338,17 +384,20 @@ class PersonalInfoRemoteDataSourceImpl implements PersonalInfoRemoteDataSource {
     } on DioException catch (e) {
       if (e.type == DioExceptionType.cancel) rethrow;
       if (e.response?.statusCode == 404) return [];
+      // Un 403 conserva su tipo: la vista distingue «aún sin acceso» de un fallo.
+      if (e.response?.statusCode == 403) throw businessErrorFrom(e);
       throw Exception(
           '${tr('post_registration.personal_info.errors.fetch_user_allergies')}: ${e.message}');
     }
   }
 
   @override
-  Future<void> saveUserAllergies(String userId, List<int> allergyIds) async {
+  Future<void> saveUserAllergies(
+      String userId, List<AllergyEntry> entries) async {
     try {
       await dio.put(
         '$_baseUrl${ApiEndpoints.users}/$userId/allergies',
-        data: {'allergy_ids': allergyIds},
+        data: {'allergies': entries.map((e) => e.toJson()).toList()},
       );
     } on DioException catch (e) {
       throw Exception(
@@ -407,17 +456,20 @@ class PersonalInfoRemoteDataSourceImpl implements PersonalInfoRemoteDataSource {
     } on DioException catch (e) {
       if (e.type == DioExceptionType.cancel) rethrow;
       if (e.response?.statusCode == 404) return [];
+      // Un 403 conserva su tipo: la vista distingue «aún sin acceso» de un fallo.
+      if (e.response?.statusCode == 403) throw businessErrorFrom(e);
       throw Exception(
           '${tr('post_registration.personal_info.errors.fetch_user_diseases')}: ${e.message}');
     }
   }
 
   @override
-  Future<void> saveUserDiseases(String userId, List<int> diseaseIds) async {
+  Future<void> saveUserDiseases(
+      String userId, List<DiseaseEntry> entries) async {
     try {
       await dio.put(
         '$_baseUrl${ApiEndpoints.users}/$userId/diseases',
-        data: {'disease_ids': diseaseIds},
+        data: {'diseases': entries.map((e) => e.toJson()).toList()},
       );
     } on DioException catch (e) {
       throw Exception(
@@ -476,17 +528,20 @@ class PersonalInfoRemoteDataSourceImpl implements PersonalInfoRemoteDataSource {
     } on DioException catch (e) {
       if (e.type == DioExceptionType.cancel) rethrow;
       if (e.response?.statusCode == 404) return [];
+      // Un 403 conserva su tipo: la vista distingue «aún sin acceso» de un fallo.
+      if (e.response?.statusCode == 403) throw businessErrorFrom(e);
       throw Exception(
           '${tr('post_registration.personal_info.errors.fetch_user_medicines')}: ${e.message}');
     }
   }
 
   @override
-  Future<void> saveUserMedicines(String userId, List<int> medicineIds) async {
+  Future<void> saveUserMedicines(
+      String userId, List<MedicineEntry> entries) async {
     try {
       await dio.put(
         '$_baseUrl${ApiEndpoints.users}/$userId/medicines',
-        data: {'medicine_ids': medicineIds},
+        data: {'medicines': entries.map((e) => e.toJson()).toList()},
       );
     } on DioException catch (e) {
       throw Exception(

@@ -1,113 +1,73 @@
 import 'package:flutter/material.dart';
 import 'package:easy_localization/easy_localization.dart';
-import 'package:sacdia_app/core/theme/app_colors.dart';
+import 'package:hugeicons/hugeicons.dart';
 import 'package:sacdia_app/core/theme/sac_colors.dart';
+import 'package:sacdia_app/features/activities/presentation/theme/activities_tokens.dart';
+import 'package:sacdia_app/core/widgets/sac_profile_image.dart';
 
-/// Attendees section — read-only display of activity participants.
+import '../../domain/entities/activity.dart';
+
+/// Attendees row — read-only display of activity participants. The detail
+/// puts it inside a grouped section ("ASISTENCIA") that owns the eyebrow and
+/// the count.
 ///
 /// Shows stacked circular avatars with warm, distinct colors for initials.
-/// The list comes from the `attendees` JSON field on the activity; users are
-/// auto-enrolled when the activity is created (no opt-in needed).
+/// The list comes from the `attendees` JSON field on the activity; display
+/// data (name/photo) comes from `attendee_profiles`. An id without a profile
+/// renders a neutral person icon — never characters of the raw user id.
 class ActivityAttendeesSection extends StatelessWidget {
   final List<String> attendees;
+  final List<ActivityAttendee> profiles;
+  final String? emptyMessage;
 
-  const ActivityAttendeesSection({super.key, required this.attendees});
+  const ActivityAttendeesSection({
+    super.key,
+    required this.attendees,
+    this.profiles = const [],
+    this.emptyMessage,
+  });
 
   static const int _maxVisible = 5;
-
-  // Warm, distinct color palette for avatar initials
-  static const List<Color> _warmPalette = [
-    Color(0xFFF59E0B), // amber-500
-    Color(0xFFF43F5E), // rose-500
-    Color(0xFF0EA5E9), // sky-500
-    Color(0xFF8B5CF6), // violet-500
-    Color(0xFF10B981), // emerald-500
-    Color(0xFFEF4444), // red-500
-    Color(0xFF3B82F6), // blue-500
-    Color(0xFFEC4899), // pink-500
-  ];
-
-  static const List<Color> _warmPaletteDark = [
-    Color(0xFFD97706), // amber-600
-    Color(0xFFE11D48), // rose-600
-    Color(0xFF0284C7), // sky-600
-    Color(0xFF7C3AED), // violet-600
-    Color(0xFF059669), // emerald-600
-    Color(0xFFDC2626), // red-600
-    Color(0xFF2563EB), // blue-600
-    Color(0xFFDB2777), // pink-600
-  ];
 
   @override
   Widget build(BuildContext context) {
     final sac = context.sac;
     final count = attendees.length;
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        // Section header
-        Row(
-          children: [
-            Container(
-              width: 6,
-              height: 6,
-              decoration: const BoxDecoration(
-                color: AppColors.primary,
-                shape: BoxShape.circle,
-              ),
-            ),
-            const SizedBox(width: 8),
-            Text(
-              'activities.widgets.attendees_title'.tr(),
-              style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
-            ),
-            const SizedBox(width: 8),
-            // Count badge
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-              decoration: BoxDecoration(
-                color: AppColors.primaryLight,
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: Text(
-                '$count',
-                style: const TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.primaryDark,
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 56),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+        child: Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: count == 0
+              ? Text(
+                  emptyMessage ?? 'activities.widgets.attendees_all'.tr(),
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: sac.textSecondary,
+                      ),
+                )
+              : _StackedAvatars(
+                  attendees: _resolve(),
+                  maxVisible: _maxVisible,
+                  warmPalette: ActivitiesTokens.attendeeAvatarPalette,
+                  warmPaletteDark: ActivitiesTokens.attendeeAvatarPaletteDark,
                 ),
-              ),
-            ),
-          ],
         ),
-        const SizedBox(height: 12),
-
-        if (count == 0)
-          Text(
-            'activities.widgets.attendees_all'.tr(),
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: sac.textSecondary,
-                ),
-          )
-        else
-          _StackedAvatars(
-            attendees: attendees,
-            maxVisible: _maxVisible,
-            warmPalette: _warmPalette,
-            warmPaletteDark: _warmPaletteDark,
-          ),
-      ],
+      ),
     );
+  }
+
+  List<ActivityAttendee?> _resolve() {
+    final byId = {for (final p in profiles) p.userId: p};
+    return [for (final id in attendees) byId[id]];
   }
 }
 
 // ── _StackedAvatars ────────────────────────────────────────────────────────────
 
 class _StackedAvatars extends StatelessWidget {
-  final List<String> attendees;
+  final List<ActivityAttendee?> attendees;
   final int maxVisible;
   final List<Color> warmPalette;
   final List<Color> warmPaletteDark;
@@ -145,7 +105,7 @@ class _StackedAvatars extends StatelessWidget {
               left: i * (_avatarSize - _overlap),
               child: _AvatarCircle(
                 index: i,
-                userId: visible[i],
+                attendee: visible[i],
                 size: _avatarSize,
                 warmPalette: warmPalette,
                 warmPaletteDark: warmPaletteDark,
@@ -165,14 +125,14 @@ class _StackedAvatars extends StatelessWidget {
 
 class _AvatarCircle extends StatelessWidget {
   final int index;
-  final String userId;
+  final ActivityAttendee? attendee;
   final double size;
   final List<Color> warmPalette;
   final List<Color> warmPaletteDark;
 
   const _AvatarCircle({
     required this.index,
-    required this.userId,
+    required this.attendee,
     required this.size,
     required this.warmPalette,
     required this.warmPaletteDark,
@@ -184,27 +144,57 @@ class _AvatarCircle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        color: _bgColor(),
-        shape: BoxShape.circle,
-        border: Border.all(
-          color: Theme.of(context).scaffoldBackgroundColor,
-          width: 2,
+    final imageUrl = attendee?.imageUrl;
+    final initials = attendee?.initials ?? '';
+
+    final Widget content;
+    if (imageUrl != null && imageUrl.isNotEmpty) {
+      content = ClipOval(
+        child: SacProfileImage(
+          imageUrl: imageUrl,
+          width: size,
+          height: size,
+          errorWidget: (_, __, ___) => _fallback(initials),
         ),
-      ),
-      child: Center(
-        child: Text(
-          userId.isNotEmpty ? userId[0].toUpperCase() : '?',
-          style: TextStyle(
-            fontSize: size * 0.38,
-            fontWeight: FontWeight.w700,
-            color: _textColor(),
+      );
+    } else {
+      content = _fallback(initials);
+    }
+
+    return Semantics(
+      label: attendee?.name,
+      child: Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          color: _bgColor(),
+          shape: BoxShape.circle,
+          border: Border.all(
+            color: context.sac.surface,
+            width: 2,
           ),
         ),
+        child: content,
       ),
+    );
+  }
+
+  Widget _fallback(String initials) {
+    return Center(
+      child: initials.isNotEmpty
+          ? Text(
+              initials,
+              style: TextStyle(
+                fontSize: size * 0.34,
+                fontWeight: FontWeight.w700,
+                color: _textColor(),
+              ),
+            )
+          : HugeIcon(
+              icon: HugeIcons.strokeRoundedUser,
+              size: size * 0.45,
+              color: _textColor(),
+            ),
     );
   }
 }
@@ -225,7 +215,7 @@ class _OverflowCircle extends StatelessWidget {
         color: sac.surfaceVariant,
         shape: BoxShape.circle,
         border: Border.all(
-          color: Theme.of(context).scaffoldBackgroundColor,
+          color: context.sac.surface,
           width: 2,
         ),
       ),

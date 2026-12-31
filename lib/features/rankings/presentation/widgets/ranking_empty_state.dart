@@ -1,9 +1,8 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:hugeicons/hugeicons.dart';
-
-import '../../../../core/theme/sac_colors.dart';
-import '../../../../core/utils/icon_helper.dart';
+import 'package:sacdia_app/core/utils/icon_helper.dart';
+import 'package:sacdia_app/core/widgets/sac_empty_state.dart';
 
 /// Razones por las que el ranking no se puede mostrar.
 enum RankingEmptyReason {
@@ -12,6 +11,9 @@ enum RankingEmptyReason {
 
   /// Datos aún no calculados.
   noData,
+
+  /// El campo local aún no configura el ranking anual para el año/tipo de club.
+  notConfigured,
 
   /// Error de red al cargar el ranking.
   networkError,
@@ -40,53 +42,17 @@ class RankingEmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.sac;
     final config = _configFor(reason);
 
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          crossAxisAlignment: CrossAxisAlignment.center,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            HugeIcon(
-              icon: config.icon,
-              size: 64,
-              color: c.textTertiary,
-            ),
-            const SizedBox(height: 20),
-            Text(
-              config.title,
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    color: c.text,
-                    fontWeight: FontWeight.w600,
-                  ),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 8),
-            Text(
-              config.body,
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: c.textSecondary,
-                  ),
-              textAlign: TextAlign.center,
-            ),
-            if (reason == RankingEmptyReason.networkError &&
-                onRetry != null) ...[
-              const SizedBox(height: 24),
-              ElevatedButton(
-                onPressed: onRetry,
-                style: ElevatedButton.styleFrom(
-                  minimumSize: const Size(88, 44),
-                ),
-                child: Text(tr('rankings.empty_state.retry')),
-              ),
-            ],
-          ],
-        ),
-      ),
+    final retry = reason == RankingEmptyReason.networkError ? onRetry : null;
+
+    return SacEmptyState(
+      icon: config.icon,
+      title: config.title,
+      body: config.body,
+      actionLabel: retry != null ? tr('rankings.empty_state.retry') : null,
+      onAction: retry,
+      actionIcon: HugeIcons.strokeRoundedRefresh,
     );
   }
 
@@ -103,6 +69,12 @@ class RankingEmptyState extends StatelessWidget {
           icon: HugeIcons.strokeRoundedClock01,
           title: tr('rankings.empty_state.no_data_title'),
           body: tr('rankings.empty_state.no_data_subtitle'),
+        );
+      case RankingEmptyReason.notConfigured:
+        return _EmptyConfig(
+          icon: HugeIcons.strokeRoundedSettings02,
+          title: tr('rankings.empty_state.not_configured_title'),
+          body: tr('rankings.empty_state.not_configured_subtitle'),
         );
       case RankingEmptyReason.networkError:
         return _EmptyConfig(

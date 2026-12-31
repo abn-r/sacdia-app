@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:sacdia_app/core/animations/motion_tokens.dart';
+import 'package:sacdia_app/core/theme/app_theme.dart';
+import 'package:sacdia_app/core/theme/sac_colors.dart';
 
 /// Shimmer-style skeleton that mirrors the [EnrollPreviousClassSheet] loaded
 /// layout.
@@ -10,7 +13,7 @@ import 'package:flutter/material.dart';
 ///
 /// Structure mirrored (inside the sheet, below the static header):
 ///   1. YearInfo row  — calendar icon + label text + year value pill
-///   2. "Seleccioná una clase" label
+///   2. "Selecciona una clase" label
 ///   3. N skeleton ClassItem rows — radio circle + logo square + name text
 ///   4. Confirm button placeholder
 class EnrollPreviousClassSkeleton extends StatefulWidget {
@@ -33,11 +36,23 @@ class _EnrollPreviousClassSkeletonState
     _controller = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 1400),
-    )..repeat();
+    );
 
     _shimmer = Tween<double>(begin: -2, end: 2).animate(
-      CurvedAnimation(parent: _controller, curve: Curves.easeInOut),
+      CurvedAnimation(parent: _controller, curve: SacMotion.easeInOut),
     );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final reduce = SacMotion.reduceMotionOf(context);
+    if (reduce) {
+      _controller.stop();
+      _controller.value = 0;
+    } else if (!_controller.isAnimating) {
+      _controller.repeat();
+    }
   }
 
   @override
@@ -79,7 +94,8 @@ class _EnrollPreviousClassSkeletonState
             _SkeletonBox(
               width: double.infinity,
               height: 48,
-              borderRadius: const BorderRadius.all(Radius.circular(12)),
+              borderRadius:
+                  const BorderRadius.all(Radius.circular(AppTheme.radiusSM)),
               shimmerValue: sv,
             ),
           ],
@@ -93,14 +109,13 @@ class _EnrollPreviousClassSkeletonState
   // Mirrors the Container pill in _buildYearInfo: calendar icon + label + year.
 
   Widget _buildYearInfoSkeleton(BuildContext context, double sv) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1A1A1A) : const Color(0xFFF0F7FF),
-        borderRadius: BorderRadius.circular(8),
+        color: context.sac.surface,
+        borderRadius: BorderRadius.circular(AppTheme.radiusXS),
         border: Border.all(
-          color: isDark ? const Color(0xFF2A2A2A) : const Color(0xFFBFD9F5),
+          color: context.sac.skeleton,
         ),
       ),
       child: Row(
@@ -109,7 +124,8 @@ class _EnrollPreviousClassSkeletonState
           _SkeletonBox(
             width: 15,
             height: 15,
-            borderRadius: const BorderRadius.all(Radius.circular(4)),
+            borderRadius:
+                const BorderRadius.all(Radius.circular(AppTheme.radius2XS)),
             shimmerValue: sv,
           ),
           const SizedBox(width: 8),
@@ -129,14 +145,13 @@ class _EnrollPreviousClassSkeletonState
   //   radio circle (20×20) + logo square (36×36) + name text (varies)
 
   Widget _buildClassItemSkeleton(BuildContext context, double sv, int index) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1A1A1A) : const Color(0xFFF8FAFC),
-        borderRadius: BorderRadius.circular(10),
+        color: context.sac.skeletonSurface,
+        borderRadius: BorderRadius.circular(AppTheme.radiusXS),
         border: Border.all(
-          color: isDark ? const Color(0xFF2A2A2A) : const Color(0xFFE8EDF2),
+          color: context.sac.border,
         ),
       ),
       child: Row(
@@ -145,7 +160,8 @@ class _EnrollPreviousClassSkeletonState
           _SkeletonBox(
             width: 20,
             height: 20,
-            borderRadius: const BorderRadius.all(Radius.circular(100)),
+            borderRadius:
+                const BorderRadius.all(Radius.circular(AppTheme.radiusFull)),
             shimmerValue: sv,
           ),
           const SizedBox(width: 10),
@@ -154,7 +170,8 @@ class _EnrollPreviousClassSkeletonState
           _SkeletonBox(
             width: 36,
             height: 36,
-            borderRadius: const BorderRadius.all(Radius.circular(8)),
+            borderRadius:
+                const BorderRadius.all(Radius.circular(AppTheme.radiusXS)),
             shimmerValue: sv,
           ),
           const SizedBox(width: 10),
@@ -189,17 +206,15 @@ class _SkeletonBox extends StatelessWidget {
   const _SkeletonBox({
     required this.width,
     required this.height,
-    this.borderRadius = const BorderRadius.all(Radius.circular(8)),
+    this.borderRadius =
+        const BorderRadius.all(Radius.circular(AppTheme.radiusXS)),
     required this.shimmerValue,
   });
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final baseColor =
-        isDark ? const Color(0xFF2A2A2A) : const Color(0xFFE8EDF2);
-    final highlightColor =
-        isDark ? const Color(0xFF3A3A3A) : const Color(0xFFF5F8FB);
+    final baseColor = context.sac.skeleton;
+    final highlightColor = context.sac.skeletonHighlight;
 
     return Container(
       width: width,

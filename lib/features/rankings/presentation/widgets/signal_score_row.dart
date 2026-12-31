@@ -2,10 +2,11 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:hugeicons/hugeicons.dart';
 
-import '../../../../core/theme/app_colors.dart';
+import 'package:sacdia_app/core/theme/sac_accent.dart';
 import '../../../../core/theme/sac_colors.dart';
 import '../../../../core/utils/icon_helper.dart';
 import '../../../../core/widgets/sac_card.dart';
+import 'package:sacdia_app/core/theme/app_theme.dart';
 
 /// Fila con tres tarjetas de señal: Clase, Investidura y Camporees.
 ///
@@ -80,7 +81,7 @@ class _SignalScoreCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.sac;
     final hasScore = score != null;
-    final iconColor = hasScore ? AppColors.primary : c.textTertiary;
+    final iconColor = hasScore ? SacAccent.of(context).color : c.textTertiary;
 
     return SacCard(
       padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
@@ -95,7 +96,7 @@ class _SignalScoreCard extends StatelessWidget {
             Text(
               hasScore ? _formatScore(score!) : '—',
               style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                    fontSize: 18,
+                    fontSize: SacFontSize.headlineSmall,
                     fontWeight: FontWeight.w700,
                     color: hasScore ? c.text : c.textTertiary,
                   ),
@@ -105,7 +106,7 @@ class _SignalScoreCard extends StatelessWidget {
             Text(
               label,
               style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    fontSize: 10,
+                    fontSize: SacFontSize.labelSmall,
                     fontWeight: FontWeight.w500,
                     color: c.textTertiary,
                   ),

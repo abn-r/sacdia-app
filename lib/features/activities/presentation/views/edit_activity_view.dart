@@ -1,24 +1,40 @@
+import 'package:flutter/foundation.dart' show setEquals;
 import 'dart:io';
 
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:sacdia_app/core/widgets/sac_pressable.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:sacdia_app/core/animations/motion_tokens.dart';
 import 'package:sacdia_app/core/theme/app_colors.dart';
+import 'package:sacdia_app/core/theme/sac_accent.dart';
 import 'package:sacdia_app/core/theme/app_theme.dart';
 import 'package:sacdia_app/core/theme/sac_colors.dart';
 import 'package:sacdia_app/core/widgets/sac_button.dart';
+import 'package:sacdia_app/core/widgets/sac_filter_chip.dart';
 import 'package:sacdia_app/core/widgets/sac_text_field.dart';
+import 'package:sacdia_app/core/widgets/sac_top_bar.dart';
+import 'package:sacdia_app/core/widgets/sac_snack_bar.dart';
 import 'package:sacdia_app/features/post_registration/presentation/widgets/bottom_sheet_picker.dart';
 import 'package:sacdia_app/providers/catalogs_provider.dart';
 
 import '../../domain/entities/activity.dart';
 import '../providers/activities_providers.dart';
+import '../utils/activity_place.dart';
+import '../widgets/activity_audience_section.dart';
 import '../widgets/activity_form_widgets.dart';
 import 'location_picker_view.dart';
+import '../../../auth/domain/utils/authorization_utils.dart';
+import '../../../auth/presentation/providers/auth_providers.dart';
 import '../../../members/presentation/providers/members_providers.dart';
+import 'package:sacdia_app/core/animations/page_transitions.dart';
+import 'package:sacdia_app/core/widgets/sac_date_picker.dart';
+import 'package:sacdia_app/core/widgets/sac_loading.dart';
+import '../../../../core/utils/extensions.dart' show AsyncValueExtensions;
+import 'package:sacdia_app/core/widgets/sac_discard_guard.dart';
 
 /// Vista para editar una actividad existente.
 ///
@@ -43,6 +59,7 @@ class EditActivityView extends ConsumerStatefulWidget {
 
 class _EditActivityViewState extends ConsumerState<EditActivityView> {
   final _formKey = GlobalKey<FormState>();
+  final _nameFieldKey = GlobalKey();
 
   static String _formatDateOnly(DateTime d) {
     final y = d.year.toString().padLeft(4, '0');
@@ -72,6 +89,9 @@ class _EditActivityViewState extends ConsumerState<EditActivityView> {
   // ── Plataforma (0=Presencial, 1=Virtual) ──────────────────────────────────
   late int _selectedPlatform;
 
+  /// A virtual activity has no place on the map.
+  bool get _isVirtual => _selectedPlatform == kActivityPlatformVirtual;
+
   // ── Imagen ────────────────────────────────────────────────────────────────
   XFile? _pickedImageFile;
   bool _isUploadingImage = false;
@@ -79,6 +99,10 @@ class _EditActivityViewState extends ConsumerState<EditActivityView> {
   // ── Actividad conjunta ─────────────────────────────────────────────────────
   bool _isJoint = false;
   Set<int> _selectedSectionIds = {};
+
+  // ── Público ───────────────────────────────────────────────────────────────
+  late String _audience;
+  late Set<int> _selectedClassIds;
 
   @override
   void initState() {
@@ -91,8 +115,10 @@ class _EditActivityViewState extends ConsumerState<EditActivityView> {
     _timeController = TextEditingController(text: a.activityTime ?? '09:00');
     _linkMeetController = TextEditingController(text: a.linkMeet ?? '');
 
-    // Pre-populate location from existing coordinates + place name
-    if (a.lat != null && a.longitude != null) {
+    // Pre-populate location from existing coordinates + place name. A virtual
+    // activity stores (0, 0): that is not a pin, so switching it to in person
+    // asks for a real place.
+    if (hasRealCoordinates(a.lat, a.longitude)) {
       _selectedLocation = LocationPickerResult(
         name: a.activityPlace,
         lat: a.lat!,
@@ -110,6 +136,55 @@ class _EditActivityViewState extends ConsumerState<EditActivityView> {
     if (a.isJoint && a.instances != null) {
       _selectedSectionIds = a.instances!.map((i) => i.clubSectionId).toSet();
     }
+
+    _audience = a.audience;
+    _selectedClassIds = _originalClassIds;
+  }
+
+  Set<int> get _originalClassIds {
+    final a = widget.activity;
+    return a.audienceClasses.isNotEmpty
+        ? a.audienceClasses.map((c) => c.classId).toSet()
+        : {...?a.classes};
+  }
+
+  /// True when the audience picker differs from what the activity had.
+  bool get _audienceChanged {
+    if (_audience != widget.activity.audience) return true;
+    if (_audience != 'classes') return false;
+    final original = _originalClassIds;
+    return original.length != _selectedClassIds.length ||
+        !original.containsAll(_selectedClassIds);
+  }
+
+  late final Listenable _fields = Listenable.merge([
+    _nameController,
+    _descriptionController,
+    _timeController,
+    _linkMeetController,
+  ]);
+
+  /// Whether leaving now would lose something the person edited.
+  bool get _hasChanges {
+    final a = widget.activity;
+    final original = hasRealCoordinates(a.lat, a.longitude) ? a : null;
+    final sections = {
+      if (a.isJoint) ...?a.instances?.map((i) => i.clubSectionId),
+    };
+    return _nameController.text != a.name ||
+        _descriptionController.text != (a.description ?? '') ||
+        _timeController.text != (a.activityTime ?? '09:00') ||
+        _linkMeetController.text != (a.linkMeet ?? '') ||
+        _activityDate != a.activityDate ||
+        _activityEndDate != a.activityEndDate ||
+        _selectedPlatform != a.platform ||
+        _selectedActivityType != a.activityType ||
+        _selectedLocation?.lat != original?.lat ||
+        _selectedLocation?.long != original?.longitude ||
+        _pickedImageFile != null ||
+        _isJoint != a.isJoint ||
+        (_isJoint && !setEquals(_selectedSectionIds, sections)) ||
+        _audienceChanged;
   }
 
   @override
@@ -124,14 +199,7 @@ class _EditActivityViewState extends ConsumerState<EditActivityView> {
   // ── Helpers ────────────────────────────────────────────────────────────────
 
   void _showError(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        backgroundColor: AppColors.error,
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-      ),
-    );
+    SacSnackBar.show(context, message, isError: true);
   }
 
   Future<void> _pickTime() async {
@@ -152,7 +220,7 @@ class _EditActivityViewState extends ConsumerState<EditActivityView> {
 
   Future<void> _pickActivityDate() async {
     final now = DateTime.now();
-    final picked = await showDatePicker(
+    final picked = await showSacDatePicker(
       context: context,
       initialDate: _activityDate ?? now,
       firstDate: DateTime(now.year - 2),
@@ -172,7 +240,7 @@ class _EditActivityViewState extends ConsumerState<EditActivityView> {
   Future<void> _pickActivityEndDate() async {
     final now = DateTime.now();
     final minDate = _activityDate ?? now;
-    final picked = await showDatePicker(
+    final picked = await showSacDatePicker(
       context: context,
       initialDate: _activityEndDate ?? minDate,
       firstDate: minDate,
@@ -187,13 +255,12 @@ class _EditActivityViewState extends ConsumerState<EditActivityView> {
   Future<void> _openLocationPicker() async {
     final result = await Navigator.push<LocationPickerResult>(
       context,
-      MaterialPageRoute(
+      SacSlideUpRoute(
         builder: (_) => LocationPickerView(
           initialLocation: _selectedLocation != null
               ? LatLng(_selectedLocation!.lat, _selectedLocation!.long)
               : null,
         ),
-        fullscreenDialog: true,
       ),
     );
 
@@ -217,22 +284,58 @@ class _EditActivityViewState extends ConsumerState<EditActivityView> {
     setState(() => _pickedImageFile = picked);
   }
 
+  /// Scrolls the name field (the only validated text field) into view so
+  /// its error is visible even when the user submitted from the bottom.
+  void _revealNameField() {
+    final ctx = _nameFieldKey.currentContext;
+    if (ctx == null) return;
+    SacTopBar.revealBelowBar(
+      ctx,
+      duration: SacMotion.reduceMotionOf(context)
+          ? Duration.zero
+          : SacMotion.standard,
+      curve: SacMotion.easeInOut,
+    );
+  }
+
   Future<void> _handleSave() async {
     setState(() => _locationTouched = true);
 
     final formState = _formKey.currentState;
-    if (formState == null || !formState.validate()) return;
+    if (formState == null) return;
+    if (!formState.validate()) {
+      _revealNameField();
+      return;
+    }
 
-    if (_selectedLocation == null) {
+    final place = activityPlaceFields(
+      platform: _selectedPlatform,
+      location: _selectedLocation,
+    );
+    if (place == null) {
       _showError('activities.form.error_no_location'.tr());
       return;
     }
 
-    // Validate joint activity sections when the user is a director
-    final clubCtx = ref.read(clubContextProvider).valueOrNull;
-    final isDirector = clubCtx?.isDirector ?? false;
+    // Sin fecha la actividad no aparece en el calendario: una actividad vieja
+    // sin fecha debe recibir una al editarse.
+    if (_activityDate == null) {
+      _showError('activities.form.error_no_date'.tr());
+      return;
+    }
+
+    // Validate joint activity sections when the user is the active director
+    final isDirector = hasCapability(
+      ref.read(authNotifierProvider).value,
+      'club.active_director',
+    );
     if (isDirector && _isJoint && _selectedSectionIds.length < 2) {
       _showError('activities.form.error_joint_min_sections'.tr());
+      return;
+    }
+
+    if (_audience == 'classes' && _selectedClassIds.isEmpty) {
+      _showError('activities.form.audience_classes_required'.tr());
       return;
     }
 
@@ -246,9 +349,6 @@ class _EditActivityViewState extends ConsumerState<EditActivityView> {
       clearFields.add('description');
     }
 
-    if (a.activityDate != null && _activityDate == null) {
-      clearFields.add('activity_date');
-    }
     if (a.activityEndDate != null && _activityEndDate == null) {
       clearFields.add('activity_end_date');
     }
@@ -270,9 +370,9 @@ class _EditActivityViewState extends ConsumerState<EditActivityView> {
       activityId: a.id,
       name: _nameController.text.trim(),
       description: newDescription,
-      lat: _selectedLocation!.lat,
-      long: _selectedLocation!.long,
-      activityPlace: _selectedLocation!.name,
+      lat: place.lat,
+      long: place.long,
+      activityPlace: place.place,
       activityTime: _timeController.text.trim().isEmpty
           ? '09:00'
           : _timeController.text.trim(),
@@ -285,6 +385,10 @@ class _EditActivityViewState extends ConsumerState<EditActivityView> {
       linkMeet: newLinkMeet,
       clearFields: clearFields,
       clubSectionIds: clubSectionIds,
+      audience: _audienceChanged ? _audience : null,
+      classes: _audienceChanged && _audience == 'classes'
+          ? _selectedClassIds.toList()
+          : null,
     );
 
     if (!mounted) return;
@@ -305,33 +409,18 @@ class _EditActivityViewState extends ConsumerState<EditActivityView> {
 
       if (!uploadSuccess) {
         final error = ref.read(activityImageUploadNotifierProvider).error;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              'activities.edit.success_image_error'.tr(
-                namedArgs: {'error': error?.toString() ?? tr('common.error')},
-              ),
+        SacSnackBar.show(
+            context,
+            'activities.edit.success_image_error'.tr(
+              namedArgs: {'error': error?.toString() ?? tr('common.error')},
             ),
-            backgroundColor: AppColors.error,
-            behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(10),
-            ),
-          ),
-        );
+            isError: true);
       }
     }
 
     if (!mounted) return;
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('activities.edit.success'.tr()),
-        backgroundColor: AppColors.secondary,
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-      ),
-    );
+    SacSnackBar.show(context, 'activities.edit.success'.tr(), isSuccess: true);
     Navigator.of(context).pop(true);
   }
 
@@ -352,9 +441,13 @@ class _EditActivityViewState extends ConsumerState<EditActivityView> {
       orElse: () => const <PickerItem>[],
     );
 
-    // Only directors can edit joint activity settings
-    final isDirector = clubCtxAsync.valueOrNull?.isDirector ?? false;
-    final ownSectionId = clubCtxAsync.valueOrNull?.sectionId;
+    // Only the active director can edit joint activity settings
+    // (`club.active_director`, calculated by the server).
+    final isDirector = hasCapability(
+      ref.watch(authNotifierProvider.select((v) => v.value)),
+      'club.active_director',
+    );
+    final ownSectionId = clubCtxAsync.currentValue?.sectionId;
 
     // Sync activity type name once types are loaded
     if (_selectedActivityTypeName == null && activityTypeItems.isNotEmpty) {
@@ -377,330 +470,327 @@ class _EditActivityViewState extends ConsumerState<EditActivityView> {
       },
     );
 
-    return Scaffold(
-      backgroundColor: c.background,
-      appBar: AppBar(
+    return SacDiscardGuard(
+      hasChanges: () => _hasChanges,
+      enabled: !isLoading,
+      fields: _fields,
+      child: Scaffold(
+        extendBodyBehindAppBar: true,
         backgroundColor: c.background,
-        foregroundColor: c.text,
-        elevation: 0,
-        surfaceTintColor: Colors.transparent,
-        leading: IconButton(
-          icon: HugeIcon(
-            icon: HugeIcons.strokeRoundedArrowLeft01,
-            color: c.text,
-            size: 22,
-          ),
-          onPressed: isLoading ? null : () => Navigator.pop(context),
-          tooltip: 'common.back'.tr(),
-        ),
-        title: Row(
-          children: [
-            HugeIcon(
-              icon: HugeIcons.strokeRoundedEdit02,
-              size: 20,
-              color: AppColors.primary,
-            ),
-            const SizedBox(width: 12),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  'activities.edit.title'.tr(),
-                  style: TextStyle(
-                    color: c.text,
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                    letterSpacing: 0,
-                  ),
-                ),
-                Text(
-                  'activities.edit.subtitle'.tr(),
-                  style: TextStyle(
-                    color: c.textSecondary,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w400,
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(1),
-          child: Container(height: 1, color: c.border),
-        ),
-      ),
-      body: Form(
-        key: _formKey,
-        child: ListView(
-          padding: const EdgeInsets.all(20),
-          children: [
-            // ── Sección: Información general ──────────────────────────
-            ActivitySectionHeader(
-              icon: HugeIcons.strokeRoundedInformationCircle,
-              label: 'activities.form.section_general'.tr(),
-            ),
-            const SizedBox(height: 12),
+        appBar: SacTopBar(
+            title: 'activities.edit.title'.tr(),
+            automaticallyImplyLeading: !isLoading,
+            frosted: true),
+        body: SacFrostedVeil(
+          child: Builder(
+            builder: (context) => Form(
+              key: _formKey,
+              // SingleChildScrollView + Column (not ListView): a lazy ListView
+              // disposes off-screen fields, so validate() would skip them.
+              child: SingleChildScrollView(
+                padding: SacTopBar.paddingBelowBar(
+                    context, const EdgeInsets.all(20)),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    // ── Sección: Información general ──────────────────────────
+                    ActivitySectionHeader(
+                      icon: HugeIcons.strokeRoundedInformationCircle,
+                      label: 'activities.form.section_general'.tr(),
+                    ),
+                    const SizedBox(height: 12),
 
-            // Nombre *
-            SacTextField(
-              controller: _nameController,
-              label: 'activities.form.name_label'.tr(),
-              hint: 'activities.form.name_hint'.tr(),
-              prefixIcon: HugeIcons.strokeRoundedCalendar01,
-              textCapitalization: TextCapitalization.sentences,
-              enabled: !isLoading,
-              validator: (value) {
-                if (value == null || value.trim().isEmpty) {
-                  return 'activities.form.name_required'.tr();
-                }
-                if (value.trim().length < 3) {
-                  return 'activities.form.name_min_length'.tr();
-                }
-                return null;
-              },
-            ),
-            const SizedBox(height: 16),
+                    // Nombre *
+                    SacTextField(
+                      key: _nameFieldKey,
+                      controller: _nameController,
+                      label: 'activities.form.name_label'.tr(),
+                      hint: 'activities.form.name_hint'.tr(),
+                      prefixIcon: HugeIcons.strokeRoundedCalendar01,
+                      textCapitalization: TextCapitalization.sentences,
+                      enabled: !isLoading,
+                      validator: (value) {
+                        if (value == null || value.trim().isEmpty) {
+                          return 'activities.form.name_required'.tr();
+                        }
+                        if (value.trim().length < 3) {
+                          return 'activities.form.name_min_length'.tr();
+                        }
+                        return null;
+                      },
+                    ),
+                    const SizedBox(height: 16),
 
-            // Descripción (opcional)
-            SacTextField(
-              controller: _descriptionController,
-              label: 'activities.form.description_label'.tr(),
-              hint: 'activities.form.description_hint'.tr(),
-              prefixIcon: HugeIcons.strokeRoundedNote,
-              maxLines: 3,
-              enabled: !isLoading,
-              textCapitalization: TextCapitalization.sentences,
-            ),
-            const SizedBox(height: 16),
+                    // Descripción (opcional)
+                    SacTextField(
+                      controller: _descriptionController,
+                      label: 'activities.form.description_label'.tr(),
+                      hint: 'activities.form.description_hint'.tr(),
+                      prefixIcon: HugeIcons.strokeRoundedNote,
+                      maxLines: 3,
+                      enabled: !isLoading,
+                      textCapitalization: TextCapitalization.sentences,
+                    ),
+                    const SizedBox(height: 16),
 
-            // Tipo de actividad
-            ActivityPickerField(
-              label: 'activities.form.type_label'.tr(),
-              hint: activityTypesAsync.isLoading
-                  ? 'activities.form.type_loading'.tr()
-                  : 'activities.form.type_hint'.tr(),
-              icon: HugeIcons.strokeRoundedLabel,
-              selectedName: _selectedActivityTypeName,
-              enabled: !isLoading &&
-                  !activityTypesAsync.isLoading &&
-                  activityTypeItems.isNotEmpty,
-              isLoading: activityTypesAsync.isLoading,
-              onTap: () async {
-                if (activityTypeItems.isEmpty) return;
-                final selected = await showPickerSheet(
-                  context: context,
-                  title: 'activities.form.type_picker_title'.tr(),
-                  items: activityTypeItems,
-                  selectedId: _selectedActivityType,
-                  icon: Icons.label_rounded,
-                );
-                if (selected != null && mounted) {
-                  setState(() {
-                    _selectedActivityType = selected;
-                    _selectedActivityTypeName = activityTypeItems
-                        .firstWhere((i) => i.id == selected)
-                        .name;
-                  });
-                }
-              },
-            ),
-            const SizedBox(height: 24),
+                    // Tipo de actividad
+                    ActivityPickerField(
+                      label: 'activities.form.type_label'.tr(),
+                      hint: activityTypesAsync.isLoading
+                          ? 'activities.form.type_loading'.tr()
+                          : 'activities.form.type_hint'.tr(),
+                      icon: HugeIcons.strokeRoundedLabel,
+                      selectedName: _selectedActivityTypeName,
+                      enabled: !isLoading &&
+                          !activityTypesAsync.isLoading &&
+                          activityTypeItems.isNotEmpty,
+                      isLoading: activityTypesAsync.isLoading,
+                      onTap: () async {
+                        if (activityTypeItems.isEmpty) return;
+                        final selected = await showPickerSheet(
+                          context: context,
+                          title: 'activities.form.type_picker_title'.tr(),
+                          items: activityTypeItems,
+                          selectedId: _selectedActivityType,
+                          icon: HugeIcons.strokeRoundedLabel,
+                        );
+                        if (selected != null && mounted) {
+                          setState(() {
+                            _selectedActivityType = selected;
+                            _selectedActivityTypeName = activityTypeItems
+                                .firstWhere((i) => i.id == selected)
+                                .name;
+                          });
+                        }
+                      },
+                    ),
+                    const SizedBox(height: 24),
 
-            // ── Sección: Actividad conjunta ────────────────────────────
-            // Directors: editable toggle + section picker
-            // Non-directors on a joint activity: read-only info chip
-            if (isDirector && ownSectionId != null) ...[
-              ActivitySectionHeader(
-                icon: HugeIcons.strokeRoundedUserGroup,
-                label: 'activities.form.section_joint'.tr(),
-              ),
-              const SizedBox(height: 8),
-              _JointActivityToggle(
-                value: _isJoint,
-                enabled: !isLoading,
-                onChanged: (val) {
-                  setState(() {
-                    _isJoint = val;
-                    if (!val) {
-                      _selectedSectionIds = {};
-                    } else {
-                      // Keep existing selections if re-enabling, or seed with own section
-                      if (_selectedSectionIds.isEmpty) {
-                        _selectedSectionIds = {ownSectionId};
-                      } else {
-                        // Always ensure own section is present
-                        _selectedSectionIds = {
-                          ownSectionId,
-                          ..._selectedSectionIds,
-                        };
-                      }
-                    }
-                  });
-                },
-              ),
-              AnimatedSize(
-                duration: const Duration(milliseconds: 250),
-                curve: Curves.easeInOut,
-                child: _isJoint
-                    ? Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const SizedBox(height: 12),
-                          _SectionMultiPicker(
-                            ownSectionId: ownSectionId,
-                            selectedIds: _selectedSectionIds,
-                            enabled: !isLoading,
-                            onChanged: (ids) =>
-                                setState(() => _selectedSectionIds = ids),
+                    // ── Sección: Actividad conjunta ────────────────────────────
+                    // Directors: editable toggle + section picker
+                    // Non-directors on a joint activity: read-only info chip
+                    if (isDirector && ownSectionId != null) ...[
+                      ActivitySectionHeader(
+                        icon: HugeIcons.strokeRoundedUserGroup,
+                        label: 'activities.form.section_joint'.tr(),
+                      ),
+                      const SizedBox(height: 8),
+                      _JointActivityToggle(
+                        value: _isJoint,
+                        enabled: !isLoading,
+                        onChanged: (val) {
+                          setState(() {
+                            _isJoint = val;
+                            if (!val) {
+                              _selectedSectionIds = {};
+                            } else {
+                              // Keep existing selections if re-enabling, or seed with own section
+                              if (_selectedSectionIds.isEmpty) {
+                                _selectedSectionIds = {ownSectionId};
+                              } else {
+                                // Always ensure own section is present
+                                _selectedSectionIds = {
+                                  ownSectionId,
+                                  ..._selectedSectionIds,
+                                };
+                              }
+                            }
+                          });
+                        },
+                      ),
+                      AnimatedSize(
+                        duration: SacMotion.reduceMotionOf(context)
+                            ? SacMotion.reducedSize
+                            : SacMotion.standard,
+                        curve: SacMotion.easeInOut,
+                        child: _isJoint
+                            ? Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const SizedBox(height: 12),
+                                  _SectionMultiPicker(
+                                    ownSectionId: ownSectionId,
+                                    selectedIds: _selectedSectionIds,
+                                    enabled: !isLoading,
+                                    onChanged: (ids) => setState(
+                                        () => _selectedSectionIds = ids),
+                                  ),
+                                  const SizedBox(height: 8),
+                                ],
+                              )
+                            : const SizedBox.shrink(),
+                      ),
+                      const SizedBox(height: 16),
+                    ] else if (!isDirector && widget.activity.isJoint) ...[
+                      // Read-only info chip for non-directors viewing a joint activity
+                      _JointActivityReadOnlyBadge(activity: widget.activity),
+                      const SizedBox(height: 24),
+                    ],
+
+                    ActivityAudienceSection(
+                      sections:
+                          ref.watch(clubSectionsForActivityProvider).value ??
+                              const [],
+                      ownSectionId: widget.activity.clubSectionId,
+                      isJoint: _isJoint,
+                      selectedSectionIds: _selectedSectionIds,
+                      audience: _audience,
+                      selectedClassIds: _selectedClassIds,
+                      onAudience: (value) => setState(() => _audience = value),
+                      onClasses: (ids) =>
+                          setState(() => _selectedClassIds = ids),
+                    ),
+                    const SizedBox(height: 24),
+
+                    // ── Sección: Lugar y tiempo ───────────────────────────────
+                    ActivitySectionHeader(
+                      icon: HugeIcons.strokeRoundedLocation01,
+                      label: 'activities.form.section_place_time'.tr(),
+                    ),
+                    const SizedBox(height: 12),
+
+                    // Selector de ubicación (abre el mapa) *. Una actividad
+                    // virtual no tiene lugar en el mapa.
+                    if (!_isVirtual) ...[
+                      ActivityLocationPickerField(
+                        result: _selectedLocation,
+                        hasError: _locationTouched && _selectedLocation == null,
+                        enabled: !isLoading,
+                        onTap: isLoading ? null : _openLocationPicker,
+                      ),
+                      const SizedBox(height: 16),
+                    ],
+
+                    // Fecha de inicio
+                    ActivityDatePickerField(
+                      label: '${'activities.form.date_label'.tr()} *',
+                      value: _activityDate,
+                      enabled: !isLoading,
+                      onTap: isLoading ? null : _pickActivityDate,
+                      errorText: _locationTouched && _activityDate == null
+                          ? 'activities.form.error_no_date'.tr()
+                          : null,
+                    ),
+                    const SizedBox(height: 16),
+
+                    // Hora
+                    SacTextField(
+                      controller: _timeController,
+                      label: 'activities.form.time_label'.tr(),
+                      hint: '09:00',
+                      prefixIcon: HugeIcons.strokeRoundedClock01,
+                      readOnly: true,
+                      enabled: !isLoading,
+                      onTap: isLoading ? null : _pickTime,
+                      suffix: SacPressable(
+                        listenOnly: true,
+                        child: IconButton(
+                          enableFeedback: false,
+                          icon: HugeIcon(
+                            icon: HugeIcons.strokeRoundedClock01,
+                            size: 18,
+                            color: SacAccent.of(context).color,
                           ),
-                          const SizedBox(height: 8),
-                        ],
-                      )
-                    : const SizedBox.shrink(),
-              ),
-              const SizedBox(height: 16),
-            ] else if (!isDirector && widget.activity.isJoint) ...[
-              // Read-only info chip for non-directors viewing a joint activity
-              _JointActivityReadOnlyBadge(activity: widget.activity),
-              const SizedBox(height: 24),
-            ],
-
-            // ── Sección: Lugar y tiempo ───────────────────────────────
-            ActivitySectionHeader(
-              icon: HugeIcons.strokeRoundedLocation01,
-              label: 'activities.form.section_place_time'.tr(),
-            ),
-            const SizedBox(height: 12),
-
-            // Selector de ubicación (abre el mapa) *
-            ActivityLocationPickerField(
-              result: _selectedLocation,
-              hasError: _locationTouched && _selectedLocation == null,
-              enabled: !isLoading,
-              onTap: isLoading ? null : _openLocationPicker,
-            ),
-            const SizedBox(height: 16),
-
-            // Fecha de inicio
-            ActivityDatePickerField(
-              label: 'activities.form.date_label'.tr(),
-              value: _activityDate,
-              enabled: !isLoading,
-              onTap: isLoading ? null : _pickActivityDate,
-              onClear: _activityDate == null
-                  ? null
-                  : () => setState(() {
-                        _activityDate = null;
-                        _activityEndDate = null;
-                      }),
-            ),
-            const SizedBox(height: 16),
-
-            // Hora
-            SacTextField(
-              controller: _timeController,
-              label: 'activities.form.time_label'.tr(),
-              hint: '09:00',
-              prefixIcon: HugeIcons.strokeRoundedClock01,
-              readOnly: true,
-              enabled: !isLoading,
-              onTap: isLoading ? null : _pickTime,
-              suffix: IconButton(
-                icon: HugeIcon(
-                  icon: HugeIcons.strokeRoundedClock01,
-                  size: 18,
-                  color: AppColors.primary,
-                ),
-                onPressed: isLoading ? null : _pickTime,
-              ),
-            ),
-            const SizedBox(height: 16),
-
-            // Fecha de fin (opcional)
-            ActivityDatePickerField(
-              label: 'activities.form.end_date_label'.tr(),
-              value: _activityEndDate,
-              enabled: !isLoading && _activityDate != null,
-              onTap: (isLoading || _activityDate == null)
-                  ? null
-                  : _pickActivityEndDate,
-              onClear: _activityEndDate == null
-                  ? null
-                  : () => setState(() => _activityEndDate = null),
-            ),
-            const SizedBox(height: 24),
-
-            // ── Sección: Modalidad ────────────────────────────────────
-            ActivitySectionHeader(
-              icon: HugeIcons.strokeRoundedComputerVideoCall,
-              label: 'activities.form.section_modality'.tr(),
-            ),
-            const SizedBox(height: 12),
-
-            // Plataforma (presencial / virtual)
-            ActivitySegmentedSelector<int>(
-              label: 'activities.form.modality_label'.tr(),
-              value: _selectedPlatform,
-              options: [
-                ActivitySegmentOption(
-                    value: 0, label: 'activities.form.modality_in_person'.tr()),
-                ActivitySegmentOption(
-                    value: 1, label: 'activities.form.modality_virtual'.tr()),
-              ],
-              onChanged: isLoading
-                  ? null
-                  : (v) => setState(() {
-                        _selectedPlatform = v;
-                        if (v == 0) _pickedImageFile = null;
-                      }),
-            ),
-            const SizedBox(height: 16),
-
-            // Campos solo para virtual
-            AnimatedSize(
-              duration: const Duration(milliseconds: 250),
-              curve: Curves.easeInOut,
-              child: _selectedPlatform == 1
-                  ? Column(
-                      children: [
-                        SacTextField(
-                          controller: _linkMeetController,
-                          label: 'activities.form.link_meet_label'.tr(),
-                          hint: 'activities.form.link_meet_hint'.tr(),
-                          prefixIcon: HugeIcons.strokeRoundedComputerVideoCall,
-                          keyboardType: TextInputType.url,
-                          enabled: !isLoading,
+                          onPressed: isLoading ? null : _pickTime,
                         ),
-                        const SizedBox(height: 16),
-                        ActivityImagePicker(
-                          localImagePath: _pickedImageFile?.path,
-                          networkImageUrl: _pickedImageFile == null
-                              ? widget.activity.image
-                              : null,
-                          isUploading: _isUploadingImage,
-                          enabled: !isLoading,
-                          onPickGallery: () => _pickImage(ImageSource.gallery),
-                          onPickCamera: () => _pickImage(ImageSource.camera),
-                        ),
-                        const SizedBox(height: 16),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+
+                    // Fecha de fin (opcional)
+                    ActivityDatePickerField(
+                      label: 'activities.form.end_date_label'.tr(),
+                      value: _activityEndDate,
+                      enabled: !isLoading && _activityDate != null,
+                      onTap: (isLoading || _activityDate == null)
+                          ? null
+                          : _pickActivityEndDate,
+                      onClear: _activityEndDate == null
+                          ? null
+                          : () => setState(() => _activityEndDate = null),
+                    ),
+                    const SizedBox(height: 24),
+
+                    // ── Sección: Modalidad ────────────────────────────────────
+                    ActivitySectionHeader(
+                      icon: HugeIcons.strokeRoundedComputerVideoCall,
+                      label: 'activities.form.section_modality'.tr(),
+                    ),
+                    const SizedBox(height: 12),
+
+                    // Plataforma (presencial / virtual)
+                    ActivitySegmentedSelector<int>(
+                      label: 'activities.form.modality_label'.tr(),
+                      value: _selectedPlatform,
+                      options: [
+                        ActivitySegmentOption(
+                            value: 0,
+                            label: 'activities.form.modality_in_person'.tr()),
+                        ActivitySegmentOption(
+                            value: 1,
+                            label: 'activities.form.modality_virtual'.tr()),
                       ],
-                    )
-                  : const SizedBox.shrink(),
-            ),
-            const SizedBox(height: 8),
+                      onChanged: isLoading
+                          ? null
+                          : (v) => setState(() {
+                                _selectedPlatform = v;
+                                if (v == 0) _pickedImageFile = null;
+                              }),
+                    ),
+                    const SizedBox(height: 16),
 
-            // ── Botón guardar ─────────────────────────────────────────
-            SacButton.primary(
-              text: 'activities.edit.save_button'.tr(),
-              icon: HugeIcons.strokeRoundedFloppyDisk,
-              isLoading: isLoading,
-              isEnabled: !isLoading,
-              onPressed: _handleSave,
+                    // Campos solo para virtual
+                    AnimatedSize(
+                      duration: SacMotion.reduceMotionOf(context)
+                          ? SacMotion.reducedSize
+                          : SacMotion.standard,
+                      curve: SacMotion.easeInOut,
+                      child: _selectedPlatform == 1
+                          ? Column(
+                              children: [
+                                SacTextField(
+                                  controller: _linkMeetController,
+                                  label: 'activities.form.link_meet_label'.tr(),
+                                  hint: 'activities.form.link_meet_hint'.tr(),
+                                  prefixIcon:
+                                      HugeIcons.strokeRoundedComputerVideoCall,
+                                  keyboardType: TextInputType.url,
+                                  enabled: !isLoading,
+                                ),
+                                const SizedBox(height: 16),
+                                ActivityImagePicker(
+                                  localImagePath: _pickedImageFile?.path,
+                                  networkImageUrl: _pickedImageFile == null
+                                      ? widget.activity.image
+                                      : null,
+                                  isUploading: _isUploadingImage,
+                                  enabled: !isLoading,
+                                  onPickGallery: () =>
+                                      _pickImage(ImageSource.gallery),
+                                  onPickCamera: () =>
+                                      _pickImage(ImageSource.camera),
+                                ),
+                                const SizedBox(height: 16),
+                              ],
+                            )
+                          : const SizedBox.shrink(),
+                    ),
+                    const SizedBox(height: 8),
+
+                    // ── Botón guardar ─────────────────────────────────────────
+                    SacButton.primary(
+                      text: 'activities.edit.save_button'.tr(),
+                      icon: HugeIcons.strokeRoundedFloppyDisk,
+                      isLoading: isLoading,
+                      isEnabled: !isLoading,
+                      onPressed: _handleSave,
+                    ),
+                    const SizedBox(height: 32),
+                  ],
+                ),
+              ),
             ),
-            const SizedBox(height: 32),
-          ],
+          ),
         ),
       ),
     );
@@ -728,9 +818,11 @@ class _JointActivityToggle extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: c.surface,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppTheme.radiusSM),
         border: Border.all(
-          color: value ? AppColors.primary.withValues(alpha: 0.4) : c.border,
+          color: value
+              ? SacAccent.of(context).color.withValues(alpha: 0.4)
+              : c.border,
           width: value ? 1.5 : 1.0,
         ),
         boxShadow: [
@@ -741,37 +833,44 @@ class _JointActivityToggle extends StatelessWidget {
           ),
         ],
       ),
-      child: SwitchListTile(
-        value: value,
-        onChanged: enabled ? onChanged : null,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-        title: Text(
-          'activities.form.joint_toggle_title'.tr(),
-          style: TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.w600,
-            color: c.text,
-          ),
-        ),
-        subtitle: Text(
-          'activities.form.joint_toggle_subtitle'.tr(),
-          style: TextStyle(
-            fontSize: 12,
-            color: c.textSecondary,
-          ),
-        ),
-        secondary: Container(
-          padding: const EdgeInsets.all(7),
-          decoration: BoxDecoration(
-            color: value ? AppColors.primaryLight : c.surfaceVariant,
-            borderRadius: BorderRadius.circular(8),
-          ),
-          child: HugeIcon(
-            icon: HugeIcons.strokeRoundedUserGroup,
-            size: 18,
-            color: value ? AppColors.primary : c.textTertiary,
-          ),
-        ),
+      child: SacPressable(
+        listenOnly: true,
+        child: Material(
+            type: MaterialType.transparency,
+            child: SwitchListTile(
+              enableFeedback: false,
+              value: value,
+              onChanged: enabled ? onChanged : null,
+              contentPadding:
+                  const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+              title: Text(
+                'activities.form.joint_toggle_title'.tr(),
+                style: TextStyle(
+                  fontSize: SacFontSize.titleSmall,
+                  fontWeight: FontWeight.w600,
+                  color: c.text,
+                ),
+              ),
+              subtitle: Text(
+                'activities.form.joint_toggle_subtitle'.tr(),
+                style: TextStyle(
+                  fontSize: SacFontSize.bodySmall,
+                  color: c.textSecondary,
+                ),
+              ),
+              secondary: Container(
+                padding: const EdgeInsets.all(7),
+                decoration: BoxDecoration(
+                  color: value ? SacAccent.of(context).light : c.surfaceVariant,
+                  borderRadius: BorderRadius.circular(AppTheme.radiusXS),
+                ),
+                child: HugeIcon(
+                  icon: HugeIcons.strokeRoundedUserGroup,
+                  size: 18,
+                  color: value ? SacAccent.of(context).color : c.textTertiary,
+                ),
+              ),
+            )),
       ),
     );
   }
@@ -812,7 +911,7 @@ class _SectionMultiPicker extends ConsumerWidget {
         Text(
           'activities.form.sections_hint'.tr(),
           style: TextStyle(
-            fontSize: 12,
+            fontSize: SacFontSize.bodySmall,
             color: c.textSecondary,
           ),
         ),
@@ -820,16 +919,12 @@ class _SectionMultiPicker extends ConsumerWidget {
         sectionsAsync.when(
           loading: () => const Padding(
             padding: EdgeInsets.symmetric(vertical: 8),
-            child: SizedBox(
-              height: 20,
-              width: 20,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            ),
+            child: SacLoadingSmall(),
           ),
           error: (_, __) => Text(
             'activities.form.sections_error_load'.tr(),
             style: TextStyle(
-              fontSize: 12,
+              fontSize: SacFontSize.bodySmall,
               color: c.textSecondary,
             ),
           ),
@@ -837,7 +932,8 @@ class _SectionMultiPicker extends ConsumerWidget {
             if (sections.isEmpty) {
               return Text(
                 'activities.form.sections_empty'.tr(),
-                style: TextStyle(fontSize: 12, color: c.textSecondary),
+                style: TextStyle(
+                    fontSize: SacFontSize.bodySmall, color: c.textSecondary),
               );
             }
             return Wrap(
@@ -850,41 +946,21 @@ class _SectionMultiPicker extends ConsumerWidget {
                 final label =
                     section.clubTypeName ?? 'Sección ${section.clubSectionId}';
 
-                return FilterChip(
-                  label: Text(label),
+                return SacFilterChip(
+                  label: label,
                   selected: isSelected,
-                  onSelected: enabled && !isOwn
-                      ? (selected) {
+                  icon: isOwn ? HugeIcons.strokeRoundedStar : null,
+                  onTap: enabled && !isOwn
+                      ? () {
                           final updated = Set<int>.from(selectedIds);
-                          // Own section is always included
                           updated.add(ownSectionId);
-                          if (selected) {
-                            updated.add(section.clubSectionId);
-                          } else {
+                          if (isSelected) {
                             updated.remove(section.clubSectionId);
+                          } else {
+                            updated.add(section.clubSectionId);
                           }
                           onChanged(updated);
                         }
-                      : null,
-                  selectedColor: AppColors.primaryLight,
-                  checkmarkColor: AppColors.primary,
-                  labelStyle: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w500,
-                    color: isSelected ? AppColors.primaryDark : c.textSecondary,
-                  ),
-                  backgroundColor: c.surface,
-                  side: BorderSide(
-                    color: isSelected
-                        ? AppColors.primary.withValues(alpha: 0.5)
-                        : c.border,
-                  ),
-                  avatar: isOwn
-                      ? Icon(
-                          Icons.star_rounded,
-                          size: 14,
-                          color: AppColors.primary,
-                        )
                       : null,
                 );
               }).toList(),
@@ -896,7 +972,7 @@ class _SectionMultiPicker extends ConsumerWidget {
           Text(
             'activities.form.sections_min_hint'.tr(),
             style: TextStyle(
-              fontSize: 11,
+              fontSize: SacFontSize.labelSmall,
               color: AppColors.error,
               fontWeight: FontWeight.w500,
             ),
@@ -931,10 +1007,10 @@ class _JointActivityReadOnlyBadge extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       decoration: BoxDecoration(
-        color: AppColors.primaryLight,
+        color: SacAccent.of(context).light,
         borderRadius: BorderRadius.circular(AppTheme.radiusSM),
         border: Border.all(
-          color: AppColors.primary.withValues(alpha: 0.3),
+          color: SacAccent.of(context).color.withValues(alpha: 0.3),
         ),
       ),
       child: Row(
@@ -943,13 +1019,13 @@ class _JointActivityReadOnlyBadge extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(6),
             decoration: BoxDecoration(
-              color: AppColors.primary.withValues(alpha: 0.15),
-              borderRadius: BorderRadius.circular(8),
+              color: SacAccent.of(context).color.withValues(alpha: 0.15),
+              borderRadius: BorderRadius.circular(AppTheme.radiusXS),
             ),
             child: HugeIcon(
               icon: HugeIcons.strokeRoundedUserGroup,
               size: 18,
-              color: AppColors.primary,
+              color: SacAccent.of(context).color,
             ),
           ),
           const SizedBox(width: 12),
@@ -961,7 +1037,7 @@ class _JointActivityReadOnlyBadge extends StatelessWidget {
                   'activities.edit.joint_badge_title'.tr(),
                   style: theme.textTheme.bodyMedium?.copyWith(
                     fontWeight: FontWeight.w700,
-                    color: AppColors.primaryDark,
+                    color: SacAccent.of(context).dark,
                   ),
                 ),
                 if (sectionNames.isNotEmpty) ...[
@@ -978,17 +1054,20 @@ class _JointActivityReadOnlyBadge extends StatelessWidget {
                             ),
                             decoration: BoxDecoration(
                               color: c.surface,
-                              borderRadius: BorderRadius.circular(20),
+                              borderRadius:
+                                  BorderRadius.circular(AppTheme.radiusLG),
                               border: Border.all(
-                                color: AppColors.primary.withValues(alpha: 0.4),
+                                color: SacAccent.of(context)
+                                    .color
+                                    .withValues(alpha: 0.4),
                               ),
                             ),
                             child: Text(
                               name,
                               style: TextStyle(
-                                fontSize: 12,
+                                fontSize: SacFontSize.bodySmall,
                                 fontWeight: FontWeight.w500,
-                                color: AppColors.primaryDark,
+                                color: SacAccent.of(context).dark,
                               ),
                             ),
                           ),
@@ -1000,7 +1079,7 @@ class _JointActivityReadOnlyBadge extends StatelessWidget {
                   Text(
                     'activities.edit.joint_badge_fallback'.tr(),
                     style: TextStyle(
-                      fontSize: 12,
+                      fontSize: SacFontSize.bodySmall,
                       color: c.textSecondary,
                     ),
                   ),

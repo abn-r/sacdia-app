@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:sacdia_app/core/widgets/sac_pressable.dart';
 import 'package:flutter/services.dart';
 import 'package:geocoding/geocoding.dart';
 import 'package:geolocator/geolocator.dart';
@@ -10,13 +11,17 @@ import 'package:hugeicons/hugeicons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:loading_animation_widget/loading_animation_widget.dart';
 import 'package:sacdia_app/core/constants/maps_constants.dart';
-import 'package:sacdia_app/core/theme/app_colors.dart';
+import 'package:sacdia_app/core/theme/sac_accent.dart';
 import 'package:sacdia_app/core/utils/icon_helper.dart';
 import 'package:sacdia_app/core/theme/app_theme.dart';
 import 'package:sacdia_app/core/theme/sac_colors.dart';
+import 'package:sacdia_app/core/widgets/sac_button.dart';
 import 'package:sacdia_app/features/activities/data/datasources/nominatim_remote_data_source.dart';
 import 'package:sacdia_app/features/activities/domain/entities/location_search_result.dart';
 import 'package:sacdia_app/features/activities/presentation/providers/location_search_providers.dart';
+import 'package:sacdia_app/features/club/presentation/providers/club_providers.dart';
+import 'package:sacdia_app/core/widgets/sac_skeleton.dart';
+import '../../../../core/utils/extensions.dart' show AsyncValueExtensions;
 
 /// Resultado devuelto por [LocationPickerView] al confirmar una ubicación.
 class LocationPickerResult {
@@ -57,8 +62,9 @@ class LocationPickerResult {
 ///
 /// Usa Google Maps SDK (requiere API Key configurada en Android y iOS).
 class LocationPickerView extends ConsumerStatefulWidget {
-  /// Ubicación inicial del mapa. Si es null, usa la ubicación del usuario
-  /// o la ubicación por defecto definida en [MapsConstants] (Ciudad de México).
+  /// Ubicación inicial del mapa. Si es null, usa la ubicación del usuario;
+  /// sin permiso de ubicación cae a las coordenadas de la sección de club
+  /// actual y, solo si no las tiene, a [MapsConstants] (Ciudad de México).
   final LatLng? initialLocation;
 
   const LocationPickerView({super.key, this.initialLocation});
@@ -84,8 +90,12 @@ class _LocationPickerViewState extends ConsumerState<LocationPickerView> {
   void initState() {
     super.initState();
     _resolvedAddress = '';
+    final section = ref.read(currentClubSectionProvider).currentValue;
     _currentCenter = widget.initialLocation ??
-        const LatLng(MapsConstants.defaultLat, MapsConstants.defaultLong);
+        locationPickerFallbackCenter(
+          clubLat: section?.lat,
+          clubLong: section?.long,
+        );
 
     if (widget.initialLocation == null) {
       _moveToUserLocation();
@@ -94,8 +104,41 @@ class _LocationPickerViewState extends ConsumerState<LocationPickerView> {
     }
   }
 
+  /// Re-centers on the club section once it loads, if it wasn't cached yet.
+  /// Sections usually have no coordinates; then the parent club's are used.
+  Future<void> _centerOnClubSection() async {
+    final section = await ref.read(currentClubSectionProvider.future);
+    double? lat = section?.lat;
+    double? long = section?.long;
+    if ((lat == null || long == null) &&
+        section != null &&
+        section.mainClubId.isNotEmpty) {
+      // clubInfoProvider is autoDispose: without a listener it is disposed
+      // (and its request cancelled) before the future completes.
+      final provider = clubInfoProvider(section.mainClubId);
+      final subscription = ref.listenManual(provider, (_, __) {});
+      try {
+        final club = await ref.read(provider.future);
+        lat = club.lat;
+        long = club.long;
+      } finally {
+        subscription.close();
+      }
+    }
+    final clubCenter = locationPickerFallbackCenter(
+      clubLat: lat,
+      clubLong: long,
+    );
+    if (!mounted || clubCenter == _currentCenter) return;
+    setState(() => _currentCenter = clubCenter);
+    final controller = await _mapCompleter.future;
+    controller.moveCamera(CameraUpdate.newLatLng(clubCenter));
+  }
+
   Future<void> _moveToUserLocation() async {
     try {
+      await _centerOnClubSection().catchError((_) {});
+      if (!mounted) return;
       LocationPermission permission = await Geolocator.checkPermission();
       if (permission == LocationPermission.denied) {
         permission = await Geolocator.requestPermission();
@@ -144,7 +187,7 @@ class _LocationPickerViewState extends ConsumerState<LocationPickerView> {
     });
 
     try {
-      final placemarks = await placemarkFromCoordinates(
+      final placemarks = await Geocoding().placemarkFromCoordinates(
         latLng.latitude,
         latLng.longitude,
       );
@@ -257,23 +300,25 @@ class _LocationPickerViewState extends ConsumerState<LocationPickerView> {
         body: Stack(
           children: [
             // ── Google Maps a pantalla completa ──────────────────────
-            GoogleMap(
-              initialCameraPosition: CameraPosition(
-                target: _currentCenter,
-                zoom: MapsConstants.defaultZoom,
+            RepaintBoundary(
+              child: GoogleMap(
+                initialCameraPosition: CameraPosition(
+                  target: _currentCenter,
+                  zoom: MapsConstants.defaultZoom,
+                ),
+                onMapCreated: (controller) {
+                  if (!_mapCompleter.isCompleted) {
+                    _mapCompleter.complete(controller);
+                  }
+                },
+                onCameraMove: _onCameraMove,
+                onCameraIdle: _onCameraIdle,
+                myLocationEnabled: true,
+                myLocationButtonEnabled: false,
+                zoomControlsEnabled: false,
+                mapToolbarEnabled: false,
+                compassEnabled: false,
               ),
-              onMapCreated: (controller) {
-                if (!_mapCompleter.isCompleted) {
-                  _mapCompleter.complete(controller);
-                }
-              },
-              onCameraMove: _onCameraMove,
-              onCameraIdle: _onCameraIdle,
-              myLocationEnabled: true,
-              myLocationButtonEnabled: false,
-              zoomControlsEnabled: false,
-              mapToolbarEnabled: false,
-              compassEnabled: false,
             ),
 
             // ── Pin central (fijo en el centro de la pantalla) ────────
@@ -350,38 +395,44 @@ class _FloatingAppBar extends StatelessWidget {
 
           // Barra de búsqueda tappable
           Expanded(
-            child: GestureDetector(
-              onTap: onSearch,
-              child: Container(
-                height: 44,
-                padding: const EdgeInsets.symmetric(horizontal: 14),
-                decoration: BoxDecoration(
-                  color: c.surface,
-                  borderRadius: BorderRadius.circular(AppTheme.radiusSM),
-                  boxShadow: [
-                    BoxShadow(
-                      color: c.shadow,
-                      blurRadius: 12,
-                      offset: const Offset(0, 3),
-                    ),
-                  ],
-                ),
-                child: Row(
-                  children: [
-                    HugeIcon(
-                      icon: HugeIcons.strokeRoundedSearch01,
-                      size: 18,
-                      color: c.textSecondary,
-                    ),
-                    const SizedBox(width: 10),
-                    Text(
-                      'activities.location_picker.search_hint'.tr(),
-                      style: TextStyle(
-                        fontSize: 14,
-                        color: c.textTertiary,
+            child: Semantics(
+              button: true,
+              label: 'activities.location_picker.search_hint'.tr(),
+              excludeSemantics: true,
+              child: GestureDetector(
+                onTap: onSearch,
+                behavior: HitTestBehavior.opaque,
+                child: Container(
+                  height: 44,
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  decoration: BoxDecoration(
+                    color: c.surface,
+                    borderRadius: BorderRadius.circular(AppTheme.radiusSM),
+                    boxShadow: [
+                      BoxShadow(
+                        color: c.shadow,
+                        blurRadius: 12,
+                        offset: const Offset(0, 3),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
+                  child: Row(
+                    children: [
+                      HugeIcon(
+                        icon: HugeIcons.strokeRoundedSearch01,
+                        size: 18,
+                        color: c.textSecondary,
+                      ),
+                      const SizedBox(width: 10),
+                      Text(
+                        'activities.location_picker.search_hint'.tr(),
+                        style: TextStyle(
+                          fontSize: SacFontSize.titleSmall,
+                          color: c.textTertiary,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -405,18 +456,18 @@ class _CenterPin extends StatelessWidget {
           // Cuerpo del pin
           Container(
             decoration: BoxDecoration(
-              color: AppColors.primary,
+              color: SacAccent.of(context).color,
               shape: BoxShape.circle,
               boxShadow: [
                 BoxShadow(
-                  color: AppColors.primary.withValues(alpha: 0.5),
+                  color: SacAccent.of(context).color.withValues(alpha: 0.5),
                   blurRadius: 10,
                   spreadRadius: 2,
                 ),
               ],
             ),
-            child: const Icon(
-              Icons.location_pin,
+            child: const HugeIcon(
+              icon: HugeIcons.strokeRoundedMapPin,
               color: Colors.white,
               size: 42,
             ),
@@ -427,7 +478,7 @@ class _CenterPin extends StatelessWidget {
             height: 4,
             decoration: BoxDecoration(
               color: Colors.black.withValues(alpha: 0.25),
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(AppTheme.radiusXS),
             ),
           ),
         ],
@@ -461,7 +512,8 @@ class _LocationBottomCard extends StatelessWidget {
       padding: EdgeInsets.fromLTRB(20, 20, 20, 20 + bottomPadding),
       decoration: BoxDecoration(
         color: c.surface,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+        borderRadius: const BorderRadius.vertical(
+            top: Radius.circular(AppTheme.radiusLG)),
         boxShadow: [
           BoxShadow(
             color: c.shadow,
@@ -481,7 +533,7 @@ class _LocationBottomCard extends StatelessWidget {
               height: 4,
               decoration: BoxDecoration(
                 color: c.border,
-                borderRadius: BorderRadius.circular(2),
+                borderRadius: BorderRadius.circular(AppTheme.radiusHairline),
               ),
             ),
           ),
@@ -491,7 +543,7 @@ class _LocationBottomCard extends StatelessWidget {
           Text(
             'activities.location_picker.selected_location'.tr(),
             style: TextStyle(
-              fontSize: 12,
+              fontSize: SacFontSize.bodySmall,
               fontWeight: FontWeight.w600,
               color: c.textSecondary,
               letterSpacing: 0.5,
@@ -506,13 +558,13 @@ class _LocationBottomCard extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.all(7),
                 decoration: BoxDecoration(
-                  color: AppColors.primaryLight,
-                  borderRadius: BorderRadius.circular(8),
+                  color: SacAccent.of(context).light,
+                  borderRadius: BorderRadius.circular(AppTheme.radiusXS),
                 ),
                 child: HugeIcon(
                   icon: HugeIcons.strokeRoundedLocation01,
                   size: 18,
-                  color: AppColors.primary,
+                  color: SacAccent.of(context).color,
                 ),
               ),
               const SizedBox(width: 12),
@@ -521,12 +573,14 @@ class _LocationBottomCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     if (isLoading)
-                      _ShimmerLine(width: 200, height: 16)
+                      SacShimmer(
+                        child: SacSkeletonBox(width: 200, height: 16),
+                      )
                     else
                       Text(
                         address,
                         style: TextStyle(
-                          fontSize: 15,
+                          fontSize: SacFontSize.titleMedium,
                           fontWeight: FontWeight.w600,
                           color: c.text,
                           height: 1.3,
@@ -536,7 +590,7 @@ class _LocationBottomCard extends StatelessWidget {
                     Text(
                       '${lat.toStringAsFixed(5)}, ${long.toStringAsFixed(5)}',
                       style: TextStyle(
-                        fontSize: 12,
+                        fontSize: SacFontSize.bodySmall,
                         color: c.textTertiary,
                         fontFeatures: const [FontFeature.tabularFigures()],
                       ),
@@ -549,35 +603,11 @@ class _LocationBottomCard extends StatelessWidget {
           const SizedBox(height: 20),
 
           // Botón confirmar
-          SizedBox(
-            width: double.infinity,
-            height: 52,
-            child: ElevatedButton.icon(
-              onPressed: isLoading ? null : onConfirm,
-              icon: HugeIcon(
-                icon: HugeIcons.strokeRoundedTick02,
-                size: 20,
-                color: Colors.white,
-              ),
-              label: Text(
-                'activities.location_picker.confirm_button'.tr(),
-                style: const TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primary,
-                foregroundColor: Colors.white,
-                disabledBackgroundColor:
-                    AppColors.primary.withValues(alpha: 0.5),
-                disabledForegroundColor: Colors.white.withValues(alpha: 0.7),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(AppTheme.radiusSM),
-                ),
-                elevation: 0,
-              ),
-            ),
+          SacButton.primary(
+            text: 'activities.location_picker.confirm_button'.tr(),
+            icon: HugeIcons.strokeRoundedTick02,
+            fontSize: SacFontSize.titleMedium,
+            onPressed: isLoading ? null : onConfirm,
           ),
         ],
       ),
@@ -602,76 +632,31 @@ class _MapIconButton extends StatelessWidget {
     final c = context.sac;
     return Tooltip(
       message: tooltip,
-      child: GestureDetector(
-        onTap: onPressed,
-        child: Container(
-          width: 44,
-          height: 44,
-          decoration: BoxDecoration(
-            color: c.surface,
-            borderRadius: BorderRadius.circular(AppTheme.radiusSM),
-            boxShadow: [
-              BoxShadow(
-                color: c.shadow,
-                blurRadius: 12,
-                offset: const Offset(0, 3),
-              ),
-            ],
+      child: Semantics(
+        button: true,
+        label: tooltip,
+        excludeSemantics: true,
+        child: GestureDetector(
+          onTap: onPressed,
+          behavior: HitTestBehavior.opaque,
+          child: Container(
+            width: 44,
+            height: 44,
+            decoration: BoxDecoration(
+              color: c.surface,
+              borderRadius: BorderRadius.circular(AppTheme.radiusSM),
+              boxShadow: [
+                BoxShadow(
+                  color: c.shadow,
+                  blurRadius: 12,
+                  offset: const Offset(0, 3),
+                ),
+              ],
+            ),
+            child: Center(
+              child: HugeIcon(icon: icon, size: 20, color: c.text),
+            ),
           ),
-          child: Center(
-            child: HugeIcon(icon: icon, size: 20, color: c.text),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Línea animada de carga tipo shimmer (simple, sin paquetes externos).
-class _ShimmerLine extends StatefulWidget {
-  final double width;
-  final double height;
-
-  const _ShimmerLine({required this.width, required this.height});
-
-  @override
-  State<_ShimmerLine> createState() => _ShimmerLineState();
-}
-
-class _ShimmerLineState extends State<_ShimmerLine>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _ctrl;
-  late final Animation<double> _anim;
-
-  @override
-  void initState() {
-    super.initState();
-    _ctrl = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 900),
-    )..repeat(reverse: true);
-    _anim = Tween<double>(begin: 0.3, end: 0.8).animate(
-      CurvedAnimation(parent: _ctrl, curve: Curves.easeInOut),
-    );
-  }
-
-  @override
-  void dispose() {
-    _ctrl.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.sac;
-    return AnimatedBuilder(
-      animation: _anim,
-      builder: (_, __) => Container(
-        width: widget.width,
-        height: widget.height,
-        decoration: BoxDecoration(
-          color: c.border.withValues(alpha: _anim.value),
-          borderRadius: BorderRadius.circular(4),
         ),
       ),
     );
@@ -772,35 +757,43 @@ class _LocationSearchDelegate extends SearchDelegate<LocationSearchResult?> {
   List<Widget> buildActions(BuildContext context) {
     return [
       if (query.isNotEmpty)
-        IconButton(
-          icon: HugeIcon(
-            icon: HugeIcons.strokeRoundedCancel01,
-            size: 20,
-            color: context.sac.textSecondary,
+        SacPressable(
+          listenOnly: true,
+          child: IconButton(
+            enableFeedback: false,
+            icon: HugeIcon(
+              icon: HugeIcons.strokeRoundedCancel01,
+              size: 20,
+              color: context.sac.textSecondary,
+            ),
+            onPressed: () {
+              query = '';
+              _debounce?.cancel();
+              _results = [];
+              _isLoading = false;
+              _hasError = false;
+            },
           ),
-          onPressed: () {
-            query = '';
-            _debounce?.cancel();
-            _results = [];
-            _isLoading = false;
-            _hasError = false;
-          },
         ),
     ];
   }
 
   @override
   Widget buildLeading(BuildContext context) {
-    return IconButton(
-      icon: HugeIcon(
-        icon: HugeIcons.strokeRoundedArrowLeft01,
-        size: 20,
-        color: context.sac.text,
+    return SacPressable(
+      listenOnly: true,
+      child: IconButton(
+        enableFeedback: false,
+        icon: HugeIcon(
+          icon: HugeIcons.strokeRoundedArrowLeft01,
+          size: 20,
+          color: context.sac.text,
+        ),
+        onPressed: () {
+          _debounce?.cancel();
+          close(context, null);
+        },
       ),
-      onPressed: () {
-        _debounce?.cancel();
-        close(context, null);
-      },
     );
   }
 
@@ -832,7 +825,7 @@ class _LocationSearchDelegate extends SearchDelegate<LocationSearchResult?> {
         if (_isLoading) {
           return Center(
             child: LoadingAnimationWidget.waveDots(
-              color: AppColors.primary,
+              color: SacAccent.of(context).color,
               size: 50,
             ),
           );
@@ -870,43 +863,49 @@ class _LocationSearchDelegate extends SearchDelegate<LocationSearchResult?> {
             final title = _placeTitle(place.displayName);
             final subtitle = _placeSubtitle(place.displayName);
 
-            return ListTile(
-              contentPadding:
-                  const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-              leading: Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: AppColors.primaryLight,
-                  borderRadius: BorderRadius.circular(8),
+            return SacPressable(
+              listenOnly: true,
+              child: ListTile(
+                enableFeedback: false,
+                contentPadding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                leading: Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: SacAccent.of(context).light,
+                    borderRadius: BorderRadius.circular(AppTheme.radiusXS),
+                  ),
+                  child: HugeIcon(
+                    icon: HugeIcons.strokeRoundedLocation01,
+                    size: 18,
+                    color: SacAccent.of(context).color,
+                  ),
                 ),
-                child: HugeIcon(
-                  icon: HugeIcons.strokeRoundedLocation01,
-                  size: 18,
-                  color: AppColors.primary,
+                title: Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: SacFontSize.titleMedium,
+                    fontWeight: FontWeight.w500,
+                    color: c.text,
+                  ),
                 ),
+                subtitle: subtitle.isNotEmpty
+                    ? Text(
+                        subtitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                            fontSize: SacFontSize.bodySmall,
+                            color: c.textSecondary),
+                      )
+                    : null,
+                onTap: () {
+                  _debounce?.cancel();
+                  close(context, place);
+                },
               ),
-              title: Text(
-                title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w500,
-                  color: c.text,
-                ),
-              ),
-              subtitle: subtitle.isNotEmpty
-                  ? Text(
-                      subtitle,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 12, color: c.textSecondary),
-                    )
-                  : null,
-              onTap: () {
-                _debounce?.cancel();
-                close(context, place);
-              },
             );
           },
         );
@@ -935,14 +934,14 @@ class _SearchEmptyHint extends StatelessWidget {
             width: 72,
             height: 72,
             decoration: BoxDecoration(
-              color: AppColors.primaryLight,
+              color: SacAccent.of(context).light,
               shape: BoxShape.circle,
             ),
             child: Center(
               child: HugeIcon(
                 icon: HugeIcons.strokeRoundedLocation01,
                 size: 34,
-                color: AppColors.primary,
+                color: SacAccent.of(context).color,
               ),
             ),
           ),
@@ -950,7 +949,7 @@ class _SearchEmptyHint extends StatelessWidget {
           Text(
             'activities.location_picker.search_empty_title'.tr(),
             style: TextStyle(
-              fontSize: 18,
+              fontSize: SacFontSize.headlineSmall,
               fontWeight: FontWeight.bold,
               color: c.text,
             ),
@@ -960,7 +959,7 @@ class _SearchEmptyHint extends StatelessWidget {
             'activities.location_picker.search_empty_body'.tr(),
             textAlign: TextAlign.center,
             style: TextStyle(
-              fontSize: 14,
+              fontSize: SacFontSize.titleSmall,
               color: c.textSecondary,
               height: 1.4,
             ),
@@ -970,7 +969,7 @@ class _SearchEmptyHint extends StatelessWidget {
             'activities.location_picker.search_empty_tip'.tr(),
             textAlign: TextAlign.center,
             style: TextStyle(
-              fontSize: 13,
+              fontSize: SacFontSize.bodyMedium,
               color: c.textTertiary,
               height: 1.4,
             ),
@@ -1006,14 +1005,14 @@ class _SearchStatusMessage extends StatelessWidget {
             width: 64,
             height: 64,
             decoration: BoxDecoration(
-              color: AppColors.primaryLight,
+              color: SacAccent.of(context).light,
               shape: BoxShape.circle,
             ),
             child: Center(
               child: HugeIcon(
                 icon: icon,
                 size: 28,
-                color: AppColors.primary,
+                color: SacAccent.of(context).color,
               ),
             ),
           ),
@@ -1021,7 +1020,7 @@ class _SearchStatusMessage extends StatelessWidget {
           Text(
             title,
             style: TextStyle(
-              fontSize: 16,
+              fontSize: SacFontSize.titleMedium,
               fontWeight: FontWeight.bold,
               color: c.text,
             ),
@@ -1031,7 +1030,7 @@ class _SearchStatusMessage extends StatelessWidget {
             subtitle,
             textAlign: TextAlign.center,
             style: TextStyle(
-              fontSize: 13,
+              fontSize: SacFontSize.bodyMedium,
               color: c.textSecondary,
               height: 1.4,
             ),
@@ -1040,4 +1039,18 @@ class _SearchStatusMessage extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Map center when there is no explicit or user location: the club section's
+/// coordinates when it has them, otherwise [MapsConstants]' default.
+@visibleForTesting
+LatLng locationPickerFallbackCenter({double? clubLat, double? clubLong}) {
+  if (clubLat != null &&
+      clubLong != null &&
+      !(clubLat == 0 && clubLong == 0) &&
+      clubLat.abs() <= 90 &&
+      clubLong.abs() <= 180) {
+    return LatLng(clubLat, clubLong);
+  }
+  return const LatLng(MapsConstants.defaultLat, MapsConstants.defaultLong);
 }

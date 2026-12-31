@@ -21,13 +21,26 @@ class ClubInfoModel extends ClubInfo {
     required super.id,
     required super.name,
     required super.active,
+    super.lat,
+    super.long,
   });
 
   factory ClubInfoModel.fromJson(Map<String, dynamic> json) {
+    // GET /clubs/:id trae `lat`/`long` vacíos y la ubicación en
+    // `coordinates: [lat, long]`.
+    final coordinates = json['coordinates'];
+    final coordLat = coordinates is List && coordinates.length >= 2
+        ? _parseDouble(coordinates[0])
+        : null;
+    final coordLong = coordinates is List && coordinates.length >= 2
+        ? _parseDouble(coordinates[1])
+        : null;
     return ClubInfoModel(
       id: (json['id'] ?? json['club_id'] ?? '').toString(),
       name: (json['name'] ?? json['club_name'] ?? '').toString(),
       active: json['active'] as bool? ?? true,
+      lat: _parseDouble(json['lat'] ?? json['latitude']) ?? coordLat,
+      long: _parseDouble(json['long'] ?? json['longitude']) ?? coordLong,
     );
   }
 
@@ -35,6 +48,8 @@ class ClubInfoModel extends ClubInfo {
         'id': id,
         'name': name,
         'active': active,
+        if (lat != null) 'lat': lat,
+        if (long != null) 'long': long,
       };
 }
 
@@ -52,7 +67,6 @@ class ClubSectionModel extends ClubSection {
     required super.mainClubId,
     required super.clubTypeId,
     required super.clubTypeName,
-    super.name,
     super.phone,
     super.email,
     super.website,
@@ -92,7 +106,6 @@ class ClubSectionModel extends ClubSection {
       mainClubId: mainClubId,
       clubTypeId: clubTypeId,
       clubTypeName: clubTypeName,
-      name: json['name'] as String?,
       phone: json['phone'] as String?,
       email: json['email'] as String?,
       website: json['website'] as String?,
@@ -111,7 +124,6 @@ class ClubSectionModel extends ClubSection {
       'club_type_id': clubTypeId,
       'active': active,
     };
-    if (name != null) map['name'] = name;
     if (phone != null) map['phone'] = phone;
     if (email != null) map['email'] = email;
     if (website != null) map['website'] = website;

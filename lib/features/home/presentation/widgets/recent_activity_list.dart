@@ -1,9 +1,10 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:hugeicons/hugeicons.dart';
-import 'package:sacdia_app/core/theme/app_colors.dart';
+import 'package:sacdia_app/core/theme/sac_accent.dart';
 import 'package:sacdia_app/core/theme/sac_colors.dart';
 import 'package:sacdia_app/core/widgets/sac_card.dart';
+import 'package:sacdia_app/core/theme/app_theme.dart';
 
 /// Lista de actividades recientes - Estilo "Scout Vibrante"
 class RecentActivityList extends StatelessWidget {
@@ -38,14 +39,14 @@ class RecentActivityList extends StatelessWidget {
                     width: 36,
                     height: 36,
                     decoration: BoxDecoration(
-                      color: AppColors.primaryLight,
-                      borderRadius: BorderRadius.circular(10),
+                      color: SacAccent.of(context).light,
+                      borderRadius: BorderRadius.circular(AppTheme.radiusXS),
                     ),
                     child: Center(
                       child: HugeIcon(
                         icon: HugeIcons.strokeRoundedClock05,
                         size: 18,
-                        color: AppColors.primary,
+                        color: SacAccent.of(context).color,
                       ),
                     ),
                   ),
@@ -66,7 +67,7 @@ class RecentActivityList extends StatelessWidget {
                         Text(
                           plural('home.recent_activity.hours_ago', index + 1),
                           style: TextStyle(
-                            fontSize: 12,
+                            fontSize: SacFontSize.bodySmall,
                             color: context.sac.textSecondary,
                           ),
                         ),

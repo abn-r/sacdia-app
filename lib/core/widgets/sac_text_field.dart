@@ -1,21 +1,39 @@
 import 'package:flutter/material.dart';
+import 'package:sacdia_app/core/widgets/sac_pressable.dart';
 import 'package:flutter/services.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:sacdia_app/core/theme/sac_colors.dart';
 import 'package:sacdia_app/core/theme/app_theme.dart';
+import 'package:sacdia_app/core/utils/icon_helper.dart';
+import 'package:sacdia_app/core/widgets/fixed_input_icon_slot.dart';
 
 class SacTextField extends StatefulWidget {
   final TextEditingController? controller;
   final String? label;
   final String? hint;
+
+  /// Ayuda bajo el campo, fuera de la caja; el error la reemplaza.
   final String? helperText;
+
+  /// Líneas máximas del texto de ayuda. Sin valor, envuelve las que necesite.
+  final int? helperMaxLines;
   final bool obscureText;
   final String? Function(String?)? validator;
   final TextInputType keyboardType;
-  final dynamic prefixIcon;
+  final HugeIconData? prefixIcon;
+
+  /// Texto fijo antes del valor (ej. `$` en montos).
+  /// Compatible con [prefixIcon]; Material lo renderiza a la derecha del icono.
+  final String? prefixText;
+
+  /// Texto fijo después del valor (ej. `pts`, `kg`).
+  final String? suffixText;
+
   final Widget? suffix;
   final void Function(String)? onChanged;
   final void Function(String)? onSubmitted;
+  final VoidCallback? onEditingComplete;
+  final TapRegionCallback? onTapOutside;
   final bool enabled;
   final bool readOnly;
   final int? maxLength;
@@ -28,19 +46,34 @@ class SacTextField extends StatefulWidget {
   final EdgeInsetsGeometry? margin;
   final TextCapitalization textCapitalization;
 
+  /// `false` para identificadores (usuario, código): sin autocorrección ni
+  /// sugerencias.
+  final bool autocorrect;
+
+  /// Pistas de autocompletado del sistema (p. ej. `oneTimeCode` para que iOS
+  /// ofrezca el código de verificación o el gestor de contraseñas).
+  final Iterable<String>? autofillHints;
+
+  final bool autofocus;
+
   const SacTextField({
     super.key,
     this.controller,
     this.label,
     this.hint,
     this.helperText,
+    this.helperMaxLines,
     this.obscureText = false,
     this.validator,
     this.keyboardType = TextInputType.text,
     this.prefixIcon,
+    this.prefixText,
+    this.suffixText,
     this.suffix,
     this.onChanged,
     this.onSubmitted,
+    this.onEditingComplete,
+    this.onTapOutside,
     this.enabled = true,
     this.readOnly = false,
     this.maxLength,
@@ -52,6 +85,9 @@ class SacTextField extends StatefulWidget {
     this.onTap,
     this.margin,
     this.textCapitalization = TextCapitalization.none,
+    this.autocorrect = true,
+    this.autofillHints,
+    this.autofocus = false,
   });
 
   @override
@@ -131,6 +167,8 @@ class _SacTextFieldState extends State<SacTextField> {
                 obscureText: _obscureText,
                 keyboardType: widget.keyboardType,
                 onFieldSubmitted: widget.onSubmitted,
+                onEditingComplete: widget.onEditingComplete,
+                onTapOutside: widget.onTapOutside,
                 enabled: widget.enabled,
                 readOnly: widget.readOnly,
                 maxLength: widget.maxLength,
@@ -139,6 +177,10 @@ class _SacTextFieldState extends State<SacTextField> {
                 focusNode: widget.focusNode,
                 textInputAction: widget.textInputAction,
                 textCapitalization: widget.textCapitalization,
+                autocorrect: widget.autocorrect,
+                enableSuggestions: widget.autocorrect,
+                autofillHints: widget.autofillHints,
+                autofocus: widget.autofocus,
                 onTap: widget.onTap,
                 style: theme.textTheme.bodyMedium,
                 autovalidateMode: AutovalidateMode.disabled,
@@ -148,8 +190,17 @@ class _SacTextFieldState extends State<SacTextField> {
                 },
                 decoration: InputDecoration(
                   hintText: widget.hint,
-                  helperText: widget.helperText,
                   counterText: widget.maxLength != null ? '' : null,
+                  prefixText: widget.prefixText,
+                  prefixStyle: theme.textTheme.bodyMedium?.copyWith(
+                    color: context.sac.textSecondary,
+                    fontWeight: FontWeight.w700,
+                  ),
+                  suffixText: widget.suffixText,
+                  suffixStyle: theme.textTheme.bodyMedium?.copyWith(
+                    color: context.sac.textSecondary,
+                    fontWeight: FontWeight.w600,
+                  ),
                   // Bordes transparentes — el contenedor padre maneja el estilo visual
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(AppTheme.radiusSM),
@@ -171,10 +222,9 @@ class _SacTextFieldState extends State<SacTextField> {
                       ? context.sac.surface
                       : context.sac.surfaceVariant,
                   prefixIcon: _buildPrefixIcon(),
-                  prefixIconConstraints: const BoxConstraints(
-                    minWidth: 40,
-                    minHeight: 0,
-                  ),
+                  prefixIconConstraints: widget.prefixIcon != null
+                      ? FixedInputIconSlot.constraints
+                      : null,
                   suffixIcon: _buildSuffixIcon(),
                   // Ocultar error interno — se muestra debajo del contenedor
                   errorStyle: const TextStyle(height: 0, fontSize: 0),
@@ -190,8 +240,23 @@ class _SacTextFieldState extends State<SacTextField> {
                   _errorMessage!,
                   style: TextStyle(
                     color: theme.colorScheme.error,
-                    fontSize: 12,
+                    fontSize: SacFontSize.bodySmall,
                     fontWeight: FontWeight.w500,
+                  ),
+                ),
+              )
+            else if (widget.helperText != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 6, left: 6),
+                child: Text(
+                  widget.helperText!,
+                  maxLines: widget.helperMaxLines,
+                  overflow: widget.helperMaxLines == null
+                      ? null
+                      : TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: context.sac.textSecondary,
+                    fontSize: SacFontSize.bodySmall,
                   ),
                 ),
               ),
@@ -205,31 +270,34 @@ class _SacTextFieldState extends State<SacTextField> {
   Widget? _buildPrefixIcon() {
     if (widget.prefixIcon == null) return null;
 
-    return Padding(
-      padding: const EdgeInsets.only(left: 15, right: 8),
-      child: widget.prefixIcon is IconData
-          ? Icon(widget.prefixIcon, size: 20, color: context.sac.textSecondary)
-          : HugeIcon(
-              icon: widget.prefixIcon,
-              size: 20,
-              color: context.sac.textSecondary),
+    return FixedInputIconSlot(
+      icon: widget.prefixIcon!,
+      color: context.sac.textSecondary,
     );
   }
 
   /// Construye el ícono de sufijo (toggle de contraseña o custom)
   Widget? _buildSuffixIcon() {
-    if (widget.suffix != null) return widget.suffix;
+    // El hueco del sufijo mide al menos 48 x 48; sin centrarlo, un HugeIcon
+    // suelto se estira hasta llenarlo.
+    if (widget.suffix != null) {
+      return Center(widthFactor: 1, heightFactor: 1, child: widget.suffix);
+    }
 
     if (widget.obscureText) {
-      return IconButton(
-        icon: HugeIcon(
-          icon: _obscureText
-              ? HugeIcons.strokeRoundedViewOffSlash
-              : HugeIcons.strokeRoundedViewOff,
-          size: 20,
-          color: context.sac.textSecondary,
+      return SacPressable(
+        listenOnly: true,
+        child: IconButton(
+          enableFeedback: false,
+          icon: HugeIcon(
+            icon: _obscureText
+                ? HugeIcons.strokeRoundedViewOffSlash
+                : HugeIcons.strokeRoundedViewOff,
+            size: 20,
+            color: context.sac.textSecondary,
+          ),
+          onPressed: () => setState(() => _obscureText = !_obscureText),
         ),
-        onPressed: () => setState(() => _obscureText = !_obscureText),
       );
     }
 

@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:easy_localization/easy_localization.dart';
+import '../../../../core/errors/authorization_stale.dart';
 import '../../../../core/errors/exceptions.dart';
 import '../../../../core/utils/app_logger.dart';
 import '../models/notification_model.dart';
@@ -49,9 +50,14 @@ class NotificationsRemoteDataSourceImpl
   })  : _dio = dio,
         _baseUrl = baseUrl;
 
+  bool _isCancellation(Object e) =>
+      e is DioException && e.type == DioExceptionType.cancel;
+
   Never _rethrow(Object e) {
     if (e is DioException) {
       if (e.type == DioExceptionType.cancel) throw e;
+      // Rechazo local por autorización obsoleta: conserva mensaje y código.
+      if (isAuthorizationStale(e)) throw authorizationStaleException(e);
       final msg = _extractDioMessage(e);
       final code = e.response?.statusCode;
       if (code == 403 || code == 401) {
@@ -132,6 +138,11 @@ class NotificationsRemoteDataSourceImpl
         code: response.statusCode,
       );
     } catch (e) {
+      if (_isCancellation(e)) {
+        AppLogger.d('getHistory cancelado por una recarga posterior',
+            tag: _tag);
+        _rethrow(e);
+      }
       AppLogger.e('Error en getHistory', tag: _tag, error: e);
       _rethrow(e);
     }

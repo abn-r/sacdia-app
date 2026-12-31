@@ -1,33 +1,39 @@
-import 'package:cached_network_image/cached_network_image.dart';
+import 'dart:ui';
+
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:sacdia_app/core/widgets/sac_pressable.dart';
+import 'package:sacdia_app/core/widgets/sac_member_avatar.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hugeicons/hugeicons.dart';
-import 'package:sacdia_app/core/theme/app_colors.dart';
+import 'package:sacdia_app/core/animations/motion_tokens.dart';
+import 'package:sacdia_app/core/animations/page_transitions.dart';
+import 'package:sacdia_app/core/theme/sac_accent.dart';
+import 'package:sacdia_app/core/theme/app_theme.dart';
 import 'package:sacdia_app/core/theme/sac_colors.dart';
 import 'package:sacdia_app/core/widgets/sac_button.dart';
 import 'package:sacdia_app/core/widgets/sac_card.dart';
-import 'package:sacdia_app/core/widgets/sac_progress_bar.dart';
+import 'package:sacdia_app/core/widgets/sac_dialog.dart';
+import 'package:sacdia_app/core/widgets/sac_text_field.dart';
+import 'package:sacdia_app/core/widgets/sac_top_bar.dart';
+import 'package:sacdia_app/core/widgets/sac_sheet.dart';
+import 'package:sacdia_app/core/widgets/sac_snack_bar.dart';
 
 import '../../../../features/auth/presentation/providers/auth_providers.dart';
-import '../../../../features/members/presentation/providers/members_providers.dart';
 import '../../domain/entities/scoring_category.dart';
 import '../../domain/entities/unit.dart';
 import '../../domain/entities/unit_member.dart';
+import '../../domain/unit_access.dart';
 import '../providers/units_providers.dart';
+import 'unit_points_history_view.dart';
+import 'package:sacdia_app/core/widgets/sac_discard_guard.dart';
 
-/// Vista de detalle de una unidad: lista de miembros con control de puntos.
+/// Asignación semanal de puntos — UI minimalista.
 ///
-/// Muestra:
-/// - Header con info de la unidad
-/// - Banner de "ya registrado hoy" si [isSavedToday]
-/// - Lista de miembros con puntaje dinámico por categoría
-/// - Footer sticky con botón de guardar
-///
-/// Permisos:
-/// - Club directors, consejeros y capitán: pueden registrar/editar puntos.
-/// - Resto: vista de solo lectura.
+/// Solo lo esencial: miembros + categorías + guardar.
+/// Meta de unidad, progress bars y acciones secundarias viven
+/// fuera del camino principal (toolbar / long-press / sheet).
 class UnitDetailView extends ConsumerWidget {
   final Unit unit;
 
@@ -39,346 +45,598 @@ class UnitDetailView extends ConsumerWidget {
     final notifier = ref.read(unitsNotifierProvider.notifier);
     final c = context.sac;
 
-    // Determinar si el usuario actual puede registrar puntos
-    final clubContextAsync = ref.watch(clubContextProvider);
-    final canRegisterPoints = clubContextAsync.maybeWhen(
-      data: (ctx) {
-        if (ctx == null) return false;
-        final role = ctx.roleName?.toLowerCase() ?? '';
-        // Club directors
-        if (['director', 'sub_director', 'secretario', 'secretario_tesorero']
-            .contains(role)) {
-          return true;
-        }
-        // Consejeros o capitán de esta unidad
-        final authState = ref.read(authNotifierProvider).value;
-        final userId = authState?.id ?? '';
-        if (userId.isEmpty) return false;
-        return unit.advisorId == userId ||
-            unit.substituteAdvisorId == userId ||
-            unit.captainId == userId;
-      },
-      orElse: () => false,
-    );
+    final canRegisterPoints = _canRegisterPoints(ref, unit);
+    final members = state.members;
+    final showBulk =
+        canRegisterPoints && state.categories.isNotEmpty && !state.isSavedToday;
 
-    return Scaffold(
-      backgroundColor: c.background,
-      appBar: AppBar(
-        title: Text(unit.name),
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded),
-          onPressed: () => Navigator.of(context).pop(),
-        ),
-      ),
-      body: Column(
-        children: [
-          // ── Contenido scrollable ──────────────────────────────────
-          Expanded(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-              children: [
-                // Header — info de la unidad
-                _UnitHeader(unit: unit),
-                const SizedBox(height: 12),
-
-                // Banner "ya guardado hoy"
-                if (state.isSavedToday) ...[
-                  _SavedTodayBanner(),
-                  const SizedBox(height: 12),
-                ],
-
-                // Título sección miembros
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: Text(
-                    canRegisterPoints
-                        ? 'units.detail.scores_title'.tr()
-                        : 'units.detail.read_only_scores_title'.tr(),
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                          color: c.textSecondary,
-                          fontWeight: FontWeight.w600,
-                        ),
+    return SacDiscardGuard(
+      hasChanges: () =>
+          canRegisterPoints && !state.isSavedToday && state.hasUnsavedPoints,
+      enabled: !state.isSaving,
+      child: Scaffold(
+        extendBodyBehindAppBar: true,
+        backgroundColor: c.background,
+        appBar: SacTopBar(
+            title: unit.name,
+            onBack: () => Navigator.of(context).maybePop(),
+            actions: [
+              if (showBulk)
+                SacButton.text(
+                  text: 'units.detail.bulk_action_button'.tr(),
+                  icon: HugeIcons.strokeRoundedUserMultiple,
+                  onPressed: () => _openBulkSheet(
+                    context,
+                    categories: state.categories,
+                    onSetForAll: (category, value) {
+                      HapticFeedback.selectionClick();
+                      notifier.setCategoryPointsForAllMembers(
+                        category.scoringCategoryId,
+                        value,
+                      );
+                    },
                   ),
                 ),
+            ],
+            frosted: true),
+        body: SacFrostedVeil(
+          child: Builder(
+            builder: (context) => Padding(
+              padding: EdgeInsets.only(top: SacTopBar.frostedInset(context)),
+              child: Column(
+                children: [
+                  _SectionLink(
+                    icon: HugeIcons.strokeRoundedCalendar01,
+                    title: 'units.detail.points_history_title'.tr(),
+                    subtitle: 'units.detail.points_history_subtitle'.tr(),
+                    onTap: () {
+                      Navigator.of(context).push(
+                        SacSharedAxisRoute<void>(
+                          builder: (_) => UnitPointsHistoryView(unit: unit),
+                        ),
+                      );
+                    },
+                  ),
+                  if (state.isSavedToday) const _SavedStatusStrip(),
+                  Expanded(
+                    child: members.isEmpty
+                        ? const SizedBox.shrink()
+                        : _MemberScoreList(
+                            members: members,
+                            categories: state.categories,
+                            pendingScores: state.pendingScores,
+                            totalFor: state.totalPendingForMember,
+                            isDisabled:
+                                state.isSavedToday || !canRegisterPoints,
+                            isReadOnly: !canRegisterPoints,
+                            topPadding: state.isSavedToday ? 8 : 12,
+                            bottomPadding: canRegisterPoints ? 16 : 28,
+                            onAdjust: (memberId, categoryId, delta) {
+                              HapticFeedback.selectionClick();
+                              notifier.adjustCategoryPoints(
+                                memberId,
+                                categoryId,
+                                delta,
+                              );
+                            },
+                            onSetValue: (memberId, categoryId, value) {
+                              HapticFeedback.selectionClick();
+                              notifier.setCategoryPoints(
+                                memberId,
+                                categoryId,
+                                value,
+                              );
+                            },
+                            onSetAll: (memberId) {
+                              HapticFeedback.lightImpact();
+                              notifier.setAllCategoryPointsForMember(memberId);
+                            },
+                            onClear: (memberId) {
+                              HapticFeedback.lightImpact();
+                              notifier.clearCategoryPointsForMember(memberId);
+                            },
+                          ),
+                  ),
+                  if (canRegisterPoints)
+                    _SaveFooter(
+                      isSavedToday: state.isSavedToday,
+                      isSaving: state.isSaving,
+                      onSave: () => _handleSave(context, ref, notifier),
+                      onReset: () => notifier.resetSession(),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 
-                // Lista de miembros con puntajes por categoría
-                ...state.members.map((member) {
-                  final memberScores = state.pendingScores[member.id] ?? {};
-                  final total = state.totalPendingForMember(member.id);
+  bool _canRegisterPoints(WidgetRef ref, Unit unit) {
+    final user = ref.watch(authNotifierProvider).value;
+    return canRegisterUnitPoints(user, unit);
+  }
 
+  void _handleSave(
+      BuildContext context, WidgetRef ref, UnitsNotifier notifier) {
+    notifier.saveSession().then((saved) {
+      if (!context.mounted) return;
+      SacSnackBar.show(
+          context,
+          saved
+              ? 'units.detail.save_success'.tr()
+              : ref.read(unitsNotifierProvider).errorMessage ??
+                  'units.detail.save_error'.tr(),
+          isSuccess: saved);
+      if (saved) HapticFeedback.mediumImpact();
+    });
+  }
+
+  Future<void> _openBulkSheet(
+    BuildContext context, {
+    required List<ScoringCategory> categories,
+    required void Function(ScoringCategory, int) onSetForAll,
+  }) {
+    final c = context.sac;
+    return showSacSheet<void>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      backgroundColor: c.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius:
+            BorderRadius.vertical(top: Radius.circular(AppTheme.radiusLG)),
+      ),
+      builder: (sheetContext) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'units.detail.bulk_categories_title'.tr(),
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: -0.2,
+                      ),
+                ),
+                const SizedBox(height: 12),
+                ...categories.map((category) {
                   return Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
-                    child: _MemberCategoryScoreCard(
-                      member: member,
-                      categories: state.categories,
-                      scores: memberScores,
-                      total: total,
-                      totalMax: state.totalMaxPoints,
-                      isDisabled: state.isSavedToday || !canRegisterPoints,
-                      isReadOnly: !canRegisterPoints,
-                      onAdjust: (categoryId, delta) {
-                        notifier.adjustCategoryPoints(
-                            member.id, categoryId, delta);
-                      },
-                      onSetValue: (categoryId, value) {
-                        notifier.setCategoryPoints(
-                            member.id, categoryId, value);
-                      },
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            category.name,
+                            style: Theme.of(context).textTheme.bodyLarge,
+                          ),
+                        ),
+                        _SheetChip(
+                          label: 'units.detail.min_button'.tr(),
+                          onTap: () => onSetForAll(category, 0),
+                        ),
+                        const SizedBox(width: 8),
+                        _SheetChip(
+                          label: 'units.detail.max_button'.tr(),
+                          emphasized: true,
+                          onTap: () =>
+                              onSetForAll(category, category.maxPoints),
+                        ),
+                      ],
                     ),
                   );
                 }),
-
-                const SizedBox(height: 16),
+                const SizedBox(height: 12),
+                SacButton.primary(
+                  text: 'units.detail.bulk_done_button'.tr(),
+                  onPressed: () => Navigator.of(sheetContext).pop(),
+                ),
               ],
             ),
           ),
-
-          // ── Footer sticky ─────────────────────────────────────────
-          if (canRegisterPoints)
-            _SaveFooter(
-              isSavedToday: state.isSavedToday,
-              onSave: () => _handleSave(context, notifier),
-              onReset: () => notifier.resetSession(),
-            ),
-        ],
-      ),
+        );
+      },
     );
-  }
-
-  void _handleSave(BuildContext context, UnitsNotifier notifier) {
-    notifier.saveSession().then((saved) {
-      if (!context.mounted) return;
-      if (!saved) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              'units.detail.save_error_all_or_none'.tr(),
-            ),
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
-      } else {
-        HapticFeedback.mediumImpact();
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('units.detail.save_success'.tr()),
-            backgroundColor: AppColors.secondary,
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
-      }
-    });
   }
 }
 
-// ── Subwidgets ────────────────────────────────────────────────────────────────
+// ── Status ────────────────────────────────────────────────────────────────────
 
-class _UnitHeader extends StatelessWidget {
-  final Unit unit;
+class _SectionLink extends StatelessWidget {
+  const _SectionLink({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
 
-  const _UnitHeader({required this.unit});
+  final List<List<dynamic>> icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final c = context.sac;
+    final accent = SacAccent.of(context).color;
 
-    return SacCard(
-      accentColor: AppColors.primary,
-      padding: const EdgeInsets.all(16),
-      child: Row(
-        children: [
-          Container(
-            width: 48,
-            height: 48,
-            decoration: BoxDecoration(
-              color: AppColors.primaryLight,
-              borderRadius: BorderRadius.circular(12),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+      child: SacCard(
+        onTap: onTap,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        borderColor: c.borderLight,
+        child: Row(
+          children: [
+            Container(
+              alignment: Alignment.center,
+              width: 42,
+              height: 42,
+              decoration: BoxDecoration(
+                color: accent.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(AppTheme.radiusMD),
+              ),
+              child: HugeIcon(icon: icon, color: accent, size: 20),
             ),
-            child: const HugeIcon(
-              icon: HugeIcons.strokeRoundedUserGroup,
-              size: 24,
-              color: AppColors.primary,
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  unit.type,
-                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                        color: AppColors.primary,
-                        fontWeight: FontWeight.w600,
-                      ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  'units.detail.members_count'
-                      .tr(namedArgs: {'count': '${unit.memberCount}'}),
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: c.textSecondary,
-                      ),
-                ),
-                if (unit.leaderName != null)
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
                   Text(
-                    'units.detail.leader_label'
-                        .tr(namedArgs: {'name': unit.leaderName!}),
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: c.textTertiary,
+                    title,
+                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                          color: c.text,
+                          fontWeight: FontWeight.w700,
                         ),
                   ),
-              ],
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: c.textSecondary,
+                          height: 1.3,
+                        ),
+                  ),
+                ],
+              ),
             ),
-          ),
-        ],
+            const SizedBox(width: 8),
+            HugeIcon(
+              icon: HugeIcons.strokeRoundedArrowRight01,
+              size: 18,
+              color: c.textTertiary,
+            ),
+          ],
+        ),
       ),
     );
   }
 }
 
-class _SavedTodayBanner extends StatelessWidget {
+class _SavedStatusStrip extends StatelessWidget {
+  const _SavedStatusStrip();
+
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      decoration: BoxDecoration(
-        color: AppColors.secondaryLight,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.secondary.withValues(alpha: 0.4)),
-      ),
-      child: Row(
-        children: [
-          const HugeIcon(
-            icon: HugeIcons.strokeRoundedCheckmarkCircle02,
-            size: 20,
-            color: AppColors.secondary,
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              'units.detail.saved_today_banner'.tr(),
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: AppColors.secondaryDark,
-                    fontWeight: FontWeight.w600,
-                  ),
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      color: context.sac.successContainer,
+      child: Text(
+        'units.detail.saved_today_banner'.tr(),
+        textAlign: TextAlign.center,
+        style: Theme.of(context).textTheme.labelMedium?.copyWith(
+              color: context.sac.onSuccessContainer,
+              fontWeight: FontWeight.w600,
             ),
-          ),
-        ],
       ),
     );
   }
 }
 
-/// Card de un miembro con puntaje dinámico por categoría.
-///
-/// Cuando hay categorías configuradas, muestra una fila por categoría
-/// con stepper +/- y el indicador "actual / max".
-///
-/// Cuando no hay categorías (cargando o error), muestra un fallback simple.
-class _MemberCategoryScoreCard extends StatelessWidget {
-  final UnitMember member;
+// ── Member list (expand state owned here, keyed by member.id) ─────────────────
+
+class _MemberScoreList extends StatefulWidget {
+  final List<UnitMember> members;
   final List<ScoringCategory> categories;
-
-  /// Mapa de categoryId → puntos actuales del miembro.
-  final Map<int, int> scores;
-
-  /// Suma de todos los puntajes de este miembro.
-  final int total;
-
-  /// Máximo total posible (suma de maxPoints de todas las categorías).
-  final int totalMax;
-
+  final Map<String, Map<int, int>> pendingScores;
+  final int Function(String memberId) totalFor;
   final bool isDisabled;
   final bool isReadOnly;
+  final double topPadding;
+  final double bottomPadding;
+  final void Function(String memberId, int categoryId, int delta) onAdjust;
+  final void Function(String memberId, int categoryId, int value) onSetValue;
+  final void Function(String memberId) onSetAll;
+  final void Function(String memberId) onClear;
+
+  const _MemberScoreList({
+    required this.members,
+    required this.categories,
+    required this.pendingScores,
+    required this.totalFor,
+    required this.isDisabled,
+    required this.isReadOnly,
+    required this.topPadding,
+    required this.bottomPadding,
+    required this.onAdjust,
+    required this.onSetValue,
+    required this.onSetAll,
+    required this.onClear,
+  });
+
+  @override
+  State<_MemberScoreList> createState() => _MemberScoreListState();
+}
+
+class _MemberScoreListState extends State<_MemberScoreList> {
+  /// Expand/collapse by member id — survives ListView rebuilds & recycling.
+  final Map<String, bool> _expandedById = {};
+
+  bool _isExpanded(String memberId) => _expandedById[memberId] ?? true;
+
+  void _toggle(String memberId) {
+    HapticFeedback.selectionClick();
+    setState(() {
+      _expandedById[memberId] = !_isExpanded(memberId);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView.separated(
+      padding:
+          EdgeInsets.fromLTRB(16, widget.topPadding, 16, widget.bottomPadding),
+      itemCount: widget.members.length,
+      separatorBuilder: (_, __) => const SizedBox(height: 10),
+      itemBuilder: (context, index) {
+        final member = widget.members[index];
+        return _MemberCard(
+          key: ValueKey(member.id),
+          member: member,
+          categories: widget.categories,
+          scores: widget.pendingScores[member.id] ?? const {},
+          total: widget.totalFor(member.id),
+          expanded: _isExpanded(member.id),
+          isDisabled: widget.isDisabled,
+          isReadOnly: widget.isReadOnly,
+          onToggle: () => _toggle(member.id),
+          onAdjust: (categoryId, delta) =>
+              widget.onAdjust(member.id, categoryId, delta),
+          onSetValue: (categoryId, value) =>
+              widget.onSetValue(member.id, categoryId, value),
+          onSetAll: () => widget.onSetAll(member.id),
+          onClear: () => widget.onClear(member.id),
+        );
+      },
+    );
+  }
+}
+
+/// Clave i18n de la etiqueta de rol; null para miembros sin etiqueta.
+String? _roleLabelKey(UnitMemberRole role) => switch (role) {
+      UnitMemberRole.captain => 'units.form.captain_label',
+      UnitMemberRole.secretary => 'units.form.secretary_label',
+      UnitMemberRole.member => null,
+    };
+
+// ── Member cards (tap = expand/collapse, long-press = actions) ────────────────
+
+class _MemberCard extends StatelessWidget {
+  final UnitMember member;
+  final List<ScoringCategory> categories;
+  final Map<int, int> scores;
+  final int total;
+  final bool expanded;
+  final bool isDisabled;
+  final bool isReadOnly;
+  final VoidCallback onToggle;
   final void Function(int categoryId, int delta) onAdjust;
   final void Function(int categoryId, int value) onSetValue;
+  final VoidCallback onSetAll;
+  final VoidCallback onClear;
 
-  const _MemberCategoryScoreCard({
+  const _MemberCard({
+    super.key,
     required this.member,
     required this.categories,
     required this.scores,
     required this.total,
-    required this.totalMax,
+    required this.expanded,
     required this.isDisabled,
     required this.isReadOnly,
+    required this.onToggle,
     required this.onAdjust,
     required this.onSetValue,
+    required this.onSetAll,
+    required this.onClear,
   });
 
   @override
   Widget build(BuildContext context) {
     final c = context.sac;
-    final progress = totalMax > 0 ? total / totalMax : 0.0;
+    final hasPoints = total > 0;
+    final reduce = SacMotion.reduceMotionOf(context);
 
-    return SacCard(
-      padding: const EdgeInsets.all(14),
+    return Container(
+      decoration: BoxDecoration(
+        color: c.surface,
+        borderRadius: BorderRadius.circular(AppTheme.radiusMD),
+        border: Border.all(color: c.border.withValues(alpha: 0.65)),
+      ),
+      clipBehavior: Clip.antiAlias,
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
         children: [
-          // Fila superior: avatar + nombre + total
-          Row(
-            children: [
-              _MemberAvatar(member: member),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  member.fullName,
-                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                        color: c.text,
-                        fontWeight: FontWeight.w600,
-                      ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-              Text(
-                'units.detail.points_total'
-                    .tr(namedArgs: {'total': '$total', 'max': '$totalMax'}),
-                style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                      color: AppColors.primary,
-                      fontWeight: FontWeight.w700,
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: categories.isEmpty ? null : onToggle,
+            onLongPress: isReadOnly || isDisabled
+                ? null
+                : () {
+                    HapticFeedback.mediumImpact();
+                    _showMemberActions(context);
+                  },
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
+              child: Row(
+                children: [
+                  SacMemberAvatar(
+                    imageUrl: member.avatar,
+                    name: member.fullName,
+                    size: 36,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          member.fullName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style:
+                              Theme.of(context).textTheme.bodyLarge?.copyWith(
+                                    color: c.text,
+                                    fontWeight: FontWeight.w600,
+                                    letterSpacing: -0.2,
+                                  ),
+                        ),
+                        if (_roleLabelKey(member.role) != null)
+                          Text(
+                            _roleLabelKey(member.role)!.tr(),
+                            key: const ValueKey('unit_member_role_label'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context)
+                                .textTheme
+                                .labelSmall
+                                ?.copyWith(color: c.textSecondary),
+                          ),
+                      ],
                     ),
+                  ),
+                  Text(
+                    '$total',
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      color: hasPoints
+                          ? SacAccent.of(context).color
+                          : c.textTertiary,
+                      fontWeight: FontWeight.w700,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                  if (categories.isNotEmpty) ...[
+                    const SizedBox(width: 4),
+                    AnimatedRotation(
+                      turns: expanded ? 0.5 : 0,
+                      duration: reduce ? Duration.zero : SacMotion.press,
+                      curve: SacMotion.easeOut,
+                      child: HugeIcon(
+                        icon: HugeIcons.strokeRoundedArrowDown01,
+                        size: 18,
+                        color: c.textTertiary,
+                      ),
+                    ),
+                  ],
+                ],
               ),
-            ],
+            ),
           ),
-
-          const SizedBox(height: 10),
-
-          // Barra de progreso total
-          SacProgressBar(
-            progress: progress.clamp(0.0, 1.0),
-            height: 6,
-            showShimmer: false,
-            fillDuration: const Duration(milliseconds: 300),
+          AnimatedSize(
+            duration: reduce ? SacMotion.reducedSize : SacMotion.standard,
+            curve: SacMotion.easeOut,
+            alignment: Alignment.topCenter,
+            child: !expanded || categories.isEmpty
+                ? const SizedBox.shrink()
+                : Padding(
+                    padding: const EdgeInsets.fromLTRB(14, 0, 10, 10),
+                    child: Column(
+                      children: categories.map((category) {
+                        final points = scores[category.scoringCategoryId] ?? 0;
+                        return _CategoryRow(
+                          category: category,
+                          points: points,
+                          isDisabled: isDisabled,
+                          isReadOnly: isReadOnly,
+                          onAdjust: (delta) =>
+                              onAdjust(category.scoringCategoryId, delta),
+                          onSetValue: (v) =>
+                              onSetValue(category.scoringCategoryId, v),
+                        );
+                      }).toList(),
+                    ),
+                  ),
           ),
-
-          // Filas de categorías
-          if (categories.isNotEmpty) ...[
-            const SizedBox(height: 12),
-            ...categories.map((category) {
-              final catPoints = scores[category.scoringCategoryId] ?? 0;
-              return Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: _CategoryRow(
-                  category: category,
-                  points: catPoints,
-                  isDisabled: isDisabled,
-                  isReadOnly: isReadOnly,
-                  onAdjust: (delta) =>
-                      onAdjust(category.scoringCategoryId, delta),
-                  onSetValue: (v) => onSetValue(category.scoringCategoryId, v),
-                ),
-              );
-            }),
-          ],
         ],
       ),
     );
   }
+
+  Future<void> _showMemberActions(BuildContext context) async {
+    final result = await showSacSheet<String>(
+      context: context,
+      showDragHandle: true,
+      backgroundColor: context.sac.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius:
+            BorderRadius.vertical(top: Radius.circular(AppTheme.radiusLG)),
+      ),
+      builder: (sheetContext) {
+        return SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                title: Text(
+                  member.fullName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              SacPressable(
+                listenOnly: true,
+                child: ListTile(
+                  enableFeedback: false,
+                  leading: HugeIcon(
+                    icon: HugeIcons.strokeRoundedTick02,
+                    size: 22,
+                    color: SacAccent.of(context).color,
+                  ),
+                  title: Text('units.detail.assign_all_button'.tr()),
+                  onTap: () => Navigator.of(sheetContext).pop('all'),
+                ),
+              ),
+              SacPressable(
+                listenOnly: true,
+                child: ListTile(
+                  enableFeedback: false,
+                  leading: HugeIcon(
+                    icon: HugeIcons.strokeRoundedEraser01,
+                    size: 22,
+                    color: context.sac.textSecondary,
+                  ),
+                  title: Text('units.detail.clear_button'.tr()),
+                  onTap: () => Navigator.of(sheetContext).pop('clear'),
+                ),
+              ),
+              const SizedBox(height: 8),
+            ],
+          ),
+        );
+      },
+    );
+
+    if (result == 'all') onSetAll();
+    if (result == 'clear') onClear();
+  }
 }
 
-/// Fila de una categoría con nombre, valor y botones de ajuste.
 class _CategoryRow extends StatelessWidget {
   final ScoringCategory category;
   final int points;
@@ -399,176 +657,239 @@ class _CategoryRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.sac;
+    final canEdit = !isReadOnly && !isDisabled;
+    final value = category.normalizePoints(points);
 
-    return Row(
-      children: [
-        // Nombre de la categoría
-        Expanded(
-          flex: 3,
-          child: Text(
-            category.name,
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: c.textSecondary,
-                  fontWeight: FontWeight.w500,
-                ),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
-        ),
-
-        const SizedBox(width: 8),
-
-        if (isReadOnly) ...[
-          // Solo lectura: mostrar valor sin controles
-          Text(
-            '$points / ${category.maxPoints}',
-            style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                  color: AppColors.primary,
-                  fontWeight: FontWeight.w600,
-                ),
-          ),
-        ] else ...[
-          // Controles: -1 | valor/max | +1
-          // Note: Opacity widget avoided — compositing layer overhead.
-          // Alpha is applied per-child; _SmallAdjustButton handles its own disabled state.
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _SmallAdjustButton(
-                label: '-1',
-                isNegative: true,
-                isDisabled: isDisabled || points <= 0,
-                onPressed: () => onAdjust(-1),
-              ),
-              const SizedBox(width: 6),
-              // Valor actual / max
-              Container(
-                constraints: const BoxConstraints(minWidth: 52),
-                alignment: Alignment.center,
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color: isDisabled
-                      ? AppColors.primarySurface.withValues(alpha: 0.4)
-                      : AppColors.primarySurface,
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Text(
-                  'units.detail.category_points'.tr(namedArgs: {
-                    'points': '$points',
-                    'max': '${category.maxPoints}',
-                  }),
-                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                        color: isDisabled
-                            ? AppColors.primary.withValues(alpha: 0.4)
-                            : AppColors.primary,
-                        fontWeight: FontWeight.w700,
-                      ),
-                ),
-              ),
-              const SizedBox(width: 6),
-              _SmallAdjustButton(
-                label: '+1',
-                isNegative: false,
-                isDisabled: isDisabled || points >= category.maxPoints,
-                onPressed: () => onAdjust(1),
-              ),
-            ],
-          ),
-        ],
-      ],
-    );
-  }
-}
-
-/// Avatar circular con iniciales del miembro (o foto si tiene avatar).
-class _MemberAvatar extends StatelessWidget {
-  final UnitMember member;
-
-  const _MemberAvatar({required this.member});
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return ClipOval(
-      child: SizedBox(
-        width: 44,
+    if (category.isBooleanFull) {
+      return SizedBox(
         height: 44,
-        child: member.avatar != null
-            ? CachedNetworkImage(
-                imageUrl: member.avatar!,
-                fit: BoxFit.cover,
-                memCacheWidth: 88,
-                memCacheHeight: 88,
-                placeholder: (_, __) => _initialsWidget(theme, member.initials),
-                errorWidget: (_, __, ___) =>
-                    _initialsWidget(theme, member.initials),
-              )
-            : _initialsWidget(theme, member.initials),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                category.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: c.textSecondary,
+                    ),
+              ),
+            ),
+            SacPressable(
+              listenOnly: true,
+              child: Switch.adaptive(
+                value: value == category.maxPoints,
+                onChanged: canEdit
+                    ? (checked) => onSetValue(checked ? category.maxPoints : 0)
+                    : null,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return SizedBox(
+      height: 44,
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              category.name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: c.textSecondary,
+                  ),
+            ),
+          ),
+          if (isReadOnly)
+            Text(
+              '$value',
+              style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                color: value > 0 ? c.text : c.textTertiary,
+                fontWeight: FontWeight.w600,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            )
+          else
+            _Stepper(
+              value: value,
+              max: category.maxPoints,
+              enabled: canEdit,
+              onDecrement: () => onAdjust(-1),
+              onIncrement: () => onAdjust(1),
+              onTapValue: canEdit ? () => _openManualDialog(context) : null,
+            ),
+        ],
       ),
     );
   }
 
-  Widget _initialsWidget(ThemeData theme, String initials) {
-    return Container(
-      color: theme.colorScheme.primaryContainer,
-      alignment: Alignment.center,
-      child: Text(
-        initials,
-        style: TextStyle(
-          fontSize: 14,
-          fontWeight: FontWeight.w600,
-          color: theme.colorScheme.onPrimaryContainer,
-        ),
-      ),
+  Future<void> _openManualDialog(BuildContext context) async {
+    final controller = TextEditingController(text: '$points');
+    final formKey = GlobalKey<FormState>();
+    final material = MaterialLocalizations.of(context);
+
+    final result = await SacDialog.present<int>(
+      context,
+      builder: (dialogContext) {
+        return SacDialog(
+          title: category.name,
+          body: Form(
+            key: formKey,
+            child: SacTextField(
+              controller: controller,
+              keyboardType: TextInputType.number,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              validator: (value) {
+                final parsed = int.tryParse(value ?? '');
+                if (parsed == null ||
+                    parsed < 0 ||
+                    parsed > category.maxPoints) {
+                  return '0 – ${category.maxPoints}';
+                }
+                return null;
+              },
+            ),
+          ),
+          actions: [
+            SacDialogAction(
+              label: material.cancelButtonLabel,
+              style: SacDialogActionStyle.cancel,
+              onPressed: () => Navigator.of(dialogContext).pop(),
+            ),
+            SacDialogAction(
+              label: material.okButtonLabel,
+              onPressed: () {
+                if (formKey.currentState?.validate() != true) return;
+                Navigator.of(dialogContext)
+                    .pop(int.parse(controller.text.trim()));
+              },
+            ),
+          ],
+        );
+      },
     );
+
+    controller.dispose();
+    if (result != null) onSetValue(result);
   }
 }
 
-/// Botón pequeño de ajuste (+1 / -1) para cada categoría.
-class _SmallAdjustButton extends StatelessWidget {
-  final String label;
-  final bool isNegative;
-  final bool isDisabled;
-  final VoidCallback onPressed;
+class _Stepper extends StatelessWidget {
+  final int value;
+  final int max;
+  final bool enabled;
+  final VoidCallback onDecrement;
+  final VoidCallback onIncrement;
+  final VoidCallback? onTapValue;
 
-  const _SmallAdjustButton({
-    required this.label,
-    required this.isNegative,
-    required this.isDisabled,
-    required this.onPressed,
+  const _Stepper({
+    required this.value,
+    required this.max,
+    required this.enabled,
+    required this.onDecrement,
+    required this.onIncrement,
+    this.onTapValue,
   });
 
   @override
   Widget build(BuildContext context) {
     final c = context.sac;
-    final resolvedBg = isNegative ? c.surfaceVariant : AppColors.primaryLight;
-    final resolvedFg = isNegative ? c.textSecondary : AppColors.primary;
-
-    return SizedBox(
-      width: 36,
-      height: 36,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: isDisabled ? null : onPressed,
-          borderRadius: BorderRadius.circular(8),
-          child: Ink(
-            decoration: BoxDecoration(
-              color:
-                  isDisabled ? resolvedBg.withValues(alpha: 0.5) : resolvedBg,
-              borderRadius: BorderRadius.circular(8),
-            ),
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _StepButton(
+          icon: HugeIcons.strokeRoundedMinusSign,
+          label: 'units.detail.points_minus'.tr(),
+          enabled: enabled && value > 0,
+          onTap: onDecrement,
+        ),
+        _TapScale(
+          onTap: onTapValue,
+          child: SizedBox(
+            width: 40,
+            height: 44,
             child: Center(
               child: Text(
-                label,
-                style: TextStyle(
-                  color: isDisabled
-                      ? resolvedFg.withValues(alpha: 0.5)
-                      : resolvedFg,
+                '$value',
+                style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                  color: !enabled
+                      ? c.textTertiary
+                      : value > 0
+                          ? c.text
+                          : c.textSecondary,
                   fontWeight: FontWeight.w700,
-                  fontSize: 13,
+                  fontFeatures: const [FontFeature.tabularFigures()],
                 ),
               ),
+            ),
+          ),
+        ),
+        _StepButton(
+          icon: HugeIcons.strokeRoundedAdd01,
+          label: 'units.detail.points_plus'.tr(),
+          enabled: enabled && value < max,
+          filled: true,
+          onTap: onIncrement,
+        ),
+      ],
+    );
+  }
+}
+
+class _StepButton extends StatelessWidget {
+  final dynamic icon;
+
+  /// What the button does, for the screen reader.
+  final String label;
+  final bool enabled;
+  final bool filled;
+  final VoidCallback onTap;
+
+  const _StepButton({
+    required this.icon,
+    required this.label,
+    required this.enabled,
+    required this.onTap,
+    this.filled = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.sac;
+    final bg = !enabled
+        ? c.surfaceVariant.withValues(alpha: 0.4)
+        : filled
+            ? SacAccent.of(context).light
+            : c.surfaceVariant;
+    final fg = !enabled
+        ? c.textTertiary
+        : filled
+            ? SacAccent.of(context).dark
+            : c.textSecondary;
+
+    return Semantics(
+      button: true,
+      enabled: enabled,
+      label: label,
+      onTap: enabled ? onTap : null,
+      excludeSemantics: true,
+      child: _TapScale(
+        onTap: enabled ? onTap : null,
+        child: SizedBox(
+          width: 44,
+          height: 44,
+          child: Center(
+            child: AnimatedContainer(
+              duration: SacMotion.press,
+              curve: SacMotion.easeOut,
+              width: 30,
+              height: 30,
+              decoration: BoxDecoration(color: bg, shape: BoxShape.circle),
+              alignment: Alignment.center,
+              child: HugeIcon(icon: icon, size: 15, color: fg),
             ),
           ),
         ),
@@ -577,14 +898,52 @@ class _SmallAdjustButton extends StatelessWidget {
   }
 }
 
-/// Footer sticky con el botón de guardar y opción de resetear.
+class _SheetChip extends StatelessWidget {
+  final String label;
+  final bool emphasized;
+  final VoidCallback onTap;
+
+  const _SheetChip({
+    required this.label,
+    required this.onTap,
+    this.emphasized = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.sac;
+    return _TapScale(
+      onTap: onTap,
+      child: Container(
+        constraints: const BoxConstraints(minWidth: 48, minHeight: 36),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        decoration: BoxDecoration(
+          color: emphasized ? SacAccent.of(context).light : c.surfaceVariant,
+          borderRadius: BorderRadius.circular(AppTheme.radiusFull),
+        ),
+        alignment: Alignment.center,
+        child: Text(
+          label,
+          style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                color:
+                    emphasized ? SacAccent.of(context).dark : c.textSecondary,
+                fontWeight: FontWeight.w600,
+              ),
+        ),
+      ),
+    );
+  }
+}
+
 class _SaveFooter extends StatelessWidget {
   final bool isSavedToday;
+  final bool isSaving;
   final VoidCallback onSave;
   final VoidCallback onReset;
 
   const _SaveFooter({
     required this.isSavedToday,
+    required this.isSaving,
     required this.onSave,
     required this.onReset,
   });
@@ -592,26 +951,76 @@ class _SaveFooter extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.sac;
+    final solid = MediaQuery.maybeOf(context)?.highContrast == true;
 
-    return Container(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-      decoration: BoxDecoration(
-        color: c.surface,
-        border: Border(
-          top: BorderSide(color: c.border, width: 1),
+    return ClipRect(
+      child: BackdropFilter(
+        filter: ImageFilter.blur(
+          sigmaX: solid ? 0 : 18,
+          sigmaY: solid ? 0 : 18,
+        ),
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+          decoration: BoxDecoration(
+            color: c.surface.withValues(alpha: solid ? 1 : 0.78),
+            border: Border(
+              top: BorderSide(color: c.border.withValues(alpha: 0.5)),
+            ),
+          ),
+          child: SafeArea(
+            top: false,
+            child: isSavedToday
+                ? SacButton.outline(
+                    text: 'units.detail.reset_button'.tr(),
+                    icon: HugeIcons.strokeRoundedRefresh,
+                    onPressed: onReset,
+                  )
+                : SacButton.primary(
+                    text: 'units.detail.save_button'.tr(),
+                    icon: HugeIcons.strokeRoundedFloppyDisk,
+                    isLoading: isSaving,
+                    onPressed: onSave,
+                  ),
+          ),
         ),
       ),
-      child: isSavedToday
-          ? SacButton.outline(
-              text: 'units.detail.reset_button'.tr(),
-              icon: HugeIcons.strokeRoundedRefresh,
-              onPressed: onReset,
-            )
-          : SacButton.primary(
-              text: 'units.detail.save_button'.tr(),
-              icon: HugeIcons.strokeRoundedFloppyDisk,
-              onPressed: onSave,
-            ),
+    );
+  }
+}
+
+class _TapScale extends StatefulWidget {
+  final Widget child;
+  final VoidCallback? onTap;
+
+  const _TapScale({required this.child, this.onTap});
+
+  @override
+  State<_TapScale> createState() => _TapScaleState();
+}
+
+class _TapScaleState extends State<_TapScale> {
+  bool _pressed = false;
+
+  void _set(bool v) {
+    if (_pressed == v || widget.onTap == null) return;
+    setState(() => _pressed = v);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final reduce = SacMotion.reduceMotionOf(context);
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTapDown: (_) => _set(true),
+      onTapUp: (_) => _set(false),
+      onTapCancel: () => _set(false),
+      onTap: widget.onTap,
+      child: AnimatedScale(
+        scale: (!reduce && _pressed) ? 0.96 : 1,
+        duration: SacMotion.press,
+        curve: Curves.easeOut,
+        child: widget.child,
+      ),
     );
   }
 }

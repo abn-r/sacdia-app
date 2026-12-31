@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:sacdia_app/core/animations/motion_tokens.dart';
+import 'package:sacdia_app/core/theme/app_theme.dart';
+import 'package:sacdia_app/core/theme/sac_colors.dart';
 
 /// Shimmer-style skeleton that mirrors the FinancesView loaded layout.
 ///
@@ -33,11 +36,23 @@ class _FinancesLoadingSkeletonState extends State<FinancesLoadingSkeleton>
     _controller = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 1400),
-    )..repeat();
+    );
 
     _shimmer = Tween<double>(begin: -2, end: 2).animate(
-      CurvedAnimation(parent: _controller, curve: Curves.easeInOut),
+      CurvedAnimation(parent: _controller, curve: SacMotion.easeInOut),
     );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final reduce = SacMotion.reduceMotionOf(context);
+    if (reduce) {
+      _controller.stop();
+      _controller.value = 0;
+    } else if (!_controller.isAnimating) {
+      _controller.repeat();
+    }
   }
 
   @override
@@ -106,7 +121,8 @@ class _FinancesLoadingSkeletonState extends State<FinancesLoadingSkeleton>
               _SkeletonBox(
                 width: 32,
                 height: 32,
-                borderRadius: const BorderRadius.all(Radius.circular(100)),
+                borderRadius: const BorderRadius.all(
+                    Radius.circular(AppTheme.radiusFull)),
                 shimmerValue: sv,
               ),
               const SizedBox(width: 16),
@@ -115,7 +131,8 @@ class _FinancesLoadingSkeletonState extends State<FinancesLoadingSkeleton>
               _SkeletonBox(
                 width: 32,
                 height: 32,
-                borderRadius: const BorderRadius.all(Radius.circular(100)),
+                borderRadius: const BorderRadius.all(
+                    Radius.circular(AppTheme.radiusFull)),
                 shimmerValue: sv,
               ),
             ],
@@ -146,10 +163,8 @@ class _FinancesLoadingSkeletonState extends State<FinancesLoadingSkeleton>
       margin: const EdgeInsets.symmetric(horizontal: 16),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Theme.of(context).brightness == Brightness.dark
-            ? const Color(0xFF0A0A0A)
-            : const Color(0xFFFAFBFC),
-        borderRadius: BorderRadius.circular(12),
+        color: context.sac.canvas,
+        borderRadius: BorderRadius.circular(AppTheme.radiusSM),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -164,14 +179,16 @@ class _FinancesLoadingSkeletonState extends State<FinancesLoadingSkeleton>
                   _SkeletonBox(
                     width: 60,
                     height: 12,
-                    borderRadius: const BorderRadius.all(Radius.circular(6)),
+                    borderRadius: const BorderRadius.all(
+                        Radius.circular(AppTheme.radius2XS)),
                     shimmerValue: sv,
                   ),
                   const SizedBox(width: 12),
                   _SkeletonBox(
                     width: 60,
                     height: 12,
-                    borderRadius: const BorderRadius.all(Radius.circular(6)),
+                    borderRadius: const BorderRadius.all(
+                        Radius.circular(AppTheme.radius2XS)),
                     shimmerValue: sv,
                   ),
                 ],
@@ -184,7 +201,8 @@ class _FinancesLoadingSkeletonState extends State<FinancesLoadingSkeleton>
           _SkeletonBox(
             width: double.infinity,
             height: 180,
-            borderRadius: const BorderRadius.all(Radius.circular(8)),
+            borderRadius:
+                const BorderRadius.all(Radius.circular(AppTheme.radiusXS)),
             shimmerValue: sv,
           ),
           const SizedBox(height: 12),
@@ -200,7 +218,8 @@ class _FinancesLoadingSkeletonState extends State<FinancesLoadingSkeleton>
                     child: _SkeletonBox(
                       width: 42,
                       height: 30,
-                      borderRadius: const BorderRadius.all(Radius.circular(20)),
+                      borderRadius: const BorderRadius.all(
+                          Radius.circular(AppTheme.radiusLG)),
                       shimmerValue: sv,
                     ),
                   ),
@@ -236,13 +255,11 @@ class _FinancesLoadingSkeletonState extends State<FinancesLoadingSkeleton>
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
-        color: Theme.of(context).brightness == Brightness.dark
-            ? const Color(0xFF1A1A1A)
-            : const Color(0xFFF8FAFC),
-        borderRadius: BorderRadius.circular(16),
+        color: context.sac.skeletonSurface,
+        borderRadius: BorderRadius.circular(AppTheme.radiusMD),
         border: Theme.of(context).brightness == Brightness.dark
             ? null
-            : Border.all(color: const Color(0xFFF1F5F9), width: 1),
+            : Border.all(color: context.sac.borderLight, width: 1),
       ),
       child: Row(
         children: [
@@ -250,7 +267,8 @@ class _FinancesLoadingSkeletonState extends State<FinancesLoadingSkeleton>
           _SkeletonBox(
             width: 36,
             height: 36,
-            borderRadius: const BorderRadius.all(Radius.circular(10)),
+            borderRadius:
+                const BorderRadius.all(Radius.circular(AppTheme.radiusXS)),
             shimmerValue: sv,
           ),
           const SizedBox(width: 10),
@@ -284,7 +302,8 @@ class _FinancesLoadingSkeletonState extends State<FinancesLoadingSkeleton>
               _SkeletonBox(
                 width: 60,
                 height: 12,
-                borderRadius: const BorderRadius.all(Radius.circular(4)),
+                borderRadius:
+                    const BorderRadius.all(Radius.circular(AppTheme.radius2XS)),
                 shimmerValue: sv,
               ),
             ],
@@ -312,17 +331,15 @@ class _SkeletonBox extends StatelessWidget {
   const _SkeletonBox({
     required this.width,
     required this.height,
-    this.borderRadius = const BorderRadius.all(Radius.circular(8)),
+    this.borderRadius =
+        const BorderRadius.all(Radius.circular(AppTheme.radiusXS)),
     required this.shimmerValue,
   });
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final baseColor =
-        isDark ? const Color(0xFF2A2A2A) : const Color(0xFFE8EDF2);
-    final highlightColor =
-        isDark ? const Color(0xFF3A3A3A) : const Color(0xFFF5F8FB);
+    final baseColor = context.sac.skeleton;
+    final highlightColor = context.sac.skeletonHighlight;
 
     return Container(
       width: width,

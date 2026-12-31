@@ -2,9 +2,11 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../../../core/theme/app_colors.dart';
+import 'package:sacdia_app/core/theme/sac_accent.dart';
 
 import '../providers/club_selection_providers.dart';
+import '../utils/club_selection_age_rules.dart';
+import 'package:sacdia_app/core/theme/app_theme.dart';
 
 /// Widget para mostrar recomendación de clase progresiva basada en edad
 class ClassRecommendation extends ConsumerWidget {
@@ -21,21 +23,10 @@ class ClassRecommendation extends ConsumerWidget {
       data: (classes) {
         if (classes.isEmpty) return const SizedBox.shrink();
 
-        // Buscar clase recomendada para la edad
-        final recommendedClass = classes.firstWhere(
-          (classModel) {
-            if (classModel.minAge != null && classModel.maxAge != null) {
-              return userAge >= classModel.minAge! &&
-                  userAge <= classModel.maxAge!;
-            }
-            return false;
-          },
-          orElse: () => classes.first,
-        );
+        final recommendedClass =
+            recommendedProgressiveClassForAge(classes, userAge);
 
-        // Solo mostrar si encontramos una clase con rango de edad
-        if (recommendedClass.minAge == null ||
-            recommendedClass.maxAge == null) {
+        if (recommendedClass == null || recommendedClass.minAge == null) {
           return const SizedBox.shrink();
         }
 
@@ -43,15 +34,16 @@ class ClassRecommendation extends ConsumerWidget {
           padding: const EdgeInsets.all(12),
           margin: const EdgeInsets.only(bottom: 16),
           decoration: BoxDecoration(
-            color: AppColors.primaryLight,
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: AppColors.primary.withValues(alpha: 0.3)),
+            color: SacAccent.of(context).light,
+            borderRadius: BorderRadius.circular(AppTheme.radiusXS),
+            border: Border.all(
+                color: SacAccent.of(context).color.withValues(alpha: 0.3)),
           ),
           child: Row(
             children: [
               HugeIcon(
                 icon: HugeIcons.strokeRoundedSchool,
-                color: AppColors.primary,
+                color: SacAccent.of(context).color,
                 size: 20,
               ),
               const SizedBox(width: 12),
@@ -62,9 +54,9 @@ class ClassRecommendation extends ConsumerWidget {
                     Text(
                       'post_registration.recommendation.recommended_class'.tr(),
                       style: TextStyle(
-                        fontSize: 12,
+                        fontSize: SacFontSize.bodySmall,
                         fontWeight: FontWeight.w600,
-                        color: AppColors.primaryDark,
+                        color: SacAccent.of(context).dark,
                       ),
                     ),
                     const SizedBox(height: 4),
@@ -74,12 +66,11 @@ class ClassRecommendation extends ConsumerWidget {
                         'class_name': recommendedClass.name,
                       }),
                       style: TextStyle(
-                        fontSize: 13,
-                        color: AppColors.primaryDark,
+                        fontSize: SacFontSize.bodyMedium,
+                        color: SacAccent.of(context).dark,
                       ),
                     ),
-                    if (recommendedClass.minAge != null &&
-                        recommendedClass.maxAge != null)
+                    if (recommendedClass.maxAge != null)
                       Padding(
                         padding: const EdgeInsets.only(top: 4),
                         child: Text(
@@ -89,8 +80,8 @@ class ClassRecommendation extends ConsumerWidget {
                             'max': recommendedClass.maxAge.toString(),
                           }),
                           style: TextStyle(
-                            fontSize: 11,
-                            color: AppColors.primary,
+                            fontSize: SacFontSize.labelSmall,
+                            color: SacAccent.of(context).color,
                             fontStyle: FontStyle.italic,
                           ),
                         ),

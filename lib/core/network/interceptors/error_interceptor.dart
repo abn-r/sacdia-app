@@ -5,6 +5,20 @@ import '../../errors/exceptions.dart';
 
 /// Interceptor para transformar errores de Dio en excepciones de la aplicación
 class ErrorInterceptor extends Interceptor {
+  /// Reads the server's `message`, which is a String for business errors and
+  /// a List of strings for `VALIDATION_FAILED` (class-validator). Anything
+  /// else returns null so the caller keeps its generic text. Never throws: a
+  /// throw inside `onError` turns the 400 into a response-less DioException,
+  /// which the data sources report as a connection error.
+  static String? messageFromResponse(Object? raw) {
+    if (raw is String && raw.isNotEmpty) return raw;
+    if (raw is List && raw.isNotEmpty) {
+      final first = raw.first;
+      if (first is String && first.isNotEmpty) return first;
+    }
+    return null;
+  }
+
   @override
   void onError(DioException err, ErrorInterceptorHandler handler) {
     // Transformar errores de Dio en excepciones manejables de la aplicación
@@ -12,9 +26,11 @@ class ErrorInterceptor extends Interceptor {
       case DioExceptionType.connectionTimeout:
       case DioExceptionType.sendTimeout:
       case DioExceptionType.receiveTimeout:
+      case DioExceptionType.transformTimeout:
         return handler.reject(
           DioException(
             requestOptions: err.requestOptions,
+            message: tr('errors.connection_timeout'),
             error: ConnectionException(
               message: tr('errors.connection_timeout'),
               stackTrace: err.stackTrace,
@@ -29,13 +45,14 @@ class ErrorInterceptor extends Interceptor {
         String message = tr('errors.server_error');
 
         if (responseData is Map<String, dynamic>) {
-          message = responseData['message'] ?? message;
+          message = messageFromResponse(responseData['message']) ?? message;
         }
 
         if (statusCode == 401 || statusCode == 403) {
           return handler.reject(
             DioException(
               requestOptions: err.requestOptions,
+              message: message,
               error: AuthException(
                 message: message,
                 code: statusCode,
@@ -59,6 +76,7 @@ class ErrorInterceptor extends Interceptor {
           return handler.reject(
             DioException(
               requestOptions: err.requestOptions,
+              message: message,
               error: ValidationException(
                 message: message,
                 fieldsErrors: fieldsErrors,
@@ -72,6 +90,7 @@ class ErrorInterceptor extends Interceptor {
           return handler.reject(
             DioException(
               requestOptions: err.requestOptions,
+              message: message,
               error: ServerException(
                 message: message,
                 code: statusCode,
@@ -99,6 +118,7 @@ class ErrorInterceptor extends Interceptor {
         return handler.reject(
           DioException(
             requestOptions: err.requestOptions,
+            message: tr('errors.connection_error'),
             error: ConnectionException(
               message: tr('errors.connection_error'),
               stackTrace: err.stackTrace,
@@ -112,6 +132,7 @@ class ErrorInterceptor extends Interceptor {
           return handler.reject(
             DioException(
               requestOptions: err.requestOptions,
+              message: tr('errors.no_internet'),
               error: ConnectionException(
                 message: tr('errors.no_internet'),
                 stackTrace: err.stackTrace,

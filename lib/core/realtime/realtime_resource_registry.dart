@@ -1,10 +1,11 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../features/activities/presentation/providers/activities_providers.dart';
 import '../../features/members/presentation/providers/members_providers.dart';
 import '../../providers/catalogs_provider.dart';
+import '../utils/app_logger.dart';
 import 'realtime_ref.dart';
+import '../utils/extensions.dart';
 
 /// Callback signature for provider invalidation handlers.
 ///
@@ -52,7 +53,10 @@ class RealtimeResourceRegistry {
   static void invalidate(RealtimeRef ref, String resource, int sectionId) {
     final handler = _handlers[resource];
     if (handler == null) {
-      debugPrint('[RealtimeRegistry] Unknown resource: "$resource" — skipping');
+      AppLogger.w(
+        'Unknown resource: "$resource" — skipping',
+        tag: 'RealtimeRegistry',
+      );
       return;
     }
     handler(ref, sectionId);
@@ -76,6 +80,9 @@ class RealtimeResourceRegistry {
   ///
   /// Catalogs are invalidated unconditionally — they are global (not
   /// section-scoped), so bypassing the per-handler section guard is correct.
+  /// Disk TTL is separate: a caller that must ignore the 24h catalog JSON
+  /// (force sync) has to bump the catalog cache generation before this method.
+  /// Clearing SharedPreferences (clear-all) already drops that JSON.
   /// Individual resource handlers keep their own section guards, so passing
   /// the user's active sectionId is required for them to fire.
   static void invalidateAll(RealtimeRef ref, int sectionId) {
@@ -85,9 +92,11 @@ class RealtimeResourceRegistry {
       try {
         entry.value(ref, sectionId);
       } catch (e, st) {
-        debugPrint(
-          '[RealtimeRegistry] invalidateAll: handler "${entry.key}" threw '
-          '$e\n$st',
+        AppLogger.e(
+          'invalidateAll: handler "${entry.key}" threw',
+          tag: 'RealtimeRegistry',
+          error: e,
+          stackTrace: st,
         );
       }
     }
@@ -101,14 +110,18 @@ class RealtimeResourceRegistry {
       ref.invalidate(ecclesiasticalYearsProvider);
       ref.invalidate(currentEcclesiasticalYearProvider);
     } catch (e, st) {
-      debugPrint(
-        '[RealtimeRegistry] invalidateAll: catalog invalidation threw $e\n$st',
+      AppLogger.e(
+        'invalidateAll: catalog invalidation threw',
+        tag: 'RealtimeRegistry',
+        error: e,
+        stackTrace: st,
       );
     }
 
-    debugPrint(
-      '[RealtimeRegistry] invalidateAll: dispatched to '
+    AppLogger.i(
+      'invalidateAll: dispatched to '
       '${_handlers.length} handlers + catalogs (section=$sectionId)',
+      tag: 'RealtimeRegistry',
     );
   }
 
@@ -130,20 +143,23 @@ class RealtimeResourceRegistry {
   static void _invalidateActivities(RealtimeRef ref, int sectionId) {
     final ctxAsync = ref.read(clubContextProvider);
 
-    // Use .valueOrNull — safe even when the provider is in loading/error state.
-    final ctx = ctxAsync.valueOrNull;
+    // Null while loading, on error or while the purge reloads the previous
+    // profile's context.
+    final ctx = ctxAsync.currentValue;
 
     if (ctx == null) {
-      debugPrint(
-        '[RealtimeRegistry] activities: no active club context, skipping',
+      AppLogger.i(
+        'activities: no active club context, skipping',
+        tag: 'RealtimeRegistry',
       );
       return;
     }
 
     if (ctx.sectionId != sectionId) {
-      debugPrint(
-        '[RealtimeRegistry] activities: section $sectionId does not match '
+      AppLogger.i(
+        'activities: section $sectionId does not match '
         'active section ${ctx.sectionId} — skipping invalidation',
+        tag: 'RealtimeRegistry',
       );
       return;
     }
@@ -154,9 +170,10 @@ class RealtimeResourceRegistry {
     );
     ref.invalidate(clubActivitiesProvider(params));
 
-    debugPrint(
-      '[RealtimeRegistry] activities: invalidated clubActivitiesProvider '
+    AppLogger.i(
+      'activities: invalidated clubActivitiesProvider '
       'for clubId=${ctx.clubId} (section=$sectionId)',
+      tag: 'RealtimeRegistry',
     );
   }
 
@@ -171,29 +188,33 @@ class RealtimeResourceRegistry {
   static void _invalidateMembers(RealtimeRef ref, int sectionId) {
     final ctxAsync = ref.read(clubContextProvider);
 
-    // Use .valueOrNull — safe even when the provider is in loading/error state.
-    final ctx = ctxAsync.valueOrNull;
+    // Null while loading, on error or while the purge reloads the previous
+    // profile's context.
+    final ctx = ctxAsync.currentValue;
 
     if (ctx == null) {
-      debugPrint(
-        '[RealtimeRegistry] members: no active club context, skipping',
+      AppLogger.i(
+        'members: no active club context, skipping',
+        tag: 'RealtimeRegistry',
       );
       return;
     }
 
     if (ctx.sectionId != sectionId) {
-      debugPrint(
-        '[RealtimeRegistry] members: section $sectionId does not match '
+      AppLogger.i(
+        'members: section $sectionId does not match '
         'active section ${ctx.sectionId} — skipping invalidation',
+        tag: 'RealtimeRegistry',
       );
       return;
     }
 
     ref.invalidate(membersNotifierProvider);
 
-    debugPrint(
-      '[RealtimeRegistry] members: invalidated membersNotifierProvider '
+    AppLogger.i(
+      'members: invalidated membersNotifierProvider '
       'for clubId=${ctx.clubId} (section=$sectionId)',
+      tag: 'RealtimeRegistry',
     );
   }
 }

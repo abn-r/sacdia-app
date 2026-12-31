@@ -10,7 +10,7 @@
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
 
     <application
-        android:label="sacdia_app"
+        android:label="SACDIA"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
         android:hardwareAccelerated="true"
@@ -28,6 +28,9 @@
         <meta-data
             android:name="com.google.android.geo.API_KEY"
             android:value="${GOOGLE_MAPS_API_KEY}"/>
+        <meta-data
+            android:name="com.posthog.posthog.AUTO_INIT"
+            android:value="false" />
         <activity
             android:name=".MainActivity"
             android:exported="true"
@@ -49,27 +52,30 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
-            <!-- Verified App Link for OAuth callback (preferred) -->
-            <!-- REQUIRED: Publish assetlinks.json at:
-                   https://sacdia-backend.onrender.com/.well-known/assetlinks.json
-                 with the app's SHA-256 release certificate fingerprint before this filter
-                 can be auto-verified by Android.
-                 Test with: adb shell pm get-app-links -user cur com.sacdia.app
-                 (NOTE: real adb command uses two hyphens before user; XML comments cannot contain double-hyphens)
-                 See: https://developer.android.com/training/app-links/verify-android-applinks -->
-            <intent-filter android:autoVerify="true">
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-                <data
-                    android:scheme="https"
-                    android:host="sacdia-backend.onrender.com"
-                    android:pathPrefix="/api/auth/callback" />
+            <!-- QR de vinculación de un teléfono de menor: sacdia://pair?t=<token> (`?c=` se sigue aceptando por compatibilidad).
+                 La app nunca registra la URL (FP3-51). -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="sacdia" android:host="pair"/>
             </intent-filter>
-            <!-- Custom URL scheme (io.sacdia.app://) removed — App Links (HTTPS) filter above
-                 with android:autoVerify="true" handles OAuth callbacks securely.
-                 Custom schemes are interceptable by any app and offer no origin verification. -->
+            <!-- Abre la app desde el widget. No es un scheme público navegable. -->
+            <intent-filter>
+                <action android:name="es.antonborri.home_widget.action.LAUNCH" />
+            </intent-filter>
         </activity>
+        <receiver
+            android:name=".NextActivityWidgetProvider"
+            android:exported="true"
+            android:label="@string/next_activity_widget_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/next_activity_widget_info" />
+        </receiver>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data
@@ -85,6 +91,18 @@
         <intent>
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW"/>
+            <data android:scheme="comgooglemaps"/>
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW"/>
+            <data android:scheme="waze"/>
+        </intent>
+        <!-- url_launcher LaunchMode.inAppBrowserView (Chrome Custom Tabs) -->
+        <intent>
+            <action android:name="android.support.customtabs.action.CustomTabsService" />
         </intent>
     </queries>
 </manifest>

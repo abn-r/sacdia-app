@@ -1,15 +1,18 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:sacdia_app/core/animations/motion_tokens.dart';
 import 'package:sacdia_app/core/theme/app_colors.dart';
+import 'package:sacdia_app/core/theme/sac_accent.dart';
 import 'package:sacdia_app/core/theme/sac_colors.dart';
 
 /// Animated progress ring — Apple Health / Fitness style.
 ///
-/// On mount the arc fills from 0 to [progress] using a spring-like
-/// [Curves.easeOutCubic] curve. Progress changes after mount animate
-/// smoothly to the new value. Set [animate] to false for static rendering
-/// or when the accessibility "reduce motion" setting is active.
+/// On mount the arc fills from 0 to [progress] using [SacMotion.easeOut].
+/// Progress changes after mount animate smoothly to the new value.
+/// Set [animate] to false for static rendering; system Reduced Motion
+/// is honored automatically.
 ///
 /// The painter uses a sweep gradient (indigo → emerald) that rotates as the
 /// arc grows, and rounded stroke caps for a polished look.
@@ -26,7 +29,7 @@ class SacProgressRing extends StatefulWidget {
   /// Widget opcional en el centro (por defecto muestra el porcentaje)
   final Widget? child;
 
-  /// Color del progreso (inicio del gradiente). Default: AppColors.primary
+  /// Color del progreso (inicio del gradiente). Null usa el acento del sistema.
   final Color? color;
 
   /// Color del track de fondo. Default: AppColors.lightBorderLight
@@ -47,7 +50,7 @@ class SacProgressRing extends StatefulWidget {
     this.color,
     this.trackColor,
     this.animate = true,
-    this.animationDuration = const Duration(milliseconds: 900),
+    this.animationDuration = SacMotion.modal,
   });
 
   @override
@@ -58,6 +61,8 @@ class _SacProgressRingState extends State<SacProgressRing>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
   late Animation<double> _progressAnimation;
+  Timer? _delayedStart;
+  bool? _reduceMotion;
 
   @override
   void initState() {
@@ -71,40 +76,64 @@ class _SacProgressRingState extends State<SacProgressRing>
     final clamped = widget.progress.clamp(0.0, 1.0);
 
     _progressAnimation = Tween<double>(begin: 0.0, end: clamped).animate(
-      CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic),
+      CurvedAnimation(parent: _controller, curve: SacMotion.easeOut),
     );
+  }
 
-    final shouldAnimate = widget.animate;
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final reduceMotion = SacMotion.reduceMotionOf(context);
+    if (_reduceMotion == reduceMotion) return;
 
-    if (shouldAnimate) {
+    final firstDependencyRead = _reduceMotion == null;
+    _reduceMotion = reduceMotion;
+
+    if (reduceMotion || !widget.animate) {
+      _settleToTarget();
+    } else if (firstDependencyRead) {
       // Small delay so the ring appears after the card entrance animation.
-      Future.delayed(const Duration(milliseconds: 250), () {
-        if (mounted) _controller.forward();
+      _delayedStart = Timer(SacMotion.modal, () {
+        if (mounted && _reduceMotion == false) _controller.forward();
       });
-    } else {
-      _controller.value = 1.0;
     }
   }
 
   @override
   void didUpdateWidget(SacProgressRing oldWidget) {
     super.didUpdateWidget(oldWidget);
+    _controller.duration = widget.animationDuration;
     if (oldWidget.progress != widget.progress) {
+      _delayedStart?.cancel();
       final current = _progressAnimation.value;
       final clamped = widget.progress.clamp(0.0, 1.0);
       _progressAnimation = Tween<double>(
         begin: current,
         end: clamped,
       ).animate(
-          CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic));
-      _controller
-        ..reset()
-        ..forward();
+        CurvedAnimation(parent: _controller, curve: SacMotion.easeOut),
+      );
+
+      if (_reduceMotion == true || !widget.animate) {
+        _settleToTarget();
+      } else {
+        _controller.forward(from: 0);
+      }
+    } else if (oldWidget.animate && !widget.animate) {
+      _settleToTarget();
     }
+  }
+
+  void _settleToTarget() {
+    _delayedStart?.cancel();
+    _controller
+      ..stop()
+      ..value = 1;
   }
 
   @override
   void dispose() {
+    _delayedStart?.cancel();
     _controller.dispose();
     super.dispose();
   }
@@ -124,13 +153,15 @@ class _SacProgressRingState extends State<SacProgressRing>
           child: Stack(
             alignment: Alignment.center,
             children: [
-              CustomPaint(
-                size: Size(widget.size, widget.size),
-                painter: _ProgressRingPainter(
-                  progress: animatedProgress,
-                  strokeWidth: widget.strokeWidth,
-                  progressColor: widget.color ?? AppColors.primary,
-                  trackColor: widget.trackColor ?? context.sac.borderLight,
+              RepaintBoundary(
+                child: CustomPaint(
+                  size: Size(widget.size, widget.size),
+                  painter: _ProgressRingPainter(
+                    progress: animatedProgress,
+                    strokeWidth: widget.strokeWidth,
+                    progressColor: widget.color ?? SacAccent.of(context).color,
+                    trackColor: widget.trackColor ?? context.sac.borderLight,
+                  ),
                 ),
               ),
               if (widget.child != null)

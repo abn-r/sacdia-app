@@ -3,12 +3,13 @@ import 'package:easy_localization/easy_localization.dart';
 import '../../../../core/constants/api_endpoints.dart';
 import '../../../../core/errors/exceptions.dart';
 import '../../../../core/utils/app_logger.dart';
+import '../../domain/entities/evidence_folder_template_availability.dart';
 import '../models/evidence_file_model.dart';
 import '../models/evidence_folder_model.dart';
 
-/// Interfaz para la fuente de datos remota de carpeta de evidencias.
+/// Interfaz para la fuente de datos remota de Carpeta Anual de Evidencias.
 abstract class EvidenceFolderRemoteDataSource {
-  /// Obtiene la carpeta anual de una sección de club.
+  /// Obtiene la Carpeta Anual de Evidencias de una sección de club.
   ///
   /// Usa el endpoint de conveniencia que acepta [clubSectionId] como integer.
   ///
@@ -16,6 +17,16 @@ abstract class EvidenceFolderRemoteDataSource {
   /// (carpeta aún no creada — estado de negocio válido, no un error).
   Future<EvidenceFolderModel?> getEvidenceFolder(String clubSectionId,
       {CancelToken? cancelToken});
+
+  /// Crea la Carpeta Anual de Evidencias para la sección activa.
+  ///
+  /// Usa el endpoint de UX por [clubSectionId] para no exponer UUIDs internos.
+  Future<EvidenceFolderModel> createEvidenceFolder(String clubSectionId);
+
+  /// Consulta si hay una plantilla publicada que permita crear la carpeta
+  /// de la sección (tipo de club + año eclesiástico vigentes).
+  Future<EvidenceFolderTemplateAvailability> getTemplateAvailability(
+      String clubSectionId);
 
   /// Envía la carpeta completa a validación.
   ///
@@ -25,7 +36,7 @@ abstract class EvidenceFolderRemoteDataSource {
   /// Envía una sección individual a validación.
   ///
   /// [folderId] es el UUID de annual_folder_id.
-  /// [sectionId] es el UUID de la sección dentro de la carpeta anual.
+  /// [sectionId] es el UUID de la sección dentro de la Carpeta Anual de Evidencias.
   Future<void> submitSection({
     required String folderId,
     required String sectionId,
@@ -34,7 +45,7 @@ abstract class EvidenceFolderRemoteDataSource {
   /// Sube un archivo de evidencia a la sección especificada.
   ///
   /// [folderId] es el UUID de annual_folder_id.
-  /// [sectionId] es el UUID de la sección dentro de la carpeta anual.
+  /// [sectionId] es el UUID de la sección dentro de la Carpeta Anual de Evidencias.
   Future<EvidenceFileModel> uploadFile({
     required String folderId,
     required String sectionId,
@@ -51,7 +62,7 @@ abstract class EvidenceFolderRemoteDataSource {
   Future<void> deleteFile({required String evidenceId});
 }
 
-/// Implementación de la fuente de datos remota de carpeta de evidencias.
+/// Implementación de la fuente de datos remota de Carpeta Anual de Evidencias.
 ///
 /// Consume los endpoints del módulo AnnualFolders en el backend SACDIA.
 /// Auth token es inyectado automáticamente por [AuthInterceptor].
@@ -103,6 +114,67 @@ class EvidenceFolderRemoteDataSourceImpl
     } catch (e) {
       if (e is DioException && e.type == DioExceptionType.cancel) rethrow;
       AppLogger.e('Error en getEvidenceFolder', tag: _tag, error: e);
+      _rethrow(e);
+    }
+  }
+
+  // ── POST /club-sections/:sectionId/annual-folder ───────────────────────────
+
+  @override
+  Future<EvidenceFolderModel> createEvidenceFolder(String clubSectionId) async {
+    try {
+      final response = await _dio.post(
+        '$_baseUrl${ApiEndpoints.clubSections}/$clubSectionId/annual-folder',
+      );
+
+      if (response.statusCode == 200 || response.statusCode == 201) {
+        final folder = await getEvidenceFolder(clubSectionId);
+        if (folder != null) return folder;
+
+        throw ServerException(
+          message: tr('evidence_folder.errors.create_folder_empty'),
+          code: response.statusCode,
+        );
+      }
+
+      throw ServerException(
+        message: tr('evidence_folder.errors.create_folder'),
+        code: response.statusCode,
+      );
+    } catch (e) {
+      if (e is DioException && e.response?.statusCode == 409) {
+        final folder = await getEvidenceFolder(clubSectionId);
+        if (folder != null) return folder;
+      }
+      AppLogger.e('Error en createEvidenceFolder', tag: _tag, error: e);
+      _rethrow(e);
+    }
+  }
+
+  // ── GET /club-sections/:sectionId/annual-folder/template-availability ────
+
+  @override
+  Future<EvidenceFolderTemplateAvailability> getTemplateAvailability(
+      String clubSectionId) async {
+    try {
+      final response = await _dio.get(
+        '$_baseUrl${ApiEndpoints.clubSections}/$clubSectionId/annual-folder/template-availability',
+      );
+
+      if (response.statusCode == 200) {
+        final body = response.data as Map<String, dynamic>;
+        final json = body.containsKey('data')
+            ? body['data'] as Map<String, dynamic>
+            : body;
+        return EvidenceFolderTemplateAvailability.fromJson(json);
+      }
+
+      throw ServerException(
+        message: tr('evidence_folder.errors.get_folder'),
+        code: response.statusCode,
+      );
+    } catch (e) {
+      AppLogger.e('Error en getTemplateAvailability', tag: _tag, error: e);
       _rethrow(e);
     }
   }

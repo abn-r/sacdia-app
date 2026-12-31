@@ -1,16 +1,22 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:sacdia_app/core/widgets/sac_loading.dart';
+import 'package:sacdia_app/core/widgets/sac_pressable.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hugeicons/hugeicons.dart';
+import 'package:sacdia_app/core/widgets/sac_sheet.dart';
+import 'package:sacdia_app/core/widgets/sac_snack_bar.dart';
 
 import '../../../../core/realtime/realtime_ref.dart';
 import '../../../../core/theme/app_colors.dart';
+import 'package:sacdia_app/core/theme/sac_accent.dart';
 import '../../../../core/theme/sac_colors.dart';
 import '../../../../core/utils/byte_formatter.dart';
 import '../../../../core/utils/relative_time.dart';
 import '../../../profile/presentation/widgets/setting_tile.dart';
 import '../providers/sync_cache_providers.dart';
 import 'clear_cache_dialog.dart';
+import 'package:sacdia_app/core/theme/app_theme.dart';
 
 /// Drop-in Settings section with the 3 sync/cache tiles:
 ///   1. Limpiar caché — shows total size; menu picks images-only vs all.
@@ -30,7 +36,7 @@ class SyncCacheSection extends ConsumerWidget {
 
     final c = context.sac;
 
-    final info = infoAsync.valueOrNull;
+    final info = infoAsync.value;
     final sizeLabel = info == null ? '—' : formatBytes(info.totalBytes);
     final lastSyncLabel =
         info == null ? '—' : formatRelativeTime(info.lastSyncAt);
@@ -46,12 +52,12 @@ class SyncCacheSection extends ConsumerWidget {
               icon: HugeIcons.strokeRoundedDatabase01,
               title: 'settings.clear_cache_tile'.tr(),
               subtitle: '${'settings.cache_size_label'.tr()}: $sizeLabel',
-              iconColor: AppColors.primary,
+              iconColor: SacAccent.of(context).color,
               trailing: clearState.inProgress
                   ? const SizedBox(
                       width: 18,
                       height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
+                      child: SacLoadingSmall(),
                     )
                   : null,
               onTap: clearState.inProgress
@@ -66,12 +72,12 @@ class SyncCacheSection extends ConsumerWidget {
               subtitle: syncState.inProgress
                   ? 'settings.force_sync_in_progress'.tr()
                   : null,
-              iconColor: AppColors.primary,
+              iconColor: SacAccent.of(context).color,
               trailing: syncState.inProgress
                   ? const SizedBox(
                       width: 18,
                       height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
+                      child: SacLoadingSmall(),
                     )
                   : null,
               onTap: syncState.inProgress ? null : () => _runSync(context, ref),
@@ -94,13 +100,14 @@ class SyncCacheSection extends ConsumerWidget {
 
   Future<void> _showClearMenu(BuildContext context, WidgetRef ref) async {
     final c = context.sac;
-    final mode = await showModalBottomSheet<ClearCacheMode>(
+    final mode = await showSacSheet<ClearCacheMode>(
       context: context,
       backgroundColor: Colors.transparent,
       builder: (sheetCtx) => Container(
         decoration: BoxDecoration(
           color: c.surface,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+          borderRadius: const BorderRadius.vertical(
+              top: Radius.circular(AppTheme.radiusLG)),
         ),
         padding: EdgeInsets.only(
           top: 12,
@@ -117,29 +124,43 @@ class SyncCacheSection extends ConsumerWidget {
                 height: 5,
                 decoration: BoxDecoration(
                   color: Colors.black12,
-                  borderRadius: BorderRadius.circular(3),
+                  borderRadius: BorderRadius.circular(AppTheme.radiusHairline),
                 ),
               ),
             ),
             const SizedBox(height: 12),
-            ListTile(
-              leading: const HugeIcon(
-                icon: HugeIcons.strokeRoundedImage01,
-                color: AppColors.primary,
-              ),
-              title: Text('settings.clear_cache_images_only'.tr()),
-              onTap: () => Navigator.pop(sheetCtx, ClearCacheMode.imagesOnly),
+            SacPressable(
+              listenOnly: true,
+              child: Material(
+                  type: MaterialType.transparency,
+                  child: ListTile(
+                    enableFeedback: false,
+                    leading: HugeIcon(
+                      icon: HugeIcons.strokeRoundedImage01,
+                      color: SacAccent.of(context).color,
+                    ),
+                    title: Text('settings.clear_cache_images_only'.tr()),
+                    onTap: () =>
+                        Navigator.pop(sheetCtx, ClearCacheMode.imagesOnly),
+                  )),
             ),
-            ListTile(
-              leading: const HugeIcon(
-                icon: HugeIcons.strokeRoundedDelete02,
-                color: AppColors.error,
-              ),
-              title: Text(
-                'settings.clear_cache_all_data'.tr(),
-                style: const TextStyle(color: AppColors.error),
-              ),
-              onTap: () => Navigator.pop(sheetCtx, ClearCacheMode.allData),
+            SacPressable(
+              listenOnly: true,
+              child: Material(
+                  type: MaterialType.transparency,
+                  child: ListTile(
+                    enableFeedback: false,
+                    leading: const HugeIcon(
+                      icon: HugeIcons.strokeRoundedDelete02,
+                      color: AppColors.error,
+                    ),
+                    title: Text(
+                      'settings.clear_cache_all_data'.tr(),
+                      style: const TextStyle(color: AppColors.error),
+                    ),
+                    onTap: () =>
+                        Navigator.pop(sheetCtx, ClearCacheMode.allData),
+                  )),
             ),
           ],
         ),
@@ -157,17 +178,12 @@ class SyncCacheSection extends ConsumerWidget {
     final ok = await ref.read(clearCacheControllerProvider.notifier).run(mode);
     if (!context.mounted) return;
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          ok
-              ? 'settings.clear_cache_success'.tr()
-              : 'settings.clear_cache_error'.tr(),
-        ),
-        backgroundColor: ok ? AppColors.success : AppColors.error,
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      ),
+    SacSnackBar.show(
+      context,
+      ok
+          ? 'settings.clear_cache_success'.tr()
+          : 'settings.clear_cache_error'.tr(),
+      isError: !ok,
     );
   }
 
@@ -178,17 +194,12 @@ class SyncCacheSection extends ConsumerWidget {
 
     if (!context.mounted) return;
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          result.success
-              ? 'settings.force_sync_success'.tr()
-              : (result.errorMessage ?? 'settings.force_sync_error'.tr()),
-        ),
-        backgroundColor: result.success ? AppColors.success : AppColors.error,
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      ),
+    SacSnackBar.show(
+      context,
+      result.success
+          ? 'settings.force_sync_success'.tr()
+          : (result.errorMessage ?? 'settings.force_sync_error'.tr()),
+      isError: !result.success,
     );
   }
 }
@@ -206,7 +217,7 @@ class _SectionHeader extends StatelessWidget {
       child: Text(
         title,
         style: TextStyle(
-          fontSize: 11,
+          fontSize: SacFontSize.labelSmall,
           fontWeight: FontWeight.w600,
           color: context.sac.textTertiary,
           letterSpacing: 0.8,
@@ -225,7 +236,7 @@ class _GroupContainer extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: context.sac.surface,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(AppTheme.radiusMD),
         border: Border.all(color: context.sac.border, width: 1),
       ),
       child: Column(children: children),

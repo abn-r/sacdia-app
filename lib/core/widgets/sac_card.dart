@@ -1,11 +1,15 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:sacdia_app/core/animations/motion_tokens.dart';
 import 'package:sacdia_app/core/theme/sac_colors.dart';
 import 'package:sacdia_app/core/theme/app_theme.dart';
 
 /// Card del design system SACDIA "Scout Vibrante"
 ///
-/// Fondo blanco, borde sutil, sombra muy ligera, radius 16px.
-/// Opcional: barra de acento lateral (4px) estilo Google Classroom.
+/// Fondo blanco, borde sutil, sombra muy ligera, radius 14px (`AppTheme.radiusMD`).
+/// Sin barras de color laterales: el estado va en ícono, pastilla o borde uniforme.
 ///
 /// Novedad: [animate] activa un fade + scale entrance al montar la card.
 /// [animationDelay] permite escalonar varias cards con stagger manual.
@@ -15,7 +19,6 @@ class SacCard extends StatefulWidget {
   final EdgeInsetsGeometry padding;
   final EdgeInsetsGeometry margin;
   final Color? borderColor;
-  final Color? accentColor;
   final Color? backgroundColor;
 
   /// Activates a subtle fade + scale-up entrance animation on mount.
@@ -25,6 +28,9 @@ class SacCard extends StatefulWidget {
   /// Use this to create a manual stagger when wrapping multiple cards.
   final Duration animationDelay;
 
+  /// Scale while pressed (only when [onTap] is set).
+  final double pressedScale;
+
   const SacCard({
     super.key,
     required this.child,
@@ -32,10 +38,10 @@ class SacCard extends StatefulWidget {
     this.padding = const EdgeInsets.all(16),
     this.margin = EdgeInsets.zero,
     this.borderColor,
-    this.accentColor,
     this.backgroundColor,
     this.animate = false,
     this.animationDelay = Duration.zero,
+    this.pressedScale = SacMotion.pressScale,
   });
 
   @override
@@ -46,6 +52,14 @@ class _SacCardState extends State<SacCard> with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
   late final Animation<double> _fade;
   late final Animation<double> _scale;
+  Timer? _delayedStart;
+  bool? _reduceMotion;
+  bool _pressed = false;
+
+  void _setPressed(bool value) {
+    if (_pressed == value) return;
+    setState(() => _pressed = value);
+  }
 
   @override
   void initState() {
@@ -53,34 +67,46 @@ class _SacCardState extends State<SacCard> with SingleTickerProviderStateMixin {
 
     _controller = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 320),
+      duration: SacMotion.standard,
     );
 
-    _fade = CurvedAnimation(parent: _controller, curve: Curves.easeOut);
+    _fade = CurvedAnimation(parent: _controller, curve: SacMotion.easeOut);
 
-    _scale = Tween<double>(begin: 0.94, end: 1.0).animate(
-      CurvedAnimation(parent: _controller, curve: Curves.easeOutBack),
+    _scale = Tween<double>(begin: SacMotion.enterScale, end: 1.0).animate(
+      CurvedAnimation(parent: _controller, curve: SacMotion.easeOut),
     );
+  }
 
-    final shouldAnimate = widget.animate;
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final reduceMotion = SacMotion.reduceMotionOf(context);
+    if (_reduceMotion == reduceMotion) return;
 
-    if (shouldAnimate) {
-      Future.delayed(widget.animationDelay, () {
-        if (mounted) _controller.forward();
+    final firstDependencyRead = _reduceMotion == null;
+    _reduceMotion = reduceMotion;
+
+    if (reduceMotion || !widget.animate) {
+      _delayedStart?.cancel();
+      _controller.stop();
+      _controller.value = 1;
+    } else if (firstDependencyRead) {
+      _delayedStart = Timer(widget.animationDelay, () {
+        if (mounted && _reduceMotion == false) _controller.forward();
       });
-    } else {
-      _controller.value = 1.0;
     }
   }
 
   @override
   void dispose() {
+    _delayedStart?.cancel();
     _controller.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    final reduce = SacMotion.reduceMotionOf(context);
     final c = context.sac;
     final defaultBorder = c.border;
     final defaultBg = widget.backgroundColor ?? c.surface;
@@ -103,35 +129,33 @@ class _SacCardState extends State<SacCard> with SingleTickerProviderStateMixin {
       ),
       child: ClipRRect(
         borderRadius: radius,
-        child: widget.accentColor != null
-            ? IntrinsicHeight(
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Container(width: 4, color: widget.accentColor),
-                    Expanded(
-                      child:
-                          Padding(padding: widget.padding, child: widget.child),
-                    ),
-                  ],
-                ),
-              )
-            : Padding(padding: widget.padding, child: widget.child),
+        child: Padding(padding: widget.padding, child: widget.child),
       ),
     );
 
     if (widget.onTap != null) {
-      content = Material(
-        color: Colors.transparent,
-        child: InkWell(
+      content = Semantics(
+        button: true,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTapDown: (_) {
+            HapticFeedback.lightImpact();
+            _setPressed(true);
+          },
+          onTapUp: (_) => _setPressed(false),
+          onTapCancel: () => _setPressed(false),
           onTap: widget.onTap,
-          borderRadius: radius,
-          child: content,
+          child: AnimatedScale(
+            scale: (!reduce && _pressed) ? widget.pressedScale : 1,
+            duration: SacMotion.press,
+            curve: SacMotion.easeOut,
+            child: content,
+          ),
         ),
       );
     }
 
-    if (!widget.animate) return content;
+    if (!widget.animate || _reduceMotion == true) return content;
 
     return FadeTransition(
       opacity: _fade,

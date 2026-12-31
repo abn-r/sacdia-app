@@ -2,9 +2,12 @@ import 'dart:async';
 
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:sacdia_app/core/widgets/sac_pressable.dart';
 import 'package:hugeicons/hugeicons.dart';
 
+import 'package:sacdia_app/core/theme/sac_accent.dart';
 import '../../../../core/theme/sac_colors.dart';
+import 'package:sacdia_app/core/theme/app_theme.dart';
 
 /// Debounced search field for the All Transactions screen.
 ///
@@ -26,17 +29,28 @@ class TransactionSearchField extends StatefulWidget {
 
 class _TransactionSearchFieldState extends State<TransactionSearchField> {
   late final TextEditingController _controller;
+  late final FocusNode _focusNode;
   Timer? _debounce;
 
   @override
   void initState() {
     super.initState();
     _controller = TextEditingController(text: widget.initialValue);
+    _focusNode = FocusNode()..addListener(_handleFocusChanged);
+  }
+
+  void _handleFocusChanged() {
+    if (mounted) {
+      setState(() {});
+    }
   }
 
   @override
   void dispose() {
     _debounce?.cancel();
+    _focusNode
+      ..removeListener(_handleFocusChanged)
+      ..dispose();
     _controller.dispose();
     super.dispose();
   }
@@ -60,16 +74,22 @@ class _TransactionSearchFieldState extends State<TransactionSearchField> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final bgColor = isDark ? const Color(0xFF1A1A1A) : const Color(0xFFF8FAFC);
-    final borderColor =
-        isDark ? const Color(0xFF252525) : const Color(0xFFE2E8F0);
+    final bgColor = isDark ? context.sac.surface : context.sac.ink50;
+    final borderColor = _focusNode.hasFocus
+        ? SacAccent.of(context).color
+        : isDark
+            ? context.sac.surfaceVariant
+            : context.sac.ink200;
 
-    return Container(
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 160),
+      curve: Curves.easeOut,
       margin: const EdgeInsets.fromLTRB(16, 8, 16, 8),
       decoration: BoxDecoration(
         color: bgColor,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: borderColor),
+        borderRadius: BorderRadius.circular(AppTheme.radiusMD),
+        border: Border.all(
+            color: borderColor, width: _focusNode.hasFocus ? 1.5 : 1),
       ),
       child: Row(
         children: [
@@ -84,32 +104,45 @@ class _TransactionSearchFieldState extends State<TransactionSearchField> {
           Expanded(
             child: TextField(
               controller: _controller,
+              focusNode: _focusNode,
+              cursorColor: SacAccent.of(context).color,
               onChanged: _onChanged,
               style: TextStyle(
-                fontSize: 14,
+                fontSize: SacFontSize.titleSmall,
                 fontWeight: FontWeight.w400,
                 color: context.sac.text,
               ),
               decoration: InputDecoration(
                 hintText: 'finances.widgets.search_hint'.tr(),
                 hintStyle: TextStyle(
-                  fontSize: 14,
+                  fontSize: SacFontSize.titleSmall,
                   fontWeight: FontWeight.w400,
                   color: context.sac.textTertiary,
                 ),
                 border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
+                disabledBorder: InputBorder.none,
+                errorBorder: InputBorder.none,
+                focusedErrorBorder: InputBorder.none,
+                filled: false,
                 contentPadding: const EdgeInsets.symmetric(vertical: 14),
               ),
             ),
           ),
           if (_controller.text.isNotEmpty)
-            IconButton(
-              icon: HugeIcon(
-                icon: HugeIcons.strokeRoundedCancel01,
-                size: 18,
-                color: context.sac.textTertiary,
+            SacPressable(
+              listenOnly: true,
+              child: IconButton(
+                enableFeedback: false,
+                tooltip: 'common.clear'.tr(),
+                icon: HugeIcon(
+                  icon: HugeIcons.strokeRoundedCancel01,
+                  size: 18,
+                  color: context.sac.textTertiary,
+                ),
+                onPressed: _onClear,
               ),
-              onPressed: _onClear,
             ),
         ],
       ),

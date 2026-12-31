@@ -1,11 +1,15 @@
+import 'package:easy_localization/easy_localization.dart';
 import 'package:dartz/dartz.dart';
 
+import '../../../../core/auth/social_credential.dart';
 import '../../../../core/errors/exceptions.dart' as core_exceptions;
 import '../../../../core/errors/failures.dart';
 import '../../../../core/network/network_info.dart';
+import '../../domain/entities/delete_account_reauth.dart';
 import '../../domain/entities/user_entity.dart';
 import '../../domain/repositories/auth_repository.dart';
 import '../datasources/auth_remote_data_source.dart';
+import '../../domain/entities/mfa.dart';
 
 /// Implementación del repositorio de autenticación
 class AuthRepositoryImpl implements AuthRepository {
@@ -22,29 +26,56 @@ class AuthRepositoryImpl implements AuthRepository {
 
   @override
   Future<Either<Failure, UserEntity?>> getCurrentUser() async {
+    if (!await networkInfo.isConnected) {
+      return Left(NetworkFailure(message: tr('errors.no_internet')));
+    }
+
     try {
       final userModel = await remoteDataSource.getCurrentUser();
       return Right(userModel);
+    } on core_exceptions.ConnectionException catch (e) {
+      return Left(NetworkFailure(message: e.message, stackTrace: e.stackTrace));
     } on core_exceptions.AuthException catch (e) {
-      return Left(AuthFailure(message: e.message, code: e.code));
+      return Left(AuthFailure(
+        message: e.message,
+        code: e.code,
+        errorCode: e.errorCode,
+      ));
+    } on core_exceptions.ServerException catch (e) {
+      return Left(ServerFailure(message: e.message, code: e.code));
     } catch (e) {
       return Left(ServerFailure(message: e.toString()));
     }
   }
 
   @override
-  Future<Either<Failure, UserEntity>> signInWithEmailAndPassword({
-    required String email,
+  Future<Either<Failure, UserEntity>> signInWithIdentifier({
+    required String identifier,
     required String password,
   }) async {
     try {
-      final user = await remoteDataSource.signInWithEmailAndPassword(
-        email: email,
+      final user = await remoteDataSource.signInWithIdentifier(
+        identifier: identifier,
         password: password,
       );
       return Right(user);
+    } on core_exceptions.ConnectionException catch (e) {
+      return Left(NetworkFailure(message: e.message, stackTrace: e.stackTrace));
     } on core_exceptions.AuthException catch (e) {
-      return Left(AuthFailure(message: e.message, code: e.code));
+      // Se conserva el `code` de negocio y el Retry-After: la pantalla de login
+      // distingue bloqueo, acceso desactivado y cuenta congelada por ellos.
+      return Left(AuthFailure(
+        message: e.message,
+        code: e.code,
+        errorCode: e.errorCode,
+        retryAfterSeconds: e.retryAfterSeconds,
+      ));
+    } on core_exceptions.ServerException catch (e) {
+      return Left(ServerFailure(
+        message: e.message,
+        code: e.code,
+        errorCode: e.errorCode,
+      ));
     } catch (e) {
       return Left(ServerFailure(message: e.toString()));
     }
@@ -57,6 +88,9 @@ class AuthRepositoryImpl implements AuthRepository {
     required String name,
     required String paternalSurname,
     required String maternalSurname,
+    required String acceptedTermsVersion,
+    required String acceptedPrivacyVersion,
+    String? birthday,
   }) async {
     try {
       final user = await remoteDataSource.signUpWithEmailAndPassword(
@@ -65,10 +99,17 @@ class AuthRepositoryImpl implements AuthRepository {
         name: name,
         paternalSurname: paternalSurname,
         maternalSurname: maternalSurname,
+        acceptedTermsVersion: acceptedTermsVersion,
+        acceptedPrivacyVersion: acceptedPrivacyVersion,
+        birthday: birthday,
       );
       return Right(user);
     } on core_exceptions.AuthException catch (e) {
-      return Left(AuthFailure(message: e.message, code: e.code));
+      return Left(AuthFailure(
+        message: e.message,
+        code: e.code,
+        errorCode: e.errorCode,
+      ));
     } catch (e) {
       return Left(ServerFailure(message: e.toString()));
     }
@@ -100,14 +141,15 @@ class AuthRepositoryImpl implements AuthRepository {
   }
 
   @override
-  Future<Either<Failure, UserEntity>> updatePassword(
+  Future<Either<Failure, void>> updatePassword(
       String currentPassword, String newPassword) async {
     try {
-      final user =
-          await remoteDataSource.updatePassword(currentPassword, newPassword);
-      return Right(user);
+      await remoteDataSource.updatePassword(currentPassword, newPassword);
+      return const Right(null);
     } on core_exceptions.AuthException catch (e) {
-      return Left(AuthFailure(message: e.message, code: e.code));
+      return Left(
+        AuthFailure(message: e.message, code: e.code, errorCode: e.errorCode),
+      );
     } catch (e) {
       return Left(ServerFailure(message: e.toString()));
     }
@@ -118,8 +160,8 @@ class AuthRepositoryImpl implements AuthRepository {
     try {
       final user = await remoteDataSource.signInWithGoogle();
       return Right(user);
-    } on core_exceptions.OAuthFlowInitiatedException catch (e) {
-      return Left(OAuthFlowInitiatedFailure(provider: e.provider));
+    } on core_exceptions.SocialSignInCancelledException {
+      return Left(SocialSignInCancelledFailure());
     } on core_exceptions.AuthException catch (e) {
       return Left(AuthFailure(message: e.message, code: e.code));
     } catch (e) {
@@ -132,26 +174,8 @@ class AuthRepositoryImpl implements AuthRepository {
     try {
       final user = await remoteDataSource.signInWithApple();
       return Right(user);
-    } on core_exceptions.OAuthFlowInitiatedException catch (e) {
-      return Left(OAuthFlowInitiatedFailure(provider: e.provider));
-    } on core_exceptions.AuthException catch (e) {
-      return Left(AuthFailure(message: e.message, code: e.code));
-    } catch (e) {
-      return Left(ServerFailure(message: e.toString()));
-    }
-  }
-
-  @override
-  Future<Either<Failure, UserEntity>> handleOAuthCallback({
-    required String sessionToken,
-    required String provider,
-  }) async {
-    try {
-      final user = await remoteDataSource.handleOAuthCallback(
-        sessionToken: sessionToken,
-        provider: provider,
-      );
-      return Right(user);
+    } on core_exceptions.SocialSignInCancelledException {
+      return Left(SocialSignInCancelledFailure());
     } on core_exceptions.AuthException catch (e) {
       return Left(AuthFailure(message: e.message, code: e.code));
     } catch (e) {
@@ -177,6 +201,26 @@ class AuthRepositoryImpl implements AuthRepository {
   }
 
   @override
+  Future<Either<Failure, MfaVerifyResult>> verifyMfa(String code) async {
+    try {
+      return Right(await remoteDataSource.verifyMfa(code));
+    } on core_exceptions.ConnectionException catch (e) {
+      return Left(NetworkFailure(message: e.message, stackTrace: e.stackTrace));
+    } on core_exceptions.AuthException catch (e) {
+      return Left(AuthFailure(
+        message: e.message,
+        code: e.code,
+        errorCode: e.errorCode,
+        retryAfterSeconds: e.retryAfterSeconds,
+      ));
+    } on core_exceptions.ServerException catch (e) {
+      return Left(ServerFailure(message: e.message, code: e.code));
+    } catch (e) {
+      return Left(ServerFailure(message: e.toString()));
+    }
+  }
+
+  @override
   Future<Either<Failure, bool>> getCompletionStatus() async {
     try {
       final status = await remoteDataSource.getCompletionStatus();
@@ -189,10 +233,26 @@ class AuthRepositoryImpl implements AuthRepository {
   }
 
   @override
-  Future<Either<Failure, void>> deleteAccount(String password) async {
+  Future<Either<Failure, void>> deleteAccount(
+      DeleteAccountReauth reauth) async {
     try {
-      await remoteDataSource.deleteAccount(password);
+      await remoteDataSource.deleteAccount(reauth);
       return const Right(null);
+    } on core_exceptions.AuthException catch (e) {
+      return Left(AuthFailure(
+        message: e.message,
+        code: e.code,
+        errorCode: e.errorCode,
+      ));
+    } catch (e) {
+      return Left(ServerFailure(message: e.toString()));
+    }
+  }
+
+  @override
+  Future<Either<Failure, List<SocialProvider>>> getConnectedProviders() async {
+    try {
+      return Right(await remoteDataSource.getConnectedProviders());
     } on core_exceptions.AuthException catch (e) {
       return Left(AuthFailure(message: e.message, code: e.code));
     } catch (e) {

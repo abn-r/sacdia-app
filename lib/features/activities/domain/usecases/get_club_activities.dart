@@ -1,6 +1,6 @@
 import 'package:dartz/dartz.dart';
-import 'package:dio/dio.dart';
 import '../../../../core/errors/failures.dart';
+import '../../../../core/usecases/cancellation_token.dart';
 import '../../../../core/usecases/usecase.dart';
 import '../entities/activity.dart';
 import '../repositories/activities_repository.dart';
@@ -15,11 +15,12 @@ class GetClubActivities
   @override
   Future<Either<Failure, List<Activity>>> call(
     GetClubActivitiesParams params, {
-    CancelToken? cancelToken,
+    RequestCancelToken? cancelToken,
   }) async {
     return await repository.getClubActivities(
       params.clubId,
       clubTypeId: params.clubTypeId,
+      seriesId: params.seriesId,
       cancelToken: cancelToken,
     );
   }
@@ -29,9 +30,11 @@ class GetClubActivities
 class GetClubActivitiesParams {
   final int clubId;
   final int? clubTypeId;
+  final int? seriesId;
 
   const GetClubActivitiesParams({
     required this.clubId,
     this.clubTypeId,
+    this.seriesId,
   });
 }

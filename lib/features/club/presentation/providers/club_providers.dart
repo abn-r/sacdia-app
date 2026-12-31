@@ -50,7 +50,7 @@ final clubInfoProvider =
   final result = await useCase(GetClubInfoParams(clubId: clubId),
       cancelToken: cancelToken);
   return result.fold(
-    (failure) => throw Exception(failure.message),
+    (failure) => throw failure,
     (club) => club,
   );
 });
@@ -102,7 +102,7 @@ final currentClubSectionProvider =
   );
 
   return result.fold(
-    (failure) => throw Exception(failure.message),
+    (failure) => throw failure,
     (section) => section,
   );
 });
@@ -136,7 +136,7 @@ class UpdateClubState {
 }
 
 /// Notifier para gestionar la actualización de la sección de club.
-class UpdateClubNotifier extends AutoDisposeNotifier<UpdateClubState> {
+class UpdateClubNotifier extends Notifier<UpdateClubState> {
   @override
   UpdateClubState build() => const UpdateClubState();
 
@@ -144,7 +144,6 @@ class UpdateClubNotifier extends AutoDisposeNotifier<UpdateClubState> {
   Future<bool> save({
     required String clubId,
     required int sectionId,
-    String? name,
     String? phone,
     String? email,
     String? website,
@@ -160,7 +159,6 @@ class UpdateClubNotifier extends AutoDisposeNotifier<UpdateClubState> {
       UpdateClubSectionParams(
         clubId: clubId,
         sectionId: sectionId,
-        name: name,
         phone: phone,
         email: email,
         website: website,

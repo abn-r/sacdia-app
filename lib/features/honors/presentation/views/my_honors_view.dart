@@ -1,15 +1,18 @@
 import 'package:easy_localization/easy_localization.dart';
+import 'package:sacdia_app/core/widgets/sac_error_state.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sacdia_app/core/animations/animated_counter.dart';
+import 'package:sacdia_app/core/animations/motion_tokens.dart';
 import 'package:sacdia_app/core/animations/staggered_list_animation.dart';
 import 'package:sacdia_app/core/config/route_names.dart';
 import 'package:sacdia_app/core/theme/app_colors.dart';
+import 'package:sacdia_app/core/theme/sac_accent.dart';
 import 'package:sacdia_app/core/theme/sac_colors.dart';
 import 'package:sacdia_app/core/utils/responsive.dart';
-import 'package:sacdia_app/core/widgets/sac_button.dart';
+import 'package:sacdia_app/core/widgets/sac_pressable.dart';
 import 'package:sacdia_app/core/widgets/sac_card.dart';
 import 'package:sacdia_app/core/widgets/sac_loading.dart';
 
@@ -17,6 +20,7 @@ import '../../domain/entities/honor.dart';
 import '../../domain/entities/user_honor.dart';
 import '../providers/honors_providers.dart';
 import '../widgets/honor_card.dart';
+import 'package:sacdia_app/core/theme/app_theme.dart';
 
 /// Vista de "Mis Honores" - Estilo "Scout Vibrante"
 ///
@@ -81,22 +85,22 @@ class MyHonorsView extends ConsumerWidget {
                         _StatMini(
                           value: stats['total'] ?? 0,
                           label: 'honors.my_honors.stat_total'.tr(),
-                          color: AppColors.primary,
-                          bgColor: AppColors.primaryLight,
+                          color: SacAccent.of(context).color,
+                          bgColor: SacAccent.of(context).light,
                         ),
                         const SizedBox(width: 10),
                         _StatMini(
                           value: stats['in_progress'] ?? 0,
                           label: 'honors.my_honors.stat_in_progress'.tr(),
-                          color: AppColors.primary,
-                          bgColor: AppColors.primaryLight,
+                          color: SacAccent.of(context).color,
+                          bgColor: SacAccent.of(context).light,
                         ),
                         const SizedBox(width: 10),
                         _StatMini(
                           value: stats['completed'] ?? 0,
                           label: 'honors.my_honors.stat_completed'.tr(),
-                          color: AppColors.accent,
-                          bgColor: AppColors.accentLight,
+                          color: context.sac.onWarningContainer,
+                          bgColor: context.sac.warningContainer,
                         ),
                       ],
                     ),
@@ -108,8 +112,9 @@ class MyHonorsView extends ConsumerWidget {
                         const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
                     child: Text(
                       'honors.my_honors.stats_error'.tr(),
-                      style:
-                          const TextStyle(color: AppColors.error, fontSize: 12),
+                      style: const TextStyle(
+                          color: AppColors.error,
+                          fontSize: SacFontSize.bodySmall),
                     ),
                   ),
                 ),
@@ -124,12 +129,13 @@ class MyHonorsView extends ConsumerWidget {
                   margin: EdgeInsets.symmetric(horizontal: hPad),
                   decoration: BoxDecoration(
                     color: context.sac.surfaceVariant,
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(AppTheme.radiusSM),
                   ),
                   child: TabBar(
+                    enableFeedback: false,
                     indicator: BoxDecoration(
                       color: context.sac.surface,
-                      borderRadius: BorderRadius.circular(10),
+                      borderRadius: BorderRadius.circular(AppTheme.radiusXS),
                       boxShadow: [
                         BoxShadow(
                           color: context.sac.shadow,
@@ -140,15 +146,15 @@ class MyHonorsView extends ConsumerWidget {
                     ),
                     indicatorSize: TabBarIndicatorSize.tab,
                     dividerHeight: 0,
-                    labelColor: AppColors.primary,
+                    labelColor: SacAccent.of(context).color,
                     unselectedLabelColor: context.sac.textSecondary,
                     labelStyle: const TextStyle(
-                      fontSize: 14,
+                      fontSize: SacFontSize.titleSmall,
                       fontWeight: FontWeight.w600,
                     ),
                     tabs: [
-                      Tab(text: 'honors.my_honors.tab_in_progress'.tr()),
-                      Tab(text: 'honors.my_honors.tab_completed'.tr()),
+                      sacPressTab('honors.my_honors.tab_in_progress'.tr()),
+                      sacPressTab('honors.my_honors.tab_completed'.tr()),
                     ],
                   ),
                 ),
@@ -172,7 +178,7 @@ class MyHonorsView extends ConsumerWidget {
                             Text(
                               'honors.my_honors.empty_title'.tr(),
                               style: TextStyle(
-                                fontSize: 16,
+                                fontSize: SacFontSize.titleMedium,
                                 color: context.sac.textSecondary,
                               ),
                             ),
@@ -180,7 +186,7 @@ class MyHonorsView extends ConsumerWidget {
                             Text(
                               'honors.my_honors.empty_subtitle'.tr(),
                               style: TextStyle(
-                                fontSize: 14,
+                                fontSize: SacFontSize.titleSmall,
                                 color: context.sac.textTertiary,
                               ),
                             ),
@@ -219,30 +225,12 @@ class MyHonorsView extends ConsumerWidget {
                     );
                   },
                   loading: () => const Center(child: SacLoading()),
-                  error: (error, stack) => Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(32),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          HugeIcon(
-                              icon: HugeIcons.strokeRoundedAlert02,
-                              size: 56,
-                              color: AppColors.error),
-                          const SizedBox(height: 16),
-                          Text('honors.my_honors.error_load'.tr(),
-                              style: Theme.of(context).textTheme.titleMedium),
-                          const SizedBox(height: 24),
-                          SacButton.primary(
-                            text: 'Reintentar',
-                            icon: HugeIcons.strokeRoundedRefresh,
-                            onPressed: () {
-                              ref.invalidate(userHonorsProvider);
-                            },
-                          ),
-                        ],
-                      ),
-                    ),
+                  error: (error, stack) => SacErrorState(
+                    title: 'honors.my_honors.error_load'.tr(),
+                    retryLabel: 'honors.my_honors.retry'.tr(),
+                    onRetry: () {
+                      ref.invalidate(userHonorsProvider);
+                    },
                   ),
                 ),
               ),
@@ -265,7 +253,7 @@ class MyHonorsView extends ConsumerWidget {
         child: Text(
           emptyMessage,
           style: TextStyle(
-            fontSize: 14,
+            fontSize: SacFontSize.titleSmall,
             color: context.sac.textSecondary,
           ),
         ),
@@ -273,7 +261,7 @@ class MyHonorsView extends ConsumerWidget {
     }
 
     return RefreshIndicator(
-      color: AppColors.primary,
+      color: SacAccent.of(context).color,
       onRefresh: () async {
         ref.invalidate(userHonorsProvider);
         // userHonorStatsLocalProvider recomputes automatically when
@@ -288,23 +276,28 @@ class MyHonorsView extends ConsumerWidget {
           // Build a minimal Honor from the embedded data that UserHonor carries.
           // The backend GET /users/:userId/honors response includes a nested
           // `honors` object, which the model parses into honorName / honorImageUrl.
-          // categoryId defaults to 0 — only display fields matter here.
           final minimalHonor = Honor(
             id: userHonor.honorId,
             name: userHonor.honorName ?? 'honors.my_honors.honor_fallback'.tr(),
             imageUrl: userHonor.honorImageUrl,
             skillLevel: userHonor.honorSkillLevel,
-            categoryId: 0,
+            categoryId: userHonor.honorCategoryId ?? 0,
+            categoryName: userHonor.honorCategoryName,
             approval: 1,
           );
+          final stats =
+              ref.watch(honorProgressStatsProvider(userHonor.honorId));
 
           return StaggeredListItem(
             index: index,
             initialDelay: const Duration(milliseconds: 60),
-            staggerDelay: const Duration(milliseconds: 55),
+            staggerDelay: SacMotion.stagger,
             child: HonorCard(
               honor: minimalHonor,
               userHonor: userHonor,
+              progressPercentage: stats.total > 0 ? stats.percentage : null,
+              completedCount: stats.total > 0 ? stats.completed : null,
+              totalRequirements: stats.total > 0 ? stats.total : null,
               onTap: () => context.push(
                 RouteNames.honorEvidencePath(
                   userHonor.honorId.toString(),
@@ -342,7 +335,7 @@ class _StatMini extends StatelessWidget {
             AnimatedCounter(
               value: value,
               style: TextStyle(
-                fontSize: 22,
+                fontSize: SacFontSize.headlineLarge,
                 fontWeight: FontWeight.w700,
                 color: color,
               ),
@@ -351,7 +344,7 @@ class _StatMini extends StatelessWidget {
             Text(
               label,
               style: TextStyle(
-                fontSize: 11,
+                fontSize: SacFontSize.labelSmall,
                 fontWeight: FontWeight.w500,
                 color: context.sac.textSecondary,
               ),

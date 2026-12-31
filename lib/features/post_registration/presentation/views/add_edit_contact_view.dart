@@ -1,15 +1,22 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:sacdia_app/core/widgets/sac_pressable.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:sacdia_app/core/widgets/sac_button.dart';
 import 'package:sacdia_app/core/widgets/sac_loading.dart';
+import 'package:sacdia_app/core/widgets/sac_top_bar.dart';
+import 'package:sacdia_app/core/widgets/sac_snack_bar.dart';
 import '../../../../core/theme/app_colors.dart';
-import '../../../../core/theme/app_theme.dart';
+import 'package:sacdia_app/core/theme/sac_accent.dart';
 import '../../../../core/theme/sac_colors.dart';
 import '../../../../core/widgets/sac_text_field.dart';
 import '../../data/models/emergency_contact_model.dart';
-import '../../data/models/relationship_type_model.dart';
 import '../providers/personal_info_providers.dart';
+import '../widgets/relationship_type_picker_field.dart';
+import 'package:sacdia_app/core/errors/user_error_message.dart';
+import 'package:sacdia_app/core/theme/app_theme.dart';
+import 'package:sacdia_app/core/utils/phone_input_formatter.dart';
 
 /// Vista para agregar o editar un contacto de emergencia
 class AddEditContactView extends ConsumerStatefulWidget {
@@ -86,36 +93,20 @@ class _AddEditContactViewState extends ConsumerState<AddEditContactView> {
 
       if (mounted) {
         Navigator.of(context).pop(true);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              _isEditing
-                  ? 'post_registration.contact_form.contact_updated'.tr()
-                  : 'post_registration.contact_form.contact_added'.tr(),
-            ),
-            backgroundColor: AppColors.secondary,
-            behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(10),
-            ),
-          ),
-        );
+        SacSnackBar.show(
+            context,
+            _isEditing
+                ? 'post_registration.contact_form.contact_updated'.tr()
+                : 'post_registration.contact_form.contact_added'.tr(),
+            isSuccess: true);
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              'post_registration.contact_form.error_saving'
-                  .tr(namedArgs: {'error': e.toString()}),
-            ),
-            backgroundColor: AppColors.error,
-            behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(10),
-            ),
-          ),
-        );
+        SacSnackBar.show(
+            context,
+            'post_registration.contact_form.error_saving'
+                .tr(namedArgs: {'error': userErrorMessage(e)}),
+            isError: true);
       }
     } finally {
       if (mounted) {
@@ -129,550 +120,224 @@ class _AddEditContactViewState extends ConsumerState<AddEditContactView> {
     final relationshipTypesAsync = ref.watch(relationshipTypesProvider);
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(_isEditing
-            ? 'post_registration.contact_form.edit_title'.tr()
-            : 'post_registration.contact_form.add_title'.tr()),
-        actions: [
-          if (_isLoading)
-            const Center(
-              child: Padding(
-                padding: EdgeInsets.all(16),
-                child: SizedBox(
-                  width: 20,
-                  height: 20,
-                  child: SacLoadingSmall(),
-                ),
+      extendBodyBehindAppBar: true,
+      appBar: SacTopBar(
+          title: _isEditing
+              ? 'post_registration.contact_form.edit_title'.tr()
+              : 'post_registration.contact_form.add_title'.tr(),
+          frosted: true),
+      body: SacFrostedVeil(
+        child: Builder(
+          builder: (context) => relationshipTypesAsync.when(
+            loading: () => const Center(child: SacLoading()),
+            error: (error, stack) => Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  HugeIcon(
+                      icon: HugeIcons.strokeRoundedAlert02,
+                      size: 48,
+                      color: AppColors.error),
+                  const SizedBox(height: 16),
+                  Text(
+                    'post_registration.contact_form.error_loading'
+                        .tr(namedArgs: {'error': userErrorMessage(error)}),
+                  ),
+                  const SizedBox(height: 16),
+                  SacButton(
+                    text: 'common.retry'.tr(),
+                    icon: HugeIcons.strokeRoundedRefresh,
+                    onPressed: () => ref.refresh(relationshipTypesProvider),
+                  ),
+                ],
               ),
-            )
-          else
-            IconButton(
-              icon: HugeIcon(icon: HugeIcons.strokeRoundedTick02, size: 24),
-              onPressed: _handleSave,
-              tooltip: 'post_registration.contact_form.save_tooltip'.tr(),
             ),
-        ],
-      ),
-      body: relationshipTypesAsync.when(
-        loading: () => const Center(child: SacLoading()),
-        error: (error, stack) => Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              HugeIcon(
-                  icon: HugeIcons.strokeRoundedAlert02,
-                  size: 48,
-                  color: AppColors.error),
-              const SizedBox(height: 16),
-              Text(
-                'post_registration.contact_form.error_loading'
-                    .tr(namedArgs: {'error': error.toString()}),
-              ),
-              const SizedBox(height: 16),
-              ElevatedButton.icon(
-                icon: HugeIcon(icon: HugeIcons.strokeRoundedRefresh, size: 20),
-                label: Text('common.retry'.tr()),
-                onPressed: () => ref.refresh(relationshipTypesProvider),
-              ),
-            ],
-          ),
-        ),
-        data: (relationshipTypes) => Form(
-          key: _formKey,
-          child: ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              // Nombre
-              SacTextField(
-                controller: _nameController,
-                label: 'post_registration.contact_form.name_label'.tr(),
-                hint: 'post_registration.contact_form.name_hint'.tr(),
-                prefixIcon: HugeIcons.strokeRoundedUser,
-                textCapitalization: TextCapitalization.words,
-                validator: (value) {
-                  if (value == null || value.trim().isEmpty) {
-                    return 'post_registration.contact_form.name_required'.tr();
-                  }
-                  if (value.trim().length < 3) {
-                    return 'post_registration.contact_form.name_min_length'
-                        .tr();
-                  }
-                  return null;
-                },
-                enabled: !_isLoading,
-              ),
-              const SizedBox(height: 16),
-
-              // Tipo de relación
-              _RelationshipPickerField(
-                selectedId: _selectedRelationshipTypeId,
-                relationshipTypes: relationshipTypes,
-                enabled: !_isLoading,
-                hasError: _relationshipError,
-                onSelected: (id) {
-                  setState(() {
-                    _selectedRelationshipTypeId = id;
-                    _relationshipError = false;
-                  });
-                },
-              ),
-              const SizedBox(height: 16),
-
-              // Contacto primario
-              Container(
-                decoration: BoxDecoration(
-                  color:
-                      _isPrimary ? AppColors.primaryLight : context.sac.surface,
-                  borderRadius: BorderRadius.circular(10),
-                  boxShadow: [
-                    BoxShadow(
-                      color: context.sac.shadow,
-                      offset: const Offset(0, 3),
-                      blurRadius: 20,
-                    ),
-                  ],
-                  border: _isPrimary
-                      ? Border.all(
-                          color: AppColors.primary.withValues(alpha: 0.4),
-                          width: 1.5,
-                        )
-                      : null,
-                ),
-                child: SwitchListTile(
-                  value: _isPrimary,
-                  onChanged: _isLoading
-                      ? null
-                      : (value) => setState(() => _isPrimary = value),
-                  title: Text(
-                    'post_registration.contact_form.primary_title'.tr(),
-                    style: const TextStyle(fontWeight: FontWeight.w600),
+            data: (relationshipTypes) => Form(
+              key: _formKey,
+              child: ListView(
+                padding: SacTopBar.paddingBelowBar(
+                    context, const EdgeInsets.all(16)),
+                children: [
+                  // Nombre
+                  SacTextField(
+                    controller: _nameController,
+                    label: 'post_registration.contact_form.name_label'.tr(),
+                    hint: 'post_registration.contact_form.name_hint'.tr(),
+                    prefixIcon: HugeIcons.strokeRoundedUser,
+                    textCapitalization: TextCapitalization.words,
+                    validator: (value) {
+                      if (value == null || value.trim().isEmpty) {
+                        return 'post_registration.contact_form.name_required'
+                            .tr();
+                      }
+                      if (value.trim().length < 3) {
+                        return 'post_registration.contact_form.name_min_length'
+                            .tr();
+                      }
+                      return null;
+                    },
+                    enabled: !_isLoading,
                   ),
-                  subtitle: Text(
-                    'post_registration.contact_form.primary_subtitle'.tr(),
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: context.sac.textSecondary,
-                    ),
+                  const SizedBox(height: 16),
+
+                  // Tipo de relación
+                  RelationshipTypePickerField(
+                    selectedId: _selectedRelationshipTypeId,
+                    relationshipTypes: relationshipTypes,
+                    enabled: !_isLoading,
+                    hasError: _relationshipError,
+                    onSelected: (id) {
+                      setState(() {
+                        _selectedRelationshipTypeId = id;
+                        _relationshipError = false;
+                      });
+                    },
                   ),
-                  secondary: HugeIcon(
-                    icon: _isPrimary
-                        ? HugeIcons.strokeRoundedStar
-                        : HugeIcons.strokeRoundedStar,
-                    size: 24,
-                    color: _isPrimary
-                        ? AppColors.primary
-                        : context.sac.textSecondary,
-                  ),
-                  activeThumbColor: Colors.white,
-                  activeTrackColor: AppColors.primary,
-                  inactiveThumbColor: Colors.white,
-                  inactiveTrackColor:
-                      context.sac.textTertiary.withValues(alpha: 0.4),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
+                  const SizedBox(height: 16),
 
-              // Teléfono
-              SacTextField(
-                controller: _phoneController,
-                label: 'post_registration.contact_form.phone_label'.tr(),
-                hint: 'post_registration.contact_form.phone_hint'.tr(),
-                prefixIcon: HugeIcons.strokeRoundedCall,
-                keyboardType: TextInputType.phone,
-                maxLength: 10,
-                validator: (value) {
-                  if (value == null || value.trim().isEmpty) {
-                    return 'post_registration.contact_form.phone_required'.tr();
-                  }
-                  final phoneRegex = RegExp(r'^\d{10}$');
-                  if (!phoneRegex.hasMatch(value.trim())) {
-                    return 'post_registration.contact_form.phone_invalid'.tr();
-                  }
-                  return null;
-                },
-                enabled: !_isLoading,
-              ),
-              const SizedBox(height: 24),
-
-              // Botón de guardar
-              SizedBox(
-                height: 48,
-                child: ElevatedButton.icon(
-                  icon: _isLoading
-                      ? SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: SacLoadingSmall(),
-                        )
-                      : HugeIcon(
-                          icon: HugeIcons.strokeRoundedFloppyDisk, size: 22),
-                  label: Text(_isEditing
-                      ? 'post_registration.contact_form.update_button'.tr()
-                      : 'post_registration.contact_form.save_button'.tr()),
-                  onPressed: _isLoading ? null : _handleSave,
-                ),
-              ),
-
-              const SizedBox(height: 16),
-
-              // Nota informativa
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: AppColors.primaryLight,
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(
-                      color: AppColors.primary.withValues(alpha: 0.3)),
-                ),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    HugeIcon(
-                        icon: HugeIcons.strokeRoundedInformationCircle,
-                        color: AppColors.primaryDark,
-                        size: 20),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        'post_registration.contact_form.info_note'.tr(),
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: AppColors.primaryDark,
+                  // Contacto primario
+                  Container(
+                    decoration: BoxDecoration(
+                      color: _isPrimary
+                          ? SacAccent.of(context).light
+                          : context.sac.surface,
+                      borderRadius: BorderRadius.circular(AppTheme.radiusXS),
+                      boxShadow: [
+                        BoxShadow(
+                          color: context.sac.shadow,
+                          offset: const Offset(0, 3),
+                          blurRadius: 20,
                         ),
-                      ),
+                      ],
+                      border: _isPrimary
+                          ? Border.all(
+                              color: SacAccent.of(context)
+                                  .color
+                                  .withValues(alpha: 0.4),
+                              width: 1.5,
+                            )
+                          : null,
                     ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Tappable field that opens the RelationshipTypePickerSheet
-// ─────────────────────────────────────────────────────────────────────────────
-
-class _RelationshipPickerField extends StatelessWidget {
-  final String? selectedId;
-  final List<RelationshipTypeModel> relationshipTypes;
-  final bool enabled;
-  final bool hasError;
-  final void Function(String id) onSelected;
-
-  const _RelationshipPickerField({
-    required this.selectedId,
-    required this.relationshipTypes,
-    required this.onSelected,
-    this.enabled = true,
-    this.hasError = false,
-  });
-
-  String? get _selectedName {
-    if (selectedId == null) return null;
-    final match = relationshipTypes.where((t) => t.id == selectedId);
-    return match.isEmpty ? null : match.first.name;
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final label = _selectedName;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'post_registration.contact_form.relationship_label'.tr(),
-          style: theme.textTheme.titleMedium?.copyWith(
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        const SizedBox(height: 6),
-        GestureDetector(
-          onTap: enabled
-              ? () async {
-                  await showModalBottomSheet<void>(
-                    context: context,
-                    isScrollControlled: true,
-                    useSafeArea: true,
-                    backgroundColor: Colors.transparent,
-                    builder: (_) => _RelationshipTypePickerSheet(
-                      relationshipTypes: relationshipTypes,
-                      selectedId: selectedId,
-                      onSelected: (id) {
-                        onSelected(id);
-                        Navigator.of(context).pop();
-                      },
-                    ),
-                  );
-                }
-              : null,
-          child: Container(
-            decoration: BoxDecoration(
-              color: enabled ? context.sac.surface : context.sac.surfaceVariant,
-              boxShadow: [
-                BoxShadow(
-                  color: context.sac.shadow,
-                  offset: const Offset(0, 3),
-                  blurRadius: 20,
-                ),
-              ],
-              borderRadius: BorderRadius.circular(AppTheme.radiusSM),
-              border: hasError
-                  ? Border.all(color: theme.colorScheme.error, width: 1.5)
-                  : null,
-            ),
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
-            child: Row(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: HugeIcon(
-                    icon: HugeIcons.strokeRoundedUserGroup,
-                    size: 20,
-                    color: context.sac.textSecondary,
-                  ),
-                ),
-                Expanded(
-                  child: Text(
-                    label ??
-                        'post_registration.contact_form.relationship_placeholder'
-                            .tr(),
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: label != null
-                          ? context.sac.text
-                          : context.sac.textTertiary,
+                    child: SacPressable(
+                      listenOnly: true,
+                      child: Material(
+                          type: MaterialType.transparency,
+                          child: SwitchListTile(
+                            enableFeedback: false,
+                            value: _isPrimary,
+                            onChanged: _isLoading
+                                ? null
+                                : (value) => setState(() => _isPrimary = value),
+                            title: Text(
+                              'post_registration.contact_form.primary_title'
+                                  .tr(),
+                              style:
+                                  const TextStyle(fontWeight: FontWeight.w600),
+                            ),
+                            subtitle: Text(
+                              'post_registration.contact_form.primary_subtitle'
+                                  .tr(),
+                              style: TextStyle(
+                                fontSize: SacFontSize.bodySmall,
+                                color: context.sac.textSecondary,
+                              ),
+                            ),
+                            secondary: HugeIcon(
+                              icon: _isPrimary
+                                  ? HugeIcons.strokeRoundedStar
+                                  : HugeIcons.strokeRoundedStar,
+                              size: 24,
+                              color: _isPrimary
+                                  ? SacAccent.of(context).color
+                                  : context.sac.textSecondary,
+                            ),
+                            activeThumbColor: Colors.white,
+                            activeTrackColor: SacAccent.of(context).color,
+                            inactiveThumbColor: Colors.white,
+                            inactiveTrackColor:
+                                context.sac.textTertiary.withValues(alpha: 0.4),
+                            shape: RoundedRectangleBorder(
+                              borderRadius:
+                                  BorderRadius.circular(AppTheme.radiusXS),
+                            ),
+                          )),
                     ),
                   ),
-                ),
-                Icon(
-                  Icons.keyboard_arrow_down_rounded,
-                  color: context.sac.textSecondary,
-                  size: 22,
-                ),
-              ],
-            ),
-          ),
-        ),
-        if (hasError)
-          Padding(
-            padding: const EdgeInsets.only(top: 6, left: 6),
-            child: Text(
-              'post_registration.contact_form.relationship_required'.tr(),
-              style: TextStyle(
-                color: theme.colorScheme.error,
-                fontSize: 12,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-          ),
-      ],
-    );
-  }
-}
+                  const SizedBox(height: 16),
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Bottom sheet with search + list
-// ─────────────────────────────────────────────────────────────────────────────
+                  // Teléfono
+                  SacTextField(
+                    controller: _phoneController,
+                    label: 'post_registration.contact_form.phone_label'.tr(),
+                    hint: 'post_registration.contact_form.phone_hint'.tr(),
+                    prefixIcon: HugeIcons.strokeRoundedCall,
+                    keyboardType: TextInputType.phone,
+                    maxLength: PhoneInputFormatter.digits,
+                    inputFormatters: const [PhoneInputFormatter()],
+                    validator: (value) {
+                      if (value == null || value.trim().isEmpty) {
+                        return 'post_registration.contact_form.phone_required'
+                            .tr();
+                      }
+                      final phoneRegex = RegExp(r'^\d{10}$');
+                      if (!phoneRegex.hasMatch(value.trim())) {
+                        return 'post_registration.contact_form.phone_invalid'
+                            .tr();
+                      }
+                      return null;
+                    },
+                    enabled: !_isLoading,
+                  ),
+                  const SizedBox(height: 24),
 
-class _RelationshipTypePickerSheet extends StatefulWidget {
-  final List<RelationshipTypeModel> relationshipTypes;
-  final String? selectedId;
-  final void Function(String id) onSelected;
+                  // Botón de guardar
+                  SacButton.primary(
+                    text: _isEditing
+                        ? 'post_registration.contact_form.update_button'.tr()
+                        : 'post_registration.contact_form.save_button'.tr(),
+                    icon: HugeIcons.strokeRoundedFloppyDisk,
+                    isLoading: _isLoading,
+                    onPressed: _isLoading ? null : _handleSave,
+                  ),
 
-  const _RelationshipTypePickerSheet({
-    required this.relationshipTypes,
-    required this.onSelected,
-    this.selectedId,
-  });
+                  const SizedBox(height: 16),
 
-  @override
-  State<_RelationshipTypePickerSheet> createState() =>
-      _RelationshipTypePickerSheetState();
-}
-
-class _RelationshipTypePickerSheetState
-    extends State<_RelationshipTypePickerSheet> {
-  final _searchController = TextEditingController();
-  List<RelationshipTypeModel> _filtered = [];
-
-  @override
-  void initState() {
-    super.initState();
-    _filtered = widget.relationshipTypes;
-    _searchController.addListener(_onSearch);
-  }
-
-  @override
-  void dispose() {
-    _searchController.removeListener(_onSearch);
-    _searchController.dispose();
-    super.dispose();
-  }
-
-  void _onSearch() {
-    final query = _searchController.text.trim().toLowerCase();
-    setState(() {
-      _filtered = query.isEmpty
-          ? widget.relationshipTypes
-          : widget.relationshipTypes
-              .where((t) => t.name.toLowerCase().contains(query))
-              .toList();
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final screenHeight = MediaQuery.of(context).size.height;
-
-    return Container(
-      constraints: BoxConstraints(maxHeight: screenHeight * 0.70),
-      decoration: BoxDecoration(
-        color: context.sac.surface,
-        borderRadius: const BorderRadius.vertical(
-          top: Radius.circular(AppTheme.radiusLG),
-        ),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          // Drag handle
-          Padding(
-            padding: const EdgeInsets.only(top: 12, bottom: 4),
-            child: Center(
-              child: Container(
-                width: 36,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: context.sac.border,
-                  borderRadius: BorderRadius.circular(AppTheme.radiusFull),
-                ),
-              ),
-            ),
-          ),
-
-          // Title
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-            child: Text(
-              'post_registration.contact_form.relationship_sheet_title'.tr(),
-              style: theme.textTheme.headlineSmall,
-            ),
-          ),
-
-          const Divider(height: 1),
-
-          // Search field
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-            child: TextField(
-              controller: _searchController,
-              autofocus: false,
-              textCapitalization: TextCapitalization.sentences,
-              decoration: InputDecoration(
-                hintText:
-                    'post_registration.contact_form.relationship_search_hint'
-                        .tr(),
-                prefixIcon: const Icon(Icons.search, size: 20),
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 12,
-                ),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(AppTheme.radiusSM),
-                  borderSide: BorderSide(color: context.sac.border),
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(AppTheme.radiusSM),
-                  borderSide: BorderSide(color: context.sac.border),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(AppTheme.radiusSM),
-                  borderSide:
-                      const BorderSide(color: AppColors.primary, width: 2),
-                ),
-                filled: true,
-                fillColor: context.sac.surfaceVariant,
-              ),
-            ),
-          ),
-
-          // List or empty state
-          Flexible(
-            child: _filtered.isEmpty
-                ? Padding(
-                    padding: const EdgeInsets.all(32),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
+                  // Nota informativa
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: SacAccent.of(context).light,
+                      borderRadius: BorderRadius.circular(AppTheme.radiusXS),
+                      border: Border.all(
+                          color: SacAccent.of(context)
+                              .color
+                              .withValues(alpha: 0.3)),
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Icon(
-                          Icons.search_off_rounded,
-                          size: 48,
-                          color: context.sac.textTertiary,
-                        ),
-                        const SizedBox(height: 12),
-                        Text(
-                          'post_registration.contact_form.relationship_no_results'
-                              .tr(),
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            color: context.sac.textSecondary,
+                        HugeIcon(
+                            icon: HugeIcons.strokeRoundedInformationCircle,
+                            color: SacAccent.of(context).dark,
+                            size: 20),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'post_registration.contact_form.info_note'.tr(),
+                            style: TextStyle(
+                              fontSize: SacFontSize.bodySmall,
+                              color: SacAccent.of(context).dark,
+                            ),
                           ),
                         ),
                       ],
                     ),
-                  )
-                : ListView.builder(
-                    padding: const EdgeInsets.symmetric(vertical: 4),
-                    // shrinkWrap removed: parent Flexible provides a bounded
-                    // height constraint — ListView can scroll normally.
-                    itemCount: _filtered.length,
-                    itemBuilder: (_, index) {
-                      final type = _filtered[index];
-                      final isSelected = type.id == widget.selectedId;
-
-                      return ListTile(
-                        minTileHeight: 48,
-                        leading: Icon(
-                          Icons.people_outline,
-                          size: 22,
-                          color: isSelected
-                              ? AppColors.primary
-                              : context.sac.textSecondary,
-                        ),
-                        title: Text(
-                          type.name,
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            color: isSelected
-                                ? AppColors.primary
-                                : context.sac.text,
-                            fontWeight:
-                                isSelected ? FontWeight.w600 : FontWeight.w400,
-                          ),
-                        ),
-                        trailing: isSelected
-                            ? const Icon(
-                                Icons.check_rounded,
-                                color: AppColors.primary,
-                                size: 20,
-                              )
-                            : null,
-                        onTap: () => widget.onSelected(type.id),
-                      );
-                    },
                   ),
+                ],
+              ),
+            ),
           ),
-
-          // Bottom safe-area padding
-          SizedBox(height: MediaQuery.of(context).padding.bottom + 8),
-        ],
+        ),
       ),
     );
   }

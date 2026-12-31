@@ -1,22 +1,29 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:sacdia_app/core/widgets/sac_pressable.dart';
 import 'package:sacdia_app/core/utils/icon_helper.dart';
 import 'package:sacdia_app/core/widgets/sac_loading.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sacdia_app/core/theme/app_colors.dart';
+import 'package:sacdia_app/core/theme/sac_accent.dart';
 import 'package:sacdia_app/core/theme/sac_colors.dart';
 import 'package:sacdia_app/core/utils/responsive.dart';
 import 'package:sacdia_app/core/widgets/sac_card.dart';
 import 'package:sacdia_app/features/auth/domain/utils/authorization_utils.dart';
+import 'package:sacdia_app/features/auth/domain/entities/principal_info.dart';
 import 'package:sacdia_app/features/auth/presentation/providers/auth_providers.dart';
 import 'package:sacdia_app/features/profile/presentation/widgets/blood_type_selector.dart';
 import '../providers/personal_info_providers.dart';
 import 'emergency_contacts_view.dart';
-import 'legal_representative_view.dart';
 import 'allergies_selection_view.dart';
 import 'diseases_selection_view.dart';
 import 'medicines_selection_view.dart';
+import 'package:sacdia_app/core/animations/page_transitions.dart';
+import 'package:sacdia_app/core/errors/user_error_message.dart';
+import '../utils/acting_copy.dart';
+import 'package:sacdia_app/core/widgets/sac_date_picker.dart';
+import 'package:sacdia_app/core/theme/app_theme.dart';
 
 /// Vista del paso 2: Información Personal - Estilo "Scout Vibrante"
 ///
@@ -42,15 +49,38 @@ class PersonalInfoStepView extends ConsumerStatefulWidget {
 
 class _PersonalInfoStepViewState extends ConsumerState<PersonalInfoStepView> {
   final _formKey = GlobalKey<FormState>();
+  bool _personalInfoSeeded = false;
+
+  void _seedPersonalInfo(PersonalInfoSnapshot snapshot) {
+    if (_personalInfoSeeded) return;
+
+    final current = ref.read(personalInfoFormProvider);
+    if (current.hasAnyInput) {
+      _personalInfoSeeded = true;
+      return;
+    }
+
+    ref.read(personalInfoFormProvider.notifier).state =
+        PersonalInfoFormState.fromSnapshot(snapshot);
+    _personalInfoSeeded = true;
+  }
 
   @override
   Widget build(BuildContext context) {
-    final authUser = ref.watch(authNotifierProvider).valueOrNull;
+    if (widget.canReadSensitiveData) {
+      ref.listen<AsyncValue<PersonalInfoSnapshot?>>(
+        personalInfoSnapshotProvider,
+        (_, next) {
+          final snapshot = next.value;
+          if (snapshot != null) _seedPersonalInfo(snapshot);
+        },
+      );
+      ref.watch(personalInfoSnapshotProvider);
+    }
+
+    final authUser = ref.watch(authNotifierProvider.select((v) => v.value));
     final formState = ref.watch(personalInfoFormProvider);
     final contactsAsync = ref.watch(emergencyContactsProvider);
-    final legalRepAsync = ref.watch(legalRepresentativeProvider);
-    final requiresLegalRepAsync =
-        ref.watch(legalRepresentativeRequiredProvider);
     final selectedAllergies = ref.watch(selectedAllergiesProvider);
     final selectedDiseases = ref.watch(selectedDiseasesProvider);
     final selectedMedicines = ref.watch(selectedMedicinesProvider);
@@ -60,16 +90,26 @@ class _PersonalInfoStepViewState extends ConsumerState<PersonalInfoStepView> {
       targetUserId: widget.targetUserId,
       family: SensitiveUserFamily.emergencyContacts,
     );
-    final canReadLegalRepresentative = canReadSensitiveUserFamilyForUser(
-      authUser,
-      targetUserId: widget.targetUserId,
-      family: SensitiveUserFamily.legalRepresentative,
-    );
     final canReadHealth = canReadSensitiveUserFamilyForUser(
       authUser,
       targetUserId: widget.targetUserId,
       family: SensitiveUserFamily.health,
     );
+    final userAllergiesAsync =
+        canReadHealth ? ref.watch(userAllergiesProvider) : null;
+    final userDiseasesAsync =
+        canReadHealth ? ref.watch(userDiseasesProvider) : null;
+    final userMedicinesAsync =
+        canReadHealth ? ref.watch(userMedicinesProvider) : null;
+    final healthNone = canReadHealth
+        ? ref.watch(healthNoneStateProvider).value ?? const HealthNoneState()
+        : const HealthNoneState();
+    final allergiesCount =
+        userAllergiesAsync?.value?.length ?? selectedAllergies.length;
+    final diseasesCount =
+        userDiseasesAsync?.value?.length ?? selectedDiseases.length;
+    final medicinesCount =
+        userMedicinesAsync?.value?.length ?? selectedMedicines.length;
 
     // Responsive title style — smaller on very small phones
     final titleStyle = Responsive.isSmallPhone(context)
@@ -77,6 +117,15 @@ class _PersonalInfoStepViewState extends ConsumerState<PersonalInfoStepView> {
         : Theme.of(context).textTheme.displayMedium;
 
     final hPad = Responsive.horizontalPadding(context);
+    // Tutor actuando por un menor: el texto pasa a tercera persona.
+    final actingName = actingCopyName(ref);
+    // Un adolescente supervisado no puede cambiar su fecha de nacimiento: solo
+    // su tutor. Se muestra en solo lectura.
+    final birthdayLocked = ref.watch(
+      authNotifierProvider.select(
+        (v) => v.value?.principal?.kind == PrincipalKind.supervisedUser,
+      ),
+    );
 
     return Form(
       key: _formKey,
@@ -87,12 +136,14 @@ class _PersonalInfoStepViewState extends ConsumerState<PersonalInfoStepView> {
 
           // Title
           Text(
-            tr('post_registration.personal_info.title'),
+            postRegistrationCopy('post_registration.personal_info.title',
+                actingName: actingName),
             style: titleStyle,
           ),
           const SizedBox(height: 8),
           Text(
-            tr('post_registration.personal_info.subtitle'),
+            postRegistrationCopy('post_registration.personal_info.subtitle',
+                actingName: actingName),
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                   color: context.sac.textSecondary,
                 ),
@@ -102,23 +153,24 @@ class _PersonalInfoStepViewState extends ConsumerState<PersonalInfoStepView> {
           if (!widget.canReadSensitiveData &&
               widget.canManageAdministrativeCompletion) ...[
             SacCard(
-              backgroundColor: AppColors.accentLight,
-              borderColor: AppColors.accent.withValues(alpha: 0.3),
+              backgroundColor: context.sac.warningContainer,
+              borderColor:
+                  context.sac.onWarningContainer.withValues(alpha: 0.3),
               padding: const EdgeInsets.all(12),
               child: Row(
                 children: [
                   HugeIcon(
                     icon: HugeIcons.strokeRoundedInformationCircle,
                     size: 18,
-                    color: AppColors.accentDark,
+                    color: context.sac.onWarningContainer,
                   ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       tr('post_registration.personal_info.admin_restricted_notice'),
                       style: TextStyle(
-                        fontSize: 13,
-                        color: AppColors.accentDark,
+                        fontSize: SacFontSize.bodyMedium,
+                        color: context.sac.onWarningContainer,
                         height: 1.3,
                       ),
                     ),
@@ -182,30 +234,50 @@ class _PersonalInfoStepViewState extends ConsumerState<PersonalInfoStepView> {
               label: tr('post_registration.personal_info.birth.label'),
               icon: HugeIcons.strokeRoundedBirthdayCake,
               date: formState.birthdate,
-              onTap: () => _selectBirthdate(context),
+              onTap: birthdayLocked ? null : () => _selectBirthdate(context),
+              locked: birthdayLocked,
             ),
+            if (birthdayLocked) ...[
+              const SizedBox(height: 6),
+              Text(
+                'post_registration.personal_info.birth.read_only_hint'.tr(),
+                key: const ValueKey('birthday_read_only_hint'),
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: context.sac.textSecondary,
+                    ),
+              ),
+            ],
             const SizedBox(height: 16),
             SacCard(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              child: SwitchListTile(
-                title: Text(
-                  tr('post_registration.personal_info.baptism.toggle_label'),
-                  style: const TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-                value: formState.baptized,
-                activeTrackColor: AppColors.primaryLight,
-                thumbColor: WidgetStatePropertyAll(AppColors.primary),
-                contentPadding: EdgeInsets.zero,
-                onChanged: (value) {
-                  ref.read(personalInfoFormProvider.notifier).state =
-                      formState.copyWith(
-                    baptized: value,
-                    baptismDate: value ? formState.baptismDate : null,
-                  );
-                },
+              child: SacPressable(
+                listenOnly: true,
+                child: Material(
+                    type: MaterialType.transparency,
+                    child: SwitchListTile(
+                      enableFeedback: false,
+                      title: Text(
+                        postRegistrationCopy(
+                            'post_registration.personal_info.baptism.toggle_label',
+                            actingName: actingName),
+                        style: const TextStyle(
+                          fontSize: SacFontSize.titleMedium,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                      value: formState.baptized,
+                      activeTrackColor: SacAccent.of(context).light,
+                      thumbColor:
+                          WidgetStatePropertyAll(SacAccent.of(context).color),
+                      contentPadding: EdgeInsets.zero,
+                      onChanged: (value) {
+                        ref.read(personalInfoFormProvider.notifier).state =
+                            formState.copyWith(
+                          baptized: value,
+                          baptismDate: value ? formState.baptismDate : null,
+                        );
+                      },
+                    )),
               ),
             ),
             if (formState.baptized) ...[
@@ -256,7 +328,7 @@ class _PersonalInfoStepViewState extends ConsumerState<PersonalInfoStepView> {
                   child: SacLoadingSmall(),
                 ),
               ),
-              error: (error, _) => _ErrorCard(message: 'Error: $error'),
+              error: (error, _) => _ErrorCard(message: userErrorMessage(error)),
               data: (contacts) => SacCard(
                 onTap: () => _navigateToEmergencyContacts(),
                 child: Row(
@@ -267,8 +339,8 @@ class _PersonalInfoStepViewState extends ConsumerState<PersonalInfoStepView> {
                       decoration: BoxDecoration(
                         color: contacts.isEmpty
                             ? context.sac.surfaceVariant
-                            : AppColors.primaryLight,
-                        borderRadius: BorderRadius.circular(10),
+                            : SacAccent.of(context).light,
+                        borderRadius: BorderRadius.circular(AppTheme.radiusXS),
                       ),
                       child: Center(
                         child: HugeIcon(
@@ -276,7 +348,7 @@ class _PersonalInfoStepViewState extends ConsumerState<PersonalInfoStepView> {
                           size: 20,
                           color: contacts.isEmpty
                               ? context.sac.textTertiary
-                              : AppColors.primary,
+                              : SacAccent.of(context).color,
                         ),
                       ),
                     ),
@@ -289,18 +361,19 @@ class _PersonalInfoStepViewState extends ConsumerState<PersonalInfoStepView> {
                             contacts.isEmpty
                                 ? tr(
                                     'post_registration.personal_info.emergency_contacts.empty')
-                                : '${contacts.length} contacto(s)',
+                                : 'post_registration.personal_info.emergency_contacts.count'
+                                    .plural(contacts.length, name: 'count'),
                             style: const TextStyle(
-                              fontSize: 15,
+                              fontSize: SacFontSize.titleMedium,
                               fontWeight: FontWeight.w500,
                             ),
                           ),
                           if (contacts.isEmpty)
                             Text(
                               tr('post_registration.personal_info.emergency_contacts.required_hint'),
-                              style: const TextStyle(
-                                fontSize: 12,
-                                color: AppColors.accent,
+                              style: TextStyle(
+                                fontSize: SacFontSize.bodySmall,
+                                color: context.sac.onWarningContainer,
                               ),
                             ),
                         ],
@@ -317,116 +390,16 @@ class _PersonalInfoStepViewState extends ConsumerState<PersonalInfoStepView> {
             const SizedBox(height: 24),
           ],
 
-          if (canReadLegalRepresentative)
-            requiresLegalRepAsync.when(
-              loading: () => const SizedBox.shrink(),
-              error: (_, __) => const SizedBox.shrink(),
-              data: (required) {
-                if (!required) return const SizedBox.shrink();
-
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _SectionHeader(
-                      icon: HugeIcons.strokeRoundedUserGroup,
-                      title: tr(
-                          'post_registration.personal_info.legal_representative.section_title'),
-                      isCompleted:
-                          legalRepAsync.hasValue && legalRepAsync.value != null,
-                    ),
-                    const SizedBox(height: 8),
-                    SacCard(
-                      backgroundColor: AppColors.accentLight,
-                      borderColor: AppColors.accent.withValues(alpha: 0.3),
-                      padding: const EdgeInsets.all(12),
-                      child: Row(
-                        children: [
-                          HugeIcon(
-                              icon: HugeIcons.strokeRoundedInformationCircle,
-                              size: 18,
-                              color: AppColors.accentDark),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              tr('post_registration.personal_info.legal_representative.minor_notice'),
-                              style: TextStyle(
-                                fontSize: 13,
-                                color: AppColors.accentDark,
-                                height: 1.3,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    legalRepAsync.when(
-                      loading: () => const Center(
-                        child: Padding(
-                          padding: EdgeInsets.all(16),
-                          child: SacLoadingSmall(),
-                        ),
-                      ),
-                      error: (error, _) => _ErrorCard(message: 'Error: $error'),
-                      data: (rep) => SacCard(
-                        onTap: () => _navigateToLegalRepresentative(),
-                        child: Row(
-                          children: [
-                            Container(
-                              width: 40,
-                              height: 40,
-                              decoration: BoxDecoration(
-                                color: rep != null
-                                    ? AppColors.primaryLight
-                                    : context.sac.surfaceVariant,
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                              child: Center(
-                                child: HugeIcon(
-                                  icon: HugeIcons.strokeRoundedUserGroup,
-                                  size: 20,
-                                  color: rep != null
-                                      ? AppColors.primary
-                                      : context.sac.textTertiary,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Text(
-                                rep != null
-                                    ? rep.fullName
-                                    : tr(
-                                        'post_registration.personal_info.legal_representative.empty'),
-                                style: const TextStyle(
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w500,
-                                ),
-                              ),
-                            ),
-                            HugeIcon(
-                              icon: HugeIcons.strokeRoundedArrowRight01,
-                              color: context.sac.textTertiary,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 24),
-                  ],
-                );
-              },
-            ),
-
           if (canReadHealth) ...[
             // === Section 3: Medical Info ===
             _SectionHeader(
               icon: HugeIcons.strokeRoundedFirstAidKit,
               title: tr('post_registration.personal_info.health.section_title'),
               subtitle: tr('post_registration.personal_info.health.optional'),
-              isCompleted: selectedAllergies.isNotEmpty ||
-                  selectedDiseases.isNotEmpty ||
-                  selectedMedicines.isNotEmpty,
+              isCompleted: allergiesCount > 0 ||
+                  diseasesCount > 0 ||
+                  medicinesCount > 0 ||
+                  healthNone.any,
             ),
             const SizedBox(height: 12),
             SacCard(
@@ -437,17 +410,17 @@ class _PersonalInfoStepViewState extends ConsumerState<PersonalInfoStepView> {
                     width: 40,
                     height: 40,
                     decoration: BoxDecoration(
-                      color: selectedAllergies.isNotEmpty
-                          ? AppColors.errorLight
+                      color: allergiesCount > 0 || healthNone.allergies
+                          ? context.sac.errorContainer
                           : context.sac.surfaceVariant,
-                      borderRadius: BorderRadius.circular(10),
+                      borderRadius: BorderRadius.circular(AppTheme.radiusXS),
                     ),
                     child: Center(
                       child: HugeIcon(
                         icon: HugeIcons.strokeRoundedBandage,
                         size: 20,
-                        color: selectedAllergies.isNotEmpty
-                            ? AppColors.error
+                        color: allergiesCount > 0 || healthNone.allergies
+                            ? context.sac.onErrorContainer
                             : context.sac.textTertiary,
                       ),
                     ),
@@ -455,12 +428,16 @@ class _PersonalInfoStepViewState extends ConsumerState<PersonalInfoStepView> {
                   const SizedBox(width: 12),
                   Expanded(
                     child: Text(
-                      selectedAllergies.isEmpty
-                          ? tr(
-                              'post_registration.personal_info.health.allergies_empty')
-                          : '${selectedAllergies.length} alergia(s)',
+                      allergiesCount > 0
+                          ? 'post_registration.personal_info.health.allergies_count'
+                              .plural(allergiesCount, name: 'count')
+                          : healthNone.allergies
+                              ? tr(
+                                  'post_registration.health.allergies.no_allergies_toggle_label')
+                              : tr(
+                                  'post_registration.personal_info.health.allergies_empty'),
                       style: const TextStyle(
-                        fontSize: 15,
+                        fontSize: SacFontSize.titleMedium,
                         fontWeight: FontWeight.w500,
                       ),
                     ),
@@ -481,17 +458,17 @@ class _PersonalInfoStepViewState extends ConsumerState<PersonalInfoStepView> {
                     width: 40,
                     height: 40,
                     decoration: BoxDecoration(
-                      color: selectedDiseases.isNotEmpty
-                          ? AppColors.accentLight
+                      color: diseasesCount > 0 || healthNone.diseases
+                          ? context.sac.warningContainer
                           : context.sac.surfaceVariant,
-                      borderRadius: BorderRadius.circular(10),
+                      borderRadius: BorderRadius.circular(AppTheme.radiusXS),
                     ),
                     child: Center(
                       child: HugeIcon(
                         icon: HugeIcons.strokeRoundedStethoscope,
                         size: 20,
-                        color: selectedDiseases.isNotEmpty
-                            ? AppColors.accent
+                        color: diseasesCount > 0 || healthNone.diseases
+                            ? context.sac.onWarningContainer
                             : context.sac.textTertiary,
                       ),
                     ),
@@ -499,12 +476,16 @@ class _PersonalInfoStepViewState extends ConsumerState<PersonalInfoStepView> {
                   const SizedBox(width: 12),
                   Expanded(
                     child: Text(
-                      selectedDiseases.isEmpty
-                          ? tr(
-                              'post_registration.personal_info.health.diseases_empty')
-                          : '${selectedDiseases.length} enfermedad(es)',
+                      diseasesCount > 0
+                          ? 'post_registration.personal_info.health.diseases_count'
+                              .plural(diseasesCount, name: 'count')
+                          : healthNone.diseases
+                              ? tr(
+                                  'post_registration.health.diseases.no_diseases_toggle_label')
+                              : tr(
+                                  'post_registration.personal_info.health.diseases_empty'),
                       style: const TextStyle(
-                        fontSize: 15,
+                        fontSize: SacFontSize.titleMedium,
                         fontWeight: FontWeight.w500,
                       ),
                     ),
@@ -525,17 +506,17 @@ class _PersonalInfoStepViewState extends ConsumerState<PersonalInfoStepView> {
                     width: 40,
                     height: 40,
                     decoration: BoxDecoration(
-                      color: selectedMedicines.isNotEmpty
-                          ? AppColors.secondaryLight
+                      color: medicinesCount > 0 || healthNone.medicines
+                          ? context.sac.successContainer
                           : context.sac.surfaceVariant,
-                      borderRadius: BorderRadius.circular(10),
+                      borderRadius: BorderRadius.circular(AppTheme.radiusXS),
                     ),
                     child: Center(
                       child: HugeIcon(
                         icon: HugeIcons.strokeRoundedMedicine01,
                         size: 20,
-                        color: selectedMedicines.isNotEmpty
-                            ? AppColors.secondary
+                        color: medicinesCount > 0 || healthNone.medicines
+                            ? context.sac.onSuccessContainer
                             : context.sac.textTertiary,
                       ),
                     ),
@@ -543,12 +524,16 @@ class _PersonalInfoStepViewState extends ConsumerState<PersonalInfoStepView> {
                   const SizedBox(width: 12),
                   Expanded(
                     child: Text(
-                      selectedMedicines.isEmpty
-                          ? tr(
-                              'post_registration.personal_info.health.medicines_empty')
-                          : '${selectedMedicines.length} medicamento(s)',
+                      medicinesCount > 0
+                          ? 'post_registration.personal_info.health.medicines_count'
+                              .plural(medicinesCount, name: 'count')
+                          : healthNone.medicines
+                              ? tr(
+                                  'post_registration.health.medicines.no_medicines_toggle_label')
+                              : tr(
+                                  'post_registration.personal_info.health.medicines_empty'),
                       style: const TextStyle(
-                        fontSize: 15,
+                        fontSize: SacFontSize.titleMedium,
                         fontWeight: FontWeight.w500,
                       ),
                     ),
@@ -566,22 +551,23 @@ class _PersonalInfoStepViewState extends ConsumerState<PersonalInfoStepView> {
           // Warning if incomplete
           if (widget.canReadSensitiveData && !canComplete)
             SacCard(
-              backgroundColor: AppColors.accentLight,
-              borderColor: AppColors.accent.withValues(alpha: 0.3),
+              backgroundColor: context.sac.warningContainer,
+              borderColor:
+                  context.sac.onWarningContainer.withValues(alpha: 0.3),
               padding: const EdgeInsets.all(12),
               child: Row(
                 children: [
                   HugeIcon(
                       icon: HugeIcons.strokeRoundedAlertCircle,
                       size: 18,
-                      color: AppColors.accentDark),
+                      color: context.sac.onWarningContainer),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       tr('post_registration.personal_info.validation.complete_required'),
                       style: TextStyle(
-                        fontSize: 13,
-                        color: AppColors.accentDark,
+                        fontSize: SacFontSize.bodyMedium,
+                        color: context.sac.onWarningContainer,
                       ),
                     ),
                   ),
@@ -599,13 +585,16 @@ class _PersonalInfoStepViewState extends ConsumerState<PersonalInfoStepView> {
     final now = DateTime.now();
     final minDate = DateTime(now.year - 99, now.month, now.day);
     final maxDate = DateTime(now.year - 3, now.month, now.day);
-    final initialDate = ref.read(personalInfoFormProvider).birthdate ?? maxDate;
+    final current = ref.read(personalInfoFormProvider).birthdate;
+    final initialDate = current ?? maxDate;
 
-    final picked = await showDatePicker(
+    final picked = await showSacDatePicker(
       context: context,
       initialDate: initialDate,
       firstDate: minDate,
       lastDate: maxDate,
+      initialDatePickerMode:
+          current == null ? DatePickerMode.year : DatePickerMode.day,
       helpText: tr('post_registration.personal_info.birth.date_picker_help'),
       cancelText: tr('post_registration.personal_info.date.cancel'),
       confirmText: tr('post_registration.personal_info.date.confirm'),
@@ -627,13 +616,16 @@ class _PersonalInfoStepViewState extends ConsumerState<PersonalInfoStepView> {
   Future<void> _selectBaptismDate(BuildContext context) async {
     final birthdate = ref.read(personalInfoFormProvider).birthdate;
     final now = DateTime.now();
-    final initialDate = ref.read(personalInfoFormProvider).baptismDate ?? now;
+    final current = ref.read(personalInfoFormProvider).baptismDate;
+    final initialDate = current ?? now;
 
-    final picked = await showDatePicker(
+    final picked = await showSacDatePicker(
       context: context,
       initialDate: initialDate,
       firstDate: birthdate ?? DateTime(1900),
       lastDate: now,
+      initialDatePickerMode:
+          current == null ? DatePickerMode.year : DatePickerMode.day,
       helpText: tr('post_registration.personal_info.baptism.date_picker_help'),
       cancelText: tr('post_registration.personal_info.date.cancel'),
       confirmText: tr('post_registration.personal_info.date.confirm'),
@@ -646,23 +638,15 @@ class _PersonalInfoStepViewState extends ConsumerState<PersonalInfoStepView> {
 
   Future<void> _navigateToEmergencyContacts() async {
     await Navigator.of(context).push(
-      MaterialPageRoute(
+      SacSharedAxisRoute(
         builder: (context) => const EmergencyContactsView(),
-      ),
-    );
-  }
-
-  Future<void> _navigateToLegalRepresentative() async {
-    await Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (context) => const LegalRepresentativeView(),
       ),
     );
   }
 
   Future<void> _navigateToAllergiesSelection() async {
     await Navigator.of(context).push(
-      MaterialPageRoute(
+      SacSharedAxisRoute(
         builder: (context) => const AllergiesSelectionView(),
       ),
     );
@@ -670,7 +654,7 @@ class _PersonalInfoStepViewState extends ConsumerState<PersonalInfoStepView> {
 
   Future<void> _navigateToDiseasesSelection() async {
     await Navigator.of(context).push(
-      MaterialPageRoute(
+      SacSharedAxisRoute(
         builder: (context) => const DiseasesSelectionView(),
       ),
     );
@@ -678,7 +662,7 @@ class _PersonalInfoStepViewState extends ConsumerState<PersonalInfoStepView> {
 
   Future<void> _navigateToMedicinesSelection() async {
     await Navigator.of(context).push(
-      MaterialPageRoute(
+      SacSharedAxisRoute(
         builder: (context) => const MedicinesSelectionView(),
       ),
     );
@@ -703,7 +687,7 @@ class _SectionHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        buildIcon(icon, size: 20, color: AppColors.primary),
+        buildIcon(icon, size: 20, color: SacAccent.of(context).color),
         const SizedBox(width: 8),
         Text(
           title,
@@ -716,7 +700,7 @@ class _SectionHeader extends StatelessWidget {
           Text(
             '($subtitle)',
             style: TextStyle(
-              fontSize: 13,
+              fontSize: SacFontSize.bodyMedium,
               color: context.sac.textTertiary,
             ),
           ),
@@ -766,10 +750,12 @@ class _GenderChip extends StatelessWidget {
           duration: const Duration(milliseconds: 200),
           padding: const EdgeInsets.symmetric(vertical: 12),
           decoration: BoxDecoration(
-            color: isSelected ? AppColors.primaryLight : context.sac.surface,
-            borderRadius: BorderRadius.circular(12),
+            color:
+                isSelected ? SacAccent.of(context).light : context.sac.surface,
+            borderRadius: BorderRadius.circular(AppTheme.radiusSM),
             border: Border.all(
-              color: isSelected ? AppColors.primary : context.sac.border,
+              color:
+                  isSelected ? SacAccent.of(context).color : context.sac.border,
               width: isSelected ? 2 : 1,
             ),
           ),
@@ -779,17 +765,18 @@ class _GenderChip extends StatelessWidget {
               buildIcon(
                 icon,
                 size: 20,
-                color:
-                    isSelected ? AppColors.primary : context.sac.textSecondary,
+                color: isSelected
+                    ? SacAccent.of(context).color
+                    : context.sac.textSecondary,
               ),
               const SizedBox(width: 8),
               Text(
                 label,
                 style: TextStyle(
-                  fontSize: 14,
+                  fontSize: SacFontSize.titleSmall,
                   fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
                   color: isSelected
-                      ? AppColors.primary
+                      ? SacAccent.of(context).color
                       : context.sac.textSecondary,
                 ),
               ),
@@ -806,13 +793,17 @@ class _DatePickerCard extends StatelessWidget {
   final String label;
   final dynamic icon;
   final DateTime? date;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
+
+  /// Solo lectura: no se abre el selector y el candado sustituye al calendario.
+  final bool locked;
 
   const _DatePickerCard({
     required this.label,
     required this.icon,
     required this.date,
     required this.onTap,
+    this.locked = false,
   });
 
   @override
@@ -826,15 +817,16 @@ class _DatePickerCard extends StatelessWidget {
             height: 40,
             decoration: BoxDecoration(
               color: date != null
-                  ? AppColors.primaryLight
+                  ? SacAccent.of(context).light
                   : context.sac.surfaceVariant,
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(AppTheme.radiusXS),
             ),
             child: buildIcon(
               icon,
               size: 20,
-              color:
-                  date != null ? AppColors.primary : context.sac.textTertiary,
+              color: date != null
+                  ? SacAccent.of(context).color
+                  : context.sac.textTertiary,
             ),
           ),
           const SizedBox(width: 12),
@@ -845,17 +837,19 @@ class _DatePickerCard extends StatelessWidget {
                 Text(
                   label,
                   style: TextStyle(
-                    fontSize: 12,
+                    fontSize: SacFontSize.bodySmall,
                     color: context.sac.textTertiary,
                   ),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   date != null
-                      ? DateFormat('yyyy-MM-dd').format(date!)
+                      ? DateFormat.yMMMMd(
+                          Localizations.localeOf(context).toString(),
+                        ).format(date!)
                       : tr('post_registration.personal_info.birth.select_date'),
                   style: TextStyle(
-                    fontSize: 15,
+                    fontSize: SacFontSize.titleMedium,
                     fontWeight: FontWeight.w500,
                     color: date != null
                         ? context.sac.text
@@ -866,7 +860,9 @@ class _DatePickerCard extends StatelessWidget {
             ),
           ),
           HugeIcon(
-            icon: HugeIcons.strokeRoundedCalendar01,
+            icon: locked
+                ? HugeIcons.strokeRoundedSquareLock02
+                : HugeIcons.strokeRoundedCalendar01,
             size: 18,
             color: context.sac.textTertiary,
           ),
@@ -894,15 +890,18 @@ class _BloodTypeCard extends StatelessWidget {
             width: 40,
             height: 40,
             decoration: BoxDecoration(
-              color:
-                  selected ? AppColors.errorLight : context.sac.surfaceVariant,
-              borderRadius: BorderRadius.circular(10),
+              color: selected
+                  ? context.sac.errorContainer
+                  : context.sac.surfaceVariant,
+              borderRadius: BorderRadius.circular(AppTheme.radiusXS),
             ),
             child: Center(
               child: HugeIcon(
                 icon: HugeIcons.strokeRoundedBlood,
                 size: 20,
-                color: selected ? AppColors.error : context.sac.textTertiary,
+                color: selected
+                    ? context.sac.onErrorContainer
+                    : context.sac.textTertiary,
               ),
             ),
           ),
@@ -913,7 +912,7 @@ class _BloodTypeCard extends StatelessWidget {
                   ? bloodType!.display
                   : tr('post_registration.personal_info.blood.empty'),
               style: TextStyle(
-                fontSize: 15,
+                fontSize: SacFontSize.titleMedium,
                 fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
                 color: selected ? context.sac.text : context.sac.textTertiary,
                 letterSpacing: selected ? 0.4 : 0,
@@ -937,13 +936,15 @@ class _ErrorCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.sac;
     return SacCard(
-      backgroundColor: AppColors.errorLight,
-      borderColor: AppColors.error.withValues(alpha: 0.3),
+      backgroundColor: c.errorContainer,
+      borderColor: c.onErrorContainer.withValues(alpha: 0.3),
       padding: const EdgeInsets.all(12),
       child: Text(
         message,
-        style: const TextStyle(color: AppColors.errorDark, fontSize: 13),
+        style: TextStyle(
+            color: c.onErrorContainer, fontSize: SacFontSize.bodyMedium),
       ),
     );
   }

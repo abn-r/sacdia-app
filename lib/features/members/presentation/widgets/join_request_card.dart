@@ -1,19 +1,30 @@
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:hugeicons/hugeicons.dart';
-import 'package:sacdia_app/core/theme/app_colors.dart';
+import 'package:sacdia_app/core/utils/icon_helper.dart';
 import 'package:sacdia_app/core/theme/sac_colors.dart';
 import 'package:sacdia_app/core/widgets/sac_badge.dart';
+import 'package:sacdia_app/core/widgets/sac_member_avatar.dart';
+import 'package:sacdia_app/core/widgets/sac_pressable.dart';
 
 import '../../domain/entities/join_request.dart';
+import '../utils/join_request_labels.dart';
+import 'package:sacdia_app/core/theme/app_theme.dart';
 
-/// Tarjeta de solicitud de ingreso al club
+/// Compact join-request row. Approve/reject sit as trailing icon hits, not a second button row.
 class JoinRequestCard extends StatelessWidget {
   final JoinRequest request;
   final VoidCallback? onTap;
   final VoidCallback? onApprove;
   final VoidCallback? onReject;
+
+  /// Abre la verificación de la ficha de un menor sin ofrecer aprobar ni
+  /// rechazar (revisor con solo `consent:verify`).
+  final VoidCallback? onVerify;
+
+  /// Línea extra bajo el nombre (p. ej. "club · tipo · distrito" en la cola del
+  /// coordinador, donde las fichas de varias secciones van mezcladas).
+  final String? caption;
 
   const JoinRequestCard({
     super.key,
@@ -21,151 +32,161 @@ class JoinRequestCard extends StatelessWidget {
     this.onTap,
     this.onApprove,
     this.onReject,
+    this.onVerify,
+    this.caption,
   });
 
   @override
   Widget build(BuildContext context) {
     final c = context.sac;
     final isPending = request.status == JoinRequestStatus.pending;
+    final consent = request.consent;
+    final needsVerification = request.consentPending;
+    // `onVerify` solo aplica a un menor con la ficha por verificar.
+    final primary = needsVerification ? (onVerify ?? onApprove) : onApprove;
+    final canAct = isPending && (primary != null || onReject != null);
+    final declaredAge = joinRequestDeclaredAgeLabel(request);
+    final dateLabel = request.requestedAt == null
+        ? null
+        : DateFormat('dd MMM yyyy').format(request.requestedAt!.toLocal());
 
-    return Material(
-      color: c.surface,
-      borderRadius: BorderRadius.circular(14),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(14),
-        child: Container(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: c.border),
-          ),
-          padding: const EdgeInsets.all(14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // ── Header row ────────────────────────────────────────
-              Row(
+    return SacPressable(
+      onTap: onTap,
+      enabled: onTap != null,
+      child: Container(
+        decoration: BoxDecoration(
+          color: c.surface,
+          borderRadius: BorderRadius.circular(AppTheme.radiusSM),
+          border: Border.all(color: c.border),
+        ),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        child: Row(
+          children: [
+            SacMemberAvatar(
+              imageUrl: request.avatar,
+              name: request.fullName,
+              size: 38,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  // Avatar
-                  _RequestAvatar(request: request),
-
-                  const SizedBox(width: 12),
-
-                  // Name + date
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          request.fullName,
-                          style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w600,
-                            color: c.text,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        if (request.requestedAt != null) ...[
-                          const SizedBox(height: 2),
-                          Row(
-                            children: [
-                              HugeIcon(
-                                icon: HugeIcons.strokeRoundedCalendar01,
-                                color: c.textTertiary,
-                                size: 12,
-                              ),
-                              const SizedBox(width: 4),
-                              Text(
-                                DateFormat('dd MMM yyyy')
-                                    .format(request.requestedAt!.toLocal()),
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: c.textSecondary,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ],
+                  Text(
+                    request.fullName,
+                    style: TextStyle(
+                      fontSize: SacFontSize.titleMedium,
+                      fontWeight: FontWeight.w600,
+                      color: c.text,
+                      height: 1.2,
                     ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
-
-                  // Status badge
-                  _StatusBadge(status: request.status),
+                  if (caption != null && caption!.isNotEmpty) ...[
+                    const SizedBox(height: 3),
+                    Text(
+                      caption!,
+                      style: TextStyle(
+                        fontSize: SacFontSize.bodySmall,
+                        height: 1.2,
+                        color: c.textSecondary,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                  if (dateLabel != null) ...[
+                    const SizedBox(height: 3),
+                    Text(
+                      dateLabel,
+                      style: TextStyle(
+                        fontSize: SacFontSize.bodySmall,
+                        height: 1.2,
+                        color: c.textSecondary,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                  if (declaredAge != null) ...[
+                    const SizedBox(height: 3),
+                    Text(
+                      declaredAge,
+                      style: TextStyle(
+                        fontSize: SacFontSize.bodySmall,
+                        height: 1.2,
+                        color: c.textSecondary,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                  if (consent != null) ...[
+                    const SizedBox(height: 6),
+                    _ConsentBadge(consent: consent),
+                  ],
                 ],
               ),
-
-              // ── Actions (only for pending) ────────────────────────
-              if (isPending && (onApprove != null || onReject != null)) ...[
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    if (onReject != null)
-                      Expanded(
-                        child: _ActionButton(
-                          label: 'members.join_request.reject'.tr(),
-                          icon: HugeIcons.strokeRoundedCancel01,
-                          color: AppColors.error,
-                          onTap: onReject!,
-                          outlined: true,
-                        ),
-                      ),
-                    if (onApprove != null && onReject != null)
-                      const SizedBox(width: 8),
-                    if (onApprove != null)
-                      Expanded(
-                        child: _ActionButton(
-                          label: 'members.join_request.approve'.tr(),
-                          icon: HugeIcons.strokeRoundedCheckmarkCircle01,
-                          color: AppColors.secondary,
-                          onTap: onApprove!,
-                          outlined: false,
-                        ),
-                      ),
-                  ],
+            ),
+            if (canAct) ...[
+              if (onReject != null) ...[
+                const SizedBox(width: 4),
+                _IconAction(
+                  semanticLabel: 'members.join_request.reject'.tr(),
+                  icon: HugeIcons.strokeRoundedCancel01,
+                  color: c.onErrorContainer,
+                  background: c.errorContainer,
+                  onTap: onReject!,
                 ),
               ],
+              if (primary != null) ...[
+                const SizedBox(width: 8),
+                _IconAction(
+                  // Un menor sin ficha verificada no se aprueba directo: el
+                  // mismo botón abre la verificación (FP-76).
+                  semanticLabel: needsVerification
+                      ? 'members.consent.verify_action'.tr()
+                      : 'members.join_request.approve'.tr(),
+                  icon: needsVerification
+                      ? HugeIcons.strokeRoundedFileVerified
+                      : HugeIcons.strokeRoundedCheckmarkCircle01,
+                  color: c.onSuccessContainer,
+                  background: c.successContainer,
+                  onTap: primary,
+                ),
+              ],
+            ] else ...[
+              const SizedBox(width: 8),
+              _StatusBadge(status: request.status),
             ],
-          ),
+          ],
         ),
       ),
     );
   }
 }
 
-class _RequestAvatar extends StatelessWidget {
-  final JoinRequest request;
+/// "Menor · consentimiento pendiente/verificado" (solo menores sin cuenta).
+class _ConsentBadge extends StatelessWidget {
+  final JoinRequestConsent consent;
 
-  const _RequestAvatar({required this.request});
+  const _ConsentBadge({required this.consent});
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        border: Border.all(
-          color: AppColors.accentLight,
-          width: 2,
-        ),
-      ),
-      child: CircleAvatar(
-        radius: 22,
-        backgroundColor: AppColors.accentLight,
-        backgroundImage: request.avatar != null
-            ? CachedNetworkImageProvider(request.avatar!)
-            : null,
-        child: request.avatar == null
-            ? Text(
-                request.initials,
-                style: const TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.accentDark,
-                ),
-              )
-            : null,
-      ),
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: consent.isVerified
+          ? SacBadge.success(
+              label: 'members.consent.badge_verified'.tr(),
+              icon: HugeIcons.strokeRoundedCheckmarkBadge01,
+            )
+          : SacBadge.warning(
+              label: 'members.consent.badge_pending'.tr(),
+              icon: HugeIcons.strokeRoundedClock01,
+            ),
     );
   }
 }
@@ -188,46 +209,46 @@ class _StatusBadge extends StatelessWidget {
   }
 }
 
-class _ActionButton extends StatelessWidget {
-  final String label;
-  final List<List<dynamic>> icon;
+class _IconAction extends StatelessWidget {
+  final String semanticLabel;
+  final HugeIconData icon;
   final Color color;
+  final Color background;
   final VoidCallback onTap;
-  final bool outlined;
 
-  const _ActionButton({
-    required this.label,
+  const _IconAction({
+    required this.semanticLabel,
     required this.icon,
     required this.color,
+    required this.background,
     required this.onTap,
-    required this.outlined,
   });
 
   @override
   Widget build(BuildContext context) {
-    if (outlined) {
-      return OutlinedButton.icon(
-        onPressed: onTap,
-        icon: HugeIcon(icon: icon, color: color, size: 16),
-        label: Text(label),
-        style: OutlinedButton.styleFrom(
-          foregroundColor: color,
-          side: BorderSide(color: color, width: 1.5),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+    return SacPressable(
+      onTap: onTap,
+      semanticLabel: semanticLabel,
+      child: SizedBox(
+        width: 48,
+        height: 48,
+        child: Center(
+          child: Container(
+            width: 28,
+            height: 28,
+            decoration: BoxDecoration(
+              color: background,
+              borderRadius: BorderRadius.circular(AppTheme.radiusXS),
+            ),
+            child: Center(
+              child: HugeIcon(
+                icon: icon,
+                color: color,
+                size: 16,
+              ),
+            ),
+          ),
         ),
-      );
-    }
-    return FilledButton.icon(
-      onPressed: onTap,
-      icon: HugeIcon(icon: icon, color: Colors.white, size: 16),
-      label: Text(label),
-      style: FilledButton.styleFrom(
-        backgroundColor: color,
-        foregroundColor: Colors.white,
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
       ),
     );
   }

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:sacdia_app/core/theme/app_colors.dart';
 import 'package:sacdia_app/core/theme/sac_colors.dart';
+import 'package:sacdia_app/core/theme/app_theme.dart';
 
 /// Horizontal category filter chip for the honors catalog.
 ///
@@ -12,6 +13,7 @@ class HonorCategoryChip extends StatelessWidget {
   final bool isSelected;
   final VoidCallback onTap;
   final Color? activeColor;
+  final Color? activeBorderColor;
 
   const HonorCategoryChip({
     super.key,
@@ -19,27 +21,39 @@ class HonorCategoryChip extends StatelessWidget {
     required this.isSelected,
     required this.onTap,
     this.activeColor,
+    this.activeBorderColor,
   });
 
   @override
   Widget build(BuildContext context) {
     final chipColor = activeColor ?? AppColors.info;
+    final activeColorIsLight =
+        ThemeData.estimateBrightnessForColor(chipColor) == Brightness.light;
+    final activeTextColor =
+        activeColorIsLight ? context.sac.text : Colors.white;
+    final borderColor = isSelected
+        ? activeBorderColor ??
+            (activeColorIsLight ? context.sac.border : Colors.transparent)
+        : Colors.transparent;
+
     return GestureDetector(
       onTap: onTap,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 200),
         curve: Curves.easeInOut,
+        constraints: const BoxConstraints(minHeight: 44),
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         decoration: BoxDecoration(
           color: isSelected ? chipColor : context.sac.surfaceVariant,
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(AppTheme.radiusXS),
+          border: Border.all(color: borderColor, width: isSelected ? 1.2 : 0),
         ),
         child: Text(
           label,
           style: TextStyle(
-            fontSize: 13,
+            fontSize: SacFontSize.bodyMedium,
             fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
-            color: isSelected ? Colors.white : context.sac.textSecondary,
+            color: isSelected ? activeTextColor : context.sac.textSecondary,
           ),
         ),
       ),

@@ -3,6 +3,8 @@ import 'package:dio/dio.dart';
 
 import '../../../../core/errors/exceptions.dart';
 import '../../../../core/errors/failures.dart';
+import '../../../../core/usecases/cancellation_token.dart';
+import '../../../../core/network/cancel_token_adapter.dart';
 import '../../domain/entities/club_info.dart';
 import '../../domain/repositories/club_repository.dart';
 import '../datasources/club_remote_data_source.dart';
@@ -19,10 +21,10 @@ class ClubRepositoryImpl implements ClubRepository {
 
   @override
   Future<Either<Failure, ClubInfo>> getClub(String clubId,
-      {CancelToken? cancelToken}) async {
+      {RequestCancelToken? cancelToken}) async {
     try {
-      final model =
-          await _remoteDataSource.getClub(clubId, cancelToken: cancelToken);
+      final model = await _remoteDataSource.getClub(clubId,
+          cancelToken: cancelToken.asDioCancelToken());
       return Right(model);
     } on DioException catch (e) {
       if (e.type == DioExceptionType.cancel) rethrow;
@@ -42,13 +44,13 @@ class ClubRepositoryImpl implements ClubRepository {
   Future<Either<Failure, ClubSection>> getClubSection({
     required String clubId,
     required int sectionId,
-    CancelToken? cancelToken,
+    RequestCancelToken? cancelToken,
   }) async {
     try {
       final model = await _remoteDataSource.getClubSection(
         clubId: clubId,
         sectionId: sectionId,
-        cancelToken: cancelToken,
+        cancelToken: cancelToken.asDioCancelToken(),
       );
       return Right(model);
     } on DioException catch (e) {
@@ -69,7 +71,6 @@ class ClubRepositoryImpl implements ClubRepository {
   Future<Either<Failure, ClubSection>> updateClubSection({
     required String clubId,
     required int sectionId,
-    String? name,
     String? phone,
     String? email,
     String? website,
@@ -80,7 +81,6 @@ class ClubRepositoryImpl implements ClubRepository {
   }) async {
     // Construir el payload solo con los campos que vienen no-null
     final data = <String, dynamic>{};
-    if (name != null) data['name'] = name;
     if (phone != null) data['phone'] = phone;
     if (email != null) data['email'] = email;
     if (website != null) data['website'] = website;

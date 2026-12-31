@@ -1,21 +1,28 @@
 import 'package:dio/dio.dart';
 import 'package:easy_localization/easy_localization.dart';
+import 'package:equatable/equatable.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../../auth/presentation/providers/auth_providers.dart';
 import '../../../../providers/dio_provider.dart';
+import '../../../../providers/json_file_cache_provider.dart';
+import '../../../../core/storage/cache_first.dart';
+import '../../../../core/storage/json_file_cache.dart';
+import '../../data/models/class_model.dart';
 import '../../data/datasources/classes_remote_data_source.dart';
 import '../../data/repositories/classes_repository_impl.dart';
 import '../../domain/entities/progressive_class.dart';
 import '../../domain/entities/class_module.dart';
-import '../../domain/entities/class_progress.dart';
 import '../../domain/entities/class_with_progress.dart';
+import '../../domain/entities/class_members_progress.dart';
+import '../../domain/entities/progress_scope.dart';
+import '../../domain/entities/class_counselor_assignment.dart';
+import '../../domain/entities/class_honor.dart';
 import '../../domain/repositories/classes_repository.dart';
 import '../../domain/usecases/get_user_classes.dart';
 import '../../domain/usecases/get_class_detail.dart';
 import '../../domain/usecases/get_class_modules.dart';
-import '../../domain/usecases/update_class_progress.dart';
 import '../../domain/usecases/get_class_with_progress.dart';
 import '../../domain/usecases/submit_requirement.dart';
 import '../../domain/usecases/upload_requirement_file.dart';
@@ -55,10 +62,6 @@ final getClassModulesProvider = Provider<GetClassModules>((ref) {
   return GetClassModules(ref.read(classesRepositoryProvider));
 });
 
-final updateClassProgressProvider = Provider<UpdateClassProgress>((ref) {
-  return UpdateClassProgress(ref.read(classesRepositoryProvider));
-});
-
 final getClassWithProgressUseCaseProvider =
     Provider<GetClassWithProgress>((ref) {
   return GetClassWithProgress(ref.read(classesRepositoryProvider));
@@ -84,7 +87,9 @@ final enrollPreviousClassUseCaseProvider = Provider<EnrollPreviousClass>((ref) {
 
 // ── Data providers ────────────────────────────────────────────────────────────
 
-/// Provider para las clases de un usuario.
+/// Clases del usuario. El archivo es por userId y se borra al cerrar sesión.
+/// El primer arranque lo pinta al instante y, si tiene más de 5 minutos, lo
+/// refresca detrás.
 final userClassesProvider =
     FutureProvider.autoDispose<List<ProgressiveClass>>((ref) async {
   ref.keepAlive();
@@ -99,13 +104,24 @@ final userClassesProvider =
     throw Exception(tr('errors.user_not_authenticated'));
   }
 
-  final getUserClasses = ref.read(getUserClassesProvider);
-  final result = await getUserClasses(GetUserClassesParams(userId: userId),
-      cancelToken: cancelToken);
-
-  return result.fold(
-    (failure) => throw Exception(failure.message),
-    (classes) => classes,
+  return cacheFirst<List<ProgressiveClass>>(
+    ref: ref,
+    cache: ref.read(jsonFileCacheProvider),
+    key: userClassesCacheKey(userId),
+    refreshAfter: const Duration(minutes: 5),
+    decode: decodeClassCache,
+    encode: encodeClassCache,
+    fetch: () async {
+      final getUserClasses = ref.read(getUserClassesProvider);
+      final result = await getUserClasses(
+        GetUserClassesParams(userId: userId),
+        cancelToken: cancelToken,
+      );
+      return result.fold(
+        (failure) => throw failure,
+        (classes) => classes,
+      );
+    },
   );
 });
 
@@ -114,12 +130,29 @@ final userClassesProvider =
 /// Usado cuando se necesita listar clases de un tipo específico.
 final classesByClubTypeProvider = FutureProvider.autoDispose
     .family<List<ProgressiveClass>, int>((ref, clubTypeId) async {
+  ref.keepAlive();
   final cancelToken = CancelToken();
   ref.onDispose(() => cancelToken.cancel());
-  final dataSource = ref.read(classesRemoteDataSourceProvider);
-  final models = await dataSource.getClasses(
-      clubTypeId: clubTypeId, cancelToken: cancelToken);
-  return models.map((m) => m.toEntity()).toList();
+
+  return cacheFirst<List<ProgressiveClass>>(
+    ref: ref,
+    cache: ref.read(jsonFileCacheProvider),
+    key: classesByClubTypeCacheKey(clubTypeId),
+    refreshAfter: const Duration(hours: 24),
+    decode: decodeClassCache,
+    encode: encodeClassCache,
+    fetch: () async {
+      final repository = ref.read(classesRepositoryProvider);
+      final result = await repository.getClasses(
+        clubTypeId: clubTypeId,
+        cancelToken: cancelToken,
+      );
+      return result.fold(
+        (failure) => throw failure,
+        (classes) => classes,
+      );
+    },
+  );
 });
 
 /// Provider para listar TODAS las clases del catálogo sin filtro por tipo de club.
@@ -127,13 +160,31 @@ final classesByClubTypeProvider = FutureProvider.autoDispose
 /// Usado en [EnrollPreviousClassSheet] para mostrar todas las clases disponibles
 /// del sistema (Aventureros, Conquistadores, Guías Mayores) ya que el usuario
 /// puede haber completado clases de cualquier categoría en el pasado.
+///
+/// El archivo pinta al instante y la primera lectura del proceso siempre
+/// revalida detrás: un catálogo viejo no puede quedarse en Clases por club.
 final allClassesProvider =
     FutureProvider.autoDispose<List<ProgressiveClass>>((ref) async {
+  ref.keepAlive();
   final cancelToken = CancelToken();
   ref.onDispose(() => cancelToken.cancel());
-  final dataSource = ref.read(classesRemoteDataSourceProvider);
-  final models = await dataSource.getClasses(cancelToken: cancelToken);
-  return models.map((m) => m.toEntity()).toList();
+
+  return cacheFirst<List<ProgressiveClass>>(
+    ref: ref,
+    cache: ref.read(jsonFileCacheProvider),
+    key: kAllClassesCacheKey,
+    refreshAfter: Duration.zero,
+    decode: decodeClassCache,
+    encode: encodeClassCache,
+    fetch: () async {
+      final repository = ref.read(classesRepositoryProvider);
+      final result = await repository.getClasses(cancelToken: cancelToken);
+      return result.fold(
+        (failure) => throw failure,
+        (classes) => classes,
+      );
+    },
+  );
 });
 
 /// Provider para el detalle de una clase especifica.
@@ -146,7 +197,7 @@ final classDetailProvider = FutureProvider.autoDispose
       cancelToken: cancelToken);
 
   return result.fold(
-    (failure) => throw Exception(failure.message),
+    (failure) => throw failure,
     (progressiveClass) => progressiveClass,
   );
 });
@@ -161,16 +212,60 @@ final classModulesProvider = FutureProvider.autoDispose
       cancelToken: cancelToken);
 
   return result.fold(
-    (failure) => throw Exception(failure.message),
+    (failure) => throw failure,
     (modules) => modules,
+  );
+});
+
+/// Provider para las especialidades recomendadas/relacionadas de una clase.
+///
+/// autoDispose: la lista solo se necesita mientras la vista de detalle de
+/// clase está montada. El estado del usuario (`user_status`) llega resuelto
+/// por el backend a partir del token de auth adjuntado por el interceptor.
+final classHonorsProvider = FutureProvider.autoDispose
+    .family<List<ClassHonor>, int>((ref, classId) async {
+  final cancelToken = CancelToken();
+  ref.onDispose(() => cancelToken.cancel());
+
+  final repository = ref.read(classesRepositoryProvider);
+  final result = await repository.getClassHonors(
+    classId,
+    cancelToken: cancelToken,
+  );
+
+  return result.fold(
+    (failure) => throw failure,
+    (honors) => honors,
   );
 });
 
 /// Provider para la clase con progreso detallado.
 ///
 /// autoDispose para liberar memoria al salir de la pantalla.
+class ClassProgressQuery extends Equatable {
+  final int classId;
+  final int? enrollmentId;
+  final String? targetUserId;
+
+  const ClassProgressQuery({
+    required this.classId,
+    this.enrollmentId,
+    this.targetUserId,
+  });
+
+  factory ClassProgressQuery.fromClass(ProgressiveClass progressiveClass) {
+    return ClassProgressQuery(
+      classId: progressiveClass.id,
+      enrollmentId: progressiveClass.enrollmentId,
+    );
+  }
+
+  @override
+  List<Object?> get props => [classId, enrollmentId, targetUserId];
+}
+
 final classWithProgressProvider = FutureProvider.autoDispose
-    .family<ClassWithProgress, int>((ref, classId) async {
+    .family<ClassWithProgress, ClassProgressQuery>((ref, query) async {
   final cancelToken = CancelToken();
   ref.onDispose(() => cancelToken.cancel());
 
@@ -182,15 +277,92 @@ final classWithProgressProvider = FutureProvider.autoDispose
     throw Exception(tr('errors.user_not_authenticated'));
   }
 
+  final targetUserId = query.targetUserId ?? userId;
   final useCase = ref.read(getClassWithProgressUseCaseProvider);
   final result = await useCase(
-    GetClassWithProgressParams(userId: userId, classId: classId),
+    GetClassWithProgressParams(
+      userId: targetUserId,
+      classId: query.classId,
+      enrollmentId: query.enrollmentId,
+    ),
     cancelToken: cancelToken,
   );
 
   return result.fold(
-    (failure) => throw Exception(failure.message),
+    (failure) => throw failure,
     (classWithProgress) => classWithProgress,
+  );
+});
+
+class TeachingScopeQuery extends Equatable {
+  final int clubId;
+  final int sectionId;
+  final int? yearId;
+
+  const TeachingScopeQuery({
+    required this.clubId,
+    required this.sectionId,
+    this.yearId,
+  });
+
+  @override
+  List<Object?> get props => [clubId, sectionId, yearId];
+}
+
+final classProgressScopeProvider = FutureProvider.autoDispose
+    .family<ProgressScopeResult, TeachingScopeQuery>((ref, query) async {
+  final cancelToken = CancelToken();
+  ref.onDispose(() => cancelToken.cancel());
+
+  final repository = ref.read(classesRepositoryProvider);
+  final result = await repository.getProgressScope(
+    query.clubId,
+    query.sectionId,
+    yearId: query.yearId,
+    cancelToken: cancelToken,
+  );
+
+  return result.fold(
+    (failure) => throw failure,
+    (scope) => scope,
+  );
+});
+
+class ClassMembersProgressQuery extends Equatable {
+  final int clubId;
+  final int sectionId;
+  final int classId;
+  final int? yearId;
+
+  const ClassMembersProgressQuery({
+    required this.clubId,
+    required this.sectionId,
+    required this.classId,
+    this.yearId,
+  });
+
+  @override
+  List<Object?> get props => [clubId, sectionId, classId, yearId];
+}
+
+final classMembersProgressProvider = FutureProvider.autoDispose
+    .family<ClassMembersProgressResult, ClassMembersProgressQuery>(
+        (ref, query) async {
+  final cancelToken = CancelToken();
+  ref.onDispose(() => cancelToken.cancel());
+
+  final repository = ref.read(classesRepositoryProvider);
+  final result = await repository.getClassMembersProgress(
+    query.clubId,
+    query.sectionId,
+    query.classId,
+    yearId: query.yearId,
+    cancelToken: cancelToken,
+  );
+
+  return result.fold(
+    (failure) => throw failure,
+    (membersProgress) => membersProgress,
   );
 });
 
@@ -200,44 +372,292 @@ final classWithProgressProvider = FutureProvider.autoDispose
 class RequirementOperationState {
   final bool isLoading;
   final String? errorMessage;
+
+  /// Código de negocio del backend que causó [errorMessage], si lo hubo. Las
+  /// pantallas que no pueden mostrar el texto crudo del servidor (teléfono
+  /// vinculado) traducen por este código.
+  final String? errorCode;
   final bool success;
 
   const RequirementOperationState({
     this.isLoading = false,
     this.errorMessage,
+    this.errorCode,
     this.success = false,
   });
 
   RequirementOperationState copyWith({
     bool? isLoading,
     String? errorMessage,
+    String? errorCode,
     bool? success,
   }) {
     return RequirementOperationState(
       isLoading: isLoading ?? this.isLoading,
       errorMessage: errorMessage,
+      errorCode: errorCode,
       success: success ?? this.success,
     );
   }
 }
+
+class ClassCounselorAssignmentsQuery extends Equatable {
+  final int clubId;
+  final int sectionId;
+  final int? yearId;
+  final int? classId;
+  final bool? active;
+
+  const ClassCounselorAssignmentsQuery({
+    required this.clubId,
+    required this.sectionId,
+    this.yearId,
+    this.classId,
+    this.active,
+  });
+
+  @override
+  List<Object?> get props => [clubId, sectionId, yearId, classId, active];
+}
+
+final classCounselorAssignmentsProvider = FutureProvider.autoDispose
+    .family<List<ClassCounselorAssignment>, ClassCounselorAssignmentsQuery>(
+        (ref, query) async {
+  final cancelToken = CancelToken();
+  ref.onDispose(() => cancelToken.cancel());
+
+  final repository = ref.read(classesRepositoryProvider);
+  final result = await repository.getClassCounselorAssignments(
+    query.clubId,
+    query.sectionId,
+    yearId: query.yearId,
+    classId: query.classId,
+    active: query.active,
+    cancelToken: cancelToken,
+  );
+
+  return result.fold(
+    (failure) => throw failure,
+    (assignments) => assignments,
+  );
+});
+
+class ClassCounselorAssignmentActionState {
+  final bool isLoading;
+  final String? errorMessage;
+
+  /// Código de negocio del backend (`CLASS_COUNSELOR_PRIMARY_EXISTS`, ...).
+  /// La pantalla traduce por este código en vez de mostrar el texto crudo.
+  final String? errorCode;
+  final bool success;
+
+  const ClassCounselorAssignmentActionState({
+    this.isLoading = false,
+    this.errorMessage,
+    this.errorCode,
+    this.success = false,
+  });
+
+  ClassCounselorAssignmentActionState copyWith({
+    bool? isLoading,
+    String? errorMessage,
+    String? errorCode,
+    bool? success,
+  }) {
+    return ClassCounselorAssignmentActionState(
+      isLoading: isLoading ?? this.isLoading,
+      errorMessage: errorMessage,
+      errorCode: errorCode,
+      success: success ?? this.success,
+    );
+  }
+}
+
+class ClassCounselorAssignmentsNotifier
+    extends Notifier<ClassCounselorAssignmentActionState> {
+  ClassCounselorAssignmentsNotifier(this.arg);
+
+  final ClassCounselorAssignmentsQuery arg;
+
+  @override
+  ClassCounselorAssignmentActionState build() =>
+      const ClassCounselorAssignmentActionState();
+
+  ClassCounselorAssignmentsQuery get _query => arg;
+
+  Future<bool> create({
+    required String userId,
+    required int classId,
+    int? ecclesiasticalYearId,
+    String? responsibilityType,
+    bool? exceptional,
+    String? exceptionReason,
+    DateTime? startDate,
+    DateTime? endDate,
+  }) async {
+    state = state.copyWith(isLoading: true, errorMessage: null, success: false);
+
+    final repository = ref.read(classesRepositoryProvider);
+    final result = await repository.createClassCounselorAssignment(
+      _query.clubId,
+      _query.sectionId,
+      userId: userId,
+      classId: classId,
+      ecclesiasticalYearId: ecclesiasticalYearId,
+      responsibilityType: responsibilityType,
+      exceptional: exceptional,
+      exceptionReason: exceptionReason,
+      startDate: startDate,
+      endDate: endDate,
+    );
+
+    return result.fold(
+      (failure) {
+        state = state.copyWith(
+          isLoading: false,
+          errorMessage: failure.message,
+          errorCode: failure.errorCode,
+          success: false,
+        );
+        return false;
+      },
+      (_) {
+        state = state.copyWith(isLoading: false, success: true);
+        ref.invalidate(classCounselorAssignmentsProvider(_query));
+        ref.invalidate(
+          classProgressScopeProvider(
+            TeachingScopeQuery(
+              clubId: _query.clubId,
+              sectionId: _query.sectionId,
+              yearId: _query.yearId,
+            ),
+          ),
+        );
+        return true;
+      },
+    );
+  }
+
+  Future<bool> update({
+    required String assignmentId,
+    String? responsibilityType,
+    bool? exceptional,
+    String? exceptionReason,
+    DateTime? startDate,
+    DateTime? endDate,
+  }) async {
+    state = state.copyWith(isLoading: true, errorMessage: null, success: false);
+
+    final repository = ref.read(classesRepositoryProvider);
+    final result = await repository.updateClassCounselorAssignment(
+      assignmentId,
+      responsibilityType: responsibilityType,
+      exceptional: exceptional,
+      exceptionReason: exceptionReason,
+      startDate: startDate,
+      endDate: endDate,
+    );
+
+    return result.fold(
+      (failure) {
+        state = state.copyWith(
+          isLoading: false,
+          errorMessage: failure.message,
+          errorCode: failure.errorCode,
+          success: false,
+        );
+        return false;
+      },
+      (_) {
+        state = state.copyWith(isLoading: false, success: true);
+        ref.invalidate(classCounselorAssignmentsProvider(_query));
+        ref.invalidate(
+          classProgressScopeProvider(
+            TeachingScopeQuery(
+              clubId: _query.clubId,
+              sectionId: _query.sectionId,
+              yearId: _query.yearId,
+            ),
+          ),
+        );
+        return true;
+      },
+    );
+  }
+
+  Future<bool> revoke({
+    required String assignmentId,
+  }) async {
+    state = state.copyWith(isLoading: true, errorMessage: null, success: false);
+
+    final repository = ref.read(classesRepositoryProvider);
+    final result =
+        await repository.revokeClassCounselorAssignment(assignmentId);
+
+    return result.fold(
+      (failure) {
+        state = state.copyWith(
+          isLoading: false,
+          errorMessage: failure.message,
+          errorCode: failure.errorCode,
+          success: false,
+        );
+        return false;
+      },
+      (_) {
+        state = state.copyWith(isLoading: false, success: true);
+        ref.invalidate(classCounselorAssignmentsProvider(_query));
+        ref.invalidate(
+          classProgressScopeProvider(
+            TeachingScopeQuery(
+              clubId: _query.clubId,
+              sectionId: _query.sectionId,
+              yearId: _query.yearId,
+            ),
+          ),
+        );
+        return true;
+      },
+    );
+  }
+
+  void reset() {
+    state = const ClassCounselorAssignmentActionState();
+  }
+}
+
+final classCounselorAssignmentsNotifierProvider = NotifierProvider.autoDispose
+    .family<ClassCounselorAssignmentsNotifier,
+        ClassCounselorAssignmentActionState, ClassCounselorAssignmentsQuery>(
+  ClassCounselorAssignmentsNotifier.new,
+);
 
 /// Notifier para gestionar el estado de un requerimiento activo.
 ///
 /// Maneja operaciones de subida de archivos, eliminacion y envio a validacion.
 /// Al completar con exito cualquier mutacion, invalida [classWithProgressProvider]
 /// para refrescar datos frescos del backend.
-class RequirementNotifier
-    extends AutoDisposeFamilyNotifier<RequirementOperationState, int> {
+class RequirementNotifier extends Notifier<RequirementOperationState> {
+  RequirementNotifier(this.arg);
+
+  final ClassProgressQuery arg;
+
   @override
-  RequirementOperationState build(int classId) =>
-      const RequirementOperationState();
+  RequirementOperationState build() => const RequirementOperationState();
 
   String get _userId {
+    final targetUserId = _query.targetUserId;
+    if (targetUserId != null && targetUserId.isNotEmpty) {
+      return targetUserId;
+    }
+
     final authState = ref.read(authNotifierProvider);
     return authState.value?.id ?? '';
   }
 
-  int get _classId => arg;
+  ClassProgressQuery get _query => arg;
+  int get _classId => arg.classId;
+  int? get _enrollmentId => arg.enrollmentId;
 
   /// Envia un requerimiento a validacion (pendiente -> enviado).
   Future<bool> submit(int requirementId) async {
@@ -248,6 +668,7 @@ class RequirementNotifier
         userId: _userId,
         classId: _classId,
         requirementId: requirementId,
+        enrollmentId: _enrollmentId,
       ),
     );
 
@@ -258,18 +679,19 @@ class RequirementNotifier
         // end-state was already reached.
         if (failure.message.contains("already in status 'VALIDATED'")) {
           state = state.copyWith(isLoading: false, success: true);
-          ref.invalidate(classWithProgressProvider(_classId));
+          ref.invalidate(classWithProgressProvider(_query));
           return true;
         }
         state = state.copyWith(
           isLoading: false,
           errorMessage: failure.message,
+          errorCode: failure.errorCode,
         );
         return false;
       },
       (_) {
         state = state.copyWith(isLoading: false, success: true);
-        ref.invalidate(classWithProgressProvider(_classId));
+        ref.invalidate(classWithProgressProvider(_query));
         return true;
       },
     );
@@ -298,6 +720,7 @@ class RequirementNotifier
         filePath: pickedFile.path,
         fileName: pickedFile.name,
         mimeType: mimeType,
+        enrollmentId: _enrollmentId,
         onProgress: onProgress,
       ),
     );
@@ -307,13 +730,14 @@ class RequirementNotifier
         state = state.copyWith(
           isLoading: false,
           errorMessage: failure.message,
+          errorCode: failure.errorCode,
         );
         return false;
       },
       (_) {
         state = state.copyWith(isLoading: false, success: true);
         if (!skipInvalidation) {
-          ref.invalidate(classWithProgressProvider(_classId));
+          ref.invalidate(classWithProgressProvider(_query));
         }
         return true;
       },
@@ -333,6 +757,7 @@ class RequirementNotifier
         classId: _classId,
         requirementId: requirementId,
         fileId: fileId,
+        enrollmentId: _enrollmentId,
       ),
     );
 
@@ -341,12 +766,13 @@ class RequirementNotifier
         state = state.copyWith(
           isLoading: false,
           errorMessage: failure.message,
+          errorCode: failure.errorCode,
         );
         return false;
       },
       (_) {
         state = state.copyWith(isLoading: false, success: true);
-        ref.invalidate(classWithProgressProvider(_classId));
+        ref.invalidate(classWithProgressProvider(_query));
         return true;
       },
     );
@@ -361,45 +787,6 @@ class RequirementNotifier
 /// Es un family por [classId] para que cada clase tenga su propio estado.
 /// Resuelve el userId internamente desde el authNotifier.
 final requirementNotifierProvider = NotifierProvider.autoDispose
-    .family<RequirementNotifier, RequirementOperationState, int>(
+    .family<RequirementNotifier, RequirementOperationState, ClassProgressQuery>(
   RequirementNotifier.new,
 );
-
-// ── Class progress notifier (legacy) ──────────────────────────────────────────
-
-/// Notifier para manejar actualizaciones de progreso
-// Legacy: superseded by RequirementNotifier for new flows. Kept for
-// section_detail_view and class_modules_view which still use this directly.
-class ClassProgressNotifier extends AutoDisposeAsyncNotifier<ClassProgress?> {
-  @override
-  Future<ClassProgress?> build() async => null;
-
-  /// Actualizar progreso de una seccion
-  Future<void> updateProgress(
-    String userId,
-    int classId,
-    Map<String, dynamic> progressData,
-  ) async {
-    state = const AsyncValue.loading();
-
-    final result = await ref.read(updateClassProgressProvider)(
-      UpdateClassProgressParams(
-        userId: userId,
-        classId: classId,
-        progressData: progressData,
-      ),
-    );
-
-    state = result.fold(
-      (failure) => AsyncValue.error(failure.message, StackTrace.current),
-      (progress) => AsyncValue.data(progress),
-    );
-  }
-}
-
-/// Provider para el notifier de progreso de clase
-final classProgressNotifierProvider =
-    AsyncNotifierProvider.autoDispose<ClassProgressNotifier, ClassProgress?>(
-        () {
-  return ClassProgressNotifier();
-});

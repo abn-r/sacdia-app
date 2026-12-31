@@ -1,22 +1,34 @@
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:sacdia_app/core/widgets/sac_pressable.dart';
+import 'package:sacdia_app/core/widgets/sac_member_avatar.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:easy_localization/easy_localization.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:sacdia_app/core/theme/app_colors.dart';
+import 'package:sacdia_app/core/theme/sac_accent.dart';
 import 'package:sacdia_app/core/theme/sac_colors.dart';
 import 'package:sacdia_app/core/utils/responsive.dart';
 import 'package:sacdia_app/core/utils/role_utils.dart';
 import 'package:sacdia_app/core/widgets/sac_badge.dart';
+import 'package:sacdia_app/core/errors/forbidden.dart';
+import 'package:sacdia_app/core/errors/user_error_message.dart';
+import 'package:sacdia_app/core/widgets/sac_error_state.dart';
 import 'package:sacdia_app/core/widgets/sac_loading.dart';
+import 'package:sacdia_app/core/widgets/sac_top_bar.dart';
+import 'package:sacdia_app/core/widgets/sac_snack_bar.dart';
 import 'package:sacdia_app/features/auth/domain/utils/authorization_utils.dart';
 import 'package:sacdia_app/features/auth/presentation/providers/auth_providers.dart';
+import 'package:sacdia_app/features/investiture/domain/entities/investiture_status.dart';
 import 'package:sacdia_app/features/profile/presentation/widgets/info_section.dart';
 
+import '../../../majority_release/presentation/widgets/director_adult_claim_row.dart';
 import '../../domain/entities/club_member.dart';
 import '../providers/members_providers.dart';
+import '../utils/member_profile_display.dart';
 
 import '../../../classes/domain/entities/progressive_class.dart';
+import 'package:sacdia_app/core/theme/app_theme.dart';
 
 /// Vista de perfil de miembro (solo lectura).
 ///
@@ -40,69 +52,81 @@ class MemberProfileView extends ConsumerWidget {
 
     final detailAsync = ref.watch(memberDetailProvider(member.userId));
     final authUser = ref.watch(
-      authNotifierProvider.select((v) => v.valueOrNull),
+      authNotifierProvider.select((v) => v.value),
     );
 
-    final canViewMedical = hasAnyPermission(
-      authUser,
-      const {'health:read', 'users:read_detail'},
-    );
+    // `health:read` lo tiene cualquier cargo para su PROPIA salud: la de otra
+    // persona pide `users:read_detail`, igual que en el servidor.
+    final canViewMedical =
+        hasAnyPermission(authUser, const {'users:read_detail'});
+
+    // Fase 4: solo con la liberación activa y con `club_members:approve` (el
+    // servidor lo vuelve a exigir).
+    final canIssueAdultClaim = (authUser?.majorityReleaseEnabled ?? false) &&
+        hasAnyPermission(authUser, const {'club_members:approve'});
 
     return Scaffold(
+      extendBodyBehindAppBar: true,
       backgroundColor: c.background,
-      appBar: AppBar(
-        backgroundColor: c.background,
-        elevation: 0,
-        leading: IconButton(
-          icon: HugeIcon(
-            icon: HugeIcons.strokeRoundedArrowLeft01,
-            color: c.text,
-            size: 24,
-          ),
-          onPressed: () => Navigator.pop(context),
-        ),
-        title: Text(
-          title ?? 'members.profile_view.title'.tr(),
-          style: TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.w700,
-            color: c.text,
-          ),
-        ),
-        centerTitle: true,
-        actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: 16),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                HugeIcon(
-                  icon: HugeIcons.strokeRoundedLockKey,
-                  color: c.textTertiary,
-                  size: 14,
-                ),
-                const SizedBox(width: 4),
-                Text(
-                  'members.profile_view.read_only'.tr(),
-                  style: TextStyle(
-                    fontSize: 12,
+      appBar: SacTopBar(
+          title: title ?? 'members.profile_view.title'.tr(),
+          actions: [
+            Padding(
+              padding: const EdgeInsets.only(right: 16),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  HugeIcon(
+                    icon: HugeIcons.strokeRoundedLockKey,
                     color: c.textTertiary,
+                    size: 14,
                   ),
-                ),
-              ],
+                  const SizedBox(width: 4),
+                  Text(
+                    'members.profile_view.read_only'.tr(),
+                    style: TextStyle(
+                      fontSize: SacFontSize.bodySmall,
+                      color: c.textTertiary,
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
-        ],
-      ),
-      body: SafeArea(
-        child: detailAsync.when(
-          skipLoadingOnReload: true,
-          loading: () => const Center(child: SacLoading()),
-          error: (error, _) => _ErrorState(message: error.toString()),
-          data: (fullDetail) => _ProfileScrollBody(
-            detail: fullDetail,
-            hPad: hPad,
-            canViewMedical: canViewMedical,
+          ],
+          frosted: true),
+      body: SacFrostedVeil(
+        child: Builder(
+          builder: (context) => SafeArea(
+            top: false,
+            child: detailAsync.when(
+              skipLoadingOnReload: true,
+              loading: () => const Center(child: SacLoading()),
+              error: (error, _) => SacErrorState(
+                title: 'members.profile_view.profile_load_error'.tr(),
+                message: userErrorMessage(error),
+                onRetry: () =>
+                    ref.invalidate(memberDetailProvider(member.userId)),
+              ),
+              data: (fullDetail) => _ProfileScrollBody(
+                detail: fullDetail,
+                // `GET /users/:id` no dice si está inscrito: lo sabe la fila que
+                // se abrió (lista del club = real; solicitud = no inscrito).
+                isEnrolled: member.isEnrolled,
+                // Tampoco trae los cargos de la sección: los sabe la misma fila.
+                roleNames: member.roleNames.isNotEmpty
+                    ? member.roleNames
+                    : fullDetail.roleNames,
+                hPad: hPad,
+                canViewMedical: canViewMedical,
+                // Fase 4: el director puede generar un código de acceso para una
+                // persona liberada pendiente. La lista del club trae
+                // `release_status`; el detalle puede no traerlo.
+                showAdultClaim: canIssueAdultClaim &&
+                    (fullDetail.isReleasePending || member.isReleasePending),
+                claimSectionId:
+                    fullDetail.clubSectionId ?? member.clubSectionId,
+              ),
+            ),
           ),
         ),
       ),
@@ -114,28 +138,54 @@ class MemberProfileView extends ConsumerWidget {
 
 class _ProfileScrollBody extends StatelessWidget {
   final ClubMember detail;
+  final bool isEnrolled;
+  final List<String> roleNames;
   final double hPad;
   final bool canViewMedical;
+  final bool showAdultClaim;
+  final int? claimSectionId;
 
   const _ProfileScrollBody({
     required this.detail,
+    required this.isEnrolled,
+    required this.roleNames,
     required this.hPad,
     required this.canViewMedical,
+    this.showAdultClaim = false,
+    this.claimSectionId,
   });
 
   @override
   Widget build(BuildContext context) {
     return SingleChildScrollView(
-      padding: EdgeInsets.symmetric(horizontal: hPad),
+      padding: SacTopBar.paddingBelowBar(
+          context, EdgeInsets.symmetric(horizontal: hPad)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const SizedBox(height: 16),
-          _MemberProfileHeader(member: detail),
+          _MemberProfileHeader(
+            member: detail,
+            isEnrolled: isEnrolled,
+            roleNames: roleNames,
+          ),
+          if (showAdultClaim && claimSectionId != null) ...[
+            const SizedBox(height: 16),
+            DirectorAdultClaimRow(
+              clubSectionId: claimSectionId!,
+              dependentUserId: detail.userId,
+              dependentName:
+                  detail.name.isNotEmpty ? detail.name : detail.fullName,
+            ),
+          ],
           const SizedBox(height: 24),
           _PersonalInfoSection(detail: detail),
           const SizedBox(height: 20),
-          _ClubInfoSection(detail: detail),
+          _ClubInfoSection(
+            detail: detail,
+            isEnrolled: isEnrolled,
+            roleNames: roleNames,
+          ),
           const SizedBox(height: 20),
           _ClassesSection(userId: detail.userId),
           const SizedBox(height: 20),
@@ -190,7 +240,7 @@ class _PersonalInfoSection extends StatelessWidget {
           InfoItem(
             icon: HugeIcons.strokeRoundedUser,
             label: 'members.profile_view.gender_label'.tr(),
-            value: detail.gender,
+            value: formatMemberGenderDisplay(detail.gender!),
           ),
         if (detail.address != null && detail.address!.isNotEmpty)
           InfoItem(
@@ -202,7 +252,7 @@ class _PersonalInfoSection extends StatelessWidget {
           InfoItem(
             icon: HugeIcons.strokeRoundedBlood,
             label: 'members.profile_view.blood_type_label'.tr(),
-            value: detail.blood,
+            value: formatMemberBloodTypeDisplay(detail.blood) ?? detail.blood,
           ),
       ],
     );
@@ -213,31 +263,30 @@ class _PersonalInfoSection extends StatelessWidget {
 
 class _ClubInfoSection extends StatelessWidget {
   final ClubMember detail;
+  final bool isEnrolled;
+  final List<String> roleNames;
 
-  const _ClubInfoSection({required this.detail});
+  const _ClubInfoSection({
+    required this.detail,
+    required this.isEnrolled,
+    required this.roleNames,
+  });
 
   @override
   Widget build(BuildContext context) {
-    String? baptismValue;
-    if (detail.baptism == true) {
-      if (detail.baptismDate != null) {
-        baptismValue =
-            "\${'common.yes'.tr()} · \${DateFormat('dd/MM/yyyy').format(detail.baptismDate!)}";
-      } else {
-        baptismValue = 'common.yes'.tr();
-      }
-    } else if (detail.baptism == false) {
-      baptismValue = 'common.no'.tr();
-    }
+    final baptismValue = formatMemberBaptismDisplay(
+      baptized: detail.baptism,
+      baptismDate: detail.baptismDate,
+    );
 
     return InfoSection(
       title: 'members.profile_view.club_info_title'.tr(),
       items: [
-        if (detail.clubRole != null)
+        if (roleNames.isNotEmpty)
           InfoItem(
             icon: HugeIcons.strokeRoundedLabel,
             label: 'members.profile_view.club_role_label'.tr(),
-            value: RoleUtils.translate(detail.clubRole, gender: detail.gender),
+            value: RoleUtils.translateList(roleNames, gender: detail.gender),
           ),
         if (detail.currentClass != null)
           InfoItem(
@@ -248,7 +297,7 @@ class _ClubInfoSection extends StatelessWidget {
         InfoItem(
           icon: HugeIcons.strokeRoundedTicketStar,
           label: 'members.profile_view.enrollment_status_label'.tr(),
-          value: detail.isEnrolled
+          value: isEnrolled
               ? 'members.common.enrolled'.tr()
               : 'members.common.not_enrolled'.tr(),
         ),
@@ -295,7 +344,8 @@ class _ClassesSectionBody extends ConsumerWidget {
         padding: EdgeInsets.symmetric(vertical: 4),
         child: SacLoadingSmall(),
       ),
-      error: (e, _) => _MedicalError(
+      error: (e, _) => SacErrorState.inline(
+        message: 'members.profile_view.load_error'.tr(),
         onRetry: () => ref.invalidate(memberClassesProvider(userId)),
       ),
       data: (classes) {
@@ -323,6 +373,8 @@ class _ClassItem extends StatelessWidget {
     final classColor = AppColors.classColor(progressiveClass.name);
     final logoAsset = AppColors.classLogoAsset(progressiveClass.name);
     final progress = progressiveClass.overallProgress;
+    final investitureStatus =
+        memberProfileInvestitureStatus(progressiveClass.investitureStatus);
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
@@ -338,7 +390,12 @@ class _ClassItem extends StatelessWidget {
             child: logoAsset != null
                 ? Padding(
                     padding: const EdgeInsets.all(6),
-                    child: Image.asset(logoAsset, fit: BoxFit.contain),
+                    child: Image.asset(
+                      logoAsset,
+                      fit: BoxFit.contain,
+                      cacheWidth: 108,
+                      cacheHeight: 108,
+                    ),
                   )
                 : Center(
                     child: HugeIcon(
@@ -356,7 +413,7 @@ class _ClassItem extends StatelessWidget {
                 Text(
                   progressiveClass.name,
                   style: TextStyle(
-                    fontSize: 14,
+                    fontSize: SacFontSize.titleSmall,
                     fontWeight: FontWeight.w600,
                     color: c.text,
                   ),
@@ -366,54 +423,42 @@ class _ClassItem extends StatelessWidget {
                     tr('members.profile_view.progress',
                         namedArgs: {'progress': '$progress'}),
                     style: TextStyle(
-                      fontSize: 12,
+                      fontSize: SacFontSize.bodySmall,
                       color: c.textSecondary,
                     ),
                   ),
               ],
             ),
           ),
-          if (progressiveClass.investitureStatus != null)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-              decoration: BoxDecoration(
-                color: _investitureColor(progressiveClass.investitureStatus!)
-                    .withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(6),
-              ),
-              child: Text(
-                _investitureLabel(progressiveClass.investitureStatus!),
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                  color: _investitureColor(progressiveClass.investitureStatus!),
-                ),
-              ),
-            ),
+          if (investitureStatus != null)
+            _InvestitureBadge(status: investitureStatus),
         ],
       ),
     );
   }
+}
 
-  Color _investitureColor(String status) {
-    switch (status.toUpperCase()) {
-      case 'INVESTIDO':
-        return AppColors.secondary;
-      case 'PENDIENTE':
-        return AppColors.accent;
-      default:
-        return AppColors.info;
-    }
-  }
+class _InvestitureBadge extends StatelessWidget {
+  final InvestitureStatus status;
 
-  String _investitureLabel(String status) {
-    switch (status.toUpperCase()) {
-      case 'INVESTIDO':
-        return 'members.common.invested'.tr();
-      case 'PENDIENTE':
-        return 'members.common.pending'.tr();
-      default:
-        return status;
+  const _InvestitureBadge({required this.status});
+
+  @override
+  Widget build(BuildContext context) {
+    switch (status) {
+      case InvestitureStatus.investido:
+        return SacBadge.success(label: status.label);
+      case InvestitureStatus.submittedForValidation:
+        return SacBadge.warning(label: status.label);
+      case InvestitureStatus.rejected:
+      case InvestitureStatus.expired:
+        return SacBadge.error(label: status.label);
+      case InvestitureStatus.inProgress:
+      case InvestitureStatus.clubApproved:
+      case InvestitureStatus.coordinatorApproved:
+      case InvestitureStatus.fieldApproved:
+      case InvestitureStatus.approved:
+        return SacBadge.info(label: status.label);
     }
   }
 }
@@ -450,7 +495,8 @@ class _SpecialtiesSectionBody extends ConsumerWidget {
         padding: EdgeInsets.symmetric(vertical: 4),
         child: SacLoadingSmall(),
       ),
-      error: (e, _) => _MedicalError(
+      error: (e, _) => SacErrorState.inline(
+        message: 'members.profile_view.load_error'.tr(),
         onRetry: () => ref.invalidate(memberHonorsProvider(userId)),
       ),
       data: (honors) {
@@ -468,16 +514,14 @@ class _SpecialtiesSectionBody extends ConsumerWidget {
               _SpecialtiesSubheader(
                 label: tr('members.profile_view.completed_count',
                     namedArgs: {'count': '${validated.length}'}),
-                color: AppColors.secondary,
+                color: context.sac.onSuccessContainer,
               ),
               const SizedBox(height: 6),
               _ChipWrap(
                 items: validated
                     .map((h) => h.honorName ?? 'members.common.specialty'.tr())
                     .toList(),
-                chipColor: AppColors.secondaryLight,
-                textColor: AppColors.secondaryDark,
-                borderColor: AppColors.secondary.withValues(alpha: 0.3),
+                tone: _ChipTone.success,
               ),
             ],
             if (validated.isNotEmpty && inProgress.isNotEmpty)
@@ -486,16 +530,14 @@ class _SpecialtiesSectionBody extends ConsumerWidget {
               _SpecialtiesSubheader(
                 label: tr('members.profile_view.in_progress_count',
                     namedArgs: {'count': '${inProgress.length}'}),
-                color: AppColors.accentDark,
+                color: context.sac.onWarningContainer,
               ),
               const SizedBox(height: 6),
               _ChipWrap(
                 items: inProgress
-                    .map((h) => h.honorName ?? 'Especialidad')
+                    .map((h) => h.honorName ?? 'members.common.specialty'.tr())
                     .toList(),
-                chipColor: AppColors.accentLight,
-                textColor: AppColors.accentDark,
-                borderColor: AppColors.accent.withValues(alpha: 0.3),
+                tone: _ChipTone.warning,
               ),
             ],
           ],
@@ -516,7 +558,7 @@ class _SpecialtiesSubheader extends StatelessWidget {
     return Text(
       label,
       style: TextStyle(
-        fontSize: 11,
+        fontSize: SacFontSize.labelSmall,
         fontWeight: FontWeight.w600,
         color: color,
         letterSpacing: 0.3,
@@ -546,29 +588,14 @@ class _MedicalInfoSection extends ConsumerWidget {
               Text(
                 'members.profile_view.medical_info_title'.tr(),
                 style: TextStyle(
-                  fontSize: 11,
+                  fontSize: SacFontSize.labelSmall,
                   fontWeight: FontWeight.w600,
                   color: c.textTertiary,
                   letterSpacing: 0.8,
                 ),
               ),
               const SizedBox(width: 6),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                decoration: BoxDecoration(
-                  color: AppColors.error.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(4),
-                ),
-                child: Text(
-                  'members.profile_view.confidential'.tr(),
-                  style: TextStyle(
-                    fontSize: 9,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.error,
-                    letterSpacing: 0.4,
-                  ),
-                ),
-              ),
+              SacBadge.error(label: 'members.profile_view.confidential'.tr()),
             ],
           ),
         ),
@@ -596,7 +623,7 @@ class _MedicalInfoSection extends ConsumerWidget {
         _MedicalCard(
           icon: HugeIcons.strokeRoundedContactBook,
           title: 'members.profile_view.emergency_contacts_title'.tr(),
-          iconColor: AppColors.primary,
+          iconColor: SacAccent.of(context).color,
           child: _EmergencyContactsBody(userId: userId),
         ),
       ],
@@ -624,7 +651,7 @@ class _MedicalCard extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: c.surface,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(AppTheme.radiusMD),
         border: Border.all(color: c.border, width: 1),
       ),
       child: Column(
@@ -639,7 +666,7 @@ class _MedicalCard extends StatelessWidget {
                   height: 34,
                   decoration: BoxDecoration(
                     color: iconColor.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(AppTheme.radiusXS),
                   ),
                   child: Center(
                     child: HugeIcon(
@@ -653,7 +680,7 @@ class _MedicalCard extends StatelessWidget {
                 Text(
                   title,
                   style: TextStyle(
-                    fontSize: 15,
+                    fontSize: SacFontSize.titleMedium,
                     fontWeight: FontWeight.w600,
                     color: c.text,
                   ),
@@ -688,16 +715,15 @@ class _AllergiesBody extends ConsumerWidget {
         padding: EdgeInsets.symmetric(vertical: 4),
         child: SacLoadingSmall(),
       ),
-      error: (e, _) => _MedicalError(
+      error: (e, _) => _medicalLoadError(
+        e,
         onRetry: () => ref.invalidate(memberAllergiesProvider(userId)),
       ),
       data: (allergies) => allergies.isEmpty
           ? _EmptyLabel('members.profile_view.no_allergies'.tr())
           : _ChipWrap(
               items: allergies.map((a) => a.name).toList(),
-              chipColor: AppColors.errorLight,
-              textColor: AppColors.errorDark,
-              borderColor: AppColors.error.withValues(alpha: 0.3),
+              tone: _ChipTone.error,
             ),
     );
   }
@@ -717,16 +743,15 @@ class _DiseasesBody extends ConsumerWidget {
         padding: EdgeInsets.symmetric(vertical: 4),
         child: SacLoadingSmall(),
       ),
-      error: (e, _) => _MedicalError(
+      error: (e, _) => _medicalLoadError(
+        e,
         onRetry: () => ref.invalidate(memberDiseasesProvider(userId)),
       ),
       data: (diseases) => diseases.isEmpty
           ? _EmptyLabel('members.profile_view.no_diseases'.tr())
           : _ChipWrap(
               items: diseases.map((d) => d.name).toList(),
-              chipColor: AppColors.accentLight,
-              textColor: AppColors.accentDark,
-              borderColor: AppColors.accent.withValues(alpha: 0.3),
+              tone: _ChipTone.warning,
             ),
     );
   }
@@ -746,16 +771,15 @@ class _MedicinesBody extends ConsumerWidget {
         padding: EdgeInsets.symmetric(vertical: 4),
         child: SacLoadingSmall(),
       ),
-      error: (e, _) => _MedicalError(
+      error: (e, _) => _medicalLoadError(
+        e,
         onRetry: () => ref.invalidate(memberMedicinesProvider(userId)),
       ),
       data: (medicines) => medicines.isEmpty
           ? _EmptyLabel('members.profile_view.no_medicines'.tr())
           : _ChipWrap(
               items: medicines.map((m) => m.name).toList(),
-              chipColor: AppColors.secondaryLight,
-              textColor: AppColors.secondaryDark,
-              borderColor: AppColors.secondary.withValues(alpha: 0.3),
+              tone: _ChipTone.success,
             ),
     );
   }
@@ -776,7 +800,8 @@ class _EmergencyContactsBody extends ConsumerWidget {
         padding: EdgeInsets.symmetric(vertical: 4),
         child: SacLoadingSmall(),
       ),
-      error: (e, _) => _MedicalError(
+      error: (e, _) => _medicalLoadError(
+        e,
         onRetry: () => ref.invalidate(memberEmergencyContactsProvider(userId)),
       ),
       data: (contacts) {
@@ -794,14 +819,27 @@ class _EmergencyContactsBody extends ConsumerWidget {
                     width: 32,
                     height: 32,
                     decoration: BoxDecoration(
-                      color: AppColors.primaryLight,
+                      color: SacAccent.of(context).light,
                       shape: BoxShape.circle,
                     ),
-                    child: Center(
-                      child: HugeIcon(
-                        icon: HugeIcons.strokeRoundedUser,
-                        color: AppColors.primaryDark,
-                        size: 16,
+                    child: Material(
+                      color: Colors.transparent,
+                      shape: const CircleBorder(),
+                      child: SacInkWell(
+                        customBorder: const CircleBorder(),
+                        onTap: () =>
+                            _openEmergencyContactDialer(context, contact.phone),
+                        child: Tooltip(
+                          message:
+                              'members.profile_view.call_contact_tooltip'.tr(),
+                          child: Center(
+                            child: HugeIcon(
+                              icon: HugeIcons.strokeRoundedCall,
+                              color: SacAccent.of(context).dark,
+                              size: 16,
+                            ),
+                          ),
+                        ),
                       ),
                     ),
                   ),
@@ -813,7 +851,7 @@ class _EmergencyContactsBody extends ConsumerWidget {
                         Text(
                           contact.name,
                           style: TextStyle(
-                            fontSize: 14,
+                            fontSize: SacFontSize.titleSmall,
                             fontWeight: FontWeight.w600,
                             color: c.text,
                           ),
@@ -821,7 +859,7 @@ class _EmergencyContactsBody extends ConsumerWidget {
                         Text(
                           '${contact.relationshipTypeName ?? contact.relationshipTypeId} · ${contact.phone}',
                           style: TextStyle(
-                            fontSize: 12,
+                            fontSize: SacFontSize.bodySmall,
                             color: c.textSecondary,
                           ),
                         ),
@@ -836,25 +874,42 @@ class _EmergencyContactsBody extends ConsumerWidget {
       },
     );
   }
+
+  Future<void> _openEmergencyContactDialer(
+    BuildContext context,
+    String phone,
+  ) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final uri = memberPhoneDialUri(phone);
+    final launched = uri != null &&
+        await launchUrl(uri, mode: LaunchMode.externalApplication);
+
+    if (!launched && context.mounted) {
+      SacSnackBar.showMessenger(
+          messenger, 'members.profile_view.call_contact_failed'.tr(),
+          isError: true);
+    }
+  }
 }
 
 // ── Shared micro-widgets ──────────────────────────────────────────────────────
 
+enum _ChipTone { success, warning, error }
+
 class _ChipWrap extends StatelessWidget {
   final List<String> items;
-  final Color chipColor;
-  final Color textColor;
-  final Color borderColor;
+  final _ChipTone tone;
 
-  const _ChipWrap({
-    required this.items,
-    required this.chipColor,
-    required this.textColor,
-    required this.borderColor,
-  });
+  const _ChipWrap({required this.items, required this.tone});
 
   @override
   Widget build(BuildContext context) {
+    final c = context.sac;
+    final (Color chipColor, Color textColor) = switch (tone) {
+      _ChipTone.success => (c.successContainer, c.onSuccessContainer),
+      _ChipTone.warning => (c.warningContainer, c.onWarningContainer),
+      _ChipTone.error => (c.errorContainer, c.onErrorContainer),
+    };
     return Wrap(
       spacing: 6,
       runSpacing: 6,
@@ -863,19 +918,33 @@ class _ChipWrap extends StatelessWidget {
           label: Text(
             name,
             style: TextStyle(
-              fontSize: 12,
+              fontSize: SacFontSize.bodySmall,
               color: textColor,
               fontWeight: FontWeight.w500,
             ),
           ),
           backgroundColor: chipColor,
-          side: BorderSide(color: borderColor),
+          side: BorderSide(color: textColor.withValues(alpha: 0.3)),
           materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
           padding: const EdgeInsets.symmetric(horizontal: 4),
         );
       }).toList(),
     );
   }
+}
+
+/// Error de una tarjeta médica. Un 403 en el perfil de un aspirante significa
+/// «todavía sin acceso» (se abre al aprobar la solicitud), no un fallo: sin
+/// «Reintentar». Cualquier otro error conserva el aviso con reintento.
+Widget _medicalLoadError(Object error, {required VoidCallback onRetry}) {
+  if (isForbiddenFailure(error)) {
+    return _EmptyLabel(
+        'members.profile_view.medical_available_on_approval'.tr());
+  }
+  return SacErrorState.inline(
+    message: 'members.profile_view.load_error'.tr(),
+    onRetry: onRetry,
+  );
 }
 
 class _EmptyLabel extends StatelessWidget {
@@ -888,47 +957,10 @@ class _EmptyLabel extends StatelessWidget {
     return Text(
       text,
       style: TextStyle(
-        fontSize: 14,
+        fontSize: SacFontSize.titleSmall,
         color: context.sac.textTertiary,
         fontStyle: FontStyle.italic,
       ),
-    );
-  }
-}
-
-class _MedicalError extends StatelessWidget {
-  final VoidCallback onRetry;
-
-  const _MedicalError({required this.onRetry});
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        const HugeIcon(
-          icon: HugeIcons.strokeRoundedAlert02,
-          size: 16,
-          color: AppColors.error,
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Text(
-            'members.profile_view.load_error'.tr(),
-            style: TextStyle(fontSize: 13, color: AppColors.error),
-          ),
-        ),
-        TextButton(
-          onPressed: onRetry,
-          style: TextButton.styleFrom(
-            foregroundColor: AppColors.primary,
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-            minimumSize: Size.zero,
-            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          ),
-          child:
-              Text('common.retry'.tr(), style: const TextStyle(fontSize: 12)),
-        ),
-      ],
     );
   }
 }
@@ -937,8 +969,14 @@ class _MedicalError extends StatelessWidget {
 
 class _MemberProfileHeader extends StatelessWidget {
   final ClubMember member;
+  final bool isEnrolled;
+  final List<String> roleNames;
 
-  const _MemberProfileHeader({required this.member});
+  const _MemberProfileHeader({
+    required this.member,
+    required this.isEnrolled,
+    required this.roleNames,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -947,46 +985,11 @@ class _MemberProfileHeader extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        Container(
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            border: Border.all(
-              color: AppColors.primaryLight,
-              width: 3,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: AppColors.primary.withValues(alpha: 0.15),
-                blurRadius: 16,
-                offset: const Offset(0, 4),
-              ),
-            ],
-          ),
-          child: ClipOval(
-            child: SizedBox(
-              width: 88,
-              height: 88,
-              child: member.avatar != null
-                  ? CachedNetworkImage(
-                      imageUrl: member.avatar!,
-                      fit: BoxFit.cover,
-                      memCacheWidth: 176,
-                      memCacheHeight: 176,
-                      placeholder: (_, __) => _AvatarInitials(
-                        initials: member.initials,
-                        fontSize: 28,
-                      ),
-                      errorWidget: (_, __, ___) => _AvatarInitials(
-                        initials: member.initials,
-                        fontSize: 28,
-                      ),
-                    )
-                  : _AvatarInitials(
-                      initials: member.initials,
-                      fontSize: 28,
-                    ),
-            ),
-          ),
+        SacMemberAvatar(
+          imageUrl: member.avatar,
+          name: member.fullName,
+          size: 94,
+          ring: true,
         ),
         const SizedBox(width: 16),
         Expanded(
@@ -996,7 +999,7 @@ class _MemberProfileHeader extends StatelessWidget {
               Text(
                 member.fullName,
                 style: TextStyle(
-                  fontSize: 18,
+                  fontSize: SacFontSize.headlineSmall,
                   fontWeight: FontWeight.w700,
                   color: c.text,
                   letterSpacing: -0.3,
@@ -1009,10 +1012,9 @@ class _MemberProfileHeader extends StatelessWidget {
                 spacing: 6,
                 runSpacing: 4,
                 children: [
-                  if (member.clubRole != null)
+                  for (final role in roleNames)
                     SacBadge(
-                      label: RoleUtils.translate(member.clubRole,
-                          gender: member.gender),
+                      label: RoleUtils.translate(role, gender: member.gender),
                       variant: SacBadgeVariant.primary,
                     ),
                   if (member.currentClass != null)
@@ -1021,10 +1023,10 @@ class _MemberProfileHeader extends StatelessWidget {
                       variant: SacBadgeVariant.secondary,
                     ),
                   SacBadge(
-                    label: member.isEnrolled
+                    label: isEnrolled
                         ? 'members.common.enrolled'.tr()
                         : 'members.common.not_enrolled'.tr(),
-                    variant: member.isEnrolled
+                    variant: isEnrolled
                         ? SacBadgeVariant.secondary
                         : SacBadgeVariant.neutral,
                   ),
@@ -1034,75 +1036,6 @@ class _MemberProfileHeader extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-// ── Error state ───────────────────────────────────────────────────────────────
-
-class _ErrorState extends StatelessWidget {
-  final String message;
-
-  const _ErrorState({required this.message});
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.sac;
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const HugeIcon(
-              icon: HugeIcons.strokeRoundedAlert02,
-              size: 48,
-              color: AppColors.error,
-            ),
-            const SizedBox(height: 16),
-            Text(
-              'members.profile_view.profile_load_error'.tr(),
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w600,
-                color: c.text,
-              ),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 8),
-            Text(
-              message,
-              style: TextStyle(fontSize: 14, color: c.textSecondary),
-              textAlign: TextAlign.center,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// Iniciales de fallback cuando la foto 404 o no existe.
-class _AvatarInitials extends StatelessWidget {
-  final String initials;
-  final double fontSize;
-
-  const _AvatarInitials({required this.initials, required this.fontSize});
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Container(
-      color: theme.colorScheme.primaryContainer,
-      alignment: Alignment.center,
-      child: Text(
-        initials,
-        style: TextStyle(
-          fontSize: fontSize,
-          fontWeight: FontWeight.w600,
-          color: theme.colorScheme.onPrimaryContainer,
-        ),
-      ),
     );
   }
 }

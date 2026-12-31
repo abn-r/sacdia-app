@@ -2,11 +2,14 @@ import 'dart:io';
 import 'dart:math' as math;
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:sacdia_app/core/widgets/sac_button.dart';
 import 'package:hugeicons/hugeicons.dart';
-import 'package:sacdia_app/core/theme/app_colors.dart';
+import 'package:sacdia_app/core/theme/sac_accent.dart';
 import 'package:sacdia_app/core/theme/sac_colors.dart';
 import 'package:sacdia_app/core/widgets/sac_card.dart';
 import 'package:sacdia_app/core/widgets/sac_loading.dart';
+import 'package:sacdia_app/features/post_registration/presentation/utils/acting_copy.dart';
+import 'package:sacdia_app/core/theme/app_theme.dart';
 
 /// Widget para seleccionar y mostrar la foto de perfil.
 ///
@@ -20,6 +23,10 @@ class ProfilePhotoPicker extends StatelessWidget {
   final VoidCallback? onRemove;
   final bool isUploading;
 
+  /// Nombre del menor mientras el tutor actúa por él: el título y el subtítulo
+  /// pasan a tercera persona. `null` conserva el texto en segunda persona.
+  final String? actingName;
+
   const ProfilePhotoPicker({
     super.key,
     this.imagePath,
@@ -28,6 +35,7 @@ class ProfilePhotoPicker extends StatelessWidget {
     this.onConfirm,
     this.onRemove,
     this.isUploading = false,
+    this.actingName,
   });
 
   @override
@@ -38,13 +46,15 @@ class ProfilePhotoPicker extends StatelessWidget {
 
         // Title
         Text(
-          'post_registration.photo.title'.tr(),
+          postRegistrationCopy('post_registration.photo.title',
+              actingName: actingName),
           style: Theme.of(context).textTheme.displayMedium,
           textAlign: TextAlign.center,
         ),
         const SizedBox(height: 8),
         Text(
-          'post_registration.photo.subtitle'.tr(),
+          postRegistrationCopy('post_registration.photo.subtitle',
+              actingName: actingName),
           style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                 color: context.sac.textSecondary,
               ),
@@ -68,6 +78,8 @@ class ProfilePhotoPicker extends StatelessWidget {
                     child: Image.file(
                       File(imagePath!),
                       fit: BoxFit.cover,
+                      cacheWidth: 600,
+                      cacheHeight: 600,
                     ),
                   ),
                 ),
@@ -75,9 +87,9 @@ class ProfilePhotoPicker extends StatelessWidget {
                   Container(
                     width: 200,
                     height: 200,
-                    decoration: const BoxDecoration(
+                    decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: Color(0x80000000),
+                      color: Colors.black.withValues(alpha: 0.5),
                     ),
                     child: const Center(
                       child: SacLoadingSmall(),
@@ -91,7 +103,7 @@ class ProfilePhotoPicker extends StatelessWidget {
                       width: 50,
                       height: 50,
                       decoration: BoxDecoration(
-                        color: AppColors.primary,
+                        color: SacAccent.of(context).color,
                         shape: BoxShape.circle,
                         border:
                             Border.all(color: context.sac.surface, width: 3),
@@ -119,29 +131,11 @@ class ProfilePhotoPicker extends StatelessWidget {
 
           // Remove button
           if (onRemove != null && !isUploading)
-            TextButton.icon(
+            SacButton.text(
+              text: 'post_registration.photo.remove'.tr(),
+              icon: HugeIcons.strokeRoundedDelete02,
+              color: context.sac.error,
               onPressed: onRemove,
-              style: TextButton.styleFrom(
-                backgroundColor: AppColors.errorLight,
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(20),
-                ),
-              ),
-              icon: const HugeIcon(
-                icon: HugeIcons.strokeRoundedDelete02,
-                size: 18,
-                color: AppColors.error,
-              ),
-              label: Text(
-                'post_registration.photo.remove'.tr(),
-                style: const TextStyle(
-                  color: AppColors.error,
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
             ),
         ] else ...[
           // Dashed circle placeholder
@@ -150,28 +144,29 @@ class ProfilePhotoPicker extends StatelessWidget {
             // RepaintBoundary evita que Impeller propague opacidad heredada al CustomPaint
             child: RepaintBoundary(
               child: CustomPaint(
-                painter: _DashedCirclePainter(color: AppColors.primary),
+                painter:
+                    _DashedCirclePainter(color: SacAccent.of(context).color),
                 child: Container(
                   width: 200,
                   height: 200,
-                  decoration: const BoxDecoration(
+                  decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: AppColors.primaryLight,
+                    color: SacAccent.of(context).light,
                   ),
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      const HugeIcon(
+                      HugeIcon(
                         icon: HugeIcons.strokeRoundedCamera01,
                         size: 40,
-                        color: AppColors.primary,
+                        color: SacAccent.of(context).color,
                       ),
                       const SizedBox(height: 4),
                       Text(
                         'post_registration.photo.add'.tr(),
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: AppColors.primary,
+                        style: TextStyle(
+                          fontSize: SacFontSize.bodySmall,
+                          color: SacAccent.of(context).color,
                           fontWeight: FontWeight.w500,
                         ),
                       ),
@@ -191,19 +186,19 @@ class ProfilePhotoPicker extends StatelessWidget {
               Expanded(
                 child: SacCard(
                   onTap: isUploading ? null : onTakePhoto,
-                  padding: const EdgeInsets.symmetric(vertical: 20),
+                  padding: const EdgeInsets.symmetric(vertical: 12),
                   child: Column(
                     children: [
                       HugeIcon(
                         icon: HugeIcons.strokeRoundedCamera01,
                         size: 28,
-                        color: AppColors.primary,
+                        color: SacAccent.of(context).color,
                       ),
                       SizedBox(height: 8),
                       Text(
                         'post_registration.photo.take'.tr(),
                         style: TextStyle(
-                          fontSize: 14,
+                          fontSize: SacFontSize.titleSmall,
                           fontWeight: FontWeight.w600,
                           color: context.sac.text,
                         ),
@@ -216,19 +211,19 @@ class ProfilePhotoPicker extends StatelessWidget {
               Expanded(
                 child: SacCard(
                   onTap: isUploading ? null : onPickFromGallery,
-                  padding: const EdgeInsets.symmetric(vertical: 20),
+                  padding: const EdgeInsets.symmetric(vertical: 12),
                   child: Column(
                     children: [
                       HugeIcon(
                         icon: HugeIcons.strokeRoundedCamera02,
                         size: 28,
-                        color: AppColors.primary,
+                        color: SacAccent.of(context).color,
                       ),
                       SizedBox(height: 8),
                       Text(
                         'post_registration.photo.gallery'.tr(),
                         style: TextStyle(
-                          fontSize: 14,
+                          fontSize: SacFontSize.titleSmall,
                           fontWeight: FontWeight.w600,
                           color: context.sac.text,
                         ),

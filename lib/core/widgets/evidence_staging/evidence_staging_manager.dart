@@ -2,18 +2,27 @@ import 'dart:async';
 
 import 'package:easy_localization/easy_localization.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:image_picker/image_picker.dart';
 
-import '../../theme/app_colors.dart';
+import '../../animations/sac_rolling_number.dart';
+import '../../errors/exceptions.dart';
 import '../../theme/sac_colors.dart';
 import '../../utils/app_logger.dart';
 import '../sac_button.dart';
-import 'image_source_dialog.dart';
+import '../sac_dialog.dart';
+import '../sac_snack_bar.dart';
+import 'evidence_footer_bar.dart';
+import 'evidence_footer_presence.dart';
+import 'evidence_send_label.dart';
+import 'evidence_source_sheet.dart';
 import 'staged_file.dart';
 import 'staged_file_grid.dart';
 import 'upload_progress_sheet.dart';
+import 'package:sacdia_app/core/theme/app_theme.dart';
 
 /// Main orchestrator widget for evidence file staging.
 ///
@@ -64,14 +73,35 @@ class EvidenceStagingManager extends StatefulWidget {
   final void Function(bool hasLocalFiles)? onLocalFilesChanged;
 
   /// When true, the widget renders WITHOUT its own [Expanded] /
-  /// [SingleChildScrollView] wrapper and WITHOUT the action bar.
+  /// [SingleChildScrollView] wrapper.
   ///
   /// Use this when embedding the staging manager inside a parent scroll view.
-  /// The parent is responsible for providing scrolling and for placing the
-  /// action bar (via [buildActionBar]) wherever it belongs in the layout.
+  /// The parent is responsible for providing scrolling.
   ///
   /// Defaults to false for backward compatibility.
   final bool embeddedMode;
+
+  /// Whether this manager should render its own action bar.
+  ///
+  /// Set this to false when the parent needs to pin the action bar in a
+  /// [Scaffold.bottomNavigationBar] while keeping the staging content inside
+  /// the scrollable body.
+  final bool showActionBar;
+
+  /// Notifies the parent when action-bar derived state changes.
+  ///
+  /// Useful when [showActionBar] is false and the parent renders
+  /// [EvidenceStagingActionBar] outside this widget.
+  final VoidCallback? onActionStateChanged;
+
+  /// Already translated name of the files section ("Files"). In the add-tile
+  /// layout the manager draws it as an eyebrow with the live "N of M" count
+  /// above the grid. Null draws no eyebrow.
+  final String? sectionTitle;
+
+  /// The footer action re-sends a returned item ("Resend") instead of
+  /// "Send N files".
+  final bool isResend;
 
   const EvidenceStagingManager({
     super.key,
@@ -85,6 +115,10 @@ class EvidenceStagingManager extends StatefulWidget {
     this.isLoading = false,
     this.onLocalFilesChanged,
     this.embeddedMode = false,
+    this.showActionBar = true,
+    this.onActionStateChanged,
+    this.sectionTitle,
+    this.isResend = false,
   });
 
   @override
@@ -100,11 +134,17 @@ class EvidenceStagingManagerState extends State<EvidenceStagingManager> {
   late List<StagedFile> _allFiles;
 
   bool _isUploading = false;
+  bool? _lastNotifiedCanSubmit;
+  bool? _lastNotifiedIsLoading;
+  int? _lastNotifiedFileCount;
 
   @override
   void initState() {
     super.initState();
     _allFiles = List.from(widget.existingFiles);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _notifyActionStateChanged();
+    });
   }
 
   @override
@@ -121,11 +161,14 @@ class EvidenceStagingManagerState extends State<EvidenceStagingManager> {
     // _allFiles the moment the notifier emitted isLoading:true and the
     // parent rebuilt — making _queueFiles return [] and the sheet show the
     // premature "all done" state (Bug B).
-    if (oldWidget.existingFiles != widget.existingFiles) {
+    if (!listEquals(oldWidget.existingFiles, widget.existingFiles)) {
       final queueFiles = _allFiles
           .where((f) => f.status != StagedFileStatus.uploaded)
           .toList();
       _allFiles = [...widget.existingFiles, ...queueFiles];
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _notifyActionStateChanged();
+      });
     }
   }
 
@@ -151,18 +194,87 @@ class EvidenceStagingManagerState extends State<EvidenceStagingManager> {
   bool get _canSubmit =>
       widget.canModify && !_isUploading && _hasAnyFiles && !_isOverLimit;
 
+  /// Public view of submit availability for externally pinned action bars.
+  bool get canSubmitForActionBar => _canSubmit;
+
+  /// Public view of busy state for externally pinned action bars.
+  bool get isLoadingForActionBar => widget.isLoading || _isUploading;
+
+  /// Files the footer action will send (already uploaded plus staged).
+  int get fileCountForActionBar => _allFiles.length;
+
+  /// Opens the source sheet (camera, gallery or PDF) and stages what is
+  /// picked. This is what the add tile does.
+  Future<void> addFiles() => _addFiles(context);
+
+  /// Triggers upload + submit from an externally rendered action bar.
+  Future<void> submitForValidation() => _submitForValidation(context);
+
   /// Notifies the parent whenever the local file count changes.
   /// Used for PopScope without GlobalKey (I-2 fix).
   void _notifyLocalFilesChanged() {
     widget.onLocalFilesChanged?.call(_hasLocalFiles);
+    _notifyActionStateChanged();
+  }
+
+  void _notifyActionStateChanged() {
+    final canSubmit = _canSubmit;
+    final isLoading = isLoadingForActionBar;
+    final fileCount = fileCountForActionBar;
+    if (_lastNotifiedCanSubmit == canSubmit &&
+        _lastNotifiedIsLoading == isLoading &&
+        _lastNotifiedFileCount == fileCount) {
+      return;
+    }
+    _lastNotifiedCanSubmit = canSubmit;
+    _lastNotifiedIsLoading = isLoading;
+    _lastNotifiedFileCount = fileCount;
+    widget.onActionStateChanged?.call();
+  }
+
+  List<StagedFile> _renumberLocalFiles(List<StagedFile> files) {
+    var displayIndex = 0;
+
+    return files.map((file) {
+      if (file.status == StagedFileStatus.uploaded) {
+        displayIndex++;
+        return file;
+      }
+
+      if (file.status == StagedFileStatus.local) {
+        displayIndex++;
+        return file.copyWith(
+          name: widget.fileNameBuilder(file.name, displayIndex),
+        );
+      }
+
+      return file;
+    }).toList();
   }
 
   // ── File picking ──────────────────────────────────────────────────────────
 
-  Future<void> _pickImages(BuildContext context) async {
-    final messenger = ScaffoldMessenger.of(context);
-    final source = await showImageSourceDialog(context);
+  Future<void> _addFiles(BuildContext context) async {
+    final source = await showEvidenceSourceSheet(context);
     if (source == null || !mounted) return;
+    switch (source) {
+      case EvidenceSource.camera:
+        // ignore: use_build_context_synchronously
+        await _pickImagesFrom(context, ImageSource.camera);
+      case EvidenceSource.gallery:
+        // ignore: use_build_context_synchronously
+        await _pickImagesFrom(context, ImageSource.gallery);
+      case EvidenceSource.pdf:
+        // ignore: use_build_context_synchronously
+        await _pickPdfs(context);
+    }
+  }
+
+  Future<void> _pickImagesFrom(
+    BuildContext context,
+    ImageSource source,
+  ) async {
+    final messenger = ScaffoldMessenger.of(context);
 
     try {
       final List<XFile> pickedFiles;
@@ -220,7 +332,7 @@ class EvidenceStagingManagerState extends State<EvidenceStagingManager> {
             mimeType: mimeType,
           );
         }).toList();
-        _allFiles = [..._allFiles, ...newFiles];
+        _allFiles = _renumberLocalFiles([..._allFiles, ...newFiles]);
       });
       _notifyLocalFilesChanged();
     } catch (e) {
@@ -233,18 +345,25 @@ class EvidenceStagingManagerState extends State<EvidenceStagingManager> {
   Future<void> _pickPdfs(BuildContext context) async {
     final messenger = ScaffoldMessenger.of(context);
     try {
-      final result = await FilePicker.platform.pickFiles(
+      final picked = await FilePicker.pickFiles(
         type: FileType.custom,
         allowedExtensions: ['pdf'],
-        allowMultiple: true,
       );
-      if (result == null || result.files.isEmpty || !mounted) return;
+      if (picked.isEmpty || !mounted) return;
 
-      // Validate file sizes before staging.
-      final validPdfs = result.files.where((pf) => pf.path != null).toList();
-      final oversized = validPdfs.where((pf) => pf.size > _maxFileSizeBytes);
-      final acceptedPdfs =
-          validPdfs.where((pf) => pf.size <= _maxFileSizeBytes).toList();
+      // Validate file sizes before staging. A size that cannot be read counts
+      // as 0; the server still enforces the limit.
+      final validPdfs = picked.where((pf) => pf.path != null).toList();
+      final sizes = [for (final pf in validPdfs) await pf.length() ?? 0];
+      if (!mounted) return;
+      final oversized = [
+        for (var i = 0; i < validPdfs.length; i++)
+          if (sizes[i] > _maxFileSizeBytes) validPdfs[i],
+      ];
+      final acceptedPdfs = [
+        for (var i = 0; i < validPdfs.length; i++)
+          if (sizes[i] <= _maxFileSizeBytes) validPdfs[i],
+      ];
 
       if (oversized.isNotEmpty && mounted) {
         final count = oversized.length;
@@ -268,7 +387,7 @@ class EvidenceStagingManagerState extends State<EvidenceStagingManager> {
                   mimeType: 'application/pdf',
                 ))
             .toList();
-        _allFiles = [..._allFiles, ...newFiles];
+        _allFiles = _renumberLocalFiles([..._allFiles, ...newFiles]);
       });
       _notifyLocalFilesChanged();
     } catch (e) {
@@ -283,7 +402,9 @@ class EvidenceStagingManagerState extends State<EvidenceStagingManager> {
   // I-3: Never mutate _allFiles in place — always create a new list.
   void _removeLocalFile(StagedFile file) {
     setState(() {
-      _allFiles = _allFiles.where((f) => f.id != file.id).toList();
+      _allFiles = _renumberLocalFiles(
+        _allFiles.where((f) => f.id != file.id).toList(),
+      );
     });
     _notifyLocalFilesChanged();
   }
@@ -296,8 +417,11 @@ class EvidenceStagingManagerState extends State<EvidenceStagingManager> {
       await widget.onDeleteRemote(file.id);
       if (mounted) {
         setState(() {
-          _allFiles = _allFiles.where((f) => f.id != file.id).toList();
+          _allFiles = _renumberLocalFiles(
+            _allFiles.where((f) => f.id != file.id).toList(),
+          );
         });
+        _notifyActionStateChanged();
       }
     } catch (e) {
       AppLogger.e('Error al eliminar archivo', error: e);
@@ -311,6 +435,7 @@ class EvidenceStagingManagerState extends State<EvidenceStagingManager> {
   // ── Upload + Submit flow ──────────────────────────────────────────────────
 
   Future<void> _submitForValidation(BuildContext context) async {
+    HapticFeedback.lightImpact();
     // If no local files, skip upload and go straight to submit
     if (!_hasLocalFiles) {
       await _confirmAndSubmit(context);
@@ -337,14 +462,15 @@ class EvidenceStagingManagerState extends State<EvidenceStagingManager> {
 
   Future<void> _executeUploadQueue(BuildContext context) async {
     final messenger = ScaffoldMessenger.of(context);
-    setState(() => _isUploading = true);
+    setState(() {
+      _allFiles = _renumberLocalFiles(_allFiles);
+      _isUploading = true;
+    });
+    _notifyActionStateChanged();
 
     // Prepare the upload stream controller
     final streamController = StreamController<List<StagedFile>>.broadcast();
 
-    // Assign file names with proper indexes
-    final remoteCount =
-        _allFiles.where((f) => f.status == StagedFileStatus.uploaded).length;
     final localFiles = _localFiles;
 
     // Show the progress sheet
@@ -362,8 +488,7 @@ class EvidenceStagingManagerState extends State<EvidenceStagingManager> {
     // Execute uploads sequentially
     for (int i = 0; i < localFiles.length; i++) {
       final file = localFiles[i];
-      final fileIndex = remoteCount + i + 1;
-      final fileName = widget.fileNameBuilder(file.name, fileIndex);
+      final fileName = file.name;
 
       // Transition to uploading
       _updateFileStatus(
@@ -403,7 +528,7 @@ class EvidenceStagingManagerState extends State<EvidenceStagingManager> {
         _updateFileStatus(
           file.id,
           StagedFileStatus.error,
-          errorMessage: e.toString(),
+          errorMessage: stagedUploadErrorMessage(e),
         );
         streamController.add(_queueFiles);
       }
@@ -416,6 +541,7 @@ class EvidenceStagingManagerState extends State<EvidenceStagingManager> {
     if (!mounted) return;
 
     setState(() => _isUploading = false);
+    _notifyActionStateChanged();
 
     // I-3: Never mutate _allFiles in place — always create a new list.
     switch (sheetResult) {
@@ -537,108 +663,165 @@ class EvidenceStagingManagerState extends State<EvidenceStagingManager> {
   Future<bool> _showSubmitConfirmDialog(BuildContext context) async {
     final totalFiles = _allFiles.length;
     final newFiles = _localFiles.length;
-    final result = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(tr('core.evidence_staging.submit_dialog_title')),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              tr('core.evidence_staging.submit_dialog_body'),
-              style: Theme.of(context).textTheme.bodyMedium,
-            ),
-            const SizedBox(height: 12),
-            Text(
-              newFiles > 0
-                  ? tr(
-                      'core.evidence_staging.submit_dialog_file_count_with_new',
-                      namedArgs: {
-                        'total': '$totalFiles',
-                        'new_files': '$newFiles',
-                      },
-                    )
-                  : tr(
-                      'core.evidence_staging.submit_dialog_file_count',
-                      namedArgs: {'total': '$totalFiles'},
-                    ),
-              style: const TextStyle(
-                fontWeight: FontWeight.w600,
-                color: AppColors.primary,
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: Text(tr('core.evidence_staging.cancel')),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            style: FilledButton.styleFrom(
-              backgroundColor: AppColors.secondary,
-            ),
-            child: Text(tr('core.evidence_staging.submit')),
-          ),
-        ],
-      ),
+    final fileCountLabel = newFiles > 0
+        ? 'core.evidence_staging.submit_dialog_file_count_with_new'.plural(
+            newFiles,
+            name: 'count',
+            namedArgs: {'total': '$totalFiles'},
+          )
+        : tr(
+            'core.evidence_staging.submit_dialog_file_count',
+            namedArgs: {'total': '$totalFiles'},
+          );
+
+    final result = await SacDialog.show(
+      context,
+      title: tr('core.evidence_staging.submit_dialog_title'),
+      content: tr('core.evidence_staging.submit_dialog_body'),
+      highlight: fileCountLabel,
+      icon: HugeIcons.strokeRoundedMailSend01,
+      cancelLabel: tr('core.evidence_staging.cancel'),
+      confirmLabel: tr('core.evidence_staging.submit'),
+      // Sending to validation is a positive action: do not use the coral
+      // confirm (reads as destructive).
+      confirmIsSuccess: true,
     );
     return result ?? false;
   }
 
   void _showErrorSnackbar(BuildContext context, String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      _buildErrorSnackBar(message),
+    SacSnackBar.show(
+      context,
+      message,
+      isError: true,
+      leading: const HugeIcon(
+        icon: HugeIcons.strokeRoundedAlert02,
+        color: Colors.white,
+        size: 18,
+      ),
     );
   }
 
   void _showErrorSnackbarViaMessenger(
       ScaffoldMessengerState messenger, String message) {
     if (!mounted) return;
-    messenger.showSnackBar(_buildErrorSnackBar(message));
-  }
-
-  SnackBar _buildErrorSnackBar(String message) {
-    return SnackBar(
-      content: Row(
-        children: [
-          const Icon(Icons.error_outline_rounded,
-              color: Colors.white, size: 18),
-          const SizedBox(width: 8),
-          Expanded(child: Text(message)),
-        ],
+    SacSnackBar.showMessenger(
+      messenger,
+      message,
+      isError: true,
+      leading: const HugeIcon(
+        icon: HugeIcons.strokeRoundedAlert02,
+        color: Colors.white,
+        size: 18,
       ),
-      backgroundColor: AppColors.error,
-      behavior: SnackBarBehavior.floating,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
     );
   }
 
   // ── Build ──────────────────────────────────────────────────────────────────
 
-  // I-2: The action bar is built directly inside this widget's build method,
-  // eliminating the need for a GlobalKey<EvidenceStagingManagerState> in the
-  // parent. The parent Scaffold should NOT use bottomNavigationBar — instead,
-  // this widget outputs both the grid and the action bar in a single Column.
+  // I-2: By default the action bar is built directly inside this widget's
+  // build method. Screens that need fixed placement can set showActionBar:false
+  // and render EvidenceStagingActionBar in Scaffold.bottomNavigationBar.
   // I-5: No mid-batch invalidation issue since C-2 (skipInvalidation) ensures
   // providers are not invalidated during batch uploads. A single invalidation
   // happens after the full batch via the onSubmit callback.
 
-  Widget _buildContent() {
+  /// The files grid, or the empty message when there is nothing to show.
+  Widget _buildGrid() {
+    final showsAdd = widget.canModify;
+    if (_allFiles.isEmpty && !showsAdd) {
+      return _EmptyFiles(canModify: widget.canModify);
+    }
+    return StagedFileGrid(
+      files: _allFiles,
+      maxFiles: widget.maxFiles,
+      canModify: widget.canModify,
+      onRemoveLocal: _removeLocalFile,
+      onDeleteRemote: _deleteRemoteFile,
+      onAdd: showsAdd ? () => _addFiles(context) : null,
+      showCounter: false,
+    );
+  }
+
+  /// The "2 of 10" count; the first number rolls when it changes. Read-only
+  /// screens show only the total.
+  Widget _filesCount(TextStyle style) {
+    const marker = '\u0001';
+    var prefix = '';
+    var suffix = '';
+    if (widget.canModify) {
+      final text = 'core.evidence_staging.files_of'.tr(namedArgs: {
+        'count': marker,
+        'max': '${widget.maxFiles}',
+      });
+      final at = text.indexOf(marker);
+      if (at >= 0) {
+        prefix = text.substring(0, at);
+        suffix = text.substring(at + marker.length);
+      }
+    }
+    return SacRollingNumber(
+      textKey: const ValueKey('evidence-files-count'),
+      value: _allFiles.length,
+      prefix: prefix,
+      suffix: suffix,
+      style: style,
+    );
+  }
+
+  /// "FILES   2 of 10" above the grid. Read-only screens show only the total.
+  Widget _buildEyebrow() {
+    final c = context.sac;
+    final title = widget.sectionTitle;
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: _allFiles.isEmpty
-          ? _EmptyFiles(canModify: widget.canModify)
-          : StagedFileGrid(
-              files: _allFiles,
-              maxFiles: widget.maxFiles,
-              canModify: widget.canModify,
-              onRemoveLocal: _removeLocalFile,
-              onDeleteRemote: _deleteRemoteFile,
+      padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              title!.toUpperCase(),
+              style: TextStyle(
+                fontSize: SacFontSize.labelSmall,
+                fontWeight: FontWeight.w600,
+                letterSpacing: 0.8,
+                color: c.textTertiary,
+              ),
             ),
+          ),
+          _filesCount(
+            TextStyle(
+              fontSize: SacFontSize.bodySmall,
+              fontWeight: FontWeight.w600,
+              color: _isOverLimit ? c.error : c.textSecondary,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildContent() {
+    final hasEyebrow = widget.sectionTitle != null;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (hasEyebrow) _buildEyebrow(),
+          _buildGrid(),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildActionBar() {
+    return EvidenceStagingActionBar(
+      isResend: widget.isResend,
+      fileCount: _allFiles.length,
+      onSubmit: () => _submitForValidation(context),
+      canSubmit: _canSubmit,
+      isLoading: widget.isLoading || _isUploading,
     );
   }
 
@@ -646,21 +829,15 @@ class EvidenceStagingManagerState extends State<EvidenceStagingManager> {
   Widget build(BuildContext context) {
     // Embedded mode: no Expanded, no SingleChildScrollView.
     // The parent provides scrolling via its own SingleChildScrollView.
-    // The action bar is included at the bottom of the Column so it remains
-    // co-located with the content — the user scrolls down to reach it.
     if (widget.embeddedMode) {
       return Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           _buildContent(),
-          if (widget.canModify)
-            _EvidenceStagingActionBar(
-              onPickImages: () => _pickImages(context),
-              onPickPdfs: () => _pickPdfs(context),
-              onSubmit: () => _submitForValidation(context),
-              canSubmit: _canSubmit,
-              isLoading: widget.isLoading || _isUploading,
-            ),
+          EvidenceFooterPresence(
+            visible: widget.showActionBar && widget.canModify,
+            child: _buildActionBar(),
+          ),
         ],
       );
     }
@@ -670,29 +847,14 @@ class EvidenceStagingManagerState extends State<EvidenceStagingManager> {
       children: [
         // Scrollable content area
         Expanded(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: _allFiles.isEmpty
-                ? _EmptyFiles(canModify: widget.canModify)
-                : StagedFileGrid(
-                    files: _allFiles,
-                    maxFiles: widget.maxFiles,
-                    canModify: widget.canModify,
-                    onRemoveLocal: _removeLocalFile,
-                    onDeleteRemote: _deleteRemoteFile,
-                  ),
-          ),
+          child: SingleChildScrollView(child: _buildContent()),
         ),
 
         // Action bar — always at the bottom, no GlobalKey needed
-        if (widget.canModify)
-          _EvidenceStagingActionBar(
-            onPickImages: () => _pickImages(context),
-            onPickPdfs: () => _pickPdfs(context),
-            onSubmit: () => _submitForValidation(context),
-            canSubmit: _canSubmit,
-            isLoading: widget.isLoading || _isUploading,
-          ),
+        EvidenceFooterPresence(
+          visible: widget.showActionBar && widget.canModify,
+          child: _buildActionBar(),
+        ),
       ],
     );
   }
@@ -724,7 +886,7 @@ class _EmptyFiles extends StatelessWidget {
                 : tr('core.evidence_staging.empty_read_only'),
             textAlign: TextAlign.center,
             style: TextStyle(
-              fontSize: 14,
+              fontSize: SacFontSize.titleSmall,
               color: c.textSecondary,
               height: 1.4,
             ),
@@ -735,83 +897,66 @@ class _EmptyFiles extends StatelessWidget {
   }
 }
 
-/// I-2: Bottom action bar is now a private widget inside the manager file.
-/// It takes simple callbacks instead of requiring access to the manager's state
-/// via a GlobalKey. The parent screen never needs to reference the manager state.
-class _EvidenceStagingActionBar extends StatelessWidget {
-  final VoidCallback onPickImages;
-  final VoidCallback onPickPdfs;
+/// Reusable bottom action bar for evidence staging flows.
+///
+/// The manager renders this internally by default. Screens that need fixed
+/// placement can render it in [Scaffold.bottomNavigationBar] and delegate the
+/// callbacks back to [EvidenceStagingManagerState].
+///
+/// It holds one primary action, "Send N files" (or "Resend"), disabled while
+/// nothing can be sent.
+class EvidenceStagingActionBar extends StatelessWidget {
   final VoidCallback onSubmit;
   final bool canSubmit;
   final bool isLoading;
 
-  const _EvidenceStagingActionBar({
-    required this.onPickImages,
-    required this.onPickPdfs,
+  /// Files that the action sends; fills "Send N files".
+  final int fileCount;
+
+  /// Shows "Resend" instead of "Send N files".
+  final bool isResend;
+
+  const EvidenceStagingActionBar({
+    super.key,
     required this.onSubmit,
     required this.canSubmit,
     required this.isLoading,
+    this.fileCount = 0,
+    this.isResend = false,
   });
+
+  String _submitText() {
+    if (isResend) return tr('core.evidence_staging.btn_resend');
+    if (fileCount <= 0) return tr('core.evidence_staging.btn_send_none');
+    if (fileCount == 1) return tr('core.evidence_staging.btn_send_one');
+    return tr(
+      'core.evidence_staging.btn_send_many',
+      namedArgs: {'count': '$fileCount'},
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
-    final c = context.sac;
-
-    return Container(
-      padding: EdgeInsets.only(
-        left: 16,
-        right: 16,
-        top: 12,
-        bottom: MediaQuery.of(context).padding.bottom + 12,
-      ),
-      decoration: BoxDecoration(
-        color: c.surface,
-        border: Border(top: BorderSide(color: c.border)),
-        boxShadow: [
-          BoxShadow(
-            color: c.shadow,
-            blurRadius: 12,
-            offset: const Offset(0, -4),
-          ),
-        ],
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          // Upload buttons row
-          Row(
-            children: [
-              Expanded(
-                child: SacButton.outline(
-                  text: tr('core.evidence_staging.btn_image'),
-                  icon: HugeIcons.strokeRoundedCamera01,
-                  isEnabled: !isLoading,
-                  onPressed: !isLoading ? onPickImages : null,
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: SacButton.outline(
-                  text: 'PDF',
-                  icon: HugeIcons.strokeRoundedPdf01,
-                  isEnabled: !isLoading,
-                  onPressed: !isLoading ? onPickPdfs : null,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-
-          // Submit button
-          SacButton.primary(
-            text: tr('core.evidence_staging.btn_submit'),
-            icon: HugeIcons.strokeRoundedSent,
-            isEnabled: canSubmit && !isLoading,
-            isLoading: isLoading,
-            onPressed: canSubmit && !isLoading ? onSubmit : null,
-          ),
-        ],
+    return EvidenceFooterBar(
+      child: SacButton.primary(
+        key: const ValueKey('evidence-submit'),
+        text: _submitText(),
+        label: isResend ? null : EvidenceSendLabel(fileCount: fileCount),
+        icon: HugeIcons.strokeRoundedSent,
+        isEnabled: canSubmit && !isLoading,
+        isLoading: isLoading,
+        onPressed: canSubmit && !isLoading ? onSubmit : null,
       ),
     );
   }
+}
+
+/// Texto legible para el error de un archivo: el mensaje de una
+/// [AppException] tal cual, y nunca el prefijo técnico `Exception: `.
+@visibleForTesting
+String stagedUploadErrorMessage(Object error) {
+  if (error is AppException) return error.message;
+  final text = error.toString();
+  const prefix = 'Exception: ';
+  return text.startsWith(prefix) ? text.substring(prefix.length) : text;
 }

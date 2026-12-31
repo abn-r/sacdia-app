@@ -1,7 +1,14 @@
 import 'package:equatable/equatable.dart';
 
 /// Estado de una inscripción anual.
-enum EnrollmentStatus { active, inactive, pending }
+enum EnrollmentStatus {
+  active,
+  inactive,
+  pending,
+  pendingValidation,
+  rejected,
+  closed,
+}
 
 /// Par de día + hora de reunión.
 class MeetingSchedule extends Equatable {
@@ -29,6 +36,7 @@ class MeetingSchedule extends Equatable {
 /// Entidad de dominio para la inscripción anual de un miembro al club.
 class Enrollment extends Equatable {
   final int id;
+  final String? enrollmentUuid;
   final String userId;
   final int clubSectionId;
   final int year;
@@ -42,6 +50,16 @@ class Enrollment extends Equatable {
   final EnrollmentStatus status;
   final DateTime? createdAt;
 
+  /// Motivo con el que el revisor rechazó la inscripción (`rejected`); `null`
+  /// si no hay revisión o no se dio motivo.
+  final String? decisionReason;
+
+  /// Cuándo la revisó el campo local, la unión o la división.
+  final DateTime? reviewedAt;
+
+  /// Cuándo se envió a revisión (`submitted_at`). Aún no se muestra.
+  final DateTime? submittedAt;
+
   // Nuevos campos (backend pendiente)
   final int? soulsTarget;
   final bool? fee;
@@ -54,6 +72,7 @@ class Enrollment extends Equatable {
 
   const Enrollment({
     required this.id,
+    this.enrollmentUuid,
     required this.userId,
     required this.clubSectionId,
     required this.year,
@@ -64,6 +83,9 @@ class Enrollment extends Equatable {
     this.meetingSchedule = const [],
     required this.status,
     this.createdAt,
+    this.decisionReason,
+    this.reviewedAt,
+    this.submittedAt,
     this.soulsTarget,
     this.fee,
     this.feeAmount,
@@ -74,9 +96,12 @@ class Enrollment extends Equatable {
     this.secretaryTreasurerId,
   });
 
+  String get endpointId => enrollmentUuid ?? id.toString();
+
   @override
   List<Object?> get props => [
         id,
+        enrollmentUuid,
         userId,
         clubSectionId,
         year,
@@ -87,6 +112,9 @@ class Enrollment extends Equatable {
         meetingSchedule,
         status,
         createdAt,
+        decisionReason,
+        reviewedAt,
+        submittedAt,
         soulsTarget,
         fee,
         feeAmount,

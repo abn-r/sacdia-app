@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 
-import '../../../../core/theme/app_colors.dart';
+import 'package:sacdia_app/core/theme/sac_accent.dart';
 import '../../../../core/theme/sac_colors.dart';
 import '../../domain/entities/member_ranking.dart';
+import 'package:sacdia_app/core/theme/app_theme.dart';
 
 /// Sección que muestra el top-N anonimizado de la sección del miembro.
 ///
@@ -113,8 +114,9 @@ class _TopNRow extends StatelessWidget {
       margin: const EdgeInsets.symmetric(vertical: 2),
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
       decoration: BoxDecoration(
-        color: isCurrentUser ? AppColors.primarySurface : Colors.transparent,
-        borderRadius: BorderRadius.circular(8),
+        color:
+            isCurrentUser ? SacAccent.of(context).surface : Colors.transparent,
+        borderRadius: BorderRadius.circular(AppTheme.radiusXS),
       ),
       child: Row(
         children: [
@@ -164,23 +166,22 @@ class _CompositeBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Color del badge: accent con 15% de opacidad; texto accent.
-    const tierColor = AppColors.accent;
+    final c = context.sac;
 
     return Container(
       width: 48,
       height: 24,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: tierColor.withValues(alpha: 0.15),
-        borderRadius: BorderRadius.circular(8),
+        color: c.warningContainer,
+        borderRadius: BorderRadius.circular(AppTheme.radiusXS),
       ),
       child: Text(
         formatScore(score),
         style: Theme.of(context).textTheme.labelSmall?.copyWith(
               fontWeight: FontWeight.w600,
-              color: tierColor,
-              fontSize: 11,
+              color: c.onWarningContainer,
+              fontSize: SacFontSize.labelSmall,
             ),
       ),
     );

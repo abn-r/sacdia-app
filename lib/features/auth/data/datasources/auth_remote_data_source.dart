@@ -1,14 +1,23 @@
 import 'dart:async';
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:easy_localization/easy_localization.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:url_launcher/url_launcher.dart';
 
+import '../../../../core/auth/acting_for_session.dart';
+import '../../../../core/auth/social_auth_client.dart';
+import '../../../../core/auth/social_credential.dart';
 import '../../../../core/constants/api_endpoints.dart';
 import '../../../../core/constants/app_constants.dart';
+import '../../../../core/errors/business_error.dart';
 import '../../../../core/errors/exceptions.dart';
+import '../../../../core/network/interceptors/auth_interceptor.dart';
 import '../../../../core/storage/secure_storage.dart';
 import '../../../../core/utils/app_logger.dart';
+import '../../../../core/utils/email_normalizer.dart';
+import '../../domain/entities/delete_account_reauth.dart';
+import '../../domain/entities/mfa.dart';
+import '../../domain/entities/onboarding_mode.dart';
 import '../models/user_model.dart';
 
 /// Interfaz para la fuente de datos remota de autenticación
@@ -19,9 +28,9 @@ abstract class AuthRemoteDataSource {
   /// Obtiene el usuario actual
   Future<UserModel?> getCurrentUser();
 
-  /// Inicia sesión con email y contraseña
-  Future<UserModel> signInWithEmailAndPassword({
-    required String email,
+  /// Inicia sesión con correo o usuario (handle) y contraseña.
+  Future<UserModel> signInWithIdentifier({
+    required String identifier,
     required String password,
   });
 
@@ -32,6 +41,9 @@ abstract class AuthRemoteDataSource {
     required String name,
     required String paternalSurname,
     required String maternalSurname,
+    required String acceptedTermsVersion,
+    required String acceptedPrivacyVersion,
+    String? birthday,
   });
 
   /// Cierra la sesión del usuario
@@ -40,13 +52,19 @@ abstract class AuthRemoteDataSource {
   /// Envía un correo de recuperación de contraseña
   Future<void> resetPassword(String email);
 
-  /// Actualiza la contraseña del usuario
-  Future<UserModel> updatePassword(String currentPassword, String newPassword);
+  /// Actualiza la contraseña del usuario.
+  ///
+  /// Un éxito significa que el servidor revocó TODAS las sesiones (también esta):
+  /// por eso no devuelve el usuario ni vuelve a pedir `/auth/me` con el token
+  /// revocado. Quien llama debe cerrar la sesión local.
+  Future<void> updatePassword(String currentPassword, String newPassword);
 
-  /// Inicia sesión con Google OAuth
+  /// Login nativo con Google: abre la hoja del SDK y envía el idToken al
+  /// backend. Lanza [SocialSignInCancelledException] si el usuario cancela.
   Future<UserModel> signInWithGoogle();
 
-  /// Inicia sesión con Apple OAuth
+  /// Login nativo con Apple: abre la hoja del SDK y envía el idToken al
+  /// backend. Lanza [SocialSignInCancelledException] si el usuario cancela.
   Future<UserModel> signInWithApple();
 
   /// Obtiene el estado de completitud del post-registro
@@ -59,14 +77,14 @@ abstract class AuthRemoteDataSource {
   /// Llama a PATCH /auth/me/context con el assignment_id indicado.
   Future<void> switchContext(String assignmentId);
 
-  /// Procesa el callback OAuth enviando el session token opaco de Better Auth
-  /// al backend, que devuelve el JWT HS256 interno de SACDIA.
+  /// Envía el código de verificación en dos pasos (`POST /auth/mfa/verify`)
+  /// con el token restringido del login. Si el servidor lo acepta guarda el
+  /// token completo que devuelve (reemplaza al restringido; el refresh token
+  /// no cambia) y devuelve [MfaVerifyResult.verified].
   ///
-  /// Llama a `POST /auth/oauth/callback` con `{ session_token, provider }`.
-  Future<UserModel> handleOAuthCallback({
-    required String sessionToken,
-    required String provider,
-  });
+  /// Lanza [AuthException] (con `errorCode`, p. ej. `AUTH_MFA_LOCKED`) o
+  /// [ConnectionException] si no hay respuesta.
+  Future<MfaVerifyResult> verifyMfa(String code);
 
   /// Elimina la cuenta del usuario autenticado.
   ///
@@ -76,7 +94,10 @@ abstract class AuthRemoteDataSource {
   ///
   /// Lanza [AuthException] con código 401/403 si la contraseña es incorrecta,
   /// o 429 si se supera el rate limit.
-  Future<void> deleteAccount(String password);
+  Future<void> deleteAccount(DeleteAccountReauth reauth);
+
+  /// Proveedores sociales vinculados a la cuenta (`GET /auth/oauth/providers`).
+  Future<List<SocialProvider>> getConnectedProviders();
 }
 
 /// Implementación de la fuente de datos remota con Dio para API personalizada
@@ -85,6 +106,12 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
   final String _baseUrl;
   final StreamController<bool> _authStateController;
   final SecureStorage _secureStorage;
+  final SocialAuthClient _socialAuth;
+
+  /// Perfil por el que se actúa. Mientras hay un dependiente en curso, `/auth/me`
+  /// devuelve datos del dependiente y NADA de eso puede tocar los cachés del
+  /// tutor (FP-49).
+  final ActingForSession? _actingForSession;
 
   static const _tag = 'AuthDS';
   bool _attemptedContextAutoActivation = false;
@@ -93,9 +120,13 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
     required Dio dio,
     required String baseUrl,
     required SecureStorage secureStorage,
+    required SocialAuthClient socialAuth,
+    ActingForSession? actingForSession,
   })  : _dio = dio,
         _baseUrl = baseUrl,
         _secureStorage = secureStorage,
+        _socialAuth = socialAuth,
+        _actingForSession = actingForSession,
         _authStateController = StreamController<bool>.broadcast() {
     _checkInitialAuthState();
   }
@@ -135,6 +166,51 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
     _authStateController.add(true);
   }
 
+  /// Persiste los tokens y arma el [UserModel] a partir de `data` de
+  /// `/auth/login` y `/auth/oauth/:provider/token` (misma forma).
+  Future<UserModel> _persistSessionAndBuildUser(
+    Map<String, dynamic>? responseData, {
+    String? fallbackEmail,
+  }) async {
+    if (responseData == null) {
+      throw AuthException(message: tr('errors.invalid_response'));
+    }
+
+    final token = responseData['accessToken'] as String?;
+    if (token == null) {
+      throw AuthException(message: tr('errors.missing_token'));
+    }
+
+    await _saveToken(
+      token,
+      refreshToken: responseData['refreshToken'] as String?,
+      expiresAt: responseData['expiresAt'] as int?,
+      tokenType: responseData['tokenType'] as String?,
+    );
+
+    final userData = responseData['user'] as Map<String, dynamic>?;
+    final userId = userData?['id'] as String?;
+    if (userId == null) {
+      throw AuthException(message: tr('errors.missing_user_id'));
+    }
+
+    final needsPostRegistration =
+        responseData['needsPostRegistration'] as bool? ?? true;
+
+    return UserModel(
+      id: userId,
+      email: userData?['email'] as String? ?? fallbackEmail,
+      name: userData?['name'] as String? ?? '',
+      avatar: userData?['image'] as String? ?? userData?['avatar'] as String?,
+      postRegisterComplete: !needsPostRegistration,
+      // `data.user.principal` del login: solo kind + estado. `/auth/me` trae el
+      // resto en cuanto el arranque lo vuelve a pedir.
+      principal: UserModel.parsePrincipal(userData?['principal']),
+      // `data.onboarding_mode` del login; ausente (servidor anterior) = club.
+      onboardingMode: OnboardingMode.parse(responseData['onboarding_mode']),
+    );
+  }
+
   Future<void> _clearToken() async {
     await _secureStorage.delete(AppConstants.tokenKey);
     await _secureStorage.delete(AppConstants.refreshTokenKey);
@@ -154,7 +230,15 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
     return null;
   }
 
+  bool get _isActing => _actingForSession?.isActing ?? false;
+
+  static bool _requestCarriedActingFor(RequestOptions options) =>
+      options.headers[AuthInterceptor.actingForHeader] != null;
+
   Future<void> _persistCompletionCache(bool value) async {
+    // El flag de post-registro cacheado es del tutor: el del dependiente no se
+    // escribe nunca (FP-49).
+    if (_isActing) return;
     await _secureStorage.write(
       'cached_post_register_complete',
       value.toString(),
@@ -164,6 +248,8 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
   }
 
   Future<bool> _readCompletionCache() async {
+    // El valor cacheado pertenece al tutor; para un dependiente sería ajeno.
+    if (_isActing) return false;
     final prefs = await SharedPreferences.getInstance();
     final sharedValue = prefs.getBool('cached_post_register_complete');
     if (sharedValue != null) {
@@ -325,16 +411,6 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
               break;
             }
           }
-          // If no explicit-active grant found, fall back to the first available
-          // regardless of status (handles fresh accounts with no status yet).
-          fallbackAssignmentId ??= (() {
-            for (final grant
-                in user.authorization?.clubAssignments ?? const []) {
-              final candidate = grant.assignmentId?.trim();
-              if (candidate != null && candidate.isNotEmpty) return candidate;
-            }
-            return null;
-          })();
         }
 
         if (!_attemptedContextAutoActivation &&
@@ -362,6 +438,11 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
         return user;
       }
 
+      if (response.statusCode == 403 &&
+          _errorCodeOf(response.data) == kMfaRequiredErrorCode) {
+        throw _mfaRequired();
+      }
+
       if (response.statusCode == 401 || response.statusCode == 403) {
         AppLogger.w('Token inválido (${response.statusCode}), limpiando sesión',
             tag: _tag);
@@ -369,82 +450,223 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
       }
 
       return null;
-    } catch (e) {
+    } on DioException catch (e) {
       AppLogger.e('Error al obtener usuario actual', tag: _tag, error: e);
-      if (e is DioException && e.response?.statusCode == 401) {
-        await _clearToken();
+
+      final statusCode = e.response?.statusCode;
+
+      // 403 de una petición que llevaba `X-Acting-For`: es el acceso al
+      // DEPENDIENTE lo que se perdió (tutoría revocada, congelado...), no la
+      // sesión del tutor. Borrar los tokens aquí cerraría la sesión del tutor
+      // (FP-55). Se decide por el encabezado enviado y no por la sesión
+      // actual: el interceptor ya pudo salir del modo antes de llegar aquí.
+      // Solo se lee el `code`, nunca `details` (RULING #11528).
+      if (statusCode == 403 && _requestCarriedActingFor(e.requestOptions)) {
+        final data = e.response?.data;
+        throw AuthException(
+          message: data is Map && data['message'] is String
+              ? data['message'] as String
+              : tr('errors.acting_for_forbidden'),
+          code: statusCode,
+          errorCode: data is Map && data['code'] is String
+              ? data['code'] as String
+              : null,
+          stackTrace: e.stackTrace,
+        );
       }
-      return null;
+
+      // Falta el segundo paso (TOTP): la sesión es válida pero restringida.
+      // Los tokens se conservan para `POST /auth/mfa/verify`.
+      if (statusCode == 403 &&
+          _errorCodeOf(e.response?.data) == kMfaRequiredErrorCode) {
+        throw _mfaRequired();
+      }
+
+      if (statusCode == 401 || statusCode == 403) {
+        await _clearToken();
+        return null;
+      }
+
+      final appError = e.error;
+      if (appError is ConnectionException) {
+        throw appError;
+      }
+      if (appError is AuthException) {
+        throw appError;
+      }
+      if (appError is ServerException) {
+        throw appError;
+      }
+      if (appError is ValidationException) {
+        throw appError;
+      }
+
+      if (e.type == DioExceptionType.connectionError ||
+          e.type == DioExceptionType.connectionTimeout ||
+          e.type == DioExceptionType.receiveTimeout ||
+          e.type == DioExceptionType.sendTimeout) {
+        throw ConnectionException(
+          message: e.message ?? tr('errors.connection_error'),
+          stackTrace: e.stackTrace,
+        );
+      }
+
+      final serverMessage = e.response?.data is Map
+          ? e.response!.data['message'] as String?
+          : null;
+      throw ServerException(
+        message: serverMessage ?? e.message ?? tr('errors.server_error'),
+        code: statusCode,
+        stackTrace: e.stackTrace,
+      );
+    } on AppException catch (e) {
+      AppLogger.e('Error al obtener usuario actual', tag: _tag, error: e);
+      rethrow;
+    } catch (e, stackTrace) {
+      AppLogger.e('Error al obtener usuario actual', tag: _tag, error: e);
+      throw ServerException(message: e.toString(), stackTrace: stackTrace);
     }
   }
 
+  /// `code` de un cuerpo de error del servidor. Nunca se lee `details`.
+  static String? _errorCodeOf(Object? data) =>
+      data is Map && data['code'] is String ? data['code'] as String : null;
+
+  static AuthException _mfaRequired() {
+    AppLogger.i('Sesión pendiente de verificación en dos pasos', tag: _tag);
+    return AuthException(
+      message: tr('auth.mfa.description'),
+      code: 403,
+      errorCode: kMfaRequiredErrorCode,
+    );
+  }
+
   @override
-  Future<UserModel> signInWithEmailAndPassword({
-    required String email,
+  Future<MfaVerifyResult> verifyMfa(String code) async {
+    final token = await _secureStorage.read(AppConstants.tokenKey);
+    if (token == null) {
+      throw AuthException(
+        message: tr('auth.mfa.errors.session_expired'),
+        code: 401,
+      );
+    }
+    try {
+      final response = await _dio.post(
+        '$_baseUrl${ApiEndpoints.auth}/mfa/verify',
+        data: {'code': code},
+        options: Options(headers: {'Authorization': 'Bearer $token'}),
+      );
+      final raw = response.data;
+      // El servidor responde `{verified, accessToken}`; se acepta también
+      // envuelto en `data` por si cambia el sobre.
+      final body = raw is Map && raw['data'] is Map ? raw['data'] : raw;
+      if (body is Map && body['verified'] == true) {
+        final accessToken = body['accessToken'];
+        if (accessToken is! String || accessToken.isEmpty) {
+          throw ServerException(message: tr('auth.mfa.errors.generic'));
+        }
+        await _secureStorage.write(AppConstants.tokenKey, accessToken);
+        _authStateController.add(true);
+        AppLogger.i('Verificación en dos pasos completa', tag: _tag);
+        return MfaVerifyResult.verified;
+      }
+      return MfaVerifyResult.invalidCode;
+    } on DioException catch (e) {
+      // Nunca se registra el código.
+      AppLogger.w(
+          'Verificación en dos pasos fallida '
+          '(${e.response?.statusCode ?? 'sin respuesta'})',
+          tag: _tag);
+      if (e.response == null) {
+        final inner = e.error;
+        if (inner is ConnectionException) throw inner;
+        throw ConnectionException(
+          message: tr('errors.connection_error'),
+          stackTrace: e.stackTrace,
+        );
+      }
+      final data = e.response?.data;
+      throw AuthException(
+        message: data is Map && data['message'] is String
+            ? data['message'] as String
+            : tr('auth.mfa.errors.generic'),
+        code: e.response?.statusCode,
+        errorCode: _errorCodeOf(data),
+        retryAfterSeconds: _retryAfterSeconds(e.response),
+        stackTrace: e.stackTrace,
+      );
+    }
+  }
+
+  /// Segundos del encabezado `Retry-After` (429), o `null` si falta o no es
+  /// un entero. El cuerpo del error no se lee: ahí vive `details`.
+  static int? _retryAfterSeconds(Response<dynamic>? response) {
+    final raw = response?.headers.value('retry-after');
+    final seconds = raw == null ? null : int.tryParse(raw.trim());
+    return seconds != null && seconds > 0 ? seconds : null;
+  }
+
+  @override
+  Future<UserModel> signInWithIdentifier({
+    required String identifier,
     required String password,
   }) async {
+    final value = normalizeLoginIdentifier(identifier);
+    // Un correo viaja como `email` (campo heredado que el servidor sigue
+    // aceptando): así el login de correo sigue funcionando también contra un
+    // backend anterior a los usuarios supervisados. Un usuario (handle) viaja
+    // como `identifier`. Nunca se registra ni se valida el formato aquí.
+    final isEmail = value.contains('@');
     try {
       AppLogger.i('Login iniciado', tag: _tag);
 
       final response =
           await _dio.post('$_baseUrl${ApiEndpoints.auth}/login', data: {
-        'email': email,
+        if (isEmail) 'email': value else 'identifier': value,
         'password': password,
       });
 
       if (response.statusCode != 200 && response.statusCode != 201) {
         throw AuthException(
-            message: response.data['message'] ?? tr('errors.auth_failed'));
+          message: response.data['message'] ?? tr('errors.auth_failed'),
+          code: response.statusCode,
+          errorCode: response.data['code']?.toString(),
+        );
       }
 
-      final responseData = response.data['data'] as Map<String, dynamic>?;
-      if (responseData == null) {
-        throw AuthException(message: tr('errors.invalid_response'));
-      }
-
-      final token = responseData['accessToken'] as String?;
-      if (token == null) {
-        throw AuthException(message: tr('errors.missing_token'));
-      }
-
-      final refreshToken = responseData['refreshToken'] as String?;
-      final expiresAt = responseData['expiresAt'] as int?;
-      final tokenType = responseData['tokenType'] as String?;
-      await _saveToken(
-        token,
-        refreshToken: refreshToken,
-        expiresAt: expiresAt,
-        tokenType: tokenType,
+      final user = await _persistSessionAndBuildUser(
+        response.data['data'] as Map<String, dynamic>?,
+        fallbackEmail: isEmail ? value : null,
       );
-
-      final userData = responseData['user'] as Map<String, dynamic>?;
-      final userId = userData?['id'] as String?;
-      if (userId == null) {
-        throw AuthException(message: tr('errors.missing_user_id'));
-      }
-
-      final needsPostRegistration =
-          responseData['needsPostRegistration'] as bool? ?? true;
-
       AppLogger.i('Login exitoso', tag: _tag);
-      return UserModel(
-        id: userId,
-        email: userData?['email'] as String? ?? email,
-        name: userData?['name'] as String? ?? '',
-        avatar: userData?['image'] as String? ?? userData?['avatar'] as String?,
-        postRegisterComplete: !needsPostRegistration,
-      );
+      return user;
     } catch (e) {
-      AppLogger.e('Error en login', tag: _tag, error: e);
+      // Nunca se registra el identificador: puede ser el usuario de un menor.
+      AppLogger.e('Error en login', tag: _tag, error: e.runtimeType);
       if (e is DioException) {
-        // Leer el mensaje desde el body del servidor cuando está disponible.
-        // e.message solo contiene metadatos HTTP ("Http status error [401]"),
-        // no el payload — el API message vive en e.response.data['message'].
-        final serverMessage = e.response?.data is Map
-            ? e.response!.data['message'] as String?
+        // Sin respuesta del servidor: es un problema de red, no de credenciales.
+        if (e.response == null) {
+          final inner = e.error;
+          if (inner is ConnectionException) throw inner;
+          throw ConnectionException(
+            message: tr('errors.connection_error'),
+            stackTrace: e.stackTrace,
+          );
+        }
+        // Solo `message` y `code`: `details` nunca se lee (ruling #11528).
+        final data = e.response?.data;
+        final serverMessage = data is Map && data['message'] is String
+            ? data['message'] as String
             : null;
         throw AuthException(
-            message: serverMessage ?? tr('common.error_network'));
+          message: serverMessage ?? tr('common.error_network'),
+          code: e.response?.statusCode,
+          errorCode: data is Map && data['code'] is String
+              ? data['code'] as String
+              : null,
+          retryAfterSeconds: _retryAfterSeconds(e.response),
+          stackTrace: e.stackTrace,
+        );
       }
       if (e is AuthException) rethrow;
       throw AuthException(message: e.toString());
@@ -458,22 +680,31 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
     required String name,
     required String paternalSurname,
     required String maternalSurname,
+    required String acceptedTermsVersion,
+    required String acceptedPrivacyVersion,
+    String? birthday,
   }) async {
     try {
       AppLogger.i('Registro iniciado', tag: _tag);
 
       final response =
           await _dio.post('$_baseUrl${ApiEndpoints.auth}/register', data: {
-        'email': email,
+        'email': normalizeEmail(email),
         'password': password,
         'name': name,
         'paternal_last_name': paternalSurname,
-        'maternal_last_name': maternalSurname,
+        // Opcional: solo se envía si la persona lo escribió.
+        if (maternalSurname.trim().isNotEmpty)
+          'maternal_last_name': maternalSurname.trim(),
+        'accepted_terms_version': acceptedTermsVersion,
+        'accepted_privacy_version': acceptedPrivacyVersion,
+        if (birthday != null) 'birthday': birthday,
       });
 
       if (response.statusCode != 200 && response.statusCode != 201) {
         throw AuthException(
           message: response.data['message'] ?? tr('errors.register_failed'),
+          errorCode: response.data['code']?.toString(),
         );
       }
 
@@ -513,10 +744,25 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
     } catch (e) {
       AppLogger.e('Error en registro', tag: _tag, error: e);
       if (e is DioException) {
-        final message = e.response?.data?['message'] ??
-            e.message ??
-            tr('common.error_network');
-        throw AuthException(message: message);
+        // Solo `code`: `details` no existe en producción (ruling #11528).
+        final data = e.response?.data;
+        // Un 400 de validación trae `message` como LISTA; leerlo como String
+        // lanzaba un TypeError y el usuario veía un error genérico.
+        final errorCode = data is Map ? data['code']?.toString() : null;
+        // El backend responde AUTH_INVALID_CREDENTIALS si el correo ya existe,
+        // para no revelar qué correos tienen cuenta. «Credenciales inválidas»
+        // no tiene sentido en un registro: se muestra un texto propio.
+        final message = errorCode == 'AUTH_INVALID_CREDENTIALS'
+            ? tr('errors.register_email_unavailable')
+            : (data is Map ? readableErrorMessage(data['message']) : null) ??
+                (e.response == null
+                    ? tr('common.error_network')
+                    : tr('errors.register_failed'));
+        throw AuthException(
+          message: message,
+          code: e.response?.statusCode,
+          errorCode: errorCode,
+        );
       }
       if (e is AuthException) rethrow;
       throw AuthException(message: e.toString());
@@ -572,8 +818,8 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
       AppLogger.i('Recuperación de contraseña solicitada', tag: _tag);
 
       final response = await _dio.post(
-        '$_baseUrl${ApiEndpoints.auth}/request-password-reset',
-        data: {'email': email},
+        '$_baseUrl${ApiEndpoints.auth}/password/reset-request',
+        data: {'email': normalizeEmail(email)},
       );
 
       if (response.statusCode == 200 || response.statusCode == 201) {
@@ -582,17 +828,18 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
     } catch (e) {
       AppLogger.e('Error en reset password', tag: _tag, error: e);
       if (e is DioException) {
+        final status = e.response?.statusCode;
         throw AuthException(
-          message:
-              e.response?.data?['message'] ?? tr('errors.password_reset_sent'),
+          message: resetPasswordErrorMessage(status, e.response != null),
+          code: status,
         );
       }
-      throw AuthException(message: e.toString());
+      throw AuthException(message: tr('auth.forgot_password_error'));
     }
   }
 
   @override
-  Future<UserModel> updatePassword(
+  Future<void> updatePassword(
       String currentPassword, String newPassword) async {
     try {
       final token = await _secureStorage.read(AppConstants.tokenKey);
@@ -608,15 +855,18 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
         },
         options: Options(headers: {'Authorization': 'Bearer $token'}),
       );
-
-      final user = await getCurrentUser();
-      if (user == null) {
-        throw AuthException(message: tr('errors.refresh_user_failed'));
-      }
-      return user;
     } catch (e) {
       if (e is DioException) {
-        throw AuthException(message: e.message ?? tr('errors.update_password'));
+        // Solo `code`: `details` no existe en producción (ruling #11528). El
+        // `e.message` de Dio es texto técnico en inglés: nunca se muestra.
+        final data = e.response?.data;
+        throw AuthException(
+          message: e.response == null
+              ? tr('common.error_network')
+              : tr('errors.update_password'),
+          code: e.response?.statusCode,
+          errorCode: data is Map ? data['code']?.toString() : null,
+        );
       }
       if (e is AuthException) rethrow;
       throw AuthException(message: e.toString());
@@ -633,6 +883,7 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
         AppConstants.refreshTokenKey,
         AppConstants.expiresAtKey,
         AppConstants.tokenTypeKey,
+        AppConstants.sessionModeKey,
         'cached_post_register_complete',
         AppConstants.cachedUserId,
         AppConstants.cachedUserEmail,
@@ -642,6 +893,10 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
         AppConstants.cachedActiveRoleName,
         AppConstants.cachedActiveClubName,
         AppConstants.cachedActiveClubType,
+        AppConstants.cachedActivePermissions,
+        AppConstants.cachedActiveClubId,
+        AppConstants.cachedActiveSectionId,
+        AppConstants.cachedActiveClubTypeId,
       ];
       for (final key in secureKeys) {
         await _secureStorage.delete(key);
@@ -654,6 +909,9 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
         'auth-type',
         'refresh_token',
         'cached_post_register_complete',
+        AppConstants.cachedOnboardingMode,
+        AppConstants.biometricEnabledKey,
+        AppConstants.biometricEnrolledAtKey,
       ];
       for (final key in prefKeys) {
         await prefs.remove(key);
@@ -663,188 +921,113 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
     }
   }
 
-  // ── OAuth ─────────────────────────────────────────────────────────────────────
+  // ── Login social nativo ──────────────────────────────────────────────────────
   //
-  // Flujo OAuth con Better Auth / Option C:
-  //   1. App llama GET /auth/oauth/{provider} → backend devuelve redirect URL.
-  //   2. App abre la URL en el navegador del sistema via url_launcher.
-  //   3. Usuario autoriza → Better Auth redirige a io.sacdia.app://auth/callback
-  //      con `session_token` (BA opaque token) y `provider` como query params.
-  //   4. Router intercepta el deep link → llama a AuthNotifier.processOAuthDeepLink.
-  //   5. AuthNotifier llama a handleOAuthCallback → POST /auth/oauth/callback
-  //      → backend devuelve JWT HS256 de SACDIA.
-  //
-  // Prerequisitos de configuración (fuera de este archivo):
-  //   - ios/Runner/Info.plist: CFBundleURLSchemes → "io.sacdia.app"
-  //   - android/app/src/main/AndroidManifest.xml: intent-filter con scheme
-  //   - Better Auth config: redirectURLs incluye io.sacdia.app://auth/callback
+  //   1. SocialAuthClient abre la hoja nativa y devuelve idToken + nonce.
+  //   2. POST /auth/oauth/{provider}/token con SocialTokenSignInDto.
+  //   3. El backend verifica el token, crea o vincula el usuario y devuelve
+  //      la misma sesión que /auth/login.
 
   @override
-  Future<UserModel> signInWithGoogle() async {
-    try {
-      AppLogger.i('Iniciando OAuth con Google', tag: _tag);
-
-      // 1. Obtener el redirect URL del backend
-      final response =
-          await _dio.get('$_baseUrl${ApiEndpoints.auth}/oauth/google');
-      final redirectUrl = _extractOAuthUrl(response, 'Google');
-
-      // 2. Abrir en navegador del sistema
-      final launched = await launchUrl(
-        Uri.parse(redirectUrl),
-        mode: LaunchMode.platformDefault,
-      );
-
-      if (!launched) {
-        throw AuthException(
-          message: tr('errors.google_browser_open'),
-        );
-      }
-
-      // El resultado llega de forma asíncrona a través del deep link.
-      throw OAuthFlowInitiatedException(provider: 'Google');
-    } on OAuthFlowInitiatedException {
-      rethrow;
-    } on AuthException {
-      rethrow;
-    } catch (e) {
-      AppLogger.e('Error iniciando OAuth Google', tag: _tag, error: e);
-      throw AuthException(
-        message: tr('errors.google_signin_failed'),
-      );
-    }
-  }
+  Future<UserModel> signInWithGoogle() =>
+      _signInWithProvider(SocialProvider.google);
 
   @override
-  Future<UserModel> signInWithApple() async {
+  Future<UserModel> signInWithApple() =>
+      _signInWithProvider(SocialProvider.apple);
+
+  Future<UserModel> _signInWithProvider(SocialProvider provider) async {
+    AppLogger.i('Login social iniciado: ${provider.wireName}', tag: _tag);
+
+    final SocialCredential? credential;
     try {
-      AppLogger.i('Iniciando OAuth con Apple', tag: _tag);
-
-      // 1. Obtener el redirect URL del backend
-      final response =
-          await _dio.get('$_baseUrl${ApiEndpoints.auth}/oauth/apple');
-      final redirectUrl = _extractOAuthUrl(response, 'Apple');
-
-      // 2. Abrir en navegador del sistema
-      final launched = await launchUrl(
-        Uri.parse(redirectUrl),
-        mode: LaunchMode.platformDefault,
-      );
-
-      if (!launched) {
-        throw AuthException(
-          message: tr('errors.apple_browser_open'),
-        );
-      }
-
-      throw OAuthFlowInitiatedException(provider: 'Apple');
-    } on OAuthFlowInitiatedException {
-      rethrow;
-    } on AuthException {
-      rethrow;
-    } catch (e) {
-      AppLogger.e('Error iniciando OAuth Apple', tag: _tag, error: e);
+      credential = await _socialAuth.signIn(provider);
+    } on SocialAuthException catch (e) {
+      AppLogger.w('SDK de ${provider.wireName} falló: ${e.message}', tag: _tag);
       throw AuthException(
-        message: tr('errors.apple_signin_failed'),
+        message: tr('errors.social_signin_failed',
+            namedArgs: {'provider': _providerLabel(provider)}),
       );
     }
-  }
-
-  /// Extrae el redirect URL del response del endpoint GET /auth/oauth/{provider}.
-  String _extractOAuthUrl(dynamic response, String provider) {
-    if (response.statusCode != 200 && response.statusCode != 201) {
-      throw AuthException(
-        message: response.data?['message'] ??
-            tr('errors.get_oauth_url', namedArgs: {'provider': provider}),
-      );
+    if (credential == null) {
+      throw SocialSignInCancelledException();
     }
-    final data = response.data;
-    final url = (data is Map<String, dynamic>)
-        ? (data['url'] as String? ?? data['data']?['url'] as String?)
-        : null;
-    if (url == null || url.isEmpty) {
-      throw AuthException(
-        message:
-            tr('errors.oauth_url_missing', namedArgs: {'provider': provider}),
-      );
-    }
-    return url;
-  }
 
-  // ── OAuth Callback ────────────────────────────────────────────────────────────
-  //
-  // Llamado desde AuthNotifier.processOAuthDeepLink cuando el router intercepta
-  // io.sacdia.app://auth/callback?session_token=...&provider=...
-  //
-  // El backend recibe el session_token opaco de Better Auth, lo valida,
-  // y devuelve el JWT HS256 interno de SACDIA.
-
-  @override
-  Future<UserModel> handleOAuthCallback({
-    required String sessionToken,
-    required String provider,
-  }) async {
     try {
-      AppLogger.i('Procesando OAuth callback con backend SACDIA', tag: _tag);
-
       final response = await _dio.post(
-        '$_baseUrl${ApiEndpoints.auth}/oauth/callback',
-        data: {
-          'session_token': sessionToken,
-          'provider': provider,
-        },
+        '$_baseUrl${ApiEndpoints.auth}/oauth/${provider.wireName}/token',
+        data: credential.toSignInBody(),
       );
 
       if (response.statusCode != 200 && response.statusCode != 201) {
         throw AuthException(
-          message:
-              response.data?['message'] ?? tr('errors.oauth_callback_failed'),
+          message: response.data?['message'] ??
+              tr('errors.social_signin_failed',
+                  namedArgs: {'provider': _providerLabel(provider)}),
         );
       }
 
-      final responseData = response.data['data'] as Map<String, dynamic>?;
-      if (responseData == null) {
-        throw AuthException(message: tr('errors.invalid_response'));
-      }
-
-      final token = responseData['accessToken'] as String?;
-      if (token == null) {
-        throw AuthException(message: tr('errors.missing_token'));
-      }
-
-      await _saveToken(
-        token,
-        refreshToken: responseData['refreshToken'] as String?,
-        expiresAt: responseData['expiresAt'] as int?,
-        tokenType: responseData['tokenType'] as String?,
+      final user = await _persistSessionAndBuildUser(
+        response.data['data'] as Map<String, dynamic>?,
       );
-
-      final userData = responseData['user'] as Map<String, dynamic>?;
-      final userId = userData?['id'] as String?;
-      if (userId == null) {
-        throw AuthException(message: tr('errors.missing_user_id'));
-      }
-
-      final needsPostRegistration =
-          responseData['needsPostRegistration'] as bool? ?? true;
-
-      AppLogger.i('OAuth callback procesado exitosamente', tag: _tag);
-      return UserModel(
-        id: userId,
-        email: userData?['email'] as String? ?? '',
-        name: userData?['name'] as String? ?? '',
-        avatar: userData?['image'] as String? ?? userData?['avatar'] as String?,
-        postRegisterComplete: !needsPostRegistration,
+      AppLogger.i('Login social exitoso: ${provider.wireName}', tag: _tag);
+      return user;
+    } on DioException catch (e) {
+      final status = e.response?.statusCode;
+      final data = e.response?.data;
+      final errorCode =
+          data is Map && data['code'] is String ? data['code'] as String : null;
+      AppLogger.w(
+          'Login social ${provider.wireName} rechazado: $status ($errorCode)',
+          tag: _tag);
+      throw AuthException(
+        message: _socialErrorMessage(e, provider, status, errorCode),
+        code: status,
       );
-    } catch (e) {
-      AppLogger.e('Error en OAuth callback', tag: _tag, error: e);
-      if (e is DioException) {
-        throw AuthException(message: e.message ?? tr('common.error_network'));
-      }
-      if (e is AuthException) rethrow;
-      throw AuthException(message: e.toString());
     }
   }
+
+  /// Mensaje localizado para un fallo de `/auth/oauth/:provider/token`.
+  /// Se decide por `code` del backend y por el status, nunca por su `message`
+  /// (llega sin localizar, o enmascarado en 5xx).
+  String _socialErrorMessage(
+    DioException e,
+    SocialProvider provider,
+    int? status,
+    String? errorCode,
+  ) {
+    final args = {'provider': _providerLabel(provider)};
+
+    if (e.response == null) {
+      // Timeout / sin conexión: el ErrorInterceptor ya dejó un mensaje
+      // localizado en `e.error`.
+      final inner = e.error;
+      if (inner is AppException && inner.message.isNotEmpty) {
+        return inner.message;
+      }
+      return tr('common.error_network');
+    }
+
+    if (status == 429) return tr('errors.too_many_attempts');
+
+    switch (errorCode) {
+      case 'AUTH_OAUTH_EMAIL_UNVERIFIED':
+        return tr('errors.social_signin_unverified', namedArgs: args);
+      case 'AUTH_OAUTH_PROVIDER_ALREADY_LINKED':
+        return tr('errors.social_signin_already_linked', namedArgs: args);
+      case 'AUTH_OAUTH_PROVIDER_UNAVAILABLE':
+        return tr('errors.social_signin_provider_unavailable', namedArgs: args);
+    }
+    if (status != null && status >= 500) {
+      return tr('errors.social_signin_provider_unavailable', namedArgs: args);
+    }
+    return tr('errors.social_signin_failed', namedArgs: args);
+  }
+
+  static String _providerLabel(SocialProvider provider) => switch (provider) {
+        SocialProvider.google => 'Google',
+        SocialProvider.apple => 'Apple',
+      };
 
   @override
   Future<bool> hasLocalToken() async {
@@ -878,7 +1061,7 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
   }
 
   @override
-  Future<void> deleteAccount(String password) async {
+  Future<void> deleteAccount(DeleteAccountReauth reauth) async {
     try {
       final token = await _secureStorage.read(AppConstants.tokenKey);
       if (token == null) {
@@ -887,7 +1070,7 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
 
       await _dio.delete(
         '$_baseUrl${ApiEndpoints.auth}/me',
-        data: {'password': password},
+        data: reauth.toBody(),
         options: Options(
           headers: {'Authorization': 'Bearer $token'},
           // Solo 200/204 son éxito. 4xx lanza DioException → catch maneja 401.
@@ -901,25 +1084,15 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
       await _clearAllPersistentData();
     } on DioException catch (e) {
       final status = e.response?.statusCode;
-      final serverMsg = e.response?.data is Map
-          ? e.response!.data['message'] as String?
-          : null;
-
-      if (status == 401 || status == 403) {
-        throw AuthException(
-          message: serverMsg ?? tr('errors.wrong_password'),
-          code: status,
-        );
-      }
-      if (status == 429) {
-        throw AuthException(
-          message: tr('errors.too_many_attempts'),
-          code: 429,
-        );
-      }
+      final data = e.response?.data;
+      final errorCode =
+          data is Map && data['code'] is String ? data['code'] as String : null;
+      AppLogger.w('Borrado de cuenta rechazado: $status ($errorCode)',
+          tag: _tag);
       throw AuthException(
-        message: serverMsg ?? tr('errors.delete_account'),
+        message: _deleteAccountErrorMessage(e, reauth, status, errorCode),
         code: status,
+        errorCode: errorCode,
       );
     } on AuthException {
       rethrow;
@@ -928,6 +1101,81 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
         message: tr('errors.unexpected', namedArgs: {'details': '$e'}),
       );
     }
+  }
+
+  /// Mensaje localizado para un fallo de `DELETE /auth/me`. Se decide por
+  /// `code` del backend y por el status, nunca por su `message` (solo en
+  /// español, y enmascarado en 5xx).
+  String _deleteAccountErrorMessage(
+    DioException e,
+    DeleteAccountReauth reauth,
+    int? status,
+    String? errorCode,
+  ) {
+    final provider = switch (reauth) {
+      SocialReauth(:final credential) => credential.provider,
+      PasswordReauth() => null,
+    };
+    final args = provider == null
+        ? const <String, String>{}
+        : {'provider': _providerLabel(provider)};
+
+    if (e.response == null) {
+      // Timeout / sin conexión: el ErrorInterceptor ya dejó un mensaje
+      // localizado en `e.error`.
+      final inner = e.error;
+      if (inner is AppException && inner.message.isNotEmpty) {
+        return inner.message;
+      }
+      return tr('common.error_network');
+    }
+
+    if (status == 429) return tr('errors.too_many_attempts');
+
+    // Tutor con menores a cargo que aún no aceptó el aviso (409). La app lo
+    // pide antes, así que solo llega si cambió algo entremedias.
+    if (errorCode == kDeleteDependentsAckRequiredCode) {
+      return tr('errors.auth_delete_dependents_ack_required');
+    }
+
+    // Reautenticación rechazada: contraseña incorrecta o idToken inválido /
+    // identidad no vinculada a esta cuenta. Un 401/403 sin `code` se trata igual.
+    final rejected = errorCode == 'AUTH_INVALID_PASSWORD' ||
+        errorCode == 'AUTH_INVALID_TOKEN' ||
+        (errorCode == null && (status == 401 || status == 403));
+    if (rejected) {
+      return provider == null
+          ? tr('errors.wrong_password')
+          : tr('errors.delete_account_social_reauth_failed', namedArgs: args);
+    }
+
+    final unavailable = errorCode == 'AUTH_OAUTH_PROVIDER_UNAVAILABLE' ||
+        (status != null && status >= 500);
+    if (unavailable && provider != null) {
+      return tr('errors.social_signin_provider_unavailable', namedArgs: args);
+    }
+    return tr('errors.delete_account');
+  }
+
+  @override
+  Future<List<SocialProvider>> getConnectedProviders() async {
+    final token = await _secureStorage.read(AppConstants.tokenKey);
+    if (token == null) {
+      throw AuthException(message: tr('errors.no_active_session'));
+    }
+    final response = await _dio.get(
+      '$_baseUrl${ApiEndpoints.auth}/oauth/providers',
+      options: Options(headers: {'Authorization': 'Bearer $token'}),
+    );
+    // El endpoint devuelve el arreglo sin envoltorio (`["google","apple"]`);
+    // se acepta también `{ data: [...] }` por si el backend lo envuelve.
+    final raw = response.data;
+    final list = raw is List ? raw : (raw is Map ? raw['data'] : null);
+    final names = list is List ? list.whereType<String>().toSet() : <String>{};
+    return [
+      for (final p in SocialProvider.values)
+        if (names.contains(p.wireName)) p,
+    ];
   }
 
   @override
@@ -961,4 +1209,18 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
       throw AuthException(message: e.toString());
     }
   }
+}
+
+/// Mensaje para el usuario cuando falla `POST /auth/password/reset-request`.
+///
+/// Se elige por el status y nunca se muestra el texto del backend: ese
+/// endpoint responde en inglés (p. ej. el 503 cuando el envío de correos está
+/// apagado). Un correo inexistente no es un error: el backend responde 200
+/// para no revelar qué cuentas existen.
+@visibleForTesting
+String resetPasswordErrorMessage(int? status, bool hasResponse) {
+  if (!hasResponse) return tr('common.error_network');
+  if (status == 503) return tr('auth.forgot_password_unavailable');
+  if (status == 429) return tr('errors.too_many_attempts');
+  return tr('auth.forgot_password_error');
 }

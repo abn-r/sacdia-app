@@ -1,8 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:sacdia_app/core/widgets/sac_pressable.dart';
 import 'package:flutter/services.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:sacdia_app/core/theme/app_colors.dart';
 import 'package:sacdia_app/core/theme/sac_colors.dart';
+import 'package:sacdia_app/core/utils/icon_helper.dart';
+import 'package:sacdia_app/core/widgets/fixed_input_icon_slot.dart';
+import 'package:sacdia_app/core/theme/app_theme.dart';
 
 @Deprecated(
     'Use SacTextField from sac_widgets.dart. Will be removed in a future release.')
@@ -13,7 +17,7 @@ class CustomTextField extends StatefulWidget {
   final bool obscureText;
   final String? Function(String?)? validator;
   final TextInputType keyboardType;
-  final dynamic prefixIcon; // Puede ser IconData o HugeIcons
+  final HugeIconData? prefixIcon;
   final bool isPrefixHugeIcon;
   final void Function(String?)? onChanged;
   final bool isNumber;
@@ -164,18 +168,23 @@ class CustomTextFieldState extends State<CustomTextField> {
                   fillColor: context.sac.surface,
                   filled: true,
                   prefixIcon: _buildPrefixIcon(),
+                  prefixIconConstraints: FixedInputIconSlot.constraints,
                   suffixIcon: widget.obscureText
-                      ? IconButton(
-                          icon: _obscureText
-                              ? HugeIcon(
-                                  icon: HugeIcons.strokeRoundedViewOffSlash,
-                                  color: context.sac.textSecondary,
-                                  size: 20)
-                              : HugeIcon(
-                                  icon: HugeIcons.strokeRoundedViewOff,
-                                  color: context.sac.textSecondary,
-                                  size: 20),
-                          onPressed: _toggleObscureText,
+                      ? SacPressable(
+                          listenOnly: true,
+                          child: IconButton(
+                            enableFeedback: false,
+                            icon: _obscureText
+                                ? HugeIcon(
+                                    icon: HugeIcons.strokeRoundedViewOffSlash,
+                                    color: context.sac.textSecondary,
+                                    size: 20)
+                                : HugeIcon(
+                                    icon: HugeIcons.strokeRoundedViewOff,
+                                    color: context.sac.textSecondary,
+                                    size: 20),
+                            onPressed: _toggleObscureText,
+                          ),
                         )
                       : null,
                   // Show error styling like in AuthTextField
@@ -193,7 +202,7 @@ class CustomTextFieldState extends State<CustomTextField> {
                   _errorMessage ?? '',
                   style: const TextStyle(
                     color: AppColors.error,
-                    fontSize: 14,
+                    fontSize: SacFontSize.titleSmall,
                   ),
                 ),
               )
@@ -208,14 +217,10 @@ class CustomTextFieldState extends State<CustomTextField> {
       return null;
     }
 
-    if (widget.isPrefixHugeIcon) {
-      return HugeIcon(
-        icon: widget.prefixIcon,
-        color: context.sac.textSecondary,
-        size: 24,
-      );
-    } else {
-      return Icon(widget.prefixIcon, color: context.sac.textTertiary);
-    }
+    return FixedInputIconSlot(
+      icon: widget.prefixIcon!,
+      color: context.sac.textSecondary,
+      iconSize: 24,
+    );
   }
 }

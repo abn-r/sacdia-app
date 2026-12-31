@@ -1,9 +1,15 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
-import 'package:sacdia_app/core/theme/app_colors.dart';
+import 'package:sacdia_app/core/widgets/sac_pressable.dart';
+import 'package:hugeicons/hugeicons.dart';
+import 'package:sacdia_app/core/theme/sac_accent.dart';
 import 'package:sacdia_app/core/theme/app_theme.dart';
 import 'package:sacdia_app/core/theme/sac_colors.dart';
 import 'package:sacdia_app/core/widgets/sac_loading.dart';
+import 'package:sacdia_app/core/utils/icon_helper.dart';
+import 'package:sacdia_app/core/widgets/fixed_input_icon_slot.dart';
+import 'package:sacdia_app/core/widgets/sac_sheet.dart';
+import 'package:sacdia_app/core/utils/search_text.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Generic item model
@@ -13,8 +19,13 @@ import 'package:sacdia_app/core/widgets/sac_loading.dart';
 class PickerItem {
   final int id;
   final String name;
+  final String? logoAsset;
 
-  const PickerItem({required this.id, required this.name});
+  const PickerItem({
+    required this.id,
+    required this.name,
+    this.logoAsset,
+  });
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -29,9 +40,9 @@ Future<int?> showPickerSheet({
   required List<PickerItem> items,
   int? selectedId,
   String? searchHint,
-  IconData icon = Icons.list_rounded,
+  HugeIconData icon = HugeIcons.strokeRoundedListView,
 }) {
-  return showModalBottomSheet<int>(
+  return showSacSheet<int>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
@@ -66,7 +77,10 @@ class PickerField extends StatelessWidget {
   final String? selectedName;
 
   /// Icon shown on the left side of the field.
-  final IconData icon;
+  final HugeIconData icon;
+
+  /// Optional logo shown before [selectedName]. Falls back to [icon].
+  final String? selectedLogoAsset;
 
   /// Called when the user taps the field (and enabled is true).
   final VoidCallback? onTap;
@@ -77,15 +91,20 @@ class PickerField extends StatelessWidget {
   /// Whether the field is in a loading state (shows a spinner).
   final bool isLoading;
 
+  /// Whether to show the dropdown chevron.
+  final bool showChevron;
+
   const PickerField({
     super.key,
     required this.label,
     required this.hint,
     required this.icon,
+    this.selectedLogoAsset,
     this.selectedName,
     this.onTap,
     this.enabled = true,
     this.isLoading = false,
+    this.showChevron = true,
   });
 
   @override
@@ -124,12 +143,19 @@ class PickerField extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
             child: Row(
               children: [
-                Icon(
-                  icon,
-                  size: 20,
-                  color:
-                      hasValue ? AppColors.primary : context.sac.textSecondary,
-                ),
+                selectedLogoAsset != null
+                    ? _PickerLogo(
+                        assetPath: selectedLogoAsset!,
+                        isSelected: hasValue,
+                        fallbackIcon: icon,
+                      )
+                    : HugeIcon(
+                        icon: icon,
+                        size: 20,
+                        color: hasValue
+                            ? SacAccent.of(context).color
+                            : context.sac.textSecondary,
+                      ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: isLoading
@@ -153,13 +179,14 @@ class PickerField extends StatelessWidget {
                           ),
                         ),
                 ),
-                Icon(
-                  Icons.keyboard_arrow_down_rounded,
-                  color: enabled
-                      ? context.sac.textSecondary
-                      : context.sac.textTertiary,
-                  size: 22,
-                ),
+                if (showChevron)
+                  HugeIcon(
+                    icon: HugeIcons.strokeRoundedArrowDown01,
+                    color: enabled
+                        ? context.sac.textSecondary
+                        : context.sac.textTertiary,
+                    size: 22,
+                  ),
               ],
             ),
           ),
@@ -186,7 +213,7 @@ class BottomSheetPickerSheet extends StatefulWidget {
   final List<PickerItem> items;
   final int? selectedId;
   final String? searchHint;
-  final IconData icon;
+  final HugeIconData icon;
 
   const BottomSheetPickerSheet({
     super.key,
@@ -194,7 +221,7 @@ class BottomSheetPickerSheet extends StatefulWidget {
     required this.items,
     this.selectedId,
     this.searchHint,
-    this.icon = Icons.list_rounded,
+    this.icon = HugeIcons.strokeRoundedListView,
   });
 
   @override
@@ -220,12 +247,12 @@ class _BottomSheetPickerSheetState extends State<BottomSheetPickerSheet> {
   }
 
   void _onSearch() {
-    final query = _searchController.text.trim().toLowerCase();
+    final query = _searchController.text.trim();
     setState(() {
       _filtered = query.isEmpty
           ? widget.items
           : widget.items
-              .where((item) => item.name.toLowerCase().contains(query))
+              .where((item) => matchesSearch(item.name, query))
               .toList();
     });
   }
@@ -246,32 +273,7 @@ class _BottomSheetPickerSheetState extends State<BottomSheetPickerSheet> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          // Drag handle
-          Padding(
-            padding: const EdgeInsets.only(top: 12, bottom: 4),
-            child: Center(
-              child: Container(
-                width: 36,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: context.sac.border,
-                  borderRadius: BorderRadius.circular(AppTheme.radiusFull),
-                ),
-              ),
-            ),
-          ),
-
-          // Title
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: Text(
-                widget.title,
-                style: theme.textTheme.headlineSmall,
-              ),
-            ),
-          ),
+          SacSheetHeader(title: widget.title),
 
           const Divider(height: 1),
 
@@ -284,14 +286,23 @@ class _BottomSheetPickerSheetState extends State<BottomSheetPickerSheet> {
               textCapitalization: TextCapitalization.sentences,
               decoration: InputDecoration(
                 hintText: widget.searchHint ?? tr('common.search'),
-                prefixIcon: const Icon(Icons.search_rounded, size: 20),
+                prefixIconConstraints: FixedInputIconSlot.constraints,
+                prefixIcon: const FixedInputIconSlot(
+                  icon: HugeIcons.strokeRoundedSearch01,
+                  color: Colors.black,
+                ),
                 suffixIcon: _searchController.text.isNotEmpty
-                    ? IconButton(
-                        icon: const Icon(Icons.close_rounded, size: 18),
-                        onPressed: () {
-                          _searchController.clear();
-                        },
-                        splashRadius: 16,
+                    ? SacPressable(
+                        listenOnly: true,
+                        child: IconButton(
+                          enableFeedback: false,
+                          icon: const HugeIcon(
+                              icon: HugeIcons.strokeRoundedCancel01, size: 18),
+                          onPressed: () {
+                            _searchController.clear();
+                          },
+                          splashRadius: 16,
+                        ),
                       )
                     : null,
                 contentPadding: const EdgeInsets.symmetric(
@@ -309,7 +320,7 @@ class _BottomSheetPickerSheetState extends State<BottomSheetPickerSheet> {
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(AppTheme.radiusSM),
                   borderSide:
-                      const BorderSide(color: AppColors.primary, width: 2),
+                      BorderSide(color: SacAccent.of(context).color, width: 2),
                 ),
                 filled: true,
                 fillColor: context.sac.surfaceVariant,
@@ -325,8 +336,8 @@ class _BottomSheetPickerSheetState extends State<BottomSheetPickerSheet> {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(
-                          Icons.search_off_rounded,
+                        HugeIcon(
+                          icon: HugeIcons.strokeRoundedSearchRemove,
                           size: 48,
                           color: context.sac.textTertiary,
                         ),
@@ -349,33 +360,46 @@ class _BottomSheetPickerSheetState extends State<BottomSheetPickerSheet> {
                       final item = _filtered[index];
                       final isSelected = item.id == widget.selectedId;
 
-                      return ListTile(
-                        minTileHeight: 48,
-                        leading: Icon(
-                          widget.icon,
-                          size: 22,
-                          color: isSelected
-                              ? AppColors.primary
-                              : context.sac.textSecondary,
-                        ),
-                        title: Text(
-                          item.name,
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            color: isSelected
-                                ? AppColors.primary
-                                : context.sac.text,
-                            fontWeight:
-                                isSelected ? FontWeight.w600 : FontWeight.w400,
-                          ),
-                        ),
-                        trailing: isSelected
-                            ? const Icon(
-                                Icons.check_rounded,
-                                color: AppColors.primary,
-                                size: 20,
-                              )
-                            : null,
-                        onTap: () => Navigator.of(context).pop(item.id),
+                      return SacPressable(
+                        listenOnly: true,
+                        child: Material(
+                            type: MaterialType.transparency,
+                            child: ListTile(
+                              enableFeedback: false,
+                              minTileHeight: 48,
+                              leading: item.logoAsset != null
+                                  ? _PickerLogo(
+                                      assetPath: item.logoAsset!,
+                                      isSelected: isSelected,
+                                      fallbackIcon: widget.icon,
+                                    )
+                                  : HugeIcon(
+                                      icon: widget.icon,
+                                      size: 22,
+                                      color: isSelected
+                                          ? SacAccent.of(context).color
+                                          : context.sac.textSecondary,
+                                    ),
+                              title: Text(
+                                item.name,
+                                style: theme.textTheme.bodyMedium?.copyWith(
+                                  color: isSelected
+                                      ? SacAccent.of(context).color
+                                      : context.sac.text,
+                                  fontWeight: isSelected
+                                      ? FontWeight.w600
+                                      : FontWeight.w400,
+                                ),
+                              ),
+                              trailing: isSelected
+                                  ? HugeIcon(
+                                      icon: HugeIcons.strokeRoundedTick02,
+                                      color: SacAccent.of(context).color,
+                                      size: 20,
+                                    )
+                                  : null,
+                              onTap: () => Navigator.of(context).pop(item.id),
+                            )),
                       );
                     },
                   ),
@@ -384,6 +408,50 @@ class _BottomSheetPickerSheetState extends State<BottomSheetPickerSheet> {
           // Bottom safe-area padding
           SizedBox(height: MediaQuery.of(context).padding.bottom + 8),
         ],
+      ),
+    );
+  }
+}
+
+class _PickerLogo extends StatelessWidget {
+  final String assetPath;
+  final bool isSelected;
+  final HugeIconData fallbackIcon;
+
+  const _PickerLogo({
+    required this.assetPath,
+    required this.isSelected,
+    required this.fallbackIcon,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 32,
+      height: 32,
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: isSelected
+            ? SacAccent.of(context).color.withValues(alpha: 0.08)
+            : context.sac.surfaceVariant,
+        borderRadius: BorderRadius.circular(AppTheme.radiusXS),
+        border: Border.all(
+          color: isSelected
+              ? SacAccent.of(context).color.withValues(alpha: 0.35)
+              : context.sac.border,
+        ),
+      ),
+      child: Image.asset(
+        assetPath,
+        fit: BoxFit.contain,
+        excludeFromSemantics: true,
+        errorBuilder: (_, __, ___) => HugeIcon(
+          icon: fallbackIcon,
+          size: 20,
+          color: isSelected
+              ? SacAccent.of(context).color
+              : context.sac.textSecondary,
+        ),
       ),
     );
   }

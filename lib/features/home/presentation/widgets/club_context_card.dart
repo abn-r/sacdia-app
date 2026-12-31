@@ -4,14 +4,18 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hugeicons/hugeicons.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import 'package:sacdia_app/core/theme/sac_accent.dart';
 import '../../../../core/theme/sac_colors.dart';
 import '../../../../core/utils/role_utils.dart';
 import '../../../../core/widgets/sac_card.dart';
 import '../../../../core/widgets/section_switcher_sheet.dart';
 import '../../../auth/domain/entities/authorization_snapshot.dart';
+import '../../../auth/domain/utils/authorization_utils.dart';
 import '../../../auth/presentation/providers/auth_providers.dart';
 import '../../../club/presentation/providers/club_providers.dart';
 import '../../../profile/presentation/providers/profile_providers.dart';
+import 'package:sacdia_app/core/theme/app_theme.dart';
+import '../../../../core/utils/extensions.dart' show AsyncValueExtensions;
 
 /// Card que muestra el club/sección activo y permite cambiar de contexto.
 ///
@@ -23,17 +27,19 @@ class ClubContextCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final authState = ref.watch(authNotifierProvider);
-    final user = authState.valueOrNull;
+    final user = ref.watch(
+      authNotifierProvider.select((v) => v.value),
+    );
     final authorization = user?.authorization;
 
     // No renderizar si no hay assignments
     final assignments = authorization?.clubAssignments ?? const [];
-    if (assignments.isEmpty) return const SizedBox.shrink();
+    final visible = visibleClubAssignments(assignments);
+    if (visible.isEmpty) return const SizedBox.shrink();
 
     final activeGrant = authorization?.activeGrant;
     final userGender = ref.watch(
-      profileNotifierProvider.select((v) => v.valueOrNull?.gender),
+      profileNotifierProvider.select((v) => v.value?.gender),
     );
     final activeRoleName = RoleUtils.translate(
       activeGrant?.roleName,
@@ -42,7 +48,7 @@ class ClubContextCard extends ConsumerWidget {
 
     // Try to get the club type name from the section data
     final sectionAsync = ref.watch(currentClubSectionProvider);
-    final clubTypeName = sectionAsync.valueOrNull?.clubTypeName ??
+    final clubTypeName = sectionAsync.currentValue?.clubTypeName ??
         tr('home.club_context.default_club_type');
 
     final c = context.sac;
@@ -56,20 +62,25 @@ class ClubContextCard extends ConsumerWidget {
     } else if (activeGrant != null && activeGrant.isExpired) {
       accentColor = c.textTertiary;
     } else {
-      accentColor = AppColors.primary;
+      accentColor = SacAccent.of(context).color;
     }
 
+    // Con una sola sección utilizable no hay nada que elegir: la tarjeta no
+    // se comporta como botón (sin ripple ni toque que no hace nada).
+    final hasMultiple = selectableClubAssignments(visible).length > 1;
+
     return SacCard(
-      accentColor: accentColor,
-      onTap: () {
-        showSectionSwitcher(
-          context: context,
-          ref: ref,
-          assignments: assignments,
-          activeAssignmentId: authorization?.activeAssignmentId,
-          userGender: userGender,
-        );
-      },
+      onTap: hasMultiple
+          ? () {
+              showSectionSwitcher(
+                context: context,
+                ref: ref,
+                assignments: visible,
+                activeAssignmentId: authorization?.activeAssignmentId,
+                userGender: userGender,
+              );
+            }
+          : null,
       child: Row(
         children: [
           Container(
@@ -77,7 +88,7 @@ class ClubContextCard extends ConsumerWidget {
             height: 44,
             decoration: BoxDecoration(
               color: accentColor.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(AppTheme.radiusXS),
             ),
             child: Center(
               child: HugeIcon(
@@ -98,7 +109,7 @@ class ClubContextCard extends ConsumerWidget {
                       child: Text(
                         clubTypeName,
                         style: TextStyle(
-                          fontSize: 15,
+                          fontSize: SacFontSize.titleMedium,
                           fontWeight: FontWeight.w600,
                           color: c.text,
                         ),
@@ -116,7 +127,7 @@ class ClubContextCard extends ConsumerWidget {
                   Text(
                     activeRoleName,
                     style: TextStyle(
-                      fontSize: 13,
+                      fontSize: SacFontSize.bodyMedium,
                       color: c.textSecondary,
                     ),
                     maxLines: 1,
@@ -125,7 +136,7 @@ class ClubContextCard extends ConsumerWidget {
               ],
             ),
           ),
-          if (assignments.length > 1)
+          if (hasMultiple)
             HugeIcon(
               icon: HugeIcons.strokeRoundedArrowUpDown,
               color: c.textTertiary,
@@ -145,21 +156,22 @@ class _MembershipStatusBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.sac;
     final (String label, Color bg, Color fg) = switch (grant.status) {
       'pending' => (
           tr('home.club_context.status_pending'),
-          AppColors.accentLight,
-          AppColors.accentDark
+          c.warningContainer,
+          c.onWarningContainer
         ),
       'rejected' => (
           tr('home.club_context.status_rejected'),
-          AppColors.errorLight,
-          AppColors.errorDark
+          c.errorContainer,
+          c.onErrorContainer
         ),
       'expired' => (
           tr('home.club_context.status_expired'),
-          AppColors.lightBorderLight,
-          AppColors.lightTextSecondary
+          c.surfaceVariant,
+          c.textSecondary
         ),
       _ => ('', Colors.transparent, Colors.transparent),
     };
@@ -170,12 +182,12 @@ class _MembershipStatusBadge extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
       decoration: BoxDecoration(
         color: bg,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(AppTheme.radiusLG),
       ),
       child: Text(
         label,
         style: TextStyle(
-          fontSize: 10,
+          fontSize: SacFontSize.caption,
           fontWeight: FontWeight.w600,
           color: fg,
         ),

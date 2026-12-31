@@ -1,234 +1,109 @@
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:sacdia_app/core/theme/sac_accent.dart';
 import 'package:sacdia_app/core/theme/sac_colors.dart';
+import 'package:sacdia_app/core/widgets/badge_grid/sac_badge_card.dart';
+import 'package:sacdia_app/core/widgets/badge_grid/sac_badge_tint.dart';
 
 import '../../domain/entities/user_achievement.dart';
 import '../../domain/repositories/achievements_repository.dart';
-import 'achievement_badge.dart';
+import '../utils/achievement_dates.dart';
+import 'achievement_art.dart';
+import 'achievement_shine.dart';
 
-/// Grid card for a single achievement — YouVersion badge style.
+/// Art height of an achievement card: 20% over the shared default, the
+/// badges are the point of this grid.
+const double kAchievementGridArtHeight = SacBadgeCard.defaultArtHeight * 1.2;
+
+/// An obtained badge in the grid catches the light this often: half as often
+/// as the detail, the grid is where the user spends time.
+const Duration kAchievementGridShinePeriod = Duration(seconds: 10);
+
+/// Card of the achievements grid. Every card has the same look; only the art
+/// and the meta line say the state:
 ///
-/// Dark card (#1C1C1E), centered column:
-///   1. AchievementBadge (56px) — color if unlocked, grayscale if locked/in-progress
-///   2. Counter pill — timesCompleted or progressValue
-///   3. Achievement name (2 lines max)
-///   4. Thin progress bar (3px)
-///
-/// Secret + locked: shows "?" icon, hides name, no progress bar.
+/// - obtained: badge in colour and a check with the date;
+/// - in progress: grey badge, a bar in the app accent and "6 de 10";
+/// - not started: grey badge, no meta;
+/// - secret and not obtained: its own drawing and the name "Logro secreto".
 class AchievementGridCard extends StatelessWidget {
-  final AchievementWithProgress achievementWithProgress;
-  final VoidCallback? onTap;
-
   const AchievementGridCard({
     super.key,
     required this.achievementWithProgress,
     this.onTap,
   });
 
+  final AchievementWithProgress achievementWithProgress;
+  final VoidCallback? onTap;
+
   @override
   Widget build(BuildContext context) {
     final achievement = achievementWithProgress.achievement;
-    final userAchievement = achievementWithProgress.userAchievement;
+    final user = achievementWithProgress.userAchievement;
 
-    final isCompleted = userAchievement?.isCompleted ?? false;
+    final isCompleted = user?.isCompleted ?? false;
     final isSecret = achievement.secret && !isCompleted;
-    final visualState =
-        userAchievement?.visualState ?? AchievementVisualState.locked;
+    final state = user?.visualState ?? AchievementVisualState.locked;
+    final isObtained = state == AchievementVisualState.unlocked;
 
-    final progressValue = userAchievement?.progressValue ?? 0;
-    final progressPercentage = userAchievement?.progressPercentage ?? 0.0;
-    final timesCompleted = userAchievement?.timesCompleted ?? 0;
+    final name =
+        isSecret ? 'achievements.views.secret_name'.tr() : achievement.name;
 
-    final tierColor = achievementTierColor(achievement.tier);
+    Widget art;
+    if (isSecret) {
+      art = const SecretBadgeArt(height: kAchievementGridArtHeight);
+    } else {
+      art = AchievementArt(
+        imageUrl: achievement.badgeImageUrl,
+        name: achievement.name,
+        height: kAchievementGridArtHeight,
+        fallbackColor:
+            isObtained ? context.sac.success : SacAccent.of(context).color,
+      );
+      if (isObtained) {
+        art = AchievementShine(
+          period: kAchievementGridShinePeriod,
+          initialDelay: const Duration(seconds: 2),
+          child: art,
+        );
+      }
+    }
 
-    // Counter label: times completed for repeatable, progressValue otherwise
-    final String counterLabel = isCompleted
-        ? (achievement.repeatable && timesCompleted > 0
-            ? timesCompleted.toString()
-            : '1')
-        : progressValue.toString();
-
-    return GestureDetector(
+    return SacBadgeCard(
+      name: name,
+      art: art,
+      tone: isObtained || isSecret ? SacBadgeTone.color : SacBadgeTone.muted,
+      nameEmphasized: isObtained,
+      meta: isSecret ? const SacBadgeMeta.none() : _metaFor(state, user),
+      artHeight: kAchievementGridArtHeight,
       onTap: onTap,
-      child: Container(
-        decoration: BoxDecoration(
-          color: context.sac.surfaceVariant,
-          borderRadius: BorderRadius.circular(16),
-        ),
-        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            // 1. Badge
-            if (isSecret)
-              _SecretBadge()
-            else
-              AchievementBadge(
-                badgeImageUrl: achievement.badgeImageUrl,
-                tier: achievement.tier,
-                visualState: visualState,
-                isSecret: false,
-                size: 56,
-                progress: progressPercentage,
-              ),
-
-            const SizedBox(height: 4),
-
-            // 2. Counter pill
-            if (!isSecret)
-              _CounterPill(
-                label: counterLabel,
-                isCompleted: isCompleted,
-                tierColor: tierColor,
-              ),
-
-            if (!isSecret) const SizedBox(height: 4),
-
-            // 3. Name — Flexible so it compresses instead of overflowing
-            Flexible(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 4),
-                child: Text(
-                  isSecret ? '???' : achievement.name,
-                  style: TextStyle(
-                    color: context.sac.textSecondary,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w400,
-                    height: 1.3,
-                  ),
-                  textAlign: TextAlign.center,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-            ),
-
-            const SizedBox(height: 4),
-
-            // 4. Progress bar — hidden for secret locked
-            if (!isSecret)
-              _ThinProgressBar(
-                progress: progressPercentage,
-                tierColor: tierColor,
-              ),
-          ],
-        ),
-      ),
     );
   }
-}
 
-// ── Secret badge placeholder ────────────────────────────────────────────────────
-
-class _SecretBadge extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Container(
-      width: 56,
-      height: 56,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: isDark
-            ? Colors.white.withValues(alpha: 0.06)
-            : Colors.black.withValues(alpha: 0.05),
-        border: Border.all(color: context.sac.border, width: 1.5),
-      ),
-      child: Center(
-        child: Text(
-          '?',
-          style: TextStyle(
-            fontSize: 26,
-            fontWeight: FontWeight.w900,
-            color: context.sac.textTertiary,
+  SacBadgeMeta _metaFor(AchievementVisualState state, UserAchievement? user) {
+    switch (state) {
+      case AchievementVisualState.unlocked:
+        final completedAt = user?.completedAt;
+        return SacBadgeMeta.obtained(
+          completedAt == null
+              ? 'achievements.views.obtained'.tr()
+              : achievementShortDate(completedAt),
+        );
+      case AchievementVisualState.inProgress:
+        if (user == null || user.progressTarget <= 0) {
+          return const SacBadgeMeta.none();
+        }
+        return SacBadgeMeta.progress(
+          fraction: user.progressPercentage,
+          label: 'achievements.views.progress_fraction'.tr(
+            namedArgs: {
+              'current': '${user.progressValue}',
+              'total': '${user.progressTarget}',
+            },
           ),
-        ),
-      ),
-    );
-  }
-}
-
-// ── Counter pill ────────────────────────────────────────────────────────────────
-
-class _CounterPill extends StatelessWidget {
-  final String label;
-  final bool isCompleted;
-  final Color tierColor;
-
-  const _CounterPill({
-    required this.label,
-    required this.isCompleted,
-    required this.tierColor,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final bgColor =
-        isCompleted ? tierColor.withValues(alpha: 0.22) : context.sac.border;
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-      decoration: BoxDecoration(
-        color: bgColor,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Text(
-        label,
-        style: TextStyle(
-          color: isCompleted ? tierColor : context.sac.textSecondary,
-          fontSize: 12,
-          fontWeight: FontWeight.w700,
-        ),
-      ),
-    );
-  }
-}
-
-// ── Thin progress bar ───────────────────────────────────────────────────────────
-
-class _ThinProgressBar extends StatelessWidget {
-  final double progress; // 0.0 – 1.0
-  final Color tierColor;
-
-  const _ThinProgressBar({
-    required this.progress,
-    required this.tierColor,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 6),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final totalWidth = constraints.maxWidth;
-          final fillWidth = (totalWidth * progress.clamp(0.0, 1.0));
-
-          return ClipRRect(
-            borderRadius: BorderRadius.circular(2),
-            child: Stack(
-              children: [
-                // Track
-                Container(
-                  height: 3,
-                  width: totalWidth,
-                  color: context.sac.border,
-                ),
-                // Fill
-                if (fillWidth > 0)
-                  Container(
-                    height: 3,
-                    width: fillWidth,
-                    decoration: BoxDecoration(
-                      color: tierColor,
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-              ],
-            ),
-          );
-        },
-      ),
-    );
+        );
+      case AchievementVisualState.locked:
+        return const SacBadgeMeta.none();
+    }
   }
 }

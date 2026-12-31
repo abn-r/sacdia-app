@@ -1,14 +1,22 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:hugeicons/hugeicons.dart';
+import 'package:sacdia_app/core/animations/motion_tokens.dart';
+import 'package:sacdia_app/core/config/route_access.dart';
+import 'package:sacdia_app/core/config/route_names.dart';
+import 'package:sacdia_app/core/config/route_reach.dart';
 import 'package:sacdia_app/core/theme/app_colors.dart';
 import 'package:sacdia_app/core/theme/sac_colors.dart';
-import 'package:sacdia_app/core/widgets/sac_button.dart';
 import 'package:sacdia_app/features/classes/domain/entities/progressive_class.dart';
 import 'package:sacdia_app/features/classes/presentation/providers/classes_providers.dart';
 import 'package:sacdia_app/features/classes/presentation/views/class_detail_with_progress_view.dart';
+import 'package:sacdia_app/core/animations/page_transitions.dart';
 import 'package:sacdia_app/features/classes/presentation/views/classes_list_view.dart';
+import 'package:sacdia_app/features/investiture_requests/presentation/widgets/investiture_rows.dart';
+import 'profile_quiet_add_chip.dart';
+import 'package:sacdia_app/core/theme/app_theme.dart';
 
 /// Section of the profile view that shows the user's enrolled progressive
 /// classes in a 3-column grid, visually consistent with [ProfileHonorsSection].
@@ -20,7 +28,7 @@ class ProfileClassesSection extends ConsumerWidget {
     final classesAsync = ref.watch(userClassesProvider);
 
     return AnimatedSwitcher(
-      duration: const Duration(milliseconds: 300),
+      duration: SacMotion.standard,
       child: classesAsync.when(
         loading: () =>
             _ClassesSkeleton(key: const ValueKey('classes-skeleton')),
@@ -30,7 +38,8 @@ class ProfileClassesSection extends ConsumerWidget {
           child: Center(
             child: Text(
               'profile.classes_section.error_load'.tr(),
-              style: TextStyle(color: AppColors.error, fontSize: 14),
+              style: TextStyle(
+                  color: AppColors.error, fontSize: SacFontSize.titleSmall),
             ),
           ),
         ),
@@ -50,24 +59,28 @@ class ProfileClassesSection extends ConsumerWidget {
                   Text(
                     'profile.classes_section.no_classes'.tr(),
                     style: TextStyle(
-                      fontSize: 15,
+                      fontSize: SacFontSize.titleMedium,
                       color: context.sac.textSecondary,
                     ),
                     textAlign: TextAlign.center,
                   ),
-                  const SizedBox(height: 20),
-                  SacButton.outline(
-                    text: 'profile.classes_section.browse_classes'.tr(),
-                    icon: HugeIcons.strokeRoundedAdd01,
-                    onPressed: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => const ClassesListView(),
-                        ),
-                      );
-                    },
-                  ),
+                  if (ref.watch(routeAccessProvider).canEnrollClass &&
+                      ref.watch(
+                          canReachRouteProvider(RouteNames.homeClasses))) ...[
+                    const SizedBox(height: 16),
+                    ProfileQuietAddChip(
+                      semanticLabel:
+                          'profile.classes_section.browse_classes'.tr(),
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          SacSharedAxisRoute(
+                            builder: (_) => const ClassesListView(),
+                          ),
+                        );
+                      },
+                    ),
+                  ],
                 ],
               ),
             );
@@ -77,73 +90,6 @@ class ProfileClassesSection extends ConsumerWidget {
             key: const ValueKey('classes-data'),
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Class header banner
-              Container(
-                decoration: BoxDecoration(
-                  border: Border(
-                    top: BorderSide(
-                      color: AppColors.primary.withAlpha(80),
-                      width: 1.5,
-                    ),
-                    bottom: BorderSide(
-                      color: AppColors.primary.withAlpha(80),
-                      width: 1.5,
-                    ),
-                  ),
-                  color: AppColors.primary.withAlpha(10),
-                ),
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                child: Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                        color: AppColors.primary,
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: const Icon(
-                        Icons.school,
-                        color: Colors.white,
-                        size: 22,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        'profile.classes_section.my_classes_header'.tr(),
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 17,
-                          color: AppColors.primary,
-                        ),
-                      ),
-                    ),
-                    // Count badge
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 10, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: AppColors.primary.withAlpha(20),
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(
-                          color: AppColors.primary.withAlpha(60),
-                        ),
-                      ),
-                      child: Text(
-                        '${classes.length}',
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.primary,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-
-              // Classes grid (3 columns)
               GridView.builder(
                 // shrinkWrap OK: progressive classes per user are naturally
                 // bounded (typically < 10 total classes). Lives inside a Column
@@ -167,10 +113,43 @@ class ProfileClassesSection extends ConsumerWidget {
                   );
                 },
               ),
+              if (ref
+                  .watch(routeAccessProvider)
+                  .canOpen(RouteNames.ownInvestiture))
+                const _OwnInvestitureEntry(),
             ],
           );
         },
       ),
+    );
+  }
+}
+
+/// Entrada a «Mi investidura» desde el perfil, debajo de las clases.
+class _OwnInvestitureEntry extends StatelessWidget {
+  const _OwnInvestitureEntry();
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.sac;
+    final tint = investitureAccentTint(context);
+    return InvestitureCard(
+      key: const ValueKey('profile-own-investiture'),
+      margin: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+      children: [
+        InvestitureRow(
+          leading: InvestitureIconBadge(
+            icon: HugeIcons.strokeRoundedMedal01,
+            background: tint.background,
+            foreground: tint.foreground,
+          ),
+          title: 'profile.classes_section.own_investiture'.tr(),
+          detail: 'profile.classes_section.own_investiture_hint'.tr(),
+          detailColor: c.textSecondary,
+          trailing: const InvestitureChevron(),
+          onTap: () => context.push(RouteNames.ownInvestiture),
+        ),
+      ],
     );
   }
 }
@@ -193,6 +172,7 @@ class _ClassGridItem extends StatelessWidget {
     final progress = progressiveClass.overallProgress ?? 0;
 
     final isInvested = progressiveClass.investitureStatus == 'INVESTIDO';
+    final isExpired = progressiveClass.isExpired;
 
     return Column(
       children: [
@@ -201,7 +181,7 @@ class _ClassGridItem extends StatelessWidget {
             onTap: () {
               Navigator.push(
                 context,
-                MaterialPageRoute(
+                SacSharedAxisRoute(
                   builder: (_) => ClassDetailWithProgressView(
                     classId: progressiveClass.id,
                   ),
@@ -213,10 +193,14 @@ class _ClassGridItem extends StatelessWidget {
                 Container(
                   decoration: BoxDecoration(
                     color: classColor.withAlpha(20),
-                    borderRadius: BorderRadius.circular(10),
+                    borderRadius: BorderRadius.circular(AppTheme.radiusXS),
                     border: Border.all(
-                      color: isInvested ? classColor : classColor.withAlpha(50),
-                      width: isInvested ? 2 : 1,
+                      color: isExpired
+                          ? AppColors.error.withAlpha(120)
+                          : isInvested
+                              ? classColor
+                              : classColor.withAlpha(50),
+                      width: isInvested || isExpired ? 2 : 1,
                     ),
                   ),
                   padding: const EdgeInsets.all(10),
@@ -224,20 +208,45 @@ class _ClassGridItem extends StatelessWidget {
                       ? Image.asset(
                           logoAsset,
                           fit: BoxFit.contain,
-                          errorBuilder: (_, __, ___) => Icon(
-                            Icons.school,
+                          cacheWidth: 180,
+                          cacheHeight: 180,
+                          errorBuilder: (_, __, ___) => HugeIcon(
+                            icon: HugeIcons.strokeRoundedSchool,
                             size: 30,
                             color: classColor,
                           ),
                         )
-                      : Icon(
-                          Icons.school,
+                      : HugeIcon(
+                          icon: HugeIcons.strokeRoundedSchool,
                           size: 30,
                           color: classColor,
                         ),
                 ),
                 // Progress badge (top-right)
-                if (progress > 0 && !isInvested)
+                if (isExpired)
+                  Positioned(
+                    top: -2,
+                    right: -2,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 5,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.error,
+                        borderRadius: BorderRadius.circular(AppTheme.radiusXS),
+                      ),
+                      child: Text(
+                        'classes.class_card.expired_badge'.tr(),
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: SacFontSize.nano,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  )
+                else if (progress > 0 && !isInvested)
                   Positioned(
                     top: -2,
                     right: -2,
@@ -248,13 +257,13 @@ class _ClassGridItem extends StatelessWidget {
                       ),
                       decoration: BoxDecoration(
                         color: classColor,
-                        borderRadius: BorderRadius.circular(8),
+                        borderRadius: BorderRadius.circular(AppTheme.radiusXS),
                       ),
                       child: Text(
                         '$progress%',
                         style: const TextStyle(
                           color: Colors.white,
-                          fontSize: 9,
+                          fontSize: SacFontSize.micro,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
@@ -271,8 +280,8 @@ class _ClassGridItem extends StatelessWidget {
                         color: classColor,
                         shape: BoxShape.circle,
                       ),
-                      child: const Icon(
-                        Icons.check,
+                      child: HugeIcon(
+                        icon: HugeIcons.strokeRoundedTick02,
                         color: Colors.white,
                         size: 12,
                       ),
@@ -287,7 +296,7 @@ class _ClassGridItem extends StatelessWidget {
           progressiveClass.name,
           textAlign: TextAlign.center,
           style: TextStyle(
-            fontSize: 11,
+            fontSize: SacFontSize.labelSmall,
             fontWeight: FontWeight.w600,
             color: context.sac.text,
           ),
@@ -312,16 +321,6 @@ class _ClassesSkeleton extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Simulate the category header banner
-          Container(
-            height: 52,
-            decoration: BoxDecoration(
-              color: skeletonColor,
-              borderRadius: BorderRadius.circular(10),
-            ),
-          ),
-          const SizedBox(height: 10),
-          // Simulate a row of 3 class cards
           Row(
             children: List.generate(
                 3,
@@ -333,7 +332,8 @@ class _ClassesSkeleton extends StatelessWidget {
                           height: 90,
                           decoration: BoxDecoration(
                             color: skeletonColor,
-                            borderRadius: BorderRadius.circular(10),
+                            borderRadius:
+                                BorderRadius.circular(AppTheme.radiusXS),
                           ),
                         ),
                       ),

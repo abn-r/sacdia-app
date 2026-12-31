@@ -26,6 +26,7 @@ class ActivityModel extends Equatable {
   final DateTime? activityDate;
   final DateTime? activityEndDate;
   final List<String>? attendees;
+  final List<ActivityAttendee> attendeeProfiles;
   final List<int>? classes;
   final String? additionalData;
   final String? creatorName;
@@ -36,6 +37,9 @@ class ActivityModel extends Equatable {
 
   /// Participating section instances for joint activities.
   final List<ActivityInstance>? instances;
+  final int? activitySeriesId;
+  final String audience;
+  final List<ActivityAudienceClass> audienceClasses;
 
   const ActivityModel({
     required this.id,
@@ -58,12 +62,16 @@ class ActivityModel extends Equatable {
     this.activityDate,
     this.activityEndDate,
     this.attendees,
+    this.attendeeProfiles = const [],
     this.classes,
     this.additionalData,
     this.creatorName,
     this.creatorImage,
     this.isJoint = false,
     this.instances,
+    this.activitySeriesId,
+    this.audience = 'all',
+    this.audienceClasses = const [],
   });
 
   static DateTime? _parseDateOnly(String? raw) {
@@ -112,6 +120,22 @@ class ActivityModel extends Equatable {
       attendees = rawAttendees.map((e) => e.toString()).toList();
     }
 
+    // Parse attendee display data (name + signed photo)
+    final attendeeProfiles = <ActivityAttendee>[];
+    final rawProfiles = json['attendee_profiles'];
+    if (rawProfiles is List) {
+      for (final raw in rawProfiles.whereType<Map>()) {
+        final userId = raw['user_id']?.toString();
+        if (userId == null || userId.isEmpty) continue;
+        attendeeProfiles.add(ActivityAttendee(
+          userId: userId,
+          name: raw['name']?.toString() ?? '',
+          paternalLastName: raw['paternal_last_name']?.toString(),
+          imageUrl: raw['user_image'] as String?,
+        ));
+      }
+    }
+
     // Parse classes list
     List<int>? classes;
     final rawClasses = json['classes'];
@@ -138,6 +162,33 @@ class ActivityModel extends Equatable {
           .toList();
     }
 
+    List<ActivityAudienceClass> audienceClasses = const [];
+    final rawAudienceClasses = json['audience_classes'];
+    if (rawAudienceClasses is List) {
+      audienceClasses = rawAudienceClasses
+          .map((row) {
+            if (row is! Map) return null;
+            final classId = row['class_id'];
+            final parsedId =
+                classId is int ? classId : int.tryParse('$classId') ?? 0;
+            final name = (row['name'] as String?) ?? '';
+            if (parsedId <= 0 || name.isEmpty) return null;
+            return ActivityAudienceClass(
+              classId: parsedId,
+              name: name,
+              assetCode: row['asset_code'] as String?,
+              clubTypeId: (row['club_type_id'] as int?) ?? 0,
+            );
+          })
+          .whereType<ActivityAudienceClass>()
+          .toList();
+    }
+
+    final rawAudience = json['audience'] as String?;
+    final audience = rawAudience == 'board' || rawAudience == 'classes'
+        ? rawAudience!
+        : 'all';
+
     return ActivityModel(
       id: json['activity_id'] as int,
       name: json['name'] as String,
@@ -161,12 +212,16 @@ class ActivityModel extends Equatable {
       activityDate: _parseDateOnly(json['activity_date'] as String?),
       activityEndDate: _parseDateOnly(json['activity_end_date'] as String?),
       attendees: attendees,
+      attendeeProfiles: attendeeProfiles,
       classes: classes,
       additionalData: json['additional_data'] as String?,
       creatorName: creatorName,
       creatorImage: usersNested?['user_image'] as String?,
       isJoint: (json['is_joint'] as bool?) ?? false,
       instances: instances,
+      activitySeriesId: json['activity_series_id'] as int?,
+      audience: audience,
+      audienceClasses: audienceClasses,
     );
   }
 
@@ -221,12 +276,16 @@ class ActivityModel extends Equatable {
       activityDate: activityDate,
       activityEndDate: activityEndDate,
       attendees: attendees,
+      attendeeProfiles: attendeeProfiles,
       classes: classes,
       additionalData: additionalData,
       creatorName: creatorName,
       creatorImage: creatorImage,
       isJoint: isJoint,
       instances: instances,
+      activitySeriesId: activitySeriesId,
+      audience: audience,
+      audienceClasses: audienceClasses,
     );
   }
 
@@ -252,11 +311,15 @@ class ActivityModel extends Equatable {
         activityDate,
         activityEndDate,
         attendees,
+        attendeeProfiles,
         classes,
         additionalData,
         creatorName,
         creatorImage,
         isJoint,
         instances,
+        activitySeriesId,
+        audience,
+        audienceClasses,
       ];
 }

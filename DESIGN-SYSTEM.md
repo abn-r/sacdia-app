@@ -5,9 +5,42 @@
 > Do NOT invent new patterns — if something is inconsistent across screens, this doc
 > explicitly calls it out and recommends the canonical path.
 
-> **Last audited: 2026-04-16**
+> **DS v2 — 2026-11-03**
 > Design identity: "Scout Vibrante" — Duolingo gamification + Apple Health minimalism.
 > White backgrounds, vibrant accents, progress as protagonist.
+
+### Changelog 2026-11-04 — home dashboard redesign
+
+- **Two compositions**: the home picks member or staff mode with `isClubStaffMode(user)` (§12.7). Members get `ClassHeroCard`, `NextActivityCard` and `ForYouSection`; staff keep the launcher and gain `PendingTasksCard` (`GET /dashboard/pending`).
+- **Club selector**: `ClubInfoCard` leaves the dashboard; `DashboardClubLine` lives under the name in `WelcomeHeader` (new `subtitle` slot) and opens the section switcher only with more than one usable assignment.
+- **Quick access**: tile model and permission filtering extracted to `quick_access_items.dart` (`resolveQuickAccessItems`, `visibleQuickAccessItemsProvider`); `QuickAccessGrid` looks and behaves the same (new optional `excludedRoutes`).
+- **Experimental layouts C/D** (compact and grouped launcher) kept compiled and tested but not routed (§12.7).
+
+### Changelog 2026-11-04 — Phase 2 components
+
+- **Skeletons**: `SacShimmer`, `SacSkeletonBox`, `SacSkeletonList`, `SacSkeletonCard` (`sac_skeleton.dart`). Page loads use a skeleton, not a spinner (§6.12, §11.1).
+- **`SacErrorState` / `SacEmptyState`**: `scrollable` flag for pull-to-refresh, `.inline` compact variants; `SacEmptyState.icon`/`actionIcon` are now `HugeIconData` (§11).
+- **`SacMemberAvatar`** (photo or initials, optional accent ring) and **`SacSettingsGroup` / `SacSettingsTile` / `SacSettingsSwitchTile` / `SacSettingsDivider`** extracted from the settings screen (§6.12).
+- **`SacButton`**: every size keeps a 44dp hit area (`kSacMinTapTarget`); new `SacButton.text` replaces raw `TextButton` (§6.1).
+
+### Changelog 2026-11-04 — color/state foundation
+
+- **Status containers**: `SacColors` gains `success/warning/error/infoContainer` and their `on*Container`, per mode (§2.7). `onSuccess`/`onWarning`/`onInfo` now are ink (`#131316`) because white and `accentDark` failed AA on the solid fills.
+- **`SacBadge`**: variants resolve through the container tokens (dark-aware, AA), new `info` variant, dark `primary` tints over the surface (§6.2).
+- **`SacSnackBar`**: new `isSuccess` (neutral bar + green check), `isError` forces white text (§6.9b). Green `backgroundColor:` overrides are banned.
+- **Ratchet guard**: `semantic_states_ratchet_test.dart` freezes the remaining light-only pastels and `e.toString()` leaks (§18).
+- **Formatting**: dates follow the app language (`Intl.defaultLocale` synced in `main.dart`, no hardcoded `'es'`); all money goes through `SacMoney` (es_MX, no `MXN` suffix, tabular figures). Both are hard bans in the ratchet (§16.1, §18).
+
+### v2 changelog (2026-11-03)
+
+The app's screens had settled on a style that differed from what v1 prescribed. After
+review, the screens' style won: this doc now follows the code, not the other way round.
+
+- **Type scale**: tokens live in `SacFontSize`; `titleLarge` 17, `titleMedium` 15, `bodyLarge` 15, `bodyMedium` 13, `labelSmall` 11 (all were 1px+ larger/smaller). Matches Apple's scale. See §3.
+- **Radius**: cards are 14 (was 16); new `radiusHairline` (2) and `radius2XS` (4). See §4.1.
+- **Color**: the primary color is the user-selected accent (`SacAccent`, default "Azul SACDIA"), no longer fixed coral. Light neutrals use the single ink scale; slate is gone. See §2.
+- **Feature palettes**: every hardcoded color moved to a token: `context.sac`, `AppColors` status/brand tokens, or a feature `*_tokens.dart`. New shared tokens: skeleton colors and recognition gold. See §2.7.
+- **Enforcement**: a guard test blocks literal font sizes, radii and `Color(0x…)` literals outside token files. See §18.
 
 ---
 
@@ -36,14 +69,46 @@
 
 All colors are defined in `lib/core/theme/app_colors.dart`.
 
-### 2.1 Brand Colors
+### 2.1 Brand Colors and the Accent
+
+**The primary color is the user's accent**, not a fixed constant. `SacAccent`
+(`lib/core/theme/sac_accent.dart`) is a `ThemeExtension` registered in the theme;
+`ColorScheme.primary` equals `accent.color`, so `Theme.of(context).colorScheme.primary`
+and `SacAccent.of(context).color` return the same value. Buttons, links, focus
+rings, switches, progress and navigation selection all follow it. The default is
+`SacAccent.logoBlue` ("Azul SACDIA").
+
+```dart
+final accent = SacAccent.of(context);
+accent.color     // main accent: buttons, links, focus
+accent.onColor   // foreground on top of accent.color
+accent.light     // tint for badges, chips, selection (primaryContainer)
+accent.dark      // pressed / secondary-button text (onPrimaryContainer)
+accent.surface   // very subtle selection tint
+```
+
+Accent catalog (`SacAccent.catalog`; the user picks one in Settings):
+
+| Accent | Color | Source |
+|--------|-------|--------|
+| `SacAccent.logoBlue` (default) | `#0B84F0` | `AppColors.loginBrandBlue` |
+| `SacAccent.coral` | `#F06151` | `AppColors.primary` |
+| `SacAccent.aventureros` | `#2EA0DA` | `AppColors.info` |
+| `SacAccent.conquistadores` | `#F06151` | `AppColors.primary` |
+| `SacAccent.guiasMayores` | `#4FBF9F` | `AppColors.secondary` |
+| 15 class accents (`class.*`) | per-class color | `AppColors.color*` (see §2.8) |
+
+Rules:
+- Paint primary actions with the accent (`SacAccent.of(context)` or `colorScheme.primary`), never with the `AppColors.primary` constant. `AppColors.primary` is the fixed coral (also Conquistadores' red) and is only the right choice when you literally mean that coral.
+- `AppColors.primaryLight/primaryDark/primarySurface` below are the coral family's tints. They back `SacAccent.coral`/`conquistadores`; other accents derive their own `light`/`dark`/`surface`.
+- Dark mode and high-contrast adjust the accent through `forBrightness` / `forHighContrast`; do not re-implement that.
 
 | Token | Value | Role |
 |-------|-------|------|
-| `AppColors.primary` | `#F06151` | Primary actions, AppBar title, buttons, links, navigation |
-| `AppColors.primaryLight` | `#FDE8E6` | Badges, chips, selection backgrounds, secondary button bg |
-| `AppColors.primaryDark` | `#D94A3B` | Pressed states, secondary button text |
-| `AppColors.primarySurface` | `#FFF1EF` | Very subtle selection tint |
+| `AppColors.primary` | `#F06151` | Fixed coral: coral accent, Conquistadores red, `coral500` |
+| `AppColors.primaryLight` | `#FDE8E6` | Coral accent's tint (badges, chips, secondary button bg) |
+| `AppColors.primaryDark` | `#D94A3B` | Coral accent's pressed state / secondary button text |
+| `AppColors.primarySurface` | `#FFF1EF` | Coral accent's very subtle selection tint |
 | `AppColors.secondary` | `#4FBF9F` | Success, completed, progress, nature/scout |
 | `AppColors.secondaryLight` | `#E0F5EF` | Success badge background |
 | `AppColors.secondaryDark` | `#2D8A70` | Success text |
@@ -54,24 +119,41 @@ All colors are defined in `lib/core/theme/app_colors.dart`.
 | `AppColors.errorLight` | `#FEE2E2` | Error badge background |
 | `AppColors.errorDark` | `#991B1B` | Error text |
 
+### 2.1b Logo brand — `logo-sacdia.png`
+
+The logo blue is no longer login-only: it is the default accent (`SacAccent.logoBlue`)
+and so the default primary color across the app. The `AppColors.loginBrand*` tokens
+remain the logo-locked source values.
+
+| Token | Value | Role |
+|-------|-------|------|
+| `AppColors.loginBrandBlue` | `#0B84F0` | Value of `SacAccent.logoBlue.color`; splash/login capsule CTA, splash loader |
+| `AppColors.loginBrandBlueDark` | `#0666C9` | `SacAccent.logoBlue.dark`; text links on white (contrast) |
+| `AppColors.loginBrandGold` | `#F0B000` | Hairline under the wordmark |
+
+These tokens are the same in light and dark (logo-locked). Using `AppColors.loginBrand*` in auth paint (splash/login) is the exception to §2.7; elsewhere use the accent.
+
 ### 2.2 Surface Tokens — Light Mode
 
 | Token | Value | Role |
 |-------|-------|------|
 | `AppColors.lightBackground` | `#FFFFFF` | Main scaffold background |
 | `AppColors.lightSurface` | `#FFFFFF` | Cards, modals, bottom sheets |
-| `AppColors.lightSurfaceVariant` | `#F8FAFC` | Alternate sections, secondary backgrounds |
-| `AppColors.lightBorder` | `#E2E8F0` | Card borders, dividers |
-| `AppColors.lightBorderLight` | `#F1F5F9` | Very subtle separators |
-| `AppColors.lightDivider` | `#E2E8F0` | Divider alias |
+| `AppColors.lightSurfaceVariant` | `#F7F8FA` | Alternate sections, secondary backgrounds |
+| `AppColors.lightBorder` | `#E3E5EA` | Card borders, dividers |
+| `AppColors.lightBorderLight` | `#F2F4F7` | Very subtle separators |
+| `AppColors.lightDivider` | `#E3E5EA` | Divider alias |
+
+There is ONE neutral scale: the ink scale (`ink50`…`ink900`, see §2.7). Light-mode
+surface/border/text tokens are aliases of its steps; the old slate palette is gone.
 
 ### 2.3 Text Tokens — Light Mode
 
 | Token | Value | Role |
 |-------|-------|------|
-| `AppColors.lightText` | `#0F172A` | Titles, primary text |
-| `AppColors.lightTextSecondary` | `#64748B` | Subtitles, descriptions |
-| `AppColors.lightTextTertiary` | `#94A3B8` | Placeholders, hints, metadata |
+| `AppColors.lightText` | `#131316` | Titles, primary text (= ink900) |
+| `AppColors.lightTextSecondary` | `#6B7280` | Subtitles, descriptions (= ink500) |
+| `AppColors.lightTextTertiary` | `#9AA0AB` | Placeholders, hints, metadata (= ink400) |
 
 ### 2.4 Surface Tokens — Dark Mode (OLED-optimized, no blue undertone)
 
@@ -88,12 +170,12 @@ All colors are defined in `lib/core/theme/app_colors.dart`.
 | Token | Value | Role |
 |-------|-------|------|
 | `AppColors.darkText` | `#F2F2F2` | Primary text (soft white, less eye strain) |
-| `AppColors.darkTextSecondary` | `#8C8C8C` | Secondary text (neutral grey, no blue tint) |
-| `AppColors.darkTextTertiary` | `#5C5C5C` | Hints, metadata |
+| `AppColors.darkTextSecondary` | `#A3A3A3` | Secondary text (neutral grey, no blue tint) |
+| `AppColors.darkTextTertiary` | `#858585` | Hints, metadata |
 
 ### 2.6 Semantic State Aliases
 
-Raw aliases in `AppColors` (light-only — do NOT use directly in widget paint code):
+Raw aliases in `AppColors` (same value in both modes; paint code reads them through `context.sac` — see §2.7):
 
 ```dart
 AppColors.success  = AppColors.secondary  (#4FBF9F)
@@ -102,13 +184,13 @@ AppColors.info     = AppColors.sacBlue    (#2EA0DA)
 AppColors.error    = Color(0xFFDC2626)
 ```
 
-Use `context.sac.*` getters instead — see §2.7.
+Use `context.sac.*` getters instead — see §2.7. What is actually light-only are the pastels `AppColors.*Light` / `light*` (and `primarySurface`): they glare on the OLED dark theme, so use the `xContainer` tokens instead.
 
 ### 2.7 Dark-Mode Aware Color Resolution — MANDATED PATTERN
 
 **`context.sac` (the `SacColors` extension on `BuildContext`) is the MANDATED pattern for all color access in widget paint code.**
 
-NEVER use `AppColors.*` directly in widget paint code. `AppColors` constants are light-mode values and do not adapt to dark mode. The `SacColors` extension resolves the correct variant automatically based on `Theme.of(context).brightness`.
+NEVER use `AppColors.*` directly in widget paint code. `AppColors` constants are not theme-aware (the `*Light` / `light*` pastels are light-only and glare in dark mode). The `SacColors` extension resolves the correct variant automatically based on `Theme.of(context).brightness`.
 
 ```dart
 // File: lib/core/theme/sac_colors.dart
@@ -117,34 +199,90 @@ final c = context.sac;
 // Surfaces
 c.background      // white / #000000 (true black OLED)
 c.surface         // white / #1A1A1A
-c.surfaceVariant  // #F8FAFC / #252525
-c.border          // #E2E8F0 / #303030
+c.surfaceVariant  // #F7F8FA / #252525
+c.border          // #E3E5EA / #303030
 c.divider         // alias for border
-c.borderLight     // #F1F5F9 / #252525
+c.borderLight     // #F2F4F7 / #252525
 c.shadow          // rgba(0,0,0,0.08) / rgba(255,255,255,0.04)
 
 // Text
-c.text            // #0F172A / #F2F2F2
-c.textSecondary   // #64748B / #8C8C8C
-c.textTertiary    // #94A3B8 / #5C5C5C
+c.text            // #131316 / #F2F2F2
+c.textSecondary   // #6B7280 / #8C8C8C
+c.textTertiary    // #9AA0AB / #5C5C5C
+
+// Neutral "ink" scale (theme-resolved replacement for the deprecated
+// light-only AppColors.inkNNN / paper / canvas). Semantics = ink strength:
+// ink900 primary text, ink500 secondary, ink150 border, ink50 row bg.
+// In dark the scale inverts; endpoints align with AppColors.dark*.
+c.ink900          // #131316 / #F2F2F2
+c.ink800          // #20232A / #E4E4E4
+c.ink700          // #2C313B / #CFCFCF
+c.ink600          // #4B5260 / #B8B8B8
+c.ink500          // #6B7280 / #9A9A9A
+c.ink400          // #9AA0AB / #7A7A7A
+c.ink300          // #C7CBD2 / #4A4A4A
+c.ink200          // #E3E5EA / #383838
+c.ink150          // #ECEEF2 / #303030
+c.ink100          // #F2F4F7 / #2A2A2A
+c.ink50           // #F7F8FA / #252525
+c.paper           // #FFFFFF / #1A1A1A  (card / app bar surface)
+c.canvas          // #FAFAFB / #000000  (screen background)
 
 // On-surface
 c.onPrimary       // Colors.white (both modes)
 c.barrierColor    // rgba(0,0,0,0.5) / rgba(0,0,0,0.7)
 
-// Semantic state (added — same Color value both modes, use these over AppColors.*)
+// Semantic state. Solid fills: same value in both modes.
 c.success         // #4FBF9F
-c.onSuccess       // Colors.white
+c.onSuccess       // #131316 (ink on solid green, 8.2:1)
 c.warning         // #FBBD5E
-c.onWarning       // #B8862B (dark text on yellow)
+c.onWarning       // #131316 (ink on solid yellow, 11.1:1)
 c.info            // #2EA0DA
-c.onInfo          // Colors.white
+c.onInfo          // #131316 (ink on solid blue, 6.3:1)
 c.error           // #DC2626
-c.onError         // Colors.white
+c.onError         // Colors.white (4.83:1)
+
+// Status containers (tinted backgrounds), light / dark
+c.successContainer    // #E0F5EF / #253B35
+c.onSuccessContainer  // #1E6B55 / #6FD3B6
+c.warningContainer    // #FFF4E0 / #473B28
+c.onWarningContainer  // #8A5A00 / #FBBD5E
+c.errorContainer      // #FEE2E2 / #491D1D
+c.onErrorContainer    // #991B1B / #FCA5A5
+c.infoContainer       // #EFF6FF / #1E3540
+c.onInfoContainer     // #0B6699 / #7CC4EE
 ```
 
-**Known tech-debt — 83-file migration pending:**
-As of 2026-04-16, approximately 83 widget files use `AppColors.error` / `AppColors.success` / `AppColors.warning` or hardcoded `Color(0xFF…)` directly in paint code, bypassing `context.sac`. This is a known violation. Future agents: do NOT add more `AppColors.*` calls in paint code — use `context.sac.*`. The migration of existing files is tracked as a separate task.
+**Status color rule.** Status tint backgrounds use `xContainer`; status text and icons use `onXContainer`. That `onXContainer` is also the color for status-colored text placed directly on `surface`/`background` (at least 5.4:1 on white and on `#1A1A1A`/`#000`). `onX` (no `Container`) is only for text on a solid `x` fill. A border or a decorative fill may use the solid `x` token.
+
+**Known tech-debt — light-only pastels pending migration:**
+About 165 uses of `AppColors.*Light` / `light*` remain in feature presentation (frozen by the ratchet test, §18). Replace them with the container tokens when you touch the file. Future agents: do NOT add more `AppColors.*` calls for colors that must adapt to dark mode — use `context.sac.*`. (Hardcoded `Color(0xFF…)` literals were removed from paint code in v2.)
+
+**2026-09-04 — neutral-scale audit:** `AppColors.inkNNN`, `AppColors.paper` and `AppColors.canvas` are now `@Deprecated`; every screen that used them (Clases module, Investiduras history, Materiales checkout, Honor completion) was migrated to `context.sac.inkNNN` / `paper` / `canvas`. Feature-scoped palettes follow the same rule: `MedicoTokens.of(context)` (`MedicoPalette`) for Información Médica and its edit sub-screens.
+
+**v2 — feature token files.** `AppColors.coral500` now equals `AppColors.primary` (`#F06151`), and `MedicoTokens.coral500` points to it. A feature's own palette (categorical data, tiers, flags, decorative art) lives in a `*_tokens.dart` file next to the feature, with named `static const` colors:
+
+| File | Holds |
+|------|-------|
+| `profile/.../medico/medico_tokens.dart` | Información Médica palette |
+| `classes/presentation/roadmap/theme/roadmap_tokens.dart` | Roadmap track and status colors |
+| `virtual_card/.../credencial/credencial_tokens.dart`, `virtual_card/presentation/theme/virtual_card_tokens.dart` | Credential artwork, QR tile, overlays |
+| `achievements/presentation/theme/achievement_tokens.dart` | Achievement tiers (bronze → diamond) and their chips |
+| `rankings/presentation/theme/ranking_tokens.dart` | Ranking and award tiers |
+| `finances/presentation/theme/finance_tokens.dart` | Category accents |
+| `activities/presentation/theme/activities_tokens.dart` | Attendee avatar palettes |
+| `dashboard/presentation/theme/dashboard_tokens.dart` | Birthday medallion and gold shimmer |
+| `settings/presentation/theme/settings_tokens.dart` | Language flag stripes |
+| `auth/presentation/theme/auth_tokens.dart` | Welcome carousel washes |
+| `core/animations/celebration_tokens.dart` | Confetti colors shared by every celebration |
+| `core/notifications/push_banner_tokens.dart` | Tier accents on the always-dark push banner |
+
+Shared tokens added in v2:
+
+- `context.sac.skeleton`, `skeletonHighlight` and `skeletonSurface`: loading-skeleton blocks, their lighter fill, and the card behind them (darker than the blocks in dark mode, so they keep contrast).
+- `AppColors.gold`, `goldDark` and `goldLight`: recognition gold (member of the month, first places).
+
+There are no `Color(0x…)` literals outside `lib/core/theme/` and `*_tokens.dart` files; the guard test (§18) keeps it that way. Shadows and scrims use `Colors.black` / `Colors.white` `.withValues(alpha: …)`. Brand-locked surfaces are exempt and documented in place: Credencial digital (gradient card, white QR zone) and the Clases roadmap (sky-gradient background).
 
 ### 2.8 Class-Specific Colors (Scout tradition — do NOT change)
 
@@ -172,6 +310,8 @@ AppColors.statusInfoText     = #1D4ED8   // light badge text
 AppColors.statusInfoTextDark = #60A5FA   // dark badge text
 ```
 
+For a plain info badge use `SacBadge.info` (`infoContainer` / `onInfoContainer`, §2.7). The `statusInfo*` pair below is only for the validation "sent" badge.
+
 These are the only hardcoded non-semantic colors allowed for badges — they exist
 because the semantic `info` token does not map cleanly to the correct hue for "sent" status.
 
@@ -188,32 +328,50 @@ fontFamily: '.SF Pro Text'
 SF Pro Text is native on iOS. Falls back gracefully to the system font on Android.
 No custom font files are bundled. No Google Fonts dependency.
 
-### 3.2 Type Scale (Material 3 TextTheme)
+### 3.2 Type Scale (Material 3 TextTheme, v2)
 
-| Style | Size | Weight | Color (light) | Role |
-|-------|------|--------|---------------|------|
-| `displayLarge` | 32px | w700 | lightText | Hero headers, splash |
-| `displayMedium` | 28px | w700 | lightText | Screen main title |
-| `displaySmall` | 24px | w700 | lightText | Section title |
-| `headlineLarge` | 22px | w600 | lightText | Section headers |
-| `headlineMedium` | 20px | w600 | lightText | Card headers |
-| `headlineSmall` | 18px | w600 | lightText | Sub-section headers |
-| `titleLarge` | 18px | w500 | lightText | Card titles |
-| `titleMedium` | 16px | w500 | lightText | List item titles |
-| `titleSmall` | 14px | w500 | lightText | Compact titles |
-| `bodyLarge` | 16px | w400 | lightText | Primary body, height 1.5 |
-| `bodyMedium` | 14px | w400 | lightText | Standard body, height 1.5 |
-| `bodySmall` | 12px | w400 | lightTextSecondary | Metadata, height 1.5 |
-| `labelLarge` | 14px | w600 | lightText | Buttons, badges |
-| `labelMedium` | 12px | w500 | lightTextSecondary | Chips, secondary labels |
-| `labelSmall` | 10px | w500 | lightTextTertiary | Micro labels, footnotes |
+Sizes come from `SacFontSize` (`lib/core/theme/sac_font_size.dart`), which
+`app_theme.dart` re-exports, so importing `app_theme.dart` is enough. The scale
+matches Apple's type scale because the app renders in SF Pro.
+
+| Style | `SacFontSize` | Size | Weight | Color (light) | Role |
+|-------|---------------|------|--------|---------------|------|
+| `displayLarge` | `displayLarge` | 32 | w700 | lightText | Hero headers, splash |
+| `displayMedium` | `displayMedium` | 28 | w700 | lightText | Screen main title |
+| `displaySmall` | `displaySmall` | 24 | w700 | lightText | Section title |
+| `headlineLarge` | `headlineLarge` | 22 | w600 | lightText | Section headers |
+| `headlineMedium` | `headlineMedium` | 20 | w600 | lightText | Card headers, app bar titles |
+| `headlineSmall` | `headlineSmall` | 18 | w600 | lightText | Sub-section headers |
+| `titleLarge` | `titleLarge` | 17 (was 18) | w500 | lightText | Card titles |
+| `titleMedium` | `titleMedium` | 15 (was 16) | w500 | lightText | List-row titles |
+| `titleSmall` | `titleSmall` | 14 | w500 | lightText | Compact titles |
+| `bodyLarge` | `titleMedium` | 15 (was 16) | w400 | lightText | Long-form body, height 1.5 |
+| `bodyMedium` | `bodyMedium` | 13 (was 14) | w400 | lightText | Standard body, height 1.5 |
+| `bodySmall` | `bodySmall` | 12 | w400 | lightTextSecondary | Metadata, height 1.5 |
+| `labelLarge` | `titleSmall` | 14 | w600 | lightText | Buttons, badges |
+| `labelMedium` | `bodySmall` | 12 | w500 | lightTextSecondary | Chips, secondary labels |
+| `labelSmall` | `labelSmall` | 11 (was 10) | w500 | lightTextTertiary | Eyebrows, section labels, micro labels |
+
+Display styles also use `letterSpacing: -0.5`.
+
+Steps in `SacFontSize` that are not `textTheme` roles:
+
+| Step | Size | Purpose |
+|------|------|---------|
+| `nano` | 7 | Digits inside very small badges and avatar overlays |
+| `micro` | 9 | Compact badges and chart axis labels |
+| `caption` | 10 | Smallest regular text: footnotes and dense captions |
+| `metricSmall` | 36 | Large figures in summary cards (balances, scores, stats) |
+| `metric` | 44 | Hero figures, such as a class progress percentage |
 
 ### 3.3 Typography Rules
 
-- AppBar titles: `fontSize: 20, fontWeight: w700, color: AppColors.primary`
-- Prefer `Theme.of(context).textTheme.{style}` over hardcoded `TextStyle`
+- AppBar titles: `fontSize: SacFontSize.headlineMedium` (20), `fontWeight: w700`, text color (set globally by `AppBarTheme`; do not override)
+- Prefer `Theme.of(context).textTheme.<role>` over a hand-built `TextStyle`
+- When a custom `TextStyle` is needed (own weight, tracking or color), use `fontSize: SacFontSize.<step>`
+- Literal `fontSize:` numbers are forbidden outside `lib/core/theme/` (guard test, §18). `fontSize: 0` is the only exception
+- Decimal sizes (11.5, 12.5, 13.5) are not allowed: pick the nearest step
 - Use `.copyWith()` only for overrides (color, weight changes)
-- `letterSpacing: -0.5` on display sizes for tighter look
 
 ---
 
@@ -223,12 +381,23 @@ No custom font files are bundled. No Google Fonts dependency.
 
 ```dart
 // lib/core/theme/app_theme.dart
-AppTheme.radiusXS   = 8.0    // micro elements
-AppTheme.radiusSM   = 12.0   // inputs, buttons, list tiles
-AppTheme.radiusMD   = 16.0   // cards (main card radius)
-AppTheme.radiusLG   = 20.0   // bottom sheets (vertical top only), chips
-AppTheme.radiusXL   = 24.0   // large containers
-AppTheme.radiusFull = 100.0  // pills, FABs, avatars
+AppTheme.radiusHairline = 2.0    // progress bars, hairlines
+AppTheme.radius2XS      = 4.0    // tiny elements
+AppTheme.radiusXS       = 8.0    // micro elements
+AppTheme.radiusSM       = 12.0   // inputs, buttons, list tiles
+AppTheme.radiusMD       = 14.0   // cards (main card radius; SacCard uses it)
+AppTheme.radiusLG       = 20.0   // bottom sheets (vertical top only), chips
+AppTheme.radiusXL       = 24.0   // large containers
+AppTheme.radiusFull     = 100.0  // pills, FABs, avatars
+```
+
+`radiusHairline` and `radius2XS` are new in v2; `radiusMD` was 16.
+
+Literal radii are forbidden outside `lib/core/theme/` (guard test, §18). Use:
+
+```dart
+BorderRadius.circular(AppTheme.radiusMD)
+const Radius.circular(AppTheme.radiusLG)
 ```
 
 ### 4.2 Standard Spacing
@@ -243,7 +412,14 @@ AppTheme.radiusFull = 100.0  // pills, FABs, avatars
 | Button padding medium | `EdgeInsets.symmetric(horizontal: 24, vertical: 14)` | `SacButtonSize.medium` |
 | Button padding large | `EdgeInsets.symmetric(horizontal: 32, vertical: 18)` | `SacButtonSize.large` |
 
-### 4.3 Responsive Utilities
+### 4.3 No side color bands
+
+Never paint a colored band on one side of a card, row, box or title: no
+`Border(left: BorderSide(...))` and no narrow full-height bar. Show state with an
+icon, a badge or a uniform border. `test/core/theme/no_side_color_bands_test.dart`
+scans `lib/` and fails if one appears (opt out per line with `// ds-allow: <reason>`).
+
+### 4.4 Responsive Utilities
 
 ```dart
 // lib/core/utils/responsive.dart
@@ -293,7 +469,7 @@ class MyWidget extends StatelessWidget {
 ```
 
 **Exception**: Widgets that accept BOTH Material `IconData` AND `HugeIconData`
-(e.g. `SacButton`, `SacBadge`, `DashboardCard`) keep `dynamic` and dispatch
+(e.g. `SacButton`, `DashboardCard`) keep `dynamic` and dispatch
 via `buildIcon()`:
 
 ```dart
@@ -323,19 +499,21 @@ Widget buildIcon(dynamic icon, {double size = 24, Color? color}) {
 
 **File:** `lib/core/widgets/sac_button.dart`
 
-The primary button widget. Wraps `ElevatedButton` or `TextButton` with scale
-press animation (0.96) and haptic feedback.
+The primary button widget. Custom pressable: `GestureDetector` + `DecoratedBox`.
+Press is `AnimatedScale(0.97)` over 140ms with `SacMotion.easeOut` and
+`HapticFeedback.lightImpact()`. No Material splash / `ElevatedButton`.
+Keyboard activation uses `FocusableActionDetector` (`ActivateIntent`).
 
 **Variants (`SacButtonVariant`):**
 
 | Variant | Background | Foreground | Border |
 |---------|-----------|-----------|--------|
-| `primary` | `AppColors.primary` | white | none |
-| `secondary` | `AppColors.primaryLight` | `AppColors.primaryDark` | none |
-| `outline` | transparent | `AppColors.primary` | `AppColors.primary 1.5px` |
-| `ghost` | transparent | `AppColors.primary` | none (TextButton) |
+| `primary` | `accent.color` | `accent.onColor` | none |
+| `secondary` | `accent.light` | `accent.dark` | none |
+| `outline` | transparent | `accent.color` | `accent.color 1.5px` |
+| `ghost` | transparent | `accent.color` | none |
 | `destructive` | `AppColors.error` | white | none |
-| `success` | `AppColors.secondary` | white | none |
+| `success` | `AppColors.secondary` | `c.onSuccess` (ink) | none |
 
 **Sizes (`SacButtonSize`):**
 
@@ -354,7 +532,7 @@ press animation (0.96) and haptic feedback.
 
 **Icon support:** `icon` and `trailingIcon` accept `dynamic` (dispatched via `buildIcon()`).
 
-**Disabled state:** resolved via `context.sac` tokens — disabled uses `surface` bg + `textTertiary` fg.
+**Disabled state:** the button keeps its variant colors (background, text, border) and is dimmed to `AppTheme.disabledOpacity` (0.4), so a disabled primary still reads as the primary action, just "not yet". It never scales on press. Loading is not disabled: it keeps full opacity and shows the spinner.
 
 ```dart
 SacButton(
@@ -383,20 +561,25 @@ Pill-shaped label for statuses, categories, and counts.
 
 | Variant | Background | Foreground |
 |---------|-----------|-----------|
-| `primary` | `primaryLight` | `primaryDark` |
-| `secondary` (success shortcut) | `secondaryLight` | `secondaryDark` |
-| `accent` (warning shortcut) | `accentLight` | `accentDark` |
-| `error` | `errorLight` | `errorDark` |
-| `neutral` | `context.sac.surfaceVariant` | `context.sac.textSecondary` |
+| `primary` | light: `SacAccent.light`; dark: accent at 20% over `c.surface` | light: `SacAccent.dark`; dark: `forHighContrast(Brightness.dark)` |
+| `secondary` (success shortcut) | `c.successContainer` | `c.onSuccessContainer` |
+| `accent` (warning shortcut) | `c.warningContainer` | `c.onWarningContainer` |
+| `error` | `c.errorContainer` | `c.onErrorContainer` |
+| `info` | `c.infoContainer` | `c.onInfoContainer` |
+| `neutral` | `c.surfaceVariant` | `c.textSecondary` |
+
+Every status variant is dark-aware and AA (the container pairs are verified). Do not pass
+`AppColors.*Light` as `backgroundColor`; pick the variant.
 
 **Named constructors:**
 - `SacBadge.success(label:)` — maps to `secondary` variant
 - `SacBadge.warning(label:)` — maps to `accent` variant
 - `SacBadge.error(label:)` — maps to `error` variant
+- `SacBadge.info(label:)` — maps to `info` variant
 
-Icon: `dynamic` field dispatched via `buildIcon()` at 14px.
+Icon: `HugeIconData?`, drawn via `buildIcon()` at 14px.
 Border radius: 20px (pill).
-Text: `fontSize: 12, fontWeight: w500`.
+Text: `fontSize: SacFontSize.bodySmall` (12), `fontWeight: w500`.
 
 ```dart
 SacBadge(label: 'Activo', variant: SacBadgeVariant.secondary)
@@ -407,7 +590,7 @@ SacBadge.error(label: 'Error', icon: HugeIcons.strokeRoundedAlertCircle)
 
 **File:** `lib/core/widgets/sac_card.dart`
 
-The standard card container. White/dark surface, `lightBorder`, subtle shadow (`blurRadius: 8, offset: (0,2)`), `radiusMD` (16px).
+The standard card container. White/dark surface, `lightBorder`, subtle shadow (`blurRadius: 8, offset: (0,2)`), `radiusMD` (14px).
 
 **Props:**
 
@@ -418,7 +601,6 @@ The standard card container. White/dark surface, `lightBorder`, subtle shadow (`
 | `padding` | EdgeInsetsGeometry | `all(16)` | Internal padding |
 | `margin` | EdgeInsetsGeometry | `zero` | External margin |
 | `borderColor` | Color? | `c.border` | Override border color |
-| `accentColor` | Color? | null | 4px left accent bar (Google Classroom style) |
 | `backgroundColor` | Color? | `c.surface` | Override background |
 | `animate` | bool | false | Fade + scale entrance on mount |
 | `animationDelay` | Duration | zero | Stagger delay for entrance animation |
@@ -435,12 +617,6 @@ SacCard(
   child: MyContent(),
 )
 
-// With class accent color (list items)
-SacCard(
-  accentColor: AppColors.classColor('Amigo'),
-  child: MyContent(),
-)
-
 // With stagger entrance animation
 SacCard(
   animate: true,
@@ -448,6 +624,12 @@ SacCard(
   child: MyContent(),
 )
 ```
+
+**Selectable rows with an inline editor** (allergies, diseases, medicines) use
+`HealthEntryCard` (`features/post_registration/presentation/widgets/health_entry_card.dart`):
+same surface, radius and border as `SacCard`. When selected, the whole border and a
+check icon take the accent and the fields open inside the card. The background stays
+`c.surface`.
 
 ### 6.4 SacTextField
 
@@ -488,13 +670,36 @@ SacTextField(
 )
 ```
 
+**Tap outside closes the keyboard (app-wide).** `DismissKeyboardOnTapOutside`
+(`lib/core/widgets/dismiss_keyboard_on_tap_outside.dart`) is mounted once in
+`MaterialApp.builder` (`main.dart`). Every text field — `SacTextField`, plain
+`TextField`, fields in sheets and dialogs — loses focus when the user taps
+anywhere outside it. It acts on pointer up and only for a tap (movement within
+`kTouchSlop`), so scrolling a form or a search result list keeps the keyboard
+open. Do not add per-screen `GestureDetector(onTap: unfocus)` wrappers.
+
+- To keep the keyboard open while tapping something outside the field (an
+  accessory bar above the keyboard, a send button), wrap it in
+  `TextFieldTapRegion` — as `_LoginKeyboardBar` in `login_view.dart` does.
+- A field that passes its own `onTapOutside` (login fields, the amount field
+  in `add_transaction_sheet.dart`) runs it on pointer down, before the global
+  tap-up rule.
+- Sheets (`showSacSheet`) and dialogs close on a barrier tap by default. Only
+  pass `isDismissible: false` / `barrierDismissible: false` when closing would
+  lose work in flight or skip a required acknowledgement: upload progress,
+  camporee registration with payment, delete account, change password, the
+  report-problem success dialog.
+
 ### 6.5 SacDialog
 
 **File:** `lib/core/widgets/sac_dialog.dart`
 
-iOS-inspired dialog. Rounded 20px, surface bg, title in `AppColors.primary`,
+iOS-inspired dialog. Rounded 20px, surface bg, accent-colored icon and actions,
 iOS-style horizontal action buttons separated by 0.5px dividers.
-Scale + fade entrance animation (220ms, `Curves.easeOutBack`).
+Scale + fade entrance animation using `SacMotion.modal` (240ms) and
+`SacMotion.easeOut`, from `SacMotion.enterScale` (0.96) to 1.0. With
+Reduced Motion enabled it keeps only the `SacMotion.reducedFade` (160ms) fade;
+it does not scale.
 
 **Use the static helper for confirm/cancel pattern:**
 
@@ -510,19 +715,60 @@ final confirmed = await SacDialog.show(
 if (confirmed == true) { ... }
 ```
 
+Actions use `SacButton` (scout press, no Material ripple).
+
+**Optional `body` for forms:**
+
+Use `body` when the dialog needs fields (`SacTextField`, `Form`). Title and
+`content` stay as copy; `body` sits below them. For custom actions or
+validation before pop, use `SacDialog.present` instead of `show`.
+
+```dart
+final confirmed = await SacDialog.present<bool>(
+  context,
+  builder: (ctx) => SacDialog(
+    title: 'Rechazar',
+    content: 'Escribe el motivo.',
+    body: Form(
+      key: formKey,
+      child: SacTextField(controller: reasonCtrl, validator: ...),
+    ),
+    actions: [
+      SacDialogAction(
+        label: 'Cancelar',
+        style: SacDialogActionStyle.cancel,
+        onPressed: () => Navigator.pop(ctx, false),
+      ),
+      SacDialogAction(
+        label: 'Rechazar',
+        style: SacDialogActionStyle.destructive,
+        onPressed: () {
+          if (formKey.currentState!.validate()) {
+            Navigator.pop(ctx, true);
+          }
+        },
+      ),
+    ],
+  ),
+);
+```
+
 **Action styles (`SacDialogActionStyle`):**
 
 | Style | Color | Weight |
 |-------|-------|--------|
-| `confirm` | `AppColors.primary` | w600 |
+| `confirm` | `AppColors.coral700` | w600 |
+| `success` | `AppColors.secondary` | w600 |
 | `destructive` | `AppColors.error` | w600 |
-| `cancel` | `context.sac.textSecondary` | w400 |
+| `cancel` | `context.sac.textSecondary` | w600 |
 
 ### 6.6 SacLoading / SacLoadingSmall
 
 **File:** `lib/core/widgets/sac_loading.dart`
 
 Primary loading indicator: animated wave dots (`loading_animation_widget`).
+With Reduced Motion, both loading widgets render the same-size static
+three-dot mark instead of the wave animation.
 
 ```dart
 // Full screen loading
@@ -531,7 +777,7 @@ Center(child: SacLoading())
 // Custom color
 SacLoading(color: AppColors.secondary)
 
-// Compact (same animation — both render 30px wave dots)
+// Compact (both use a 30px loading field)
 SacLoadingSmall()
 ```
 
@@ -546,7 +792,9 @@ loading: () => const Center(child: SacLoading()),
 **File:** `lib/core/widgets/sac_progress_bar.dart`
 
 Animated linear progress bar. Fills from 0 to `progress` on mount with
-`Curves.easeOutCubic` over 700ms. One shimmer sweep after fill.
+`SacMotion.easeOut` over the configurable 700ms default. An optional shimmer
+can sweep once after the fill. With Reduced Motion, the bar immediately shows
+its final value and never runs the shimmer.
 
 ```dart
 SacProgressBar(
@@ -560,15 +808,16 @@ SacProgressBar(
 
 - Gradient: `AppColors.primary` → `AppColors.secondary` (left to right)
 - Track: `context.sac.borderLight`
-- `showShimmer: true` (default) — disable for repeated updates
+- `showShimmer: false` (default) — enable only for a one-time loading cue
 
 ### 6.8 SacProgressRing
 
 **File:** `lib/core/widgets/sac_progress_ring.dart`
 
 Animated ring progress indicator. Apple Health / Fitness style.
-Sweep gradient (`primary` → secondary). Rounded stroke caps.
-Spring-like fill animation (900ms, `Curves.easeOutCubic`).
+Sweep gradient (`primary` → secondary). Rounded stroke caps. It fills with
+`SacMotion.easeOut` over the configurable 900ms default; with Reduced Motion,
+it immediately renders its final value without the delayed entrance.
 
 ```dart
 SacProgressRing(
@@ -587,6 +836,25 @@ SacProgressRing(
 | `SacImageViewer` | `sac_image_viewer.dart` | Full-screen image viewer with zoom |
 | `SacPdfViewer` | `sac_pdf_viewer.dart` | In-app PDF viewer |
 | `SectionSwitcherSheet` | `section_switcher_sheet.dart` | Bottom sheet for club section switching |
+| `SacEmptyState` | `sac_empty_state.dart` | Canonical empty / no-data placeholder (icon 56, title, optional body + CTA) |
+| `SacErrorState` | `sac_error_state.dart` | Full-area error placeholder: icon, title, optional message, optional retry. `SacErrorState.forbidden()` is the 403 variant (lock icon, no retry). Accepts `padding` to sit below a frosted `SacTopBar` |
+| `SacStatTile` | `sac_stat_tile.dart` | KPI tile on `SacCard`: tinted icon circle, `AnimatedCounter` value (`decimals` for fractions), label, `SacStatTone` (neutral/warning/error/success/accent), optional `onTap`; `SacStatTile.skeleton()` for loading |
+
+### 6.9b SacSnackBar
+
+**File:** `lib/core/widgets/sac_snack_bar.dart`
+
+Canonical toast: `SacSnackBar.show(context, message, ...)` (or `showMessenger` after an async gap).
+
+| Flag | Result |
+|------|--------|
+| default | Neutral theme bar (dark ink in light theme, `#F2F2F2` in dark) |
+| `isSuccess: true` | Same neutral bar plus a leading green check (`#4FBF9F` on the light theme, `#1E6B55` on the dark one; 8.2:1 / 5.7:1). A caller-provided `leading` wins |
+| `isError: true` | `AppColors.error` bar, content text and close icon forced white (4.83:1; black on red was 4.35:1 in dark) |
+
+`isError` and `isSuccess` are mutually exclusive (asserted). Do not color a success toast with
+`backgroundColor: AppColors.secondary` (white on it is 2.26:1); the ratchet test (§18) forbids it.
+`backgroundColor` stays for rare custom tones.
 
 ### 6.10 Barrel File — sac_widgets.dart
 
@@ -617,18 +885,36 @@ import 'package:sacdia_app/core/widgets/sac_widgets.dart';
 **NOT in barrel (intentional):**
 - `sac_image_viewer.dart` — `SacImageViewer` is launched via `Navigator.push` with its own routing context; it is not a composable widget for embedding.
 
+### 6.12 Phase 2 components
+
+All exported from `sac_widgets.dart`. Colors come from `context.sac` / `SacAccent`.
+
+- **`SacButton.text({text, onPressed, icon, color})`**: ghost-style text action (accent label, press feedback). Replaces `TextButton`. Every `SacButton` size has a >= 44dp hit area (`kSacMinTapTarget`); `small` stays 36dp visually, the extra area is invisible.
+- **`SacShimmer({child, enabled})`**: one shared gradient sweep (`skeleton` -> `skeletonHighlight`), static with reduce motion. Wrap the WHOLE skeleton in one shimmer. It repaints every pixel of its child, so use it only around skeleton blocks. Tests: `pump(duration)`, not `pumpAndSettle()`.
+- **`SacSkeletonBox({width, height, radius})`**: flat block. **`SacSkeletonCard({height = 120})`**: rounded block for grids (wrap the grid in a `SacShimmer`).
+- **`SacSkeletonList({itemCount = 6, leading = true, lines = 2, padding, scrollable = true})`**: avatar + text-line rows inside its own `SacShimmer`. Shrink-wrapped `ListView`; `scrollable: true` uses `AlwaysScrollableScrollPhysics` so a parent `RefreshIndicator` works, `false` is for nesting in another scroll view.
+- **`SacMemberAvatar({imageUrl, name, size = 40, ring = false, semanticLabel})`**: cached photo (`SacProfileImage`) or two-letter initials; `Semantics(image: true)`.
+- **`SacSettingsGroup({title, children})`** + **`SacSettingsDivider`**, **`SacSettingsTile({icon, title, subtitle, trailing, onTap, destructive})`**, **`SacSettingsSwitchTile({icon, title, subtitle, value, onChanged, indent, muted})`**: iOS-Settings-style rows (>= 48dp, switch announces toggled state).
+
+```dart
+SacSettingsGroup(title: 'Cuenta'.tr(), children: [
+  SacSettingsTile(icon: HugeIcons.strokeRoundedQrCode, title: t, onTap: open),
+  const SacSettingsDivider(),
+  SacSettingsSwitchTile(icon: icon, title: t, value: on, onChanged: set),
+])
+```
+
 ### 6.11 Legacy Widgets — Deprecated
 
-The following widgets are deprecated and must NOT be used in new code:
+The following widget is deprecated and must NOT be used in new code:
 
 | Deprecated | Canonical replacement | Prop mapping |
 |------------|----------------------|-------------|
-| `CustomButton` (`custom_button.dart`) | `SacButton` (`sac_widgets.dart`) | `text` → `text`, `onPressed` → `onPressed`, `isLoading` → `isLoading`, `backgroundColor` → use `variant` |
 | `CustomTextField` (`custom_text_field.dart`) | `SacTextField` (`sac_widgets.dart`) | `controller` → `controller`, `labelText` → `label`, `hintText` → `hint`, `validator` → `validator`, `prefixIcon` → `prefixIcon` |
 
-Both classes are annotated with `@Deprecated(...)` at the class level. The Dart analyzer will emit warnings in any file that references them. Do not suppress those warnings — they are intentional signals to migrate.
+`CustomButton` was removed. Use `SacButton`. `CustomTextField` is annotated with `@Deprecated(...)` at the class level. The Dart analyzer will emit warnings in any file that references it. Do not suppress those warnings — they are intentional signals to migrate.
 
-**Migration — existing consumers:** There are existing callers of `CustomButton` and `CustomTextField` throughout the codebase. Do NOT mass-migrate them in a single commit — migrate per feature/screen as part of normal development. The `@Deprecated` annotation is the tracking mechanism.
+**Migration — existing consumers:** There are existing callers of `CustomTextField` throughout the codebase. Do NOT mass-migrate them in a single commit — migrate per feature/screen as part of normal development. The `@Deprecated` annotation is the tracking mechanism.
 
 ---
 
@@ -642,12 +928,12 @@ Both classes are annotated with `@Deprecated(...)` at the class level. The Dart 
 - `lib/core/theme/sac_colors.dart` — `SacColors` extension on `BuildContext`
 - `lib/core/theme/theme_provider.dart` — Riverpod `ThemeNotifier`
 
-**Material 3 is enabled** (`useMaterial3: true`).
+**Material 3 is enabled** (`useMaterial3: true`). `AppTheme.buildLight(SacAccent)` builds the light theme for the chosen accent (`AppTheme.lightTheme` = `SacAccent.logoBlue`); "primary" in the list below means the accent.
 
 **Component themes configured globally** (do not override in individual screens):
-- `AppBarTheme`: white/black bg, elevation 0, `scrolledUnderElevation: 0.5`, `centerTitle: false`, title in `AppColors.primary` w700
-- `CardTheme`: surface bg, elevation 0, radiusMD with border
-- `ElevatedButtonTheme`: primary bg, white fg, 0 elevation, radiusSM, h:48
+- `AppBarTheme`: white/black bg, elevation 0, `scrolledUnderElevation: 0.5`, `centerTitle: false`, title `SacFontSize.headlineMedium` (20) w700 in text color
+- `CardTheme`: surface bg, elevation 0, radiusMD (14) with border
+- `ElevatedButtonTheme`: accent bg, `accent.onColor` fg, 0 elevation, radiusSM, h:48
 - `OutlinedButtonTheme`: primary fg/border, radiusSM, h:48
 - `TextButtonTheme`: primary fg, radiusSM
 - `FilledButtonTheme`: primary bg, white fg, radiusSM
@@ -708,11 +994,12 @@ Three standard transitions registered in the router:
 
 | Transition | Function | Duration | Use case |
 |------------|----------|----------|---------|
-| Shared-axis (horizontal slide) | `sharedAxisPage<T>()` | 340ms forward / 280ms back | Standard forward/back navigation |
-| Fade-through | `fadeThroughPage<T>()` | ~300ms | Tab switches, peer-level navigation |
-| Slide-up | `slideUpPage<T>()` | ~300ms | Bottom sheet as page, modal flows |
+| Shared-axis (horizontal slide) | `sharedAxisPage<T>()` | 240ms enter / 200ms reverse | Standard forward/back navigation |
+| Fade-through | `fadeThroughPage<T>()` | 160ms | Tab switches, peer-level navigation |
+| Slide-up | `slideUpPage<T>()` | 240ms enter / 200ms reverse | Bottom sheet as page, modal flows |
 
-All transitions respect `MediaQuery.disableAnimations`.
+All transitions respect `MediaQuery.disableAnimations`. Under Reduced Motion,
+shared-axis and slide-up remove translation and retain only the fade.
 
 The router wraps most routes with `_sharedAxisBuild` (shared-axis slide).
 
@@ -816,10 +1103,14 @@ loading: () => const Scaffold(
 ),
 ```
 
+Page loads (lists, grids, detail screens) use a skeleton, not a spinner:
+`SacSkeletonList` for rows, `SacShimmer` + `SacSkeletonBox`/`SacSkeletonCard` for
+custom layouts (§6.12). Reserve `SacLoading` for short blocking actions.
+
 ### 11.2 Empty State
 
-No shared `EmptyState` widget exists in `core/widgets/`. Feature screens implement
-their own inline empty states, typically:
+Use `SacEmptyState` (`lib/core/widgets/sac_empty_state.dart`) for new screens. Older
+feature screens implement their own inline empty states, typically:
 
 ```dart
 // Pattern A (most common — icon + text centered)
@@ -835,17 +1126,28 @@ Center(
       const SizedBox(height: 12),
       Text(
         'Sin registros',
-        style: TextStyle(fontSize: 16, color: c.textSecondary),
+        style: TextStyle(fontSize: SacFontSize.titleMedium, color: c.textSecondary),
       ),
     ],
   ),
 )
 ```
 
-**Note**: pattern is inconsistent across features. Pattern A (above) is used in the
-majority of screens (dashboard, units). If adding a new screen, use Pattern A.
+**Note**: pattern is inconsistent across legacy features. For new screens use
+`SacEmptyState`, not a hand-rolled copy of Pattern A.
+
+Inside a `RefreshIndicator`, pass `scrollable: true` so the state is centered AND
+the user can pull to refresh (a plain state is not scrollable). In panels/cards use
+the compact `SacEmptyState.inline(title:, body:, icon:)`.
 
 ### 11.3 Error State
+
+Use `SacErrorState` for full-area failures (`SacErrorState.forbidden()` for 403) and a
+compact inline card with a retry button for a failing section inside a larger screen.
+Never show `error.toString()` to users; use localized copy. Pass `scrollable: true`
+when it is the child of a `RefreshIndicator`. For a failing panel/card use
+`SacErrorState.inline(message:, onRetry:)` (small icon + message + small retry).
+Legacy inline pattern:
 
 ```dart
 // In AsyncValue.when():
@@ -861,7 +1163,7 @@ error: (e, _) => Center(
 
 ```dart
 RefreshIndicator(
-  color: AppColors.primary,
+  color: SacAccent.of(context).color,
   onRefresh: () async {
     await ref.read(myProvider.notifier).refresh();
   },
@@ -968,12 +1270,24 @@ Bottom sheet radius is always `top: Radius.circular(20)` (from `BottomSheetTheme
 - `lib/features/auth/presentation/views/splash_view.dart`
 
 **Login pattern:**
-- White background (`lightBackground`)
-- SVG logo at top
-- `SacCard` wrapping the form (clean separation)
-- `SacTextField` for email/password
+- White background (`context.sac.background`) — same canvas as the rest of the app
+- Brand mark: `SacBrandMark` from `assets/img/logo-sacdia.png` (squircle + soft shadow)
+- Gold hairline (`AppColors.loginBrandGold`) under the wordmark
+- `SacTextField` for email/password (do not restyle the field itself)
 - Rate limiting: 3 failed attempts → 30s cooldown with countdown display
-- `SacButton.primary` for submit
+- Capsule CTA using `AppColors.loginBrandBlue` (logo blue, which is also the default accent `SacAccent.logoBlue`)
+- Entrance: `StaggeredColumn` with `SacMotion` tokens; splash uses fade+scale from `SacMotion.enterScale` (0.96)
+- Sky wash: `AuthSkyWash(strength: AuthSkyStrength.regular)` on login, register and forgot password. The alpha comes from `AuthTokens.skyAlpha` and follows the theme (light 0.5, dark 0.26), so dark mode never shows a solid blue slab
+- Text links (forgot password, register, sign in): `context.sac.link` (light `loginBrandBlueDark`, dark `loginBrandBlueOnDark`). Never hardcode the link blue
+- The club emblem constellation (`LoginClubConstellation`) is part of the brand block; keep its emblems, sizes and positions
+- Error and cooldown cards are live regions (`Semantics(liveRegion: true)`) so screen readers announce them
+
+**Welcome carousel (first run, pre-login):**
+- `lib/features/auth/presentation/views/welcome_carousel_view.dart` plus one widget per scene in `lib/features/auth/presentation/widgets/welcome/`
+- Reads as a prologue of the login: same sky (`AuthSkyStrength.hero` on the first and last scene, `.soft` in between), brand mark, type scale and capsule CTA
+- Six scenes, each driven by its own `Ticker` that only runs while the page is visible. Under reduced motion every scene renders its final composition
+- The last scene's brand mark shares `AuthTokens.brandMarkHeroTag` with the login brand mark, so the logo flies into the login
+- "Crear cuenta" opens register on top of login (`go(login)` then `push(register)`): register pops back to login
 
 ### 12.6 Onboarding / Post-Registration
 
@@ -990,11 +1304,64 @@ Progress shown as linear indicator at the top of the shell.
 **File:** `lib/features/dashboard/presentation/views/dashboard_view.dart`
 
 No AppBar — uses `SafeArea` + `SingleChildScrollView` with `RefreshIndicator`.
-Contains composable widgets: `WelcomeHeader`, `ClubInfoCard`, `CurrentClassCard`,
-`QuickAccessGrid`, `QuickStatsCard`, `UpcomingActivitiesCard`,
-`MembershipStatusBanner`.
-
 Widget files in `lib/features/dashboard/presentation/widgets/`.
+
+Coordinators and pastors without a club are routed away before this view; the
+rest see one of two compositions, chosen by `isClubStaffMode(user)`
+(`authorization_utils.dart`): true when the user operates the club AND (the
+active grant is a club role other than `member`, OR holds `club_members:approve`,
+`consent:verify`, `evidence_folders:read` or `reports:submit` in the active
+scope). Everything else is member mode.
+
+**Header (both modes):** `WelcomeHeader` with a `subtitle` slot holding
+`DashboardClubLine` — 16×16 club-type logo, `Club · Tipo` (12, `textSecondary`) and
+a 14px `arrowDown01` chevron only when there is more than one usable
+assignment; that case is a ≥44dp button that opens `showSectionSwitcher`.
+Hidden without an active club grant. `ClubInfoCard` is no longer on the
+dashboard (kept in the repo, unused).
+
+**Member mode** (`Padding` h 20):
+`MembershipStatusBanner`, `EnrollmentStatusCard`, `BirthdayCelebrationGate`, 16,
+`ClassHeroCard`, 16, `NextActivityCard`, 24, `ForYouSection`, then — only if
+any tile remains — 24 + `QuickAccessGrid(excludedRoutes: {Recursos})`, 24.
+
+- `ClassHeroCard` (`SacCard` padding 20): 60×60 logo box, label `Mi clase`, class
+  name 20/w700, `X de Y requisitos`, percent 22/w700 in `onInfoContainer`,
+  `SacProgressBar` h 8 in the class color, optional `Siguiente: <requisito>` and a
+  full-width `SacButton.primary` («Continuar mi clase» / «Ver mi clase»). Percent
+  and counts come from the same source: loaded `classWithProgressProvider`
+  (validated / total for investiture, percent = floor), otherwise the dashboard
+  summary percent with a skeleton line for the counts, percent only on error.
+  Completed → `SacBadge.success`; expired → `SacBadge.error` + «Clase vencida».
+  No class → the compact `CurrentClassCard`.
+- `NextActivityCard`: 56px date badge (`SacAccent.light`), «Próxima actividad»,
+  title, `día · hora · lugar`, `SacBadge.info` (Hoy / Mañana / En N días). Empty →
+  `SacEmptyState.inline`.
+- `ForYouSection` («Para ti»): 4 equal columns (3 without `resources-list`) of
+  compact tiles — Especialidades, Logros, Credencial, Recursos.
+
+**Staff mode** (`Padding` h 20):
+`MembershipStatusBanner`, `EnrollmentStatusCard`, `BirthdayCelebrationGate`, 16,
+`PendingTasksCard` (renders nothing — and no gap — when empty, loading or
+failing), `CurrentClassCard`, 16, `QuickAccessGrid`, 16, `UpcomingActivitiesCard`, 24.
+
+- `PendingTasksCard` is collapsed by default (local state, not persisted); header
+  row ≥48dp with `Semantics(button, expanded)`, rows per pending type with
+  severity containers (`urgent`→error, `warning`→warning, `info`→info) and
+  `AnimatedSize` / `AnimatedRotation` that honour `SacMotion.reduceMotionOf`.
+  Data: `dashboardPendingProvider` (`autoDispose`, `GET /dashboard/pending`),
+  keyed on user + active assignment like `dashboardNotifierProvider` and
+  invalidated by the home's pull-to-refresh. It is auxiliary: a failing endpoint
+  just hides the card (logged with `AppLogger`).
+
+**Experimental layouts C and D.** `QuickAccessCompactGrid` (3 columns, ~104px
+tiles) and `QuickAccessGroupedGrid` (the same tiles under «Club» / «Formación» /
+«Administración») in `widgets/experimental/`, shown together by
+`QuickAccessLayoutsPreviewView` (`views/experimental/`). Not routed and not
+linked anywhere; `quick_access_layouts_preview_view_test.dart` keeps them compiled
+and exercised. They share the tile model and permission filtering of
+`QuickAccessGrid` (`visibleQuickAccessItemsProvider`), so adopting one is a
+swap in `dashboard_view.dart`.
 
 ---
 
@@ -1053,6 +1420,11 @@ see `lib/features/activities/` for the implementation.
 
 ## 14. Animation Conventions
 
+`SacMotion` (`lib/core/animations/motion_tokens.dart`) is the canonical motion
+policy. Use its duration, curve, scale, and `reduceMotionOf(context)` tokens
+instead of new literal values. Core motion re-evaluates
+`MediaQuery.disableAnimations` when dependencies change.
+
 ### 14.1 Card Entrance (Stagger)
 
 ```dart
@@ -1064,11 +1436,16 @@ SacCard(
 )
 ```
 
+With Reduced Motion, card entrances resolve to their final layout immediately:
+no scale animation or delay.
+
 ### 14.2 Staggered List Animation
 
 **File:** `lib/core/animations/staggered_list_animation.dart`
 
-Use `StaggeredListAnimation` wrapper for lists that should animate items in sequence.
+Use `StaggeredListItem` or `StaggeredColumn` for lists that should animate
+items in sequence. They read `MediaQuery.disableAnimations`; with Reduced
+Motion, items render immediately without stagger or slide.
 
 ### 14.3 Page Transitions
 
@@ -1077,9 +1454,10 @@ Use `sharedAxisPage`, `fadeThroughPage`, or `slideUpPage` in the router
 
 ### 14.4 Scale Press on Buttons
 
-`SacButton` applies `ScaleTransition(scale: 0.96)` on `TapDown` with
-`HapticFeedback.lightImpact()`. Do NOT add redundant `GestureDetector` wrappers
-around `SacButton` — the animation is already built in.
+`SacButton` applies `AnimatedScale(scale: 0.97)` on `TapDown` (140ms,
+`SacMotion.easeOut`) with `HapticFeedback.lightImpact()`. Reduced motion
+keeps scale at 1. Do NOT add redundant `GestureDetector` wrappers around
+`SacButton` — the animation is already built in.
 
 ### 14.5 Celebration Overlay
 
@@ -1092,7 +1470,8 @@ Used for achievement unlocks and gamification moments. Renders over the screen.
 **File:** `lib/core/animations/animated_counter.dart`
 
 Animates a numeric value from old to new over a duration. Use for KPI cards and
-score displays.
+score displays. It reacts to `MediaQuery.disableAnimations`; with Reduced
+Motion, it cancels delayed counting and displays the final value immediately.
 
 ---
 
@@ -1160,7 +1539,35 @@ role_assignments / transfers / units / validation
 - Text is in Spanish (es-MX) by default
 - Button text: infinitives ("Guardar", "Cancelar", "Eliminar")
 - Loading text: gerunds ("Guardando...", "Cargando...")
-- `MediaQuery.disableAnimations` is respected in all custom animations
+- Motion policy: `SacMotion.reduceMotionOf(context)` reads
+  `MediaQuery.disableAnimations` for shared primitives and routes.
+- Scope: this applies to the shared primitives documented here, the registered
+  page transitions, list and counter helpers, and achievement badge loops. It
+  does not redefine component-specific interaction feedback such as
+  `SacButton`'s press scale.
+- Within that scope, Reduced Motion omits slide, scale, pulse, shimmer, and
+  stagger effects; progress, rings, and counters settle on their final values,
+  and loading dots are static. A gentle fade may remain where it preserves
+  navigation or dialog context.
+- Decorative achievement shimmer and pulse loops stop and reset while Reduced
+  Motion is enabled.
+
+### 16.1 Formatting: money and dates
+
+**Money** (`lib/core/utils/money_format.dart`, `SacMoney`):
+- Every amount uses `SacMoney.format(pesos)` / `fromCentavos(centavos)` -> "$1,234.50". Signed rows (`signed: true`) show "+$" or "−$" (U+2212).
+- `SacMoney.compact` ("$950", "$1.2k", "$12k", "$1.5M") only for tight spaces (chart axes, stat chips).
+- Fixed to es_MX on purpose: amounts are always MXN, so money does NOT change with the app language. Never show an "MXN" suffix.
+- Amount `TextStyle`s use `fontFeatures: SacMoney.tabularFigures` so digits align in columns.
+- No `NumberFormat.currency` outside `SacMoney` (ratchet). Editable form values stay plain numbers.
+
+**Dates** follow the app language:
+- `main.dart` keeps `Intl.defaultLocale` equal to the easy_localization locale (pt-BR -> `pt_BR`) and loads date symbols at startup. Use `DateFormat(pattern)` with NO locale argument, or `SacDateFormatter`. Never pin `'es'` (ratchet).
+- `DateFormat` captures the locale when it is built: do not keep one in a `static final`; build it per use or in `didChangeDependencies`.
+- Avoid Spanish literals in patterns (`'de'`); use skeletons such as `DateFormat.yMMMMd()`.
+- Calendar dates (`start_date`, `YYYY-MM-DD`): `parseCalendarDate` + `formatCalendar` / `range` (no UTC -> local). Timestamps (`created_at`): `format` / `toLocal()`.
+- Ranges: `SacDateFormatter.range(start, end)` -> "3 – 5 abr 2026", "28 mar – 2 abr 2026".
+- Tests start in `es` (`test/flutter_test_config.dart`); set `Intl.defaultLocale` explicitly to test another language.
 
 ---
 
@@ -1182,3 +1589,46 @@ role_assignments / transfers / units / validation
 
 5. **Icon usage**: The majority of screens use HugeIcons. A few older widgets use
    `Icons.*` (Material). New widgets must use HugeIcons exclusively.
+
+---
+
+## 18. Design token guard
+
+`test/core/theme/semantic_states_ratchet_test.dart` is a separate ratchet over
+`lib/features/**/presentation/**`. It keeps a checked-in baseline (file → count) for:
+
+- light-only pastels `AppColors.(*Light|light*|primarySurface)` (use `xContainer` tokens, §2.7)
+- `e.toString()` / `err.toString()` / `error.toString()` (use `SacErrorState` + `userErrorMessage`)
+- green `backgroundColor:` on `SacSnackBar` calls (empty baseline = hard ban; use `isSuccess`)
+- `NumberFormat.currency/simpleCurrency/compactCurrency` anywhere in `lib/**` (hard ban; use `SacMoney`, §16.1)
+- a `DateFormat` with a quoted `'es'` locale anywhere in `lib/**` (hard ban; dates follow the app language, §16.1)
+
+A file can never exceed its baseline, and new files start at zero. When a count drops, the
+test fails until the baseline is lowered, so the debt only shrinks.
+
+### 18.1 Token literals
+
+`test/core/theme/design_tokens_guard_test.dart` scans `lib/` (except `lib/core/theme/`)
+and fails on:
+
+- literal `fontSize:` numbers (use `SacFontSize.<step>`, §3). `fontSize: 0` is allowed
+- literal `BorderRadius.circular(n)` / `Radius.circular(n)` (use `AppTheme.radiusX`, §4.1)
+- any `Color(0x…)` literal (use `context.sac`, `AppColors`, `SacAccent`, or the feature's `*_tokens.dart`, §2.7)
+
+Comment lines (`//`, `///`) are ignored.
+
+Exempt files and folders:
+
+- `*_tokens.dart` (feature palettes, §2.7)
+- `*sprites*.dart`
+- `lib/features/auth/presentation/widgets/welcome_carousel_visuals.dart` and `welcome_carousel_world.dart` (illustrations)
+- `lib/features/virtual_card/presentation/widgets/credencial/` (fixed-layout credential artwork)
+
+A single line can opt out with a trailing comment:
+
+```dart
+fontSize: 72, // ds-allow: placeholder initial sized to the image area
+```
+
+Use it only when no token fits, and always give the reason. When the test fails, fix
+the code (use the token); a new palette goes into the feature's `*_tokens.dart`.

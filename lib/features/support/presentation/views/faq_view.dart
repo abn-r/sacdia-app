@@ -1,17 +1,37 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hugeicons/hugeicons.dart';
 
+import '../../../../core/errors/user_error_message.dart';
+import '../../../../core/theme/app_theme.dart';
+import '../../../../core/theme/sac_colors.dart';
+import '../../../../core/widgets/sac_error_state.dart';
+import '../../../../core/widgets/sac_loading.dart';
+import '../../../../core/widgets/sac_text_field.dart';
+import '../../../../core/widgets/sac_top_bar.dart';
+import '../../../../core/widgets/status_progress/status_progress.dart';
 import '../../domain/entities/faq_item.dart';
 import '../providers/support_providers.dart';
+import '../widgets/faq_category_strip.dart';
+import '../widgets/faq_question_row.dart';
 
-/// Lista de preguntas frecuentes con búsqueda + expansión inline.
+/// Every question, grouped under its category once; each opens in place.
 class FaqView extends ConsumerStatefulWidget {
   const FaqView({super.key});
 
   static const String routeName = '/settings/support/faq';
+
+  /// Order of the categories in the chips and the groups.
+  static const categoryOrder = <String>[
+    'account',
+    'onboarding',
+    'offline',
+    'notifications',
+    'profile',
+    'privacy',
+    'support',
+  ];
 
   @override
   ConsumerState<FaqView> createState() => _FaqViewState();
@@ -19,6 +39,9 @@ class FaqView extends ConsumerStatefulWidget {
 
 class _FaqViewState extends ConsumerState<FaqView> {
   final _searchCtrl = TextEditingController();
+  String _query = '';
+  String _selectedCategory = 'all';
+  String? _expandedId;
 
   @override
   void dispose() {
@@ -28,138 +51,120 @@ class _FaqViewState extends ConsumerState<FaqView> {
 
   @override
   Widget build(BuildContext context) {
-    final filteredAsync = ref.watch(filteredFaqItemsProvider);
+    final c = context.sac;
+    final itemsAsync = ref.watch(faqItemsProvider);
 
     return Scaffold(
-      appBar: AppBar(title: Text('support.faq_title'.tr())),
-      body: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-            child: TextField(
-              controller: _searchCtrl,
-              onChanged: (v) =>
-                  ref.read(faqSearchQueryProvider.notifier).state = v,
-              textInputAction: TextInputAction.search,
-              decoration: InputDecoration(
-                hintText: 'support.faq_search_hint'.tr(),
-                prefixIcon: const Icon(Icons.search),
-                suffixIcon: _searchCtrl.text.isEmpty
-                    ? null
-                    : IconButton(
-                        icon: const Icon(Icons.close),
-                        onPressed: () {
-                          _searchCtrl.clear();
-                          ref.read(faqSearchQueryProvider.notifier).state = '';
-                          FocusScope.of(context).unfocus();
-                        },
-                      ),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
+      backgroundColor: c.background,
+      appBar: SacTopBar(
+        title: 'support.faq_title'.tr(),
+        backgroundColor: c.background,
+        foregroundColor: c.text,
+      ),
+      body: itemsAsync.when(
+        loading: () => const Center(child: SacLoading()),
+        error: (e, _) => SacErrorState(
+          title: 'support.errors.faq_load_failed'.tr(),
+          message: userErrorMessage(e),
+          onRetry: () => ref.invalidate(faqItemsProvider),
+        ),
+        data: (all) {
+          final query = _query.trim();
+          final matching = [
+            for (final i in all)
+              if (i.matches(query)) i,
+          ];
+          final groups = groupFaqByCategory(matching);
+          final visible = _selectedCategory == 'all'
+              ? groups
+              : {
+                  for (final e in groups.entries)
+                    if (e.key == _selectedCategory) e.key: e.value,
+                };
+          return ListView(
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            padding: const EdgeInsets.only(top: 4, bottom: 32),
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
+                child: SacTextField(
+                  key: const ValueKey('faq-search'),
+                  controller: _searchCtrl,
+                  hint: 'support.faq_search_hint'.tr(),
+                  prefixIcon: HugeIcons.strokeRoundedSearch01,
+                  textInputAction: TextInputAction.search,
+                  onChanged: (v) => setState(() {
+                    _query = v;
+                    _expandedId = null;
+                  }),
                 ),
-                isDense: true,
               ),
-            ),
-          ),
-          Expanded(
-            child: filteredAsync.when(
-              loading: () =>
-                  const Center(child: CircularProgressIndicator.adaptive()),
-              error: (e, _) => _FaqError(message: e.toString()),
-              data: (items) => items.isEmpty
-                  ? _FaqEmpty(query: _searchCtrl.text)
-                  : ListView.separated(
-                      padding: const EdgeInsets.only(bottom: 24),
-                      itemCount: items.length,
-                      separatorBuilder: (_, __) => const Divider(height: 0),
-                      itemBuilder: (_, i) => _FaqTile(item: items[i]),
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: FaqCategoryStrip(
+                  categories: [
+                    FaqCategoryFilter(category: 'all', count: matching.length),
+                    for (final e in groups.entries)
+                      FaqCategoryFilter(category: e.key, count: e.value.length),
+                  ],
+                  selected: _selectedCategory,
+                  onSelected: (category) => setState(() {
+                    _selectedCategory = category;
+                    _expandedId = null;
+                  }),
+                ),
+              ),
+              if (visible.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 28, 24, 0),
+                  child: Text(
+                    query.isEmpty
+                        ? 'support.faq_empty'.tr()
+                        : 'support.faq_no_results'.tr(args: [query]),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: SacFontSize.bodyMedium,
+                      color: c.textSecondary,
                     ),
-            ),
-          ),
-        ],
+                  ),
+                ),
+              for (final e in visible.entries)
+                SacGroupedSection(
+                  key: ValueKey('faq-group-${e.key}'),
+                  label: 'support.faq_category.${e.key}'.tr(),
+                  dividerIndent: 16,
+                  children: [
+                    for (final item in e.value)
+                      FaqQuestionRow(
+                        key: ValueKey('faq-${item.id}'),
+                        item: item,
+                        expanded: _expandedId == item.id,
+                        onTap: () => setState(
+                          () => _expandedId =
+                              _expandedId == item.id ? null : item.id,
+                        ),
+                      ),
+                  ],
+                ),
+            ],
+          );
+        },
       ),
     );
   }
 }
 
-class _FaqTile extends StatelessWidget {
-  const _FaqTile({required this.item});
-  final FaqItem item;
-
-  @override
-  Widget build(BuildContext context) {
-    return ExpansionTile(
-      tilePadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-      leading: const HugeIcon(
-        icon: HugeIcons.strokeRoundedQuestion,
-        color: Colors.blueGrey,
-        size: 22,
-      ),
-      title: Text(
-        item.question,
-        style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14.5),
-      ),
-      children: [
-        // flutter_markdown renderiza negritas, listas y saltos dobles.
-        MarkdownBody(
-          data: item.answer,
-          styleSheet: MarkdownStyleSheet.fromTheme(Theme.of(context)).copyWith(
-            p: Theme.of(context).textTheme.bodyMedium,
-          ),
-        ),
-      ],
-    );
+/// [items] by category, in [FaqView.categoryOrder]; unknown categories last.
+Map<String, List<FaqItem>> groupFaqByCategory(List<FaqItem> items) {
+  final byCategory = <String, List<FaqItem>>{};
+  for (final item in items) {
+    byCategory.putIfAbsent(item.category, () => []).add(item);
   }
-}
-
-class _FaqEmpty extends StatelessWidget {
-  const _FaqEmpty({required this.query});
-  final String query;
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const HugeIcon(
-              icon: HugeIcons.strokeRoundedSearch01,
-              color: Colors.black26,
-              size: 48,
-            ),
-            const SizedBox(height: 12),
-            Text(
-              query.isEmpty
-                  ? 'support.faq_empty'.tr()
-                  : 'support.faq_no_results'.tr(args: [query]),
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodyMedium,
-            ),
-          ],
-        ),
-      ),
-    );
+  final ordered = <String, List<FaqItem>>{};
+  for (final category in FaqView.categoryOrder) {
+    final list = byCategory.remove(category);
+    if (list != null) ordered[category] = list;
   }
-}
-
-class _FaqError extends StatelessWidget {
-  const _FaqError({required this.message});
-  final String message;
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Text(
-          message,
-          textAlign: TextAlign.center,
-          style: Theme.of(context).textTheme.bodyMedium,
-        ),
-      ),
-    );
-  }
+  ordered.addAll(byCategory);
+  return ordered;
 }

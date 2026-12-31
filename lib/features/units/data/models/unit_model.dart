@@ -44,11 +44,13 @@ class UnitModel extends Unit {
     super.leaderName,
     super.clubTypeId,
     super.clubSectionId,
+    super.localFieldId,
     super.captainId,
     super.secretaryId,
     super.advisorId,
     super.substituteAdvisorId,
     super.members,
+    super.serverScoringMembers,
   });
 
   factory UnitModel.fromJson(Map<String, dynamic> json) {
@@ -68,6 +70,7 @@ class UnitModel extends Unit {
 
     // Sección
     final sectionData = json['club_sections'] as Map<String, dynamic>?;
+    final clubData = sectionData?['clubs'] as Map<String, dynamic>?;
 
     // Miembros
     final rawMembers = json['unit_members'] as List<dynamic>? ?? [];
@@ -77,21 +80,48 @@ class UnitModel extends Unit {
         .cast<UnitMember>()
         .toList();
 
+    // Personas, no filas de `unit_members`: capitán y secretaria cuentan aunque
+    // no estén en la lista; los consejeros nunca (igual que `scoring_members`).
+    final people = <String>{
+      for (final m in members) m.id,
+      json['captain_id']?.toString() ?? '',
+      json['secretary_id']?.toString() ?? '',
+    }.difference({
+      '',
+      json['advisor_id']?.toString() ?? '',
+      json['substitute_advisor_id']?.toString() ?? '',
+    });
+
+    // Planilla de puntos (backend nuevo). Ausente = null -> fallback.
+    final rawScoring = json['scoring_members'];
+    final scoringMembers = rawScoring is List
+        ? rawScoring
+            .whereType<Map<String, dynamic>>()
+            .map(UnitMemberModel.fromScoringJson)
+            .where((m) => m.id.isNotEmpty)
+            .cast<UnitMember>()
+            .toList()
+        : null;
+
     return UnitModel(
       id: _parseInt(json['unit_id']) ?? 0,
       name: json['name']?.toString() ?? 'Sin nombre',
       type: typeName,
-      memberCount: members.length,
+      memberCount: people.length,
       leaderName: captainName,
       clubTypeId:
           _parseInt(json['club_type_id'] ?? clubTypeData?['club_type_id']),
       clubSectionId:
           _parseInt(json['club_section_id'] ?? sectionData?['club_section_id']),
+      localFieldId: _parseInt(
+        json['local_field_id'] ?? clubData?['local_field_id'],
+      ),
       captainId: json['captain_id']?.toString(),
       secretaryId: json['secretary_id']?.toString(),
       advisorId: json['advisor_id']?.toString(),
       substituteAdvisorId: json['substitute_advisor_id']?.toString(),
       members: members,
+      serverScoringMembers: scoringMembers,
     );
   }
 
@@ -103,6 +133,7 @@ class UnitModel extends Unit {
         'leader_name': leaderName,
         'club_type_id': clubTypeId,
         'club_section_id': clubSectionId,
+        'local_field_id': localFieldId,
         'captain_id': captainId,
         'secretary_id': secretaryId,
         'advisor_id': advisorId,
@@ -117,11 +148,13 @@ class UnitModel extends Unit {
         leaderName: leaderName,
         clubTypeId: clubTypeId,
         clubSectionId: clubSectionId,
+        localFieldId: localFieldId,
         captainId: captainId,
         secretaryId: secretaryId,
         advisorId: advisorId,
         substituteAdvisorId: substituteAdvisorId,
         members: members,
+        serverScoringMembers: serverScoringMembers,
       );
 
   // ── Helpers ───────────────────────────────────────────────────────────────

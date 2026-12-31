@@ -1,12 +1,14 @@
 import 'dart:io';
 
 import 'package:dartz/dartz.dart';
-import 'package:dio/dio.dart';
 import '../../../../core/errors/failures.dart';
+import '../../../../core/usecases/cancellation_token.dart';
+import '../../../../core/widgets/instructor_selection.dart';
 import '../entities/honor.dart';
 import '../entities/honor_category.dart';
 import '../entities/honor_group.dart';
 import '../entities/honor_requirement.dart';
+import '../entities/instructor_proposal.dart';
 import '../entities/requirement_evidence.dart';
 import '../entities/user_honor.dart';
 import '../entities/user_honor_requirement_progress.dart';
@@ -16,27 +18,28 @@ import '../usecases/register_user_honor.dart';
 abstract class HonorsRepository {
   /// Obtiene todas las categorías de especialidades
   Future<Either<Failure, List<HonorCategory>>> getHonorCategories(
-      {CancelToken? cancelToken});
+      {RequestCancelToken? cancelToken});
 
   /// Obtiene especialidades filtradas
   Future<Either<Failure, List<Honor>>> getHonors({
     int? categoryId,
     int? clubTypeId,
     int? skillLevel,
-    CancelToken? cancelToken,
+    String? search,
+    RequestCancelToken? cancelToken,
   });
 
   /// Obtiene el detalle de una especialidad
   Future<Either<Failure, Honor>> getHonorById(int honorId,
-      {CancelToken? cancelToken});
+      {RequestCancelToken? cancelToken});
 
   /// Obtiene las especialidades de un usuario
   Future<Either<Failure, List<UserHonor>>> getUserHonors(String userId,
-      {CancelToken? cancelToken});
+      {RequestCancelToken? cancelToken});
 
   /// Obtiene estadísticas de especialidades de un usuario
   Future<Either<Failure, Map<String, dynamic>>> getUserHonorStats(String userId,
-      {CancelToken? cancelToken});
+      {RequestCancelToken? cancelToken});
 
   /// Inscribe a un usuario en una especialidad
   Future<Either<Failure, UserHonor>> enrollUserInHonor(
@@ -49,6 +52,25 @@ abstract class HonorsRepository {
     Map<String, dynamic> data,
   );
 
+  /// Actualiza el modo canónico de trabajo de una especialidad inscrita.
+  Future<Either<Failure, UserHonor>> updateHonorCompletionMode({
+    required String userId,
+    required int honorId,
+    required HonorCompletionMode completionMode,
+  });
+
+  /// Propone otro instructor en una especialidad ya aprobada (D11). Reemplaza
+  /// una propuesta pendiente; el Campo Local decide.
+  Future<Either<Failure, InstructorProposal>> proposeHonorInstructor(
+    String userId,
+    int honorId,
+    InstructorSelection instructor,
+  );
+
+  /// Retira la propuesta de instructor pendiente.
+  Future<Either<Failure, void>> cancelHonorInstructorProposal(
+      String userId, int honorId);
+
   /// Elimina la inscripción de un usuario en una especialidad
   Future<Either<Failure, void>> deleteUserHonor(String userId, int honorId);
 
@@ -59,21 +81,22 @@ abstract class HonorsRepository {
 
   /// Obtiene las especialidades agrupadas por categoría
   Future<Either<Failure, List<HonorGroup>>> getHonorsGroupedByCategory(
-      {CancelToken? cancelToken});
+      {RequestCancelToken? cancelToken});
 
   /// Obtiene los requisitos del catálogo para una especialidad
   Future<Either<Failure, List<HonorRequirement>>> getHonorRequirements(
       int honorId,
-      {CancelToken? cancelToken});
+      {RequestCancelToken? cancelToken});
 
   /// Obtiene el progreso del usuario por requisito para una especialidad inscrita.
   Future<Either<Failure, List<UserHonorRequirementProgress>>>
       getUserHonorProgress(String userId, int honorId,
-          {CancelToken? cancelToken});
+          {RequestCancelToken? cancelToken});
 
   /// Actualiza el progreso de un requisito individual.
   Future<Either<Failure, UserHonorRequirementProgress>>
       updateRequirementProgress({
+    required String userId,
     required int honorId,
     required int requirementId,
     required bool completed,
@@ -92,6 +115,7 @@ abstract class HonorsRepository {
     required int honorId,
     required File file,
     required String fileName,
+    HonorFileUploadField uploadField = HonorFileUploadField.images,
   });
 
   /// Sube un archivo de evidencia para un requisito específico de una especialidad.
@@ -102,6 +126,7 @@ abstract class HonorsRepository {
     int requirementId,
     File file, {
     required String mimeType,
+    void Function(double progress)? onProgress,
   });
 
   /// Agrega un enlace como evidencia de un requisito.
@@ -117,7 +142,7 @@ abstract class HonorsRepository {
     String userId,
     int honorId,
     int requirementId, {
-    CancelToken? cancelToken,
+    RequestCancelToken? cancelToken,
   });
 
   /// Elimina una evidencia de un requisito de especialidad.

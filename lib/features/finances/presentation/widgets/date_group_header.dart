@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:sacdia_app/core/utils/money_format.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../core/theme/sac_colors.dart';
+import 'package:sacdia_app/core/theme/app_theme.dart';
 
 /// Shared date group header for transaction lists.
 ///
@@ -22,13 +24,10 @@ class DateGroupHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.sac;
-    final dateLabel = DateFormat('EEEE, d MMMM', 'es').format(date);
+    // Built per call: DateFormat captures the locale at construction.
+    final dateLabel = DateFormat('EEEE, d MMMM').format(date);
     final capitalizedDate = dateLabel[0].toUpperCase() + dateLabel.substring(1);
-    final totalFormatted = NumberFormat.currency(
-      locale: 'en_US',
-      symbol: '\$',
-      decimalDigits: 2,
-    ).format(dailyTotal.abs());
+    final totalFormatted = SacMoney.format(dailyTotal.abs());
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
@@ -38,7 +37,7 @@ class DateGroupHeader extends StatelessWidget {
           Text(
             capitalizedDate,
             style: TextStyle(
-              fontSize: 11,
+              fontSize: SacFontSize.labelSmall,
               fontWeight: FontWeight.w600,
               color: c.textSecondary,
             ),
@@ -46,9 +45,10 @@ class DateGroupHeader extends StatelessWidget {
           Text(
             totalFormatted,
             style: TextStyle(
-              fontSize: 11,
+              fontSize: SacFontSize.labelSmall,
               fontWeight: FontWeight.w600,
               color: c.textTertiary,
+              fontFeatures: SacMoney.tabularFigures,
             ),
           ),
         ],

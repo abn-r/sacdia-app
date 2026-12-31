@@ -1,6 +1,8 @@
 import 'package:dio/dio.dart';
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/errors/failures.dart';
 import '../../../../core/utils/app_logger.dart';
 import '../../../../providers/dio_provider.dart';
 import '../../../auth/presentation/providers/auth_providers.dart';
@@ -59,22 +61,35 @@ final currentEnrollmentProvider = FutureProvider<Enrollment?>((ref) async {
     cancelToken: cancelToken,
   );
 
+  // Only a 404 is absorbed in the datasource (returns null). Anything else
+  // (403 for roles that cannot read it, 5xx, network) is an error,
+  // not "no enrollment": null makes the dashboard claim the club has not
+  // enrolled this year. Callers that only need the id treat errors as null.
   return result.fold(
     (failure) {
-      // 5xx are already absorbed in the datasource (returns null).
-      // Any other failure here (auth, network, unexpected) is logged as a
-      // warning and treated as "no enrollment" so the dashboard stays usable.
       AppLogger.w(
         'currentEnrollmentProvider: fallo al obtener inscripción — ${failure.runtimeType}: ${failure.message}',
         tag: 'EnrollmentProvider',
       );
-      return null;
+      throw failure;
     },
     (enrollment) => enrollment,
   );
 });
 
 // ── Form state ────────────────────────────────────────────────────────────────
+
+/// Mensaje de un fallo al guardar la inscripción: si trae un `code` de negocio
+/// con traducción (`errors.<code>`) se usa esa; si no, el texto del servidor.
+String _enrollmentErrorMessage(Failure failure) {
+  final code = failure.errorCode;
+  if (code != null && code.isNotEmpty) {
+    final key = 'errors.${code.toLowerCase()}';
+    final translated = key.tr();
+    if (translated != key) return translated;
+  }
+  return failure.message;
+}
 
 class EnrollmentFormState {
   final bool isLoading;
@@ -103,7 +118,7 @@ class EnrollmentFormState {
 
 // ── Create / Update notifier ──────────────────────────────────────────────────
 
-class EnrollmentFormNotifier extends AutoDisposeNotifier<EnrollmentFormState> {
+class EnrollmentFormNotifier extends Notifier<EnrollmentFormState> {
   @override
   EnrollmentFormState build() => const EnrollmentFormState();
 
@@ -117,11 +132,6 @@ class EnrollmentFormNotifier extends AutoDisposeNotifier<EnrollmentFormState> {
     int? soulsTarget,
     bool? fee,
     double? feeAmount,
-    String? directorId,
-    List<String> deputyDirectorIds = const [],
-    String? secretaryId,
-    String? treasurerId,
-    String? secretaryTreasurerId,
   }) async {
     state = state.copyWith(isLoading: true, clearError: true);
 
@@ -137,17 +147,15 @@ class EnrollmentFormNotifier extends AutoDisposeNotifier<EnrollmentFormState> {
         soulsTarget: soulsTarget,
         fee: fee,
         feeAmount: feeAmount,
-        directorId: directorId,
-        deputyDirectorIds: deputyDirectorIds,
-        secretaryId: secretaryId,
-        treasurerId: treasurerId,
-        secretaryTreasurerId: secretaryTreasurerId,
       ),
     );
 
     return result.fold(
       (failure) {
-        state = state.copyWith(isLoading: false, errorMessage: failure.message);
+        state = state.copyWith(
+          isLoading: false,
+          errorMessage: _enrollmentErrorMessage(failure),
+        );
         return false;
       },
       (enrollment) {
@@ -169,11 +177,6 @@ class EnrollmentFormNotifier extends AutoDisposeNotifier<EnrollmentFormState> {
     int? soulsTarget,
     bool? fee,
     double? feeAmount,
-    String? directorId,
-    List<String>? deputyDirectorIds,
-    String? secretaryId,
-    String? treasurerId,
-    String? secretaryTreasurerId,
   }) async {
     state = state.copyWith(isLoading: true, clearError: true);
 
@@ -189,16 +192,14 @@ class EnrollmentFormNotifier extends AutoDisposeNotifier<EnrollmentFormState> {
       soulsTarget: soulsTarget,
       fee: fee,
       feeAmount: feeAmount,
-      directorId: directorId,
-      deputyDirectorIds: deputyDirectorIds,
-      secretaryId: secretaryId,
-      treasurerId: treasurerId,
-      secretaryTreasurerId: secretaryTreasurerId,
     );
 
     return result.fold(
       (failure) {
-        state = state.copyWith(isLoading: false, errorMessage: failure.message);
+        state = state.copyWith(
+          isLoading: false,
+          errorMessage: _enrollmentErrorMessage(failure),
+        );
         return false;
       },
       (enrollment) {

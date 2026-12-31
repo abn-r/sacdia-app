@@ -45,7 +45,7 @@ final updateUserProfileProvider = Provider<UpdateUserProfile>((ref) {
 });
 
 /// Notifier para manejar el perfil del usuario
-class ProfileNotifier extends AutoDisposeAsyncNotifier<UserDetail?> {
+class ProfileNotifier extends AsyncNotifier<UserDetail?> {
   CancelToken _cancelToken = CancelToken();
 
   @override
@@ -60,6 +60,10 @@ class ProfileNotifier extends AutoDisposeAsyncNotifier<UserDetail?> {
     );
     if (userId == null) return null;
 
+    // Ninguna pantalla fija lo observa: quien lo lee con `ref.read` (tarjeta
+    // virtual) lo perdería a media petición, y cada visita volvería a pedirlo.
+    final link = ref.keepAlive();
+
     // Obtener el perfil completo del usuario
     final result = await ref.read(getUserProfileProvider)(
       GetUserProfileParams(userId: userId),
@@ -67,7 +71,11 @@ class ProfileNotifier extends AutoDisposeAsyncNotifier<UserDetail?> {
     );
 
     return result.fold(
-      (failure) => null,
+      (failure) {
+        // Sin perfil no hay nada que conservar: la siguiente visita reintenta.
+        link.close();
+        return null;
+      },
       (profile) => profile,
     );
   }
@@ -79,11 +87,19 @@ class ProfileNotifier extends AutoDisposeAsyncNotifier<UserDetail?> {
       return false;
     }
 
+    final profileUserId = currentProfile.id.trim();
+    final authUserId = (await ref.read(authNotifierProvider.future))?.id.trim();
+    final userId = profileUserId.isNotEmpty ? profileUserId : authUserId;
+
+    if (userId == null || userId.isEmpty) {
+      return false;
+    }
+
     state = const AsyncValue.loading();
 
     final result = await ref.read(updateUserProfileProvider)(
       UpdateUserProfileParams(
-        userId: currentProfile.id,
+        userId: userId,
         data: data,
       ),
     );

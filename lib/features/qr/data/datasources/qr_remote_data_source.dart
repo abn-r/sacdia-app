@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:easy_localization/easy_localization.dart';
 
 import '../../../../core/constants/api_endpoints.dart';
+import '../../../../core/errors/business_error.dart';
 import '../../../../core/errors/exceptions.dart';
 import '../../../../core/utils/app_logger.dart';
 import '../models/qr_member_token_model.dart';
@@ -85,7 +86,8 @@ class QrRemoteDataSourceImpl implements QrRemoteDataSource {
       if (e.type == DioExceptionType.cancel) rethrow;
       final msg = _extractDioMessage(e);
       AppLogger.w('Error al escanear QR', tag: _tag, error: msg);
-      throw ServerException(message: msg, code: e.response?.statusCode);
+      // Keeps the business `code` and tells apart "no connection".
+      throw businessErrorFrom(e, fallbackMessage: msg);
     }
   }
 

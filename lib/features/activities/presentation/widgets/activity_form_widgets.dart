@@ -1,15 +1,21 @@
 import 'dart:io';
 
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:hugeicons/hugeicons.dart';
+import 'package:sacdia_app/core/config/cache_config.dart';
 import 'package:sacdia_app/core/theme/app_colors.dart';
+import 'package:sacdia_app/core/theme/sac_accent.dart';
 import 'package:sacdia_app/core/utils/icon_helper.dart';
 import 'package:sacdia_app/core/theme/app_theme.dart';
 import 'package:sacdia_app/core/theme/sac_colors.dart';
+import 'package:sacdia_app/core/widgets/sac_picker_field.dart';
+import 'package:sacdia_app/core/widgets/sac_sheet.dart';
 
 import '../views/location_picker_view.dart';
+import 'package:sacdia_app/core/widgets/sac_button.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Selector de hora estilo Cupertino en bottom sheet
@@ -24,7 +30,7 @@ Future<TimeOfDay?> showTimePickerSheet(
   BuildContext context,
   TimeOfDay initialTime,
 ) {
-  return showModalBottomSheet<TimeOfDay>(
+  return showSacSheet<TimeOfDay>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
@@ -73,7 +79,6 @@ class _TimePickerSheetState extends State<_TimePickerSheet> {
   @override
   Widget build(BuildContext context) {
     final c = context.sac;
-    final theme = Theme.of(context);
 
     return Container(
       decoration: BoxDecoration(
@@ -85,51 +90,15 @@ class _TimePickerSheetState extends State<_TimePickerSheet> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          // Drag handle
-          Padding(
-            padding: const EdgeInsets.only(top: 12, bottom: 4),
-            child: Center(
-              child: Container(
-                width: 36,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: c.border,
-                  borderRadius: BorderRadius.circular(AppTheme.radiusFull),
-                ),
+          SacSheetHeader(
+            title: 'activities.widgets.time_picker_title'.tr(),
+            actions: [
+              SacButton.text(
+                text: 'activities.widgets.time_picker_done'.tr(),
+                color: SacAccent.of(context).color,
+                onPressed: _confirm,
               ),
-            ),
-          ),
-
-          // Header — título y botón Listo
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  'activities.widgets.time_picker_title'.tr(),
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
-                    color: c.text,
-                  ),
-                ),
-                TextButton(
-                  onPressed: _confirm,
-                  style: TextButton.styleFrom(
-                    foregroundColor: AppColors.primary,
-                    textStyle: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                    ),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 6,
-                    ),
-                  ),
-                  child: Text('activities.widgets.time_picker_done'.tr()),
-                ),
-              ],
-            ),
+            ],
           ),
 
           Divider(height: 1, color: c.border),
@@ -148,10 +117,12 @@ class _TimePickerSheetState extends State<_TimePickerSheet> {
                   child: Container(
                     height: 44,
                     decoration: BoxDecoration(
-                      color: AppColors.primary.withValues(alpha: 0.12),
+                      color:
+                          SacAccent.of(context).color.withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(AppTheme.radiusSM),
                       border: Border.all(
-                        color: AppColors.primary.withValues(alpha: 0.3),
+                        color:
+                            SacAccent.of(context).color.withValues(alpha: 0.3),
                       ),
                     ),
                   ),
@@ -174,7 +145,7 @@ class _TimePickerSheetState extends State<_TimePickerSheet> {
                             child: Text(
                               i.toString().padLeft(2, '0'),
                               style: TextStyle(
-                                fontSize: 22,
+                                fontSize: SacFontSize.headlineLarge,
                                 fontWeight: FontWeight.w600,
                                 color: c.text,
                               ),
@@ -190,7 +161,7 @@ class _TimePickerSheetState extends State<_TimePickerSheet> {
                       child: Text(
                         ':',
                         style: TextStyle(
-                          fontSize: 24,
+                          fontSize: SacFontSize.displaySmall,
                           fontWeight: FontWeight.w700,
                           color: c.text,
                         ),
@@ -212,7 +183,7 @@ class _TimePickerSheetState extends State<_TimePickerSheet> {
                             child: Text(
                               i.toString().padLeft(2, '0'),
                               style: TextStyle(
-                                fontSize: 22,
+                                fontSize: SacFontSize.headlineLarge,
                                 fontWeight: FontWeight.w600,
                                 color: c.text,
                               ),
@@ -258,16 +229,17 @@ class ActivitySectionHeader extends StatelessWidget {
         Container(
           padding: const EdgeInsets.all(7),
           decoration: BoxDecoration(
-            color: AppColors.primaryLight,
-            borderRadius: BorderRadius.circular(8),
+            color: SacAccent.of(context).light,
+            borderRadius: BorderRadius.circular(AppTheme.radiusXS),
           ),
-          child: HugeIcon(icon: icon, size: 16, color: AppColors.primary),
+          child: HugeIcon(
+              icon: icon, size: 16, color: SacAccent.of(context).color),
         ),
         const SizedBox(width: 10),
         Text(
           label,
           style: TextStyle(
-            fontSize: 14,
+            fontSize: SacFontSize.titleSmall,
             fontWeight: FontWeight.w700,
             color: c.text,
           ),
@@ -284,108 +256,10 @@ class ActivitySectionHeader extends StatelessWidget {
 // ─────────────────────────────────────────────────────────────────────────────
 
 /// Campo de formulario tappable que abre un bottom sheet picker.
-class ActivityPickerField extends StatelessWidget {
-  final String label;
-  final String hint;
-  final HugeIconData icon;
-  final String? selectedName;
-  final VoidCallback? onTap;
-  final bool enabled;
-  final bool isLoading;
-
-  const ActivityPickerField({
-    super.key,
-    required this.label,
-    required this.hint,
-    required this.icon,
-    this.selectedName,
-    this.onTap,
-    this.enabled = true,
-    this.isLoading = false,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.sac;
-    final theme = Theme.of(context);
-    final hasValue = selectedName != null;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          label,
-          style: theme.textTheme.titleMedium?.copyWith(
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        const SizedBox(height: 6),
-        GestureDetector(
-          onTap: (enabled && !isLoading) ? onTap : null,
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 180),
-            decoration: BoxDecoration(
-              color: enabled ? c.surface : c.surfaceVariant,
-              boxShadow: [
-                BoxShadow(
-                  color: c.shadow,
-                  offset: const Offset(0, 3),
-                  blurRadius: 20,
-                ),
-              ],
-              borderRadius: BorderRadius.circular(AppTheme.radiusSM),
-              border: Border.all(
-                color: hasValue
-                    ? AppColors.primary.withValues(alpha: 0.4)
-                    : c.border,
-                width: hasValue ? 1.5 : 1.0,
-              ),
-            ),
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
-            child: Row(
-              children: [
-                HugeIcon(
-                  icon: icon,
-                  size: 20,
-                  color: hasValue ? AppColors.primary : c.textSecondary,
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: isLoading
-                      ? SizedBox(
-                          height: 20,
-                          child: Align(
-                            alignment: Alignment.centerLeft,
-                            child: SizedBox(
-                              width: 16,
-                              height: 16,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: c.textSecondary,
-                              ),
-                            ),
-                          ),
-                        )
-                      : Text(
-                          hasValue ? selectedName! : hint,
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            color: hasValue ? c.text : c.textTertiary,
-                          ),
-                        ),
-                ),
-                Icon(
-                  Icons.keyboard_arrow_down_rounded,
-                  size: 22,
-                  color: enabled ? c.textSecondary : c.textTertiary,
-                ),
-              ],
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
+///
+/// Promovido a `core/widgets/sac_picker_field.dart`; este alias conserva los
+/// call sites de actividades.
+typedef ActivityPickerField = SacPickerField;
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Campo tappable de selección de ubicación
@@ -441,7 +315,9 @@ class ActivityLocationPickerField extends StatelessWidget {
                   ? Border.all(color: theme.colorScheme.error, width: 1.5)
                   : hasResult
                       ? Border.all(
-                          color: AppColors.primary.withValues(alpha: 0.4),
+                          color: SacAccent.of(context)
+                              .color
+                              .withValues(alpha: 0.4),
                           width: 1.5,
                         )
                       : null,
@@ -457,7 +333,9 @@ class ActivityLocationPickerField extends StatelessWidget {
                         ? HugeIcons.strokeRoundedLocation01
                         : HugeIcons.strokeRoundedLocation03,
                     size: 20,
-                    color: hasResult ? AppColors.primary : c.textSecondary,
+                    color: hasResult
+                        ? SacAccent.of(context).color
+                        : c.textSecondary,
                   ),
                 ),
                 Expanded(
@@ -469,7 +347,7 @@ class ActivityLocationPickerField extends StatelessWidget {
                             Text(
                               result!.name,
                               style: TextStyle(
-                                fontSize: 14,
+                                fontSize: SacFontSize.titleSmall,
                                 fontWeight: FontWeight.w500,
                                 color: c.text,
                                 height: 1.3,
@@ -481,7 +359,7 @@ class ActivityLocationPickerField extends StatelessWidget {
                             Text(
                               '${result!.lat.toStringAsFixed(5)}, ${result!.long.toStringAsFixed(5)}',
                               style: TextStyle(
-                                fontSize: 11,
+                                fontSize: SacFontSize.labelSmall,
                                 color: c.textTertiary,
                                 fontFeatures: const [
                                   FontFeature.tabularFigures()
@@ -493,14 +371,14 @@ class ActivityLocationPickerField extends StatelessWidget {
                       : Text(
                           'activities.widgets.location_hint'.tr(),
                           style: TextStyle(
-                            fontSize: 14,
+                            fontSize: SacFontSize.titleSmall,
                             color: c.textTertiary,
                           ),
                         ),
                 ),
                 const SizedBox(width: 8),
-                Icon(
-                  Icons.chevron_right_rounded,
+                HugeIcon(
+                  icon: HugeIcons.strokeRoundedArrowRight01,
                   size: 22,
                   color: c.textSecondary,
                 ),
@@ -515,7 +393,7 @@ class ActivityLocationPickerField extends StatelessWidget {
               'activities.widgets.location_error'.tr(),
               style: TextStyle(
                 color: theme.colorScheme.error,
-                fontSize: 12,
+                fontSize: SacFontSize.bodySmall,
                 fontWeight: FontWeight.w500,
               ),
             ),
@@ -537,6 +415,12 @@ class ActivityDatePickerField extends StatelessWidget {
   final VoidCallback? onTap;
   final VoidCallback? onClear;
 
+  /// The trailing chevron says "tap to change". Read-only callers hide it.
+  final bool showChevron;
+
+  /// Validation message; when set the field gets an error border and shows it.
+  final String? errorText;
+
   const ActivityDatePickerField({
     super.key,
     required this.label,
@@ -544,6 +428,8 @@ class ActivityDatePickerField extends StatelessWidget {
     required this.enabled,
     this.onTap,
     this.onClear,
+    this.showChevron = true,
+    this.errorText,
   });
 
   @override
@@ -580,12 +466,16 @@ class ActivityDatePickerField extends StatelessWidget {
                 ),
               ],
               borderRadius: BorderRadius.circular(AppTheme.radiusSM),
-              border: hasValue
-                  ? Border.all(
-                      color: AppColors.primary.withValues(alpha: 0.4),
-                      width: 1.5,
-                    )
-                  : null,
+              border: errorText != null
+                  ? Border.all(color: theme.colorScheme.error, width: 1.5)
+                  : hasValue
+                      ? Border.all(
+                          color: SacAccent.of(context)
+                              .color
+                              .withValues(alpha: 0.4),
+                          width: 1.5,
+                        )
+                      : null,
             ),
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
             child: Row(
@@ -593,14 +483,15 @@ class ActivityDatePickerField extends StatelessWidget {
                 HugeIcon(
                   icon: HugeIcons.strokeRoundedCalendar01,
                   size: 20,
-                  color: hasValue ? AppColors.primary : c.textSecondary,
+                  color:
+                      hasValue ? SacAccent.of(context).color : c.textSecondary,
                 ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
                     formatted ?? 'activities.widgets.date_hint'.tr(),
                     style: TextStyle(
-                      fontSize: 14,
+                      fontSize: SacFontSize.titleSmall,
                       fontWeight:
                           hasValue ? FontWeight.w500 : FontWeight.normal,
                       color: hasValue ? c.text : c.textTertiary,
@@ -610,15 +501,15 @@ class ActivityDatePickerField extends StatelessWidget {
                 if (hasValue && onClear != null)
                   GestureDetector(
                     onTap: onClear,
-                    child: Icon(
-                      Icons.close_rounded,
+                    child: HugeIcon(
+                      icon: HugeIcons.strokeRoundedCancel01,
                       size: 18,
                       color: c.textSecondary,
                     ),
                   )
-                else
-                  Icon(
-                    Icons.chevron_right_rounded,
+                else if (showChevron)
+                  HugeIcon(
+                    icon: HugeIcons.strokeRoundedArrowRight01,
                     size: 22,
                     color: c.textSecondary,
                   ),
@@ -626,6 +517,18 @@ class ActivityDatePickerField extends StatelessWidget {
             ),
           ),
         ),
+        if (errorText != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 6, left: 6),
+            child: Text(
+              errorText!,
+              style: TextStyle(
+                color: theme.colorScheme.error,
+                fontSize: SacFontSize.bodySmall,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ),
       ],
     );
   }
@@ -683,10 +586,11 @@ class ActivitySegmentedSelector<T> extends StatelessWidget {
                   margin: const EdgeInsets.symmetric(horizontal: 4),
                   padding: const EdgeInsets.symmetric(vertical: 12),
                   decoration: BoxDecoration(
-                    color: isSelected ? AppColors.primary : c.surface,
-                    borderRadius: BorderRadius.circular(10),
+                    color: isSelected ? SacAccent.of(context).color : c.surface,
+                    borderRadius: BorderRadius.circular(AppTheme.radiusXS),
                     border: Border.all(
-                      color: isSelected ? AppColors.primary : c.border,
+                      color:
+                          isSelected ? SacAccent.of(context).color : c.border,
                     ),
                     boxShadow: [
                       BoxShadow(
@@ -700,7 +604,7 @@ class ActivitySegmentedSelector<T> extends StatelessWidget {
                   child: Text(
                     opt.label,
                     style: TextStyle(
-                      fontSize: 14,
+                      fontSize: SacFontSize.titleSmall,
                       fontWeight: FontWeight.w600,
                       color: isSelected ? Colors.white : c.textSecondary,
                     ),
@@ -768,7 +672,7 @@ class ActivityImagePicker extends StatelessWidget {
             borderRadius: BorderRadius.circular(AppTheme.radiusSM),
             border: Border.all(
               color: hasAnyImage
-                  ? AppColors.primary.withValues(alpha: 0.4)
+                  ? SacAccent.of(context).color.withValues(alpha: 0.4)
                   : c.border,
               width: hasAnyImage ? 1.5 : 1.0,
             ),
@@ -791,7 +695,11 @@ class ActivityImagePicker extends StatelessWidget {
                     )
                   : hasNetworkImage
                       ? _ActivityPreviewBody(
-                          imageProvider: NetworkImage(networkImageUrl!),
+                          imageProvider: CachedNetworkImageProvider(
+                            networkImageUrl!,
+                            cacheKey: stableImageCacheKey(networkImageUrl!),
+                            cacheManager: SacCacheManager.instance,
+                          ),
                           enabled: enabled,
                           onPickGallery: onPickGallery,
                           onPickCamera: onPickCamera,
@@ -816,15 +724,15 @@ class _ActivityUploadingBody extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const LinearProgressIndicator(
-            color: AppColors.primary,
-            backgroundColor: AppColors.primaryLight,
+          LinearProgressIndicator(
+            color: SacAccent.of(context).color,
+            backgroundColor: SacAccent.of(context).light,
           ),
           const SizedBox(height: 10),
           Text(
             'activities.widgets.image_uploading'.tr(),
             style: TextStyle(
-              fontSize: 13,
+              fontSize: SacFontSize.bodyMedium,
               color: c.textSecondary,
               fontWeight: FontWeight.w500,
             ),
@@ -895,10 +803,10 @@ class _ActivityImageSourceButton extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 14),
         decoration: BoxDecoration(
-          color: AppColors.primaryLight,
-          borderRadius: BorderRadius.circular(10),
+          color: SacAccent.of(context).light,
+          borderRadius: BorderRadius.circular(AppTheme.radiusXS),
           border: Border.all(
-            color: AppColors.primary.withValues(alpha: 0.25),
+            color: SacAccent.of(context).color.withValues(alpha: 0.25),
           ),
         ),
         child: Column(
@@ -907,15 +815,15 @@ class _ActivityImageSourceButton extends StatelessWidget {
             HugeIcon(
               icon: icon,
               size: 24,
-              color: AppColors.primary,
+              color: SacAccent.of(context).color,
             ),
             const SizedBox(height: 6),
             Text(
               label,
               style: TextStyle(
-                fontSize: 13,
+                fontSize: SacFontSize.bodyMedium,
                 fontWeight: FontWeight.w600,
-                color: AppColors.primary,
+                color: SacAccent.of(context).color,
               ),
             ),
           ],
@@ -948,7 +856,7 @@ class _ActivityPreviewBody extends StatelessWidget {
           Stack(
             children: [
               ClipRRect(
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(AppTheme.radiusXS),
                 child: Image(
                   image: imageProvider,
                   height: 120,
@@ -956,12 +864,12 @@ class _ActivityPreviewBody extends StatelessWidget {
                   fit: BoxFit.cover,
                   errorBuilder: (_, __, ___) => Container(
                     height: 120,
-                    color: AppColors.primaryLight,
-                    child: const Center(
+                    color: SacAccent.of(context).light,
+                    child: Center(
                       child: HugeIcon(
                         icon: HugeIcons.strokeRoundedImage01,
                         size: 32,
-                        color: AppColors.primary,
+                        color: SacAccent.of(context).color,
                       ),
                     ),
                   ),
@@ -981,8 +889,8 @@ class _ActivityPreviewBody extends StatelessWidget {
           const SizedBox(height: 8),
           Row(
             children: [
-              const Icon(
-                Icons.check_circle_rounded,
+              const HugeIcon(
+                icon: HugeIcons.strokeRoundedCheckmarkCircle02,
                 size: 16,
                 color: AppColors.secondary,
               ),
@@ -990,7 +898,7 @@ class _ActivityPreviewBody extends StatelessWidget {
               Text(
                 'activities.widgets.image_loaded'.tr(),
                 style: TextStyle(
-                  fontSize: 12,
+                  fontSize: SacFontSize.bodySmall,
                   fontWeight: FontWeight.w600,
                   color: AppColors.secondary,
                 ),
@@ -1027,7 +935,7 @@ class _ActivityRepickMenu extends StatelessWidget {
               HugeIcon(
                 icon: HugeIcons.strokeRoundedImage01,
                 size: 18,
-                color: AppColors.primary,
+                color: SacAccent.of(context).color,
               ),
               SizedBox(width: 10),
               Text('activities.widgets.gallery'.tr()),
@@ -1041,7 +949,7 @@ class _ActivityRepickMenu extends StatelessWidget {
               HugeIcon(
                 icon: HugeIcons.strokeRoundedCamera01,
                 size: 18,
-                color: AppColors.primary,
+                color: SacAccent.of(context).color,
               ),
               SizedBox(width: 10),
               Text('activities.widgets.camera'.tr()),
@@ -1053,7 +961,7 @@ class _ActivityRepickMenu extends StatelessWidget {
         padding: const EdgeInsets.all(6),
         decoration: BoxDecoration(
           color: Colors.black.withValues(alpha: 0.55),
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(AppTheme.radiusXS),
         ),
         child: const HugeIcon(
           icon: HugeIcons.strokeRoundedEdit02,
