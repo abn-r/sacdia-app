@@ -36,7 +36,7 @@ void main() {
 
   setUpAll(initLocalization);
 
-  // Cumple las cuatro reglas: 12 caracteres, mayúscula y minúscula, número y
+  // Cumple las cuatro reglas: 8 caracteres, mayúscula y minúscula, número y
   // un carácter especial.
   const strong = 'Abcdefghij1@';
 

@@ -15,8 +15,9 @@ void main() {
       expect(Validators.validatePassword('Sacdia2026!x'), isNull);
     });
 
-    test('rejects fewer than 12 characters (old 8-char rule)', () {
-      expect(Validators.validatePassword('Sacdia26!'), isNotNull);
+    test('accepts 8 characters and rejects 7', () {
+      expect(Validators.validatePassword('Sacdi26!'), isNull);
+      expect(Validators.validatePassword('Sacd26!'), isNotNull);
     });
 
     test('rejects a password without a special character', () {

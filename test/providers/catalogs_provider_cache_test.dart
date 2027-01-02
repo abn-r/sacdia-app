@@ -110,13 +110,17 @@ ClubTypeModel _sampleClubType() => const ClubTypeModel(
       description: 'A',
     );
 
-EcclesiasticalYearModel _sampleEcclesiasticalYear() => EcclesiasticalYearModel(
-      ecclesiasticalYearId: 2026,
-      name: '2026-2027',
-      startDate: DateTime.utc(2026, 1, 1),
-      endDate: DateTime.utc(2026, 12, 31),
-      active: true,
-    );
+/// The provider only reuses a cached year that is in force today.
+EcclesiasticalYearModel _sampleEcclesiasticalYear() {
+  final year = DateTime.now().year;
+  return EcclesiasticalYearModel(
+    ecclesiasticalYearId: year,
+    name: '$year',
+    startDate: DateTime.utc(year, 1, 1),
+    endDate: DateTime.utc(year, 12, 31),
+    active: true,
+  );
+}
 
 void main() {
   group('Catalogs provider TTL cache', () {

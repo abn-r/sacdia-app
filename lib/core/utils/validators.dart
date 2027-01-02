@@ -38,7 +38,7 @@ class Validators {
   }
 
   /// Mínimo y máximo de una contraseña NUEVA (backend `password-policy.ts`).
-  static const int newPasswordMinLength = 12;
+  static const int newPasswordMinLength = 8;
   static const int newPasswordMaxLength = 128;
 
   /// Símbolo de una contraseña nueva: cualquier carácter que no sea letra,
@@ -47,8 +47,8 @@ class Validators {
       RegExp(r'[^\p{L}\p{M}\p{N}\s]', unicode: true);
 
   /// Valida la contraseña del LOGIN: solo que no esté vacía. Las cuentas
-  /// creadas antes de la política de 12 caracteres siguen pudiendo entrar,
-  /// así que aquí no se aplica la política de contraseña nueva.
+  /// creadas con una política anterior siguen pudiendo entrar, así que aquí
+  /// no se aplica la política de contraseña nueva.
   static String? validateLoginPassword(String? value) {
     if (value == null || value.isEmpty) {
       return tr('core.validators.password_required');
@@ -60,7 +60,7 @@ class Validators {
   ///
   /// Espejo exacto de `NEW_PASSWORD_COMPLEXITY` del backend, para que la app
   /// nunca mande una contraseña que el servidor rechace:
-  ///   - 12 a 128 caracteres
+  ///   - 8 a 128 caracteres
   ///   - al menos una mayúscula, una minúscula y un dígito
   ///   - al menos un símbolo ([newPasswordSymbol])
   static String? validatePassword(String? value) {
