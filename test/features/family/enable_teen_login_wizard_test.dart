@@ -209,7 +209,7 @@ void main() {
       expect(find.byType(TextFormField), findsNWidgets(2));
       expect(
         find.text(
-          'Mínimo 12 caracteres, con mayúscula, minúscula, número y un '
+          'Mínimo 8 caracteres, con mayúscula, minúscula, número y un '
           'símbolo (por ejemplo - ! ? @).',
         ),
         findsOneWidget,
